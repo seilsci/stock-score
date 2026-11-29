@@ -527,7 +527,8 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
   var holds = over ? over.holds : (DATA.snapshots[ym] || []), nxTag='';
   if(!over && isFD() && LED && LED.months[ym]){                          // 첫날 구매 방식: 말일 보유 + 다음 달 1일 구매
     var NXh=fdNextOf(ym);
-    if(NXh && NXh.buys && NXh.buys.length){ holds=holds.concat(NXh.buys.map(function(x){ return {y:x.y,name:x.name,buyYm:+NXh.ym,buyPx:x.px,curPx:x.px,sh:x.sh,basis:x.amt,ret:0,score:x.score,sc100:x.sc100}; })); nxTag=fmt(NXh.ym).slice(5)+'월 1일 구매 포함'; }
+    if(NXh && NXh.buys && NXh.buys.length){ var doneBuy=+NXh.ym<=myThisYm();              // 이미 체결된 첫날 구매(예: 11/1 구매)는 구매가는 그대로, 지금 가격은 그래프에 표시된 이번 달 최근 종가
+      holds=holds.concat(NXh.buys.map(function(x){ var lc=doneBuy?latestClose(x.y):null; return {y:x.y,name:x.name,buyYm:+NXh.ym,buyPx:x.px,curPx:lc||x.px,sh:x.sh,basis:x.amt,ret:lc?lc/x.px-1:0,score:x.score,sc100:x.sc100}; })); nxTag=fmt(NXh.ym).slice(5)+'월 1일 구매 포함'; }
   }
   title.innerHTML = over ? fmt(ym)+' 말 + '+(over.nx?fmt(over.nx).slice(5)+'월 1일':'다음 달 1일')+' 예상 보유 종목 '+holds.length+'개 <span class="plan-tag">예정 주문 반영</span>' : fmt(ym)+' 말 보유 종목 '+holds.length+'개'+(nxTag?' <span class="plan-tag">'+nxTag+'</span>':'');
   if(!holds.length){ list.innerHTML='<div style="color:var(--mut);padding:4px 0">현금 보유</div>'; return; }
@@ -542,11 +543,11 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
     var curUnit = (h.curPx ? (hUS ? '$'+(+h.curPx).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'<span class="kw"> ('+Math.round(h.curPx*fxv).toLocaleString()+'원)</span>' : Math.round(h.curPx).toLocaleString()+'원') : '');     // 현재(그달 말·지금) 1주 가격
     var unitStr = h.buyPx ? (hUS ? '$'+(+h.buyPx).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+(buyAmt&&h.sh>=1?'<span class="kw"> ('+Math.round(buyAmt/h.sh).toLocaleString()+'원)</span>':'') : Math.round(h.buyPx).toLocaleString()+'원') : '';     // 1주당 구매 단가(미국은 달러 + 수수료 포함 원화)
     return '<div class="h-wrap"><div class="h-row'+(isSel?' sel':'')+'" data-i="'+i+'">'
-      +'<div class="h-nm"><div class="h-name">'+esc(h.name||h.y)+'</div>'+(h.buyYm?'<div class="h-bd">'+fmt(h.buyYm)+' 구매</div>':'')+'</div>'
+      +'<div class="h-nm"><div class="h-name">'+esc(h.name||h.y)+'</div>'+(h.buyYm?'<div class="h-bd">'+fmt(h.buyYm)+(+h.buyYm>myThisYm()?' 구매예정':' 구매')+'</div>':'')+'</div>'
       +'<div class="h-px">'
         +(buyAmt?'매수 '+buyAmt.toLocaleString()+'원':'매수 '+fmt(h.buyYm))+'<br>'
         +(evalAmt?(shStr?shStr+' ':'')+'평가 '+evalAmt.toLocaleString()+'원':'종가 '+px(h.curPx))
-        +(unitStr?'<br>구매당시 '+unitStr:'')
+        +(unitStr?'<br>'+(h.buyYm&&+h.buyYm>myThisYm()?'구매예정 ':'구매당시 ')+unitStr:'')
       +'</div>'
       +(curUnit?'<div class="h-rs"><div class="h-rs-t"><span class="h-ret '+cls+'">'+pc(ret)+'</span></div><small>지금 '+curUnit+'</small></div>'
         :'<div class="h-ret '+cls+'">'+pc(ret)+'</div>')
@@ -696,6 +697,7 @@ function tightenCards(root){                       // 모바일: 카드 제목�
   });
 }
 window.addEventListener('resize',function(){ tightenCards(document.getElementById('led-list')||document.body); });
+function latestClose(y){ var u=barsOf(y); if(!u) return null; var i=u.c.length-1; return (u.yms[i]===myThisYm()&&u.c[i]>0)?u.c[i]:null; }      // 이번 달 월봉(최근 종가)
 function fmtPx(v){ return v>=1000?Math.round(v).toLocaleString():(Math.abs(v-Math.round(v))<1e-9?String(Math.round(v)):v.toFixed(2)); }      // 카드에 적힌 가격과 같게(미국 달러는 센트까지)
 function sellPxOf(b){ if(b.px!=null) return b.px; return (b.sh>0&&b.gross!=null)?b.gross/b.sh/(b.us&&b.fxUsed?b.fxUsed:1):null; }
 function tradesOf(y,buyYm,sellYm,bpx){            // 이 종목의 거래 목록(산 순서) {list:[{buyYm,bpx,sellYm,spx}], cur: 이 카드의 거래 위치}
@@ -747,8 +749,6 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
     cv._g=null; return;
   }
   var TRS=tradesOf(y,buyYm,sellYm,(rawOverride&&rawOverride.bpx)||buyPxArg||null);
-  TRS.list.forEach(function(t){ if(t.planned&&t.bpx>0){                         // 아직 체결 전인 예정 구매: 이번 달 마지막 월봉 종가를 카드에 표시된 지금 가격으로 맞춤(이평선도 그에 맞게)
-    var li=u.c.length-1; if(u.yms[li]===myThisYm()){ u.c[li]=t.bpx; u.h[li]=Math.max(u.h[li],t.bpx); u.l[li]=Math.min(u.l[li],t.bpx); } } });
   var yms=u.yms, cs=u.c;
   var krY=/\.(KS|KQ)$/.test(y);                                                   // 차트 이동평균선: 10이평(매수·익절 기준)은 항상, 한국은 6이평(판매 기준)도 같이
   var avgM=function(n){ return cs.map(function(x,i){ if(i<n-1) return null; var t=0; for(var k=i-n+1;k<=i;k++) t+=cs[k]; return t/n; }); };
