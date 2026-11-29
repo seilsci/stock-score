@@ -680,6 +680,7 @@ function bindChart(cv){                      // 마우스·터치로 월을 가�
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
   cv.addEventListener('pointerleave',function(ev){ if(ev.pointerType==='mouse' && !down) hideTip(); });
 }
+function fmtPx(v){ return v>=1000?Math.round(v).toLocaleString():v>=100?v.toFixed(1):v.toFixed(2); }
 function sellPxOf(b){ if(b.px!=null) return b.px; return (b.sh>0&&b.gross!=null)?b.gross/b.sh/(b.us&&b.fxUsed?b.fxUsed:1):null; }
 function tradesOf(y,buyYm,sellYm,bpx){            // 이 종목의 거래 목록(산 순서) {list:[{buyYm,bpx,sellYm,spx}], cur: 이 카드의 거래 위치}
   var list=[], find=function(by){ for(var i=list.length-1;i>=0;i--) if(list[i].buyYm===+by) return list[i]; return null; };
@@ -752,7 +753,9 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
   var TRS=tradesOf(y,buyYm,sellYm,(rawOverride&&rawOverride.bpx)||null), MULTI=TRS.list.length>1;     // 거래가 여러 번인 종목: 번호·이 거래만 진하게
   chartChips(cv,MULTI?TRS.list.length:0,TRS.cur);
   var hideTr=function(k){ return !!(MULTI&&cv._hide&&cv._hide[k]); };
-  var L=6, R=MULTI?80:52, T=10, B=20, VH=34, GAP=8, pw=W2-L-R, ph=H-T-B-VH-GAP, step=pw/n, vTop=T+ph+GAP;
+  var tagW=0; g.font='bold 10px -apple-system,sans-serif';                       // 오른쪽 가격 칸은 실제 가격 표 글자 폭에 맞춰 좁힘(빈 공간 없이 그래프가 가로를 채우게)
+  TRS.list.forEach(function(t,k){ [[t.bpx,'산 '],[t.spx,'판 ']].forEach(function(a){ if(a[0]>0){ var w=g.measureText((MULTI?'①②③④⑤⑥⑦⑧⑨⑩'.charAt(k)+a[1]:'')+fmtPx(a[0])).width+10; if(w>tagW) tagW=w; } }); });
+  var L=6, R=Math.round(Math.max(56,tagW+6)), T=10, B=20, VH=34, GAP=8, pw=W2-L-R, ph=H-T-B-VH-GAP, step=pw/n, vTop=T+ph+GAP;
   var X=function(i){ return L+(i-s0+0.5)*step; };
   var Y=function(v){ return T+(1-(F(v)-flo)/(fhi-flo))*ph; };
   // 눈금(가로선 4개) + 가격
@@ -811,7 +814,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
   if(buyYm && !evB[buyYm]) addE(evB,pB,buyYm,buyPxHint);                          // 보유 중인 마지막 구매·예정 주문은 거래 기록에 아직 없음
   if(sellYm && !evS[sellYm]) addE(evS,pS,sellYm,null);
   var haloC=cssv('--card')||'#fff', accC='#7c3aed';
-  var fmtP=function(v){ return v>=1000?Math.round(v).toLocaleString():v>=100?v.toFixed(1):v.toFixed(2); };
+  var fmtP=fmtPx;
   var tags=[];                                                                   // 오른쪽 가격 칸에 붙일 체결가 표(그래프를 가리지 않게 숫자는 캔들 영역 밖에 적음)
   var mark=function(ym, up, cnt, prs){
     var p=posOf(ym); if(p<s0||p>e) return;
