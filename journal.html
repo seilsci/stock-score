@@ -725,9 +725,10 @@ function tradesOf(y,buyYm,sellYm,bpx){            // 이 종목의 거래 목록
   if(LED && LED.months){
     Object.keys(LED.months).sort().forEach(function(m){ var M=LED.months[m];
       (M.buys||[]).forEach(function(b){ if(b.y===y) list.push({buyYm:+m,bpx:b.px,sellYm:null,spx:null}); });
-      (M.sells||[]).forEach(function(b){ if(b.y!==y) return; var t=find(b.buyYm); if(!t){ t={buyYm:+b.buyYm,bpx:b.buyPx||null,sellYm:null,spx:null}; list.push(t); } if(t.sellYm==null){ t.sellYm=+m; t.spx=sellPxOf(b); } }); });
+      (M.sells||[]).forEach(function(b){ if(b.y!==y) return; var t=find(b.buyYm); if(!t){ t={buyYm:+b.buyYm,bpx:b.buyPx||null,sellYm:null,spx:null}; list.push(t); } if(t.sellYm==null){ t.sellYm=+m; t.spx=sellPxOf(b); } else if(t.sellYm!==+m){ (t.more=t.more||[]).push({ym:+m,px:sellPxOf(b)}); } }); });      // 한 번 산 것을 나눠 판 경우(세금 몫 미리 확보 등): 첫 판매 말고 나머지는 more에 보관
   } else if(typeof DATA!=='undefined' && DATA.trades) DATA.trades.forEach(function(t){ if(t.y===y) list.push({buyYm:+t.buyYm,bpx:t.buyPx,sellYm:t.sellYm?+t.sellYm:null,spx:t.sellPx}); });
-  if(buyYm){ var c=find(buyYm); if(!c){ c={buyYm:+buyYm,bpx:bpx||null,sellYm:null,spx:null,planned:true}; list.push(c); } if(sellYm&&c.sellYm==null) c.sellYm=+sellYm; }
+  if(buyYm){ var c=find(buyYm); if(!c){ c={buyYm:+buyYm,bpx:bpx||null,sellYm:null,spx:null,planned:true}; list.push(c); } if(sellYm&&c.sellYm==null) c.sellYm=+sellYm;
+    else if(sellYm&&c.sellYm!==+sellYm&&c.more){ var mm=c.more.filter(function(x){ return x.ym===+sellYm; })[0]; if(mm){ c.more.push({ym:c.sellYm,px:c.spx}); c.sellYm=mm.ym; c.spx=mm.px; } } }      // 이 카드가 나눠 판 것 중 뒤쪽 판매면 그 판매 위치로 표시
   list.sort(function(a,b){ return a.buyYm-b.buyYm; });
   var cur=null; if(buyYm) list.forEach(function(t,i){ if(t.buyYm===+buyYm) cur=i; });
   return {list:list,cur:cur};
