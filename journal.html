@@ -789,7 +789,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
   var lastI=yms.length-1;
   if(cv._panFor!==cv._key){ cv._panFor=cv._key; if(bpos>=0&&bpos>e-2) cv._pan=Math.max(cv._pan||0,Math.min(lastI,bpos+2)-e); }      // 처음 열 때: 산 달이 오른쪽 끝에 붙지 않게 두 칸 더 오른쪽(이후 달)까지 보여 줌
   var pan=Math.max(-s0,Math.min(lastI-e,cv._pan||0)); cv._pan=pan; var canPan=(s0>0)||(e<lastI);
-  s0+=pan; e+=pan;
+  s0+=pan; e+=pan; cv._dbg={s0:s0,e:e,b:bpos,s:(sellYm?posOf(sellYm):-1)};
   var lo=Infinity, hi=-Infinity;
   for(var i=s0;i<=e;i++){ lo=Math.min(lo,u.l[i]); hi=Math.max(hi,u.h[i]); if(ma[i]!=null){ lo=Math.min(lo,ma[i]); hi=Math.max(hi,ma[i]); } if(ma6&&ma6[i]!=null){ lo=Math.min(lo,ma6[i]); hi=Math.max(hi,ma6[i]); } }
   var useLog = lo>0 && hi/lo>4;                                   // 가격이 4배 넘게 달라진 종목은 로그 눈금(초반이 납작해지지 않게)
