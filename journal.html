@@ -1818,7 +1818,8 @@ function planHoldings(P){                    // 예상 보유 = 지난달 보유
   });
   P.buys.forEach(function(x){
     if(P.fd&&sold[x.y+'|'+nowYm]) return;                                  // 첫날 구매 방식: 산 달 말에 판매 예정이면 보유에서 뺌
-    out.push({y:x.y,name:x.name,buyYm:+nowYm,buyPx:x.px,curPx:x.px,sh:x.sh,basis:x.amt,ret:0,score:typeof x.score==='number'?x.score/100:null,sc100:typeof x.score==='number'?x.score:null,row:x.row,apiScore:x.score,raw:chartRaw(x.row,x.px)});
+    var lc=(+nowYm<=myThisYm())?latestClose(x.y):null;                       // 이미 체결된 첫날 구매(예: 11/1)는 구매가 그대로, 지금 가격은 이번 달 최근 종가
+    out.push({y:x.y,name:x.name,buyYm:+nowYm,buyPx:x.px,curPx:lc||x.px,sh:x.sh,basis:x.amt,ret:lc?lc/x.px-1:0,score:typeof x.score==='number'?x.score/100:null,sc100:typeof x.score==='number'?x.score:null,row:x.row,apiScore:x.score,raw:chartRaw(x.row,x.px)});
   });
   return out;
 }
