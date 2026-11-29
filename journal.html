@@ -2671,7 +2671,7 @@ function myJumpHtml(T){                          // 카드 목록 위 연월 이
   var ys=Object.keys(by).sort(); if(!ys.length) return '';
   if(!MYJ_Y||!by[MYJ_Y]) MYJ_Y=ys[ys.length-1];
   return '<div class="my-jump"><div class="my-jy">'+ys.map(function(y){ return '<button type="button" data-y="'+y+'"'+(y===MYJ_Y?' class="on"':'')+'>'+y+'</button>'; }).join('')+'</div><i class="my-js"></i>'
-    +'<div class="my-jm"><span class="my-jl">월</span>'+Object.keys(by[MYJ_Y]).sort().map(function(m){ return '<button type="button" data-ym="'+MYJ_Y+'-'+m+'" title="'+(+m)+'월" aria-label="'+(+m)+'월">'+(+m)+'</button>'; }).join('')+'</div></div>';
+    +'<div class="my-jm">'+Object.keys(by[MYJ_Y]).sort().map(function(m){ return '<button type="button" data-ym="'+MYJ_Y+'-'+m+'" title="'+(+m)+'월" aria-label="'+(+m)+'월">'+(+m)+'</button>'; }).join('')+'</div></div>';
 }
 function myRowsHtml(T){                          // 목록 보기(예전 모양). 분배금(D)도 한 줄로. 달 제목(이동용)을 넣음
   var cm2='';
