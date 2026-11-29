@@ -2701,6 +2701,7 @@ function showPane(p){                          // 위쪽 탭: 매매일지(거�
 }
 document.querySelectorAll('.navtabs .ntab[data-p]').forEach(function(b){ b.onclick=function(ev){ ev.preventDefault(); showPane(b.dataset.p); }; });
 function renderAll(){
+  try{ if(SEL_YM) sessionStorage.setItem('jsel',(PLAN_YM&&String(SEL_YM)===PLAN_YM)?'plan':String(SEL_YM)); }catch(e){}
   try{ var sl=document.getElementById('strat-label'); if(sl&&DATA&&DATA.meta&&DATA.meta.strategy) { var fd=!!DATA.meta.firstDay; sl.textContent=fd?('이평 돌파 후 +10%·정배열 매수'+(DATA.meta.flowRule?'(한국은 외국인·기관 같은 방향이면 제외)':'')+'(다음 달 첫날 구매)'):DATA.meta.strategy; var sx=document.getElementById('sell-label'); if(sx) sx.style.display=fd?'':'none'; } }catch(e){}
   wireMy(); if(XMODE&&!window._myb){ window._myb=1; loadBars(renderMy); } renderMy(); wireAmtInputs(); syncAmtInputs(); renderStartCard(); renderSoldList(); renderCumChart(); renderYearChart(); renderRetChart(); renderMonthTable(); renderNav();
   if(PLAN_YM && String(SEL_YM)===PLAN_YM){
@@ -2722,6 +2723,7 @@ fetch('tools/learn/result/ledger.json').then(function(r){ return r.json(); }).th
   DATA=d; SNAP0=d.snapshots;
   var yms=Object.keys(d.snapshots).sort();
   SEL_YM=yms[yms.length-1]||null;
+  try{ var sv=sessionStorage.getItem('jsel'); if(sv==='plan'&&PLAN_YM) SEL_YM=PLAN_YM; else if(sv&&d.snapshots[sv]) SEL_YM=sv; }catch(e){}       // 새로고침해도 보던 달(예정 달 포함)을 유지
   var S0=null; if(XMODE){ try{ S0=localStorage.getItem('jstart'); }catch(e){} if(!S0) S0='202611'; if(!(S0===PLAN_YM || (LED0&&LED0.months[S0]))) S0=null; }
   else { try{ var mS=document.cookie.match(/(?:^|;\s*)jstartS=(\d{6})/); if(mS&&(mS[1]===PLAN_YM||(LED0&&LED0.months[mS[1]]))) S0=mS[1]; }catch(e){} }
   if(S0) applyStart(S0);
