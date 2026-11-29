@@ -746,6 +746,9 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
     g.fillText(BARS?'이 종목의 월봉 데이터가 없습니다':'월봉 데이터(bars.json)를 불러오지 못했습니다',W2/2,H/2);
     cv._g=null; return;
   }
+  var TRS=tradesOf(y,buyYm,sellYm,(rawOverride&&rawOverride.bpx)||buyPxArg||null);
+  TRS.list.forEach(function(t){ if(t.planned&&t.bpx>0){                         // 아직 체결 전인 예정 구매: 이번 달 마지막 월봉 종가를 카드에 표시된 지금 가격으로 맞춤(이평선도 그에 맞게)
+    var li=u.c.length-1; if(u.yms[li]===myThisYm()){ u.c[li]=t.bpx; u.h[li]=Math.max(u.h[li],t.bpx); u.l[li]=Math.min(u.l[li],t.bpx); } } });
   var yms=u.yms, cs=u.c;
   var krY=/\.(KS|KQ)$/.test(y);                                                   // 차트 이동평균선: 10이평(매수·익절 기준)은 항상, 한국은 6이평(판매 기준)도 같이
   var avgM=function(n){ return cs.map(function(x,i){ if(i<n-1) return null; var t=0; for(var k=i-n+1;k<=i;k++) t+=cs[k]; return t/n; }); };
@@ -768,8 +771,8 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
   var useLog = lo>0 && hi/lo>4;                                   // 가격이 4배 넘게 달라진 종목은 로그 눈금(초반이 납작해지지 않게)
   var F=useLog?Math.log:function(v){ return v; }, G=useLog?Math.exp:function(v){ return v; };
   var flo=F(lo), fhi=F(hi), fpad=(fhi-flo)*0.08||fhi*0.05; flo=useLog||flo-fpad>=0?flo-fpad:0; fhi+=fpad; lo=G(flo); hi=G(fhi);
-  var TRS=tradesOf(y,buyYm,sellYm,(rawOverride&&rawOverride.bpx)||buyPxArg||null), MULTI=TRS.list.length>1;     // 거래가 여러 번인 종목: 번호·이 거래만 진하게
-  TRS.list.forEach(function(t){ if(t.planned){ var pp=posOf(t.buyYm), ii=pp>=0?pp:u.c.length-1; if(u.c[ii]>0) t.bpx=u.c[ii]; } });     // 아직 체결 전인 예정 구매는 그래프에 표시된 종가(최근 월봉 종가)에 점선
+  var MULTI=TRS.list.length>1;     // 거래가 여러 번인 종목: 번호·이 거래만 진하게
+  TRS.list.forEach(function(t){ if(t.planned&&!(t.bpx>0)){ var pp=posOf(t.buyYm), ii=pp>=0?pp:u.c.length-1; if(u.c[ii]>0) t.bpx=u.c[ii]; } });     // 카드 가격을 모르면 그래프에 표시된 종가
   chartChips(cv,MULTI?TRS.list.length:0,TRS.cur);
   var hideTr=function(k){ return !!(MULTI&&cv._hide&&cv._hide[k]); };
   var tagW=0; g.font='bold 10px -apple-system,sans-serif';                       // 오른쪽 가격 칸은 실제 가격 표 글자 폭에 맞춰 좁힘(빈 공간 없이 그래프가 가로를 채우게)
