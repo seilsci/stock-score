@@ -48,6 +48,8 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-l{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}
 .my-l .tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px}.my-l .tag.b{background:color-mix(in srgb,var(--buy) 14%,var(--card));color:var(--buy)}.my-l .tag.s{background:color-mix(in srgb,var(--sell) 14%,var(--card));color:var(--sell)}
 .my-l .tx{flex:1;min-width:0}.my-l .tx small{display:block;color:var(--mut);font-size:11.5px}
+.my-vt{display:flex;gap:6px;align-items:center;margin:4px 0 8px}.my-vt button{padding:3px 12px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.my-vt button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}.my-vn{margin-left:auto;font-size:11.5px;color:var(--mut)}
+.my-mh{font-size:12px;font-weight:700;color:var(--mut);margin:12px 2px 5px}#my-list .lr{margin-bottom:6px}#my-list .lr-d{position:relative}.my-xx{float:right;font-size:11px !important;border:1px solid var(--line) !important;border-radius:999px;padding:1px 8px !important;color:var(--mut) !important;margin-top:2px}#my-list .lr-b .p{color:var(--buy)}#my-list .lr-b .n{color:var(--sell)}.my-l .tag.d{background:color-mix(in srgb,#0ea5a4 16%,var(--card));color:#0ea5a4}
 .my-l .x{border:none;background:transparent;color:var(--mut);font-size:18px;cursor:pointer;padding:0 4px}
 .my-ac{position:absolute;left:0;right:0;top:100%;z-index:20;margin-top:3px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:260px;overflow-y:auto}
 .my-ac[hidden]{display:none}
@@ -2252,13 +2254,16 @@ function myBarKey(code){                       // 입력한 코드 → 월봉 �
   if(/^\d{6}$/.test(c)){ if(barsOf(c+'.KS')) return c+'.KS'; if(barsOf(c+'.KQ')) return c+'.KQ'; return null; }
   return barsOf(c)?c:null;
 }
+var MYINFO={};                                   // 체결별 계산값(카드 보기용): 산 뒤 보유·평균단가, 판 뒤 실현손익
 function myCalc(){                              // 날짜 순으로 이동평균 단가 계산 → {pos[], realized, buyTotal, sellTotal}
+  MYINFO={};
   var T=MY.slice().sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:a.id-b.id; }), P={}, real=0, rlist=[];
   T.forEach(function(t){
+    if(t.side==='D') return;                                                   // 분배금은 보유·손익 계산에 넣지 않음(카드 보기에서만 보여 줌)
     var k=myKey(t); if(!k) return; var p=P[k]||(P[k]={key:k,name:t.name,code:t.code,qty:0,cost:0,cur:t.cur,fx:t.fx}), a=myAmt(t);
     if(t.name) p.name=t.name; if(t.code) p.code=t.code; p.cur=t.cur; p.fx=t.fx;
-    if(t.side==='B'){ if(p.qty<=1e-9) p.open=t.d; p.qty+=t.qty; p.cost+=a+(t.fee||0); }
-    else { var q=Math.min(t.qty,p.qty), avg=p.qty>0?p.cost/p.qty:0, costPart=avg*q, net=a-(t.fee||0)-(t.tax||0); real+=net-costPart; rlist.push({name:p.name,d:t.d,pl:net-costPart,ret:costPart>0?net/costPart-1:0}); p.qty-=q; p.cost-=costPart; if(p.qty<1e-9){ p.qty=0; p.cost=0; } }
+    if(t.side==='B'){ if(p.qty<=1e-9) p.open=t.d; p.qty+=t.qty; p.cost+=a+(t.fee||0); MYINFO[t.id]={qty:p.qty,avg:p.qty>0?p.cost/p.qty:0}; }
+    else { var q=Math.min(t.qty,p.qty), avg=p.qty>0?p.cost/p.qty:0, costPart=avg*q, net=a-(t.fee||0)-(t.tax||0); real+=net-costPart; rlist.push({name:p.name,d:t.d,pl:net-costPart,ret:costPart>0?net/costPart-1:0}); MYINFO[t.id]={pl:net-costPart,ret:costPart>0?net/costPart-1:0,avg:avg}; p.qty-=q; p.cost-=costPart; if(p.qty<1e-9){ p.qty=0; p.cost=0; } MYINFO[t.id].qty=p.qty; }
   });
   return {pos:Object.keys(P).map(function(k){ return P[k]; }),realized:real,rlist:rlist};
 }
@@ -2565,7 +2570,7 @@ function myMonthlyRet(){                       // 내 체결로 만든 월별 �
     if(px==null) px=last[k]; q.us=bk?!/\.(KS|KQ)$/.test(bk):(q.cur==='USD'); return px; };
   for(var ym=first; ym<=nowYm; ym=(ym%100===12?ym+89:ym+1)){
     var buys=0, proceeds=0;
-    while(ti<T.length&&ymOfD(T[ti].d)===ym){ var t=T[ti++], k=myKey(t), a=myAmt(t); if(!k) continue;
+    while(ti<T.length&&ymOfD(T[ti].d)===ym){ var t=T[ti++], k=myKey(t), a=myAmt(t); if(!k||t.side==='D') continue;
       var q=pos[k]||(pos[k]={code:t.code,cur:t.cur,qty:0,us:t.cur==='USD'}); if(t.code) q.code=t.code; q.cur=t.cur; last[k]=t.px;
       if(t.side==='B'){ q.qty+=t.qty; buys+=a+(t.fee||0); } else { q.qty=Math.max(0,q.qty-t.qty); proceeds+=a-(t.fee||0)-(t.tax||0); } }
     var V=0; Object.keys(pos).forEach(function(k){ var q=pos[k]; if(q.qty<=1e-9) return; var px=priceAt(k,ym); if(px==null) return; V+=q.qty*px*(q.us?fxAt(ym):1); });
@@ -2602,6 +2607,31 @@ function myDock(show, n, val, unrl, cost){       // 내 보유 종목: 화면 �
   myDockPad();
 }
 function myDockPad(){ var d=document.getElementById('my-dock'); if(!d) return; var col=d.classList.contains('c'), a=document.getElementById('my-dock-a'); if(a&&!d.hidden) a.textContent=col?'펼치기 ▲':'접기 ▼'; document.body.style.paddingBottom=d.hidden?'':(d.offsetHeight+12)+'px'; }
+var MY_VIEW='card'; try{ MY_VIEW=localStorage.getItem('jmyview')==='list'?'list':'card'; }catch(e){}
+function myPxS(t){ return t.cur==='USD'?'$'+(+t.px).toLocaleString():(+t.px).toLocaleString()+'원'; }
+function myRowsHtml(T){                          // 목록 보기(예전 모양). 분배금(D)도 한 줄로
+  return T.map(function(t){
+    if(t.side==='D') return '<div class="my-l"><span class="tag d">분배금</span><div class="tx">'+esc(t.name||t.code)+' <small>'+esc(t.d)+' · +'+Math.round(t.amt||0).toLocaleString()+'원</small></div><button class="x" data-del="'+t.id+'" aria-label="삭제">×</button></div>';
+    var a=myAmt(t);
+    return '<div class="my-l"><span class="tag '+(t.side==='B'?'b':'s')+'">'+(t.side==='B'?'매수':'매도')+'</span><div class="tx">'+esc(t.name||t.code)+' <small>'+esc(t.d)+' · '+(+t.qty.toFixed(4)).toLocaleString()+'주 × '+myPxS(t)+(t.cur==='USD'?' (환율 '+Math.round(t.fx).toLocaleString()+')':'')+' = '+won(a)+(t.fee||t.tax?' · 수수료 '+Math.round(t.fee||0).toLocaleString()+(t.tax?' · 세금 '+Math.round(t.tax).toLocaleString():''):'')+'</small></div><button class="x" data-del="'+t.id+'" aria-label="삭제">×</button></div>';
+  }).join('');
+}
+function myCardsHtml(T){                         // 카드 보기: 매매일지 카드와 같은 모양. 달별로 묶음
+  var h='', cm='';
+  T.forEach(function(t){
+    var ym=String(t.d).slice(0,7); if(ym!==cm){ cm=ym; h+='<div class="my-mh">'+ym+'</div>'; }
+    var nm=esc(t.name||t.code)+(t.cur==='USD'?' <span class="lr-b">미국</span>':''), inf=MYINFO[t.id]||{}, det='', right='', sub='', cls='', kind='';
+    var del='<button type="button" class="x my-xx" data-del="'+t.id+'" aria-label="삭제">삭제</button>';
+    if(t.side==='D'){ cls='div'; kind='분배금'; right='+'+Math.round(t.amt||0).toLocaleString()+'원'; sub=''; det=esc(t.d)+' · 분배금(세금 뺀 입금액)'; }
+    else {
+      var a=myAmt(t), fee=t.fee||0, tax=t.tax||0, calc=(+t.qty.toFixed(4)).toLocaleString()+'주 × '+myPxS(t)+(t.cur==='USD'?' × '+Math.round(t.fx).toLocaleString()+'원/$':'')+' = <b>'+won(a)+'</b>'+(fee||tax?'<br>수수료 '+Math.round(fee).toLocaleString()+'원'+(tax?' · 세금 '+Math.round(tax).toLocaleString()+'원':''):'');
+      if(t.side==='B'){ cls='buy'; kind='구매'; right='−'+Math.round(a+fee).toLocaleString()+'원'; sub=inf.qty?'보유 '+(+inf.qty.toFixed(4)).toLocaleString()+'주 · 평단 '+Math.round(inf.avg).toLocaleString()+'원':''; det=esc(t.d)+'<br>'+calc; }
+      else { cls='sell'; kind='판매'; right='+'+Math.round(a-fee-tax).toLocaleString()+'원'; var pl=inf.pl; sub=pl==null?'':'<span class="'+(pl>=0?'p':'n')+'">실현 '+(pl>=0?'+':'−')+Math.abs(Math.round(pl)).toLocaleString()+'원 ('+(inf.ret>=0?'+':'')+(inf.ret*100).toFixed(1)+'%)</span>'; det=esc(t.d)+'<br>'+calc+(inf.avg?'<br>평균 매입가 '+Math.round(inf.avg).toLocaleString()+'원 → 판매 '+myPxS(t):''); }
+    }
+    h+='<div class="lr '+cls+'"><div class="lr-h"><span class="lr-k">'+kind+'</span><div style="min-width:0"><div class="lr-n">'+nm+'</div></div><div class="lr-a">'+right+(sub?'<div class="lr-b">'+sub+'</div>':'')+'</div></div><div class="lr-s lr-d">'+det+' '+del+'</div></div>';
+  });
+  return h;
+}
 function renderMy(){
   var card=document.getElementById('my-card'); if(!card) return;
   if(!XMODE){ card.style.display='none'; myDock(false); return; }
@@ -2641,10 +2671,9 @@ function renderMy(){
       showScoreTree(a.y,a.buyYm,a.name,null,{feats:Object.keys(a.feats).map(function(k){ return [k,a.feats[k]]; }),apiScore:null,label:' 구매 당시 점수(구매 전달 말 지표), ',note:'이 점수는 내가 <b>산 시점(구매 전달 말)의 지표</b>를 최신 모델로 계산한 값입니다. 시장 지수 관련 3개 항목은 0으로 처리됩니다.'}); };
   });
   var T=MY.slice().sort(function(a,b){ return a.d<b.d?1:a.d>b.d?-1:b.id-a.id; });
-  document.getElementById('my-list').innerHTML=T.map(function(t){
-    var a=myAmt(t), px=t.cur==='USD'?'$'+(+t.px).toLocaleString():(+t.px).toLocaleString()+'원';
-    return '<div class="my-l"><span class="tag '+(t.side==='B'?'b':'s')+'">'+(t.side==='B'?'매수':'매도')+'</span><div class="tx">'+esc(t.name||t.code)+' <small>'+esc(t.d)+' · '+(+t.qty.toFixed(4)).toLocaleString()+'주 × '+px+(t.cur==='USD'?' (환율 '+Math.round(t.fx).toLocaleString()+')':'')+' = '+won(a)+(t.fee||t.tax?' · 수수료 '+Math.round(t.fee||0).toLocaleString()+(t.tax?' · 세금 '+Math.round(t.tax).toLocaleString():''):'')+'</small></div><button class="x" data-del="'+t.id+'" aria-label="삭제">×</button></div>';
-  }).join('');
+  var listEl=document.getElementById('my-list');
+  listEl.innerHTML='<div class="my-vt"><button type="button" data-v="card"'+(MY_VIEW==='card'?' class="on"':'')+'>카드</button><button type="button" data-v="list"'+(MY_VIEW==='list'?' class="on"':'')+'>목록</button><span class="my-vn">체결 '+T.filter(function(t){ return t.side!=='D'; }).length+'건'+(T.some(function(t){ return t.side==='D'; })?' · 분배금 '+T.filter(function(t){ return t.side==='D'; }).length+'건':'')+'</span></div>'+(MY_VIEW==='card'?myCardsHtml(T):myRowsHtml(T));
+  listEl.querySelectorAll('.my-vt button').forEach(function(bt){ bt.onclick=function(){ MY_VIEW=bt.dataset.v; try{ localStorage.setItem('jmyview',MY_VIEW); }catch(e){} renderMy(); }; });
   myRetRender(); myRecRender(open);
   card.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(){ if(!confirm('이 체결을 지울까요?')) return; var did=+b.dataset.del; MY=MY.filter(function(t){ return t.id!==did; }); if(MYDEL.indexOf(did)<0) MYDEL.push(did); mySave(); renderMy(); }; });
 }
