@@ -60,6 +60,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-n{display:inline-block;border-radius:4px;font-variant-numeric:tabular-nums}.my-n.tk-up{animation:tkup 1s ease-out}.my-n.tk-dn{animation:tkdn 1s ease-out}
 @keyframes tkup{from{background:color-mix(in srgb,var(--buy) 40%,transparent)}to{background:transparent}}@keyframes tkdn{from{background:color-mix(in srgb,var(--sell) 40%,transparent)}to{background:transparent}}.my-lv.p{color:var(--buy)}.my-lv.n{color:var(--sell)}
 .xmode #start-card,.xmode #amt-card,.xmode .nav,.xmode #sum-card,.xmode #led-label,.xmode #led,.xmode #hold-sec,.xmode #chart-box,.xmode #hold-panel,.xmode .sub{display:none !important}
+.mt-tb tr.mt-cmp td{font-size:11px;opacity:.9}.mt-tb tr.mt-cmp td:first-child{color:var(--mut);font-weight:600;padding-left:8px;white-space:nowrap}
 .pchips{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:2px 0 4px}.pchips .tgb,.pchips .prb{display:flex;gap:5px}.pchips .prb{margin-left:auto}.pchips .tgb button{min-width:28px;padding:3px 0;text-align:center;opacity:.55;text-decoration:line-through}.pchips .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.pchips .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.pchips .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}.pchips button{padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.pchips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-rec{border-top:1px solid var(--line);margin-top:6px;padding-top:2px}
 .my-pre{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.my-pre button{padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:13px;font-weight:700;cursor:pointer}.my-pre button.on{background:color-mix(in srgb,var(--buy) 16%,var(--card));border-color:var(--buy);color:var(--buy)}
@@ -73,7 +74,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .rc-r.clk{cursor:pointer}.rc-nm{font-weight:600}.my-rec .lr-c{padding:6px 0 10px}
 .rc-g{font-size:12px;font-weight:700;margin:10px 0 4px}.rc-g.s{color:var(--sell)}.rc-g.b{color:var(--buy)}.rc-g.w{color:var(--ma)}.rc-g.k{color:var(--mut)}
 .rc-r{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}.rc-r small{display:block;color:var(--mut);font-size:11.5px}.rc-r b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.my-auto{font-style:normal;font-size:10.5px;font-weight:700;color:var(--acc)}
+.my-auto{font-style:normal;font-size:10.5px;font-weight:700;color:var(--acc);margin-left:6px}.my-form label>em.my-auto{position:absolute;right:2px;top:0}.my-form label{position:relative}.my-form label .my-lb{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:0}
 .my-sync{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--mut);margin:-2px 0 10px}.my-sync button{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap}
 .my-rt{margin:4px 0 10px}.my-rt .my-h{margin:10px 0 6px}.my-rts{overflow-x:auto}
 .my-mt{border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums;min-width:100%}.my-mt th{font-weight:600;color:var(--mut);padding:4px 5px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.my-mt td{padding:5px 5px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -1308,7 +1309,7 @@ function renderLedger(){
 
 /* ── 비교용 지수(코스피·S&P500·나스닥100) 적립: 같은 입금·같은 달에 지수를 샀다면 (원화 환산, 배당 포함 TR 지수·수수료·세금 제외) ── */
 var BENCH=null, BK=['ks','sp','nq'], BN={ks:'코스피',sp:'S&P500',nq:'나스닥100'}, BC={ks:'#f59e0b',sp:'#10b981',nq:'#8b5cf6'};
-function benchKRW(k, ym){ var c=BENCH&&BENCH[k]&&BENCH[k][ym]; if(!c) return null; if(k==='ks') return c; var m=LED&&LED.months[ym]; return (m&&m.fx)?c*m.fx:null; }   // 미국 지수는 그달 환율로 원화 환산(원화 투자자 기준)
+function benchKRW(k, ym){ var c=BENCH&&BENCH[k]&&BENCH[k][ym]; if(!c) return null; if(k==='ks') return c; var m=(LED&&LED.months[ym])||(LED0&&LED0.months[ym]); return (m&&m.fx)?c*m.fx:null; }       // (내 일지처럼 시작 시점이 이번 달인 계산은 달 목록이 짧아 환율을 원래 장부(LED0)에서 가져옴)   // 미국 지수는 그달 환율로 원화 환산(원화 투자자 기준)
 function benchRet(k, ym){ var a=benchKRW(k,ym), b=benchKRW(k,prevYmOf(ym)); return (a!=null&&b!=null)?a/b-1:null; }
 function benchDca(k, ym){                                                    // 첫 입금 달부터 ym까지 매달 같은 금액씩 지수를 샀을 때 {value, dep}
   if(!BENCH||!LED) return null;
@@ -1361,6 +1362,15 @@ function renderMonthTable(){                 // 연도(세로) × 월(가로) �
     if(!cnt) continue;
     var t=prod-1;
     h+='<tr><td>'+y+(cnt<12?'*':'')+'</td>'+row+'<td class="y" style="color:'+(t>=0?'var(--buy)':'var(--sell)')+'">'+(t*100).toFixed(1)+'</td></tr>';
+    if(MT_KEY==='my'&&BENCH){                                                    // 내 수익률 표: 같은 연·월의 코스피·S&P500·나스닥100(내 수익률이 있는 달만)도 아래에 붙여 비교
+      [['ks','코스피'],['sp','S&P500'],['nq','나스닥100']].forEach(function(c){
+        var r2='', p2=1, n2=0;
+        for(var mm=1;mm<=12;mm++){ var ym2=y+(mm<10?'0':'')+mm, v2=(MYRM[ym2]!=null)?benchRet(c[0],ym2):null; if(v2!=null){ p2*=1+v2; n2++; }
+          r2+='<td style="'+tint(v2)+(v2==null?'':';color:'+(v2>=0?'var(--buy)':'var(--sell)'))+'">'+(v2==null?'':(v2*100).toFixed(1))+'</td>'; }
+        if(!n2) return; var t2=p2-1;
+        h+='<tr class="mt-cmp"><td>'+((typeof BN!=='undefined'&&BN[c[0]])?BN[c[0]]:c[1])+'</td>'+r2+'<td class="y" style="color:'+(t2>=0?'var(--buy)':'var(--sell)')+'">'+(t2*100).toFixed(1)+'</td></tr>';
+      });
+    }
   }
   h+='</table></div><div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+(MT_KEY==='st'?'':MT_KEY==='my'?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+' 옆으로 밀어서 보세요.</div>';
   card.innerHTML=h;
