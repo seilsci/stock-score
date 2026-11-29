@@ -743,7 +743,12 @@ function chartChips(cv,nTr,curTr){               // 차트 위 거래 번호 버
     var c=fb?tg:document.createElement('div'); if(!fb){ c.className='pchips'; c.appendChild(tg); }
     for(var k=0;k<nTr;k++){ (function(k){
       var b=document.createElement('button'); b.type='button'; b.dataset.k=k; b.textContent=k+1; b.title='거래 '+(k+1)+' 보이기/숨기기';
-      b.addEventListener('click',function(ev){ ev.stopPropagation(); ev.preventDefault(); cv._hide=cv._hide||{}; cv._hide[k]=!cv._hide[k]; cv._hi=null; if(CTIP) CTIP.style.display='none'; drawChart.apply(null,cv._args); });
+      b.addEventListener('click',function(ev){ ev.stopPropagation(); ev.preventDefault(); cv._hide=cv._hide||{};
+        var d=cv._dbg, tp=d&&d.trp&&d.trp[k], vis=function(q){ return q>=d.s0&&q<=d.e; };
+        if(!cv._hide[k] && tp && !(tp[0]>=0&&vis(tp[0])) && !(tp[1]>=0&&vis(tp[1]))){       // 이 거래가 지금 화면에 하나도 안 보이면: 끄지 않고 그 위치로 이동
+          var last=Math.max(tp[0],tp[1]); cv._pan=Math.min(d.last,last+2)-d.e0; }
+        else cv._hide[k]=!cv._hide[k];
+        cv._hi=null; if(CTIP) CTIP.style.display='none'; drawChart.apply(null,cv._args); });
       tg.appendChild(b); })(k); }
     if(fb){ fb.insertBefore(c,fb.firstChild); fb.classList.add('has-tg'); } else host.insertBefore(c,cv);
     cv._chips=c; cv._chipsN=nTr;
@@ -789,7 +794,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
   var lastI=yms.length-1;
   if(cv._panFor!==cv._key){ cv._panFor=cv._key; if(bpos>=0&&bpos>e-2) cv._pan=Math.max(cv._pan||0,Math.min(lastI,bpos+2)-e); }      // 처음 열 때: 산 달이 오른쪽 끝에 붙지 않게 두 칸 더 오른쪽(이후 달)까지 보여 줌
   var pan=Math.max(-s0,Math.min(lastI-e,cv._pan||0)); cv._pan=pan; var canPan=(s0>0)||(e<lastI);
-  s0+=pan; e+=pan; cv._dbg={s0:s0,e:e,b:bpos,s:(sellYm?posOf(sellYm):-1)};
+  s0+=pan; e+=pan; cv._dbg={s0:s0,e:e,b:bpos,s:(sellYm?posOf(sellYm):-1),e0:e-pan,last:lastI,trp:TRS.list.map(function(t){ return [posOf(t.buyYm),t.sellYm?posOf(t.sellYm):-1]; })};
   var lo=Infinity, hi=-Infinity;
   for(var i=s0;i<=e;i++){ lo=Math.min(lo,u.l[i]); hi=Math.max(hi,u.h[i]); if(ma[i]!=null){ lo=Math.min(lo,ma[i]); hi=Math.max(hi,ma[i]); } if(ma6&&ma6[i]!=null){ lo=Math.min(lo,ma6[i]); hi=Math.max(hi,ma6[i]); } }
   var useLog = lo>0 && hi/lo>4;                                   // 가격이 4배 넘게 달라진 종목은 로그 눈금(초반이 납작해지지 않게)
