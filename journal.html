@@ -561,7 +561,7 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
       SEL_HOLD = h;
       var open=!box.classList.contains('open');
       box.classList.toggle('open',open); row.classList.toggle('sel',open); tgb.textContent=open?'닫기':'열기'; tgb.classList.toggle('on',open);
-      if(open){ var cv=box.querySelector('canvas'); drawChart(cv, h.y, SEL_YM, h.buyYm, null, h.raw||undefined); cv._redraw=function(){ drawChart(cv, h.y, SEL_YM, h.buyYm, null, h.raw||undefined); }; }
+      if(open){ var cv=box.querySelector('canvas'); drawChart(cv, h.y, SEL_YM, h.buyYm, null, h.raw||undefined, h.buyPx); cv._redraw=function(){ drawChart(cv, h.y, SEL_YM, h.buyYm, null, h.raw||undefined, h.buyPx); }; }
     };
     row._toggle=function(){ toggle(null); };
     tgb.onclick=toggle; row.querySelector('.h-nm').onclick=toggle;
@@ -696,7 +696,7 @@ function tightenCards(root){                       // 모바일: 카드 제목�
   });
 }
 window.addEventListener('resize',function(){ tightenCards(document.getElementById('led-list')||document.body); });
-function fmtPx(v){ return v>=1000?Math.round(v).toLocaleString():v>=100?v.toFixed(1):v.toFixed(2); }
+function fmtPx(v){ return v>=1000?Math.round(v).toLocaleString():(Math.abs(v-Math.round(v))<1e-9?String(Math.round(v)):v.toFixed(2)); }      // 카드에 적힌 가격과 같게(미국 달러는 센트까지)
 function sellPxOf(b){ if(b.px!=null) return b.px; return (b.sh>0&&b.gross!=null)?b.gross/b.sh/(b.us&&b.fxUsed?b.fxUsed:1):null; }
 function tradesOf(y,buyYm,sellYm,bpx){            // 이 종목의 거래 목록(산 순서) {list:[{buyYm,bpx,sellYm,spx}], cur: 이 카드의 거래 위치}
   var list=[], find=function(by){ for(var i=list.length-1;i>=0;i--) if(list[i].buyYm===+by) return list[i]; return null; };
@@ -727,10 +727,10 @@ function chartChips(cv,nTr,curTr){               // 차트 위 거래 번호 버
   }
   cv._chips.querySelectorAll('.tgb button').forEach(function(b){ var k=+b.dataset.k; b.classList.toggle('on',!(cv._hide&&cv._hide[k])); b.classList.toggle('me',k===curTr); });
 }
-function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
-  cv._args=[cv, y, endYm, buyYm, sellYm, rawOverride];
+function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // buyPxArg: 카드에 표시된 구매 가격(장부에 아직 없는 구매의 점선 높이)
+  cv._args=[cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg];
   if(!BARS && !rawOverride){
-    loadBars(function(){ drawChart(cv, y, endYm, buyYm, sellYm, rawOverride); });
+    loadBars(function(){ drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg); });
     var g0=cv.getContext('2d'); cv.width=(cv.clientWidth||600); cv.height=230; g0.fillStyle=cssv('--mut'); g0.font='13px -apple-system,sans-serif'; g0.textAlign='center'; g0.fillText('월봉 불러오는 중…',cv.width/2,115);
     return;
   }
@@ -768,7 +768,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
   var useLog = lo>0 && hi/lo>4;                                   // 가격이 4배 넘게 달라진 종목은 로그 눈금(초반이 납작해지지 않게)
   var F=useLog?Math.log:function(v){ return v; }, G=useLog?Math.exp:function(v){ return v; };
   var flo=F(lo), fhi=F(hi), fpad=(fhi-flo)*0.08||fhi*0.05; flo=useLog||flo-fpad>=0?flo-fpad:0; fhi+=fpad; lo=G(flo); hi=G(fhi);
-  var TRS=tradesOf(y,buyYm,sellYm,(rawOverride&&rawOverride.bpx)||null), MULTI=TRS.list.length>1;     // 거래가 여러 번인 종목: 번호·이 거래만 진하게
+  var TRS=tradesOf(y,buyYm,sellYm,(rawOverride&&rawOverride.bpx)||buyPxArg||null), MULTI=TRS.list.length>1;     // 거래가 여러 번인 종목: 번호·이 거래만 진하게
   chartChips(cv,MULTI?TRS.list.length:0,TRS.cur);
   var hideTr=function(k){ return !!(MULTI&&cv._hide&&cv._hide[k]); };
   var tagW=0; g.font='bold 10px -apple-system,sans-serif';                       // 오른쪽 가격 칸은 실제 가격 표 글자 폭에 맞춰 좁힘(빈 공간 없이 그래프가 가로를 채우게)
@@ -828,7 +828,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
   if(LED && LED.months){                                                        // 지금 보고 있는 계산(시작 시점·금액을 바꿨으면 그 계산)의 구매·판매
     Object.keys(LED.months).forEach(function(m){ var M=LED.months[m]; (M.buys||[]).forEach(function(b){ if(b.y===y) addE(evB,pB,m,b.px); }); (M.sells||[]).forEach(function(b){ if(b.y===y) addE(evS,pS,m,sellPx(b)); }); });
   } else DATA.trades.forEach(function(t){ if(t.y!==y) return; addE(evB,pB,t.buyYm,t.buyPx); if(t.sellYm) addE(evS,pS,t.sellYm,t.sellPx); });
-  var buyPxHint=(rawOverride&&rawOverride.bpx)||null;                             // 예정 구매(장부에 아직 없음)의 가격
+  var buyPxHint=(rawOverride&&rawOverride.bpx)||buyPxArg||null;                             // 예정 구매(장부에 아직 없음)의 가격
   if(buyYm && !evB[buyYm]) addE(evB,pB,buyYm,buyPxHint);                          // 보유 중인 마지막 구매·예정 주문은 거래 기록에 아직 없음
   if(sellYm && !evS[sellYm]) addE(evS,pS,sellYm,null);
   var haloC=cssv('--card')||'#fff', accC='#7c3aed';
@@ -906,8 +906,8 @@ function drawHoldChart(h){
   priceEl.textContent = '매수 '+px(h.buyPx)+'  →  현재 '+px(h.curPx)+'  '+pc(h.ret);
   box.style.display='block'; if(FOLD.box){ FOLD.box=false; foldApply(box,'box',box.querySelector('.fold-b')); }          // 품목을 누르면 접혀 있던 그래프도 다시 펼침
   var cv = document.getElementById('cv');
-  drawChart(cv, h.y, SEL_YM, h.buyYm, null, h.raw||undefined);
-  cv._redraw=function(){ drawChart(cv, h.y, SEL_YM, h.buyYm, null, h.raw||undefined); };
+  drawChart(cv, h.y, SEL_YM, h.buyYm, null, h.raw||undefined, h.buyPx);
+  cv._redraw=function(){ drawChart(cv, h.y, SEL_YM, h.buyYm, null, h.raw||undefined, h.buyPx); };
   box.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 window.addEventListener('resize',function(){
