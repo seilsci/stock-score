@@ -2291,6 +2291,16 @@ function myBarKey(code){                       // 입력한 코드 → 월봉 �
   if(/^\d{6}$/.test(c)){ if(barsOf(c+'.KS')) return c+'.KS'; if(barsOf(c+'.KQ')) return c+'.KQ'; return null; }
   return barsOf(c)?c:null;
 }
+var MY_ETF={'TIGER 반도체TOP10레버리지':'488080.KS','TIGER 삼성전자단일종목레버리지':'0195R0.KS','TIGER SK하이닉스단일종목레버리지':'0195S0.KS'};   // 이 사이트 종목 목록에 없는 내가 샀던 ETF(코드가 숫자 6자리가 아닌 것 포함): 차트용 월봉만 따로 받음
+function myChartKey(t){ var k=myBarKey(t.code||''); if(k) return k; var m=MY_ETF[t.name]; return m||null; }
+function myEnsureBars(key,cb){                   // 월봉 자료가 없는 내 종목은 시트(Apps Script ?hold=)에서 월봉을 받아 BARS에 넣음
+  if(barsOf(key)){ cb(true); return; }
+  fetch(API+(API.indexOf('?')>=0?'&':'?')+'hold='+encodeURIComponent(key)).then(function(r){ return r.json(); }).then(function(o){
+    var r=o&&o.rows&&o.rows[0], ch=r&&r['차트']; if(!ch||ch.length<2){ cb(false); return; }
+    var a=[]; ch.forEach(function(x){ var c=+x[4], op=+x[1]||c; a.push(+x[0],op,Math.max(+x[2]||0,op,c),Math.min(+x[3]||Infinity,op,c),c,+x[5]||0); });
+    if(!BARS) BARS={}; BARS[key]=a; if(typeof BARS_U!=='undefined'&&BARS_U) delete BARS_U[key]; cb(true);
+  }).catch(function(){ cb(false); });
+}
 var MYINFO={};                                   // 체결별 계산값(카드 보기용): 산 뒤 보유·평균단가, 판 뒤 실현손익
 function myCalc(){                              // 날짜 순으로 이동평균 단가 계산 → {pos[], realized, buyTotal, sellTotal}
   MYINFO={};
@@ -2743,10 +2753,17 @@ function renderMy(){
     nm.onclick=function(){
       var tid=+card.dataset.tid, t=MY.filter(function(z){ return z.id===tid; })[0]; if(!t) return;
       box.classList.toggle('open'); if(!box.classList.contains('open')) return;
-      var bk=myBarKey(t.code||''), cv=box.querySelector('canvas');
-      if(!bk||!barsOf(bk)){ box.insertAdjacentHTML('afterbegin','<div class="amt-note my-nochart">이 종목은 월봉 자료가 없어 차트를 못 그려요.</div>'); box.querySelector('.fold-bar').style.display='none'; cv.style.display='none'; return; }
-      var key=myKey(t), fb=null; MY.forEach(function(z){ if(z.side==='B'&&myKey(z)===key&&(!fb||z.d<fb)) fb=z.d; });
-      cv._my=key; drawChart(cv,bk,myThisYm(),fb?+fb.slice(0,4)*100+ +fb.slice(5,7):null,null);
+      var bk=myChartKey(t), cv=box.querySelector('canvas');
+      var note=function(msg){ var o=box.querySelector('.my-nochart'); if(!o){ box.insertAdjacentHTML('afterbegin','<div class="amt-note my-nochart"></div>'); o=box.querySelector('.my-nochart'); } o.textContent=msg; };
+      var show=function(){
+        var o=box.querySelector('.my-nochart'); if(o) o.remove(); box.querySelector('.fold-bar').style.display=''; cv.style.display='';
+        var key=myKey(t), fb=null; MY.forEach(function(z){ if(z.side==='B'&&myKey(z)===key&&(!fb||z.d<fb)) fb=z.d; });
+        cv._my=key; drawChart(cv,bk,myThisYm(),fb?+fb.slice(0,4)*100+ +fb.slice(5,7):null,null);
+      };
+      if(!bk){ note('이 종목은 월봉 자료가 없어 차트를 못 그려요.'); box.querySelector('.fold-bar').style.display='none'; cv.style.display='none'; return; }
+      if(barsOf(bk)){ show(); return; }
+      note('월봉을 받는 중…'); box.querySelector('.fold-bar').style.display='none'; cv.style.display='none';
+      myEnsureBars(bk,function(ok){ if(ok) show(); else note('월봉을 받지 못했어요. 잠시 뒤 다시 눌러 보세요.'); });
     };
   });
   listEl.querySelectorAll('.my-jy button').forEach(function(bt){ bt.onclick=function(){ MYJ_Y=bt.dataset.y; renderMy(); }; });
