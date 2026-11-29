@@ -794,7 +794,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
   for(var i=s0;i<=e;i++){ lo=Math.min(lo,u.l[i]); hi=Math.max(hi,u.h[i]); if(ma[i]!=null){ lo=Math.min(lo,ma[i]); hi=Math.max(hi,ma[i]); } if(ma6&&ma6[i]!=null){ lo=Math.min(lo,ma6[i]); hi=Math.max(hi,ma6[i]); } }
   var useLog = lo>0 && hi/lo>4;                                   // 가격이 4배 넘게 달라진 종목은 로그 눈금(초반이 납작해지지 않게)
   var F=useLog?Math.log:function(v){ return v; }, G=useLog?Math.exp:function(v){ return v; };
-  var flo=F(lo), fhi=F(hi), fpad=(fhi-flo)*0.08||fhi*0.05; flo=useLog||flo-fpad>=0?flo-fpad:0; fhi+=fpad; lo=G(flo); hi=G(fhi);
+  var flo=F(lo), fhi=F(hi), flo0=flo, fhi0=fhi, fpad=(fhi-flo)*0.08||fhi*0.05; flo=useLog||flo-fpad>=0?flo-fpad:0; fhi+=fpad; lo=G(flo); hi=G(fhi);
   var MULTI=TRS.list.length>1;     // 거래가 여러 번인 종목: 번호·이 거래만 진하게
   TRS.list.forEach(function(t){ if(t.planned&&!(t.bpx>0)){ var pp=posOf(t.buyYm), ii=pp>=0?pp:u.c.length-1; if(u.c[ii]>0) t.bpx=u.c[ii]; } });     // 카드 가격을 모르면 그래프에 표시된 종가
   chartChips(cv,MULTI?TRS.list.length:0,TRS.cur);
@@ -808,7 +808,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
   // 눈금(가로선 4개) + 가격
   g.font='10px -apple-system,sans-serif'; g.textAlign='left';
   for(var k=0;k<=3;k++){
-    var v=G(flo+(fhi-flo)*k/3), yy=Y(v);
+    var v=G(flo0+(fhi0-flo0)*k/3), yy=Y(v);      // 눈금 숫자는 실제 최저~최고(위아래 여백 제외)
     g.strokeStyle=line; g.lineWidth=1; g.beginPath(); g.moveTo(L,yy); g.lineTo(W2-R,yy); g.stroke();
     g.fillStyle=mut; g.fillText(v>=100?Math.round(v).toLocaleString():v.toFixed(v>=10?1:2),W2-R+4,yy);
   }
