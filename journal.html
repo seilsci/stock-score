@@ -19,11 +19,11 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 
 
 /* 내 체결 내역 (?x=1) */
-.my-dock{margin:14px 0 6px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.my-dock{position:fixed;left:0;right:0;bottom:0;z-index:50;max-width:680px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-bottom:none;border-radius:14px 14px 0 0;box-shadow:0 -6px 22px rgba(0,0,0,.16)}
 .my-dock[hidden]{display:none}
 .my-dock-h{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;background:none;border:none;border-bottom:1px solid var(--line);padding:10px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--fg);cursor:pointer;text-align:left}
 .my-dock-h b.p{color:#c0392b}.my-dock-h b.n{color:#2a5db0}.my-dock-a{flex:none;font-size:12px;color:var(--mut);font-weight:600}
-.my-dock-b{padding:8px 10px 10px}
+.my-dock-b{max-height:50vh;overflow:auto;padding:8px 10px 10px}
 .my-dock .my-sum{border-top:none;padding-top:0;margin-top:2px}.my-dock .my-tb{font-size:12px}.my-dock .my-tb th,.my-dock .my-tb td{white-space:nowrap;padding-left:2px;padding-right:2px}.my-dock .my-tb th{font-size:11px}.my-dock .my-tb tr.my-gr td{white-space:normal}
 .my-dock.c .my-dock-b{display:none}.my-dock.c .my-dock-h{border-bottom:none}
 .my-card{display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
@@ -322,7 +322,7 @@ canvas{display:block;width:100%;height:230px}
 .amt-kor{font-style:normal;font-size:12.5px;font-weight:700;color:var(--acc);text-align:right;min-height:1.2em}
 .amt-note{grid-column:1/-1;margin:0;font-size:11px;color:var(--mut);line-height:1.5}
 .nw{white-space:nowrap}#my-sync-t{white-space:pre-line}
-a.x-exit+div.navtabs:not(.tabs){margin-top:6px !important}
+#topbar{position:sticky;top:0;z-index:40;background:var(--bg);margin:-16px -16px 12px}#topbar .navtabs{position:static !important;margin:0 !important}#topbar ~ h1{margin-top:-2px !important;padding-bottom:13px !important}#topbar .x-exit{margin:8px auto 2px}
 .x-exit{display:flex;width:fit-content;align-items:center;gap:6px;margin:6px auto 4px;padding:5px 11px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--mut);font-size:12px;text-decoration:none}.x-exit b{color:var(--acc);font-weight:700}.x-exit[hidden]{display:none}
 #amt-note{text-align:left}.amt-tb{border:none;border-collapse:collapse;margin:0 auto}.amt-tb td{border:none;padding:0;text-align:left;font-size:11.5px;line-height:1.7;color:var(--mut)}
 </style>
@@ -330,8 +330,10 @@ a.x-exit+div.navtabs:not(.tabs){margin-top:6px !important}
 </head>
 <body>
 <main>
+  <div id="topbar">
   <a id="x-exit" class="x-exit" href="journal.html?x=0" hidden>👤 내 일지 보는 중 <b>나가기 ✕</b></a>
   <div class="navtabs"><a class="ntab" href="index.html">📈 종목</a><a class="ntab on" href="#" data-p="log">📒 매매일지</a><a class="ntab" href="#" data-p="ret">📊 수익률</a><a class="ntab" href="backtest.html">🧪 백테스트</a></div>
+  </div>
   <h1 id="pg-title">매매일지</h1>
   <div class="sub"><div><span id="dep-label">첫달 100만원 · 월 100만원</span> · <span id="sell-label">매수 10이평 돌파 · 매도 한국 6이평·미국 10이평 이탈 · tp2x트레일 · 국채10년 금리 유예2달</span> ·</div><div><span id="strat-label">이평 돌파 후 +10%·정배열 매수(다음 달 첫날 구매)</span> · 비용·세금 반영</div></div>
 
@@ -401,10 +403,6 @@ a.x-exit+div.navtabs:not(.tabs){margin-top:6px !important}
       <button type="button" class="my-add" id="my-add">체결 추가</button>
     </div>
     <div id="my-list"></div>
-<div id="my-dock" class="my-dock" hidden>
-  <button type="button" id="my-dock-h" class="my-dock-h" aria-expanded="true"><span id="my-dock-t">내 보유 종목</span><span class="my-dock-a" id="my-dock-a">접기 ▼</span></button>
-  <div class="my-dock-b" id="my-dock-b"><div id="my-sum"></div><div id="my-hold"></div></div>
-</div>
     <details class="my-bk"><summary>백업 · 다른 기기로 옮기기</summary>
       <textarea id="my-bk-t" placeholder="내보내기를 누르면 여기에 내 체결 내역이 글자로 나와요. 다른 기기에서는 이 글을 붙여 넣고 불러오기를 누르세요."></textarea>
       <button type="button" id="my-exp">내보내기(복사)</button><button type="button" id="my-imp">불러오기(덮어쓰기)</button><button type="button" id="my-imp2">합치기(추가만)</button>
@@ -449,6 +447,10 @@ a.x-exit+div.navtabs:not(.tabs){margin-top:6px !important}
 
   </div>
 </main>
+<div id="my-dock" class="my-dock" hidden>
+  <button type="button" id="my-dock-h" class="my-dock-h" aria-expanded="true"><span id="my-dock-t">내 보유 종목</span><span class="my-dock-a" id="my-dock-a">접기 ▼</span></button>
+  <div class="my-dock-b" id="my-dock-b"><div id="my-sum"></div><div id="my-hold"></div></div>
+</div>
 
 <!-- 점수 설명 모달 -->
 <div id="sc-modal">
@@ -1982,8 +1984,9 @@ function renderPlanView(){
 /* ── 시작 시점 바꾸기: 그 달부터 같은 규칙으로 월 100만원씩 투자했다면 (브라우저에서 다시 계산) ──
    매달 무엇을 사는지(점수 상위 4)와 언제 파는지는 현금과 무관하게 정해지므로, 현금·수량·세금만 다시 계산한다. */
 var XMODE=/[?&]x=1(&|$)/.test(location.search); try{ if(XMODE) localStorage.setItem('jx','1'); else if(/[?&]x=0(&|$)/.test(location.search)) localStorage.removeItem('jx'); else if(localStorage.getItem('jx')==='1') XMODE=true; }catch(e){}         // ?x=1: 내 일지 — 시작 시점을 기억하고, 처음 들어가면 2026-11부터 시작으로 열림
+function setNavH(){ var t=document.getElementById('topbar'); if(t) document.documentElement.style.setProperty('--navh',t.offsetHeight+'px'); }
 try{ if(XMODE){ document.body.classList.add('xmode'); var nt=document.querySelector('.navtabs'); if(nt){ var a0=nt.querySelector('a[href="index.html"]'); if(a0){ a0.href='#'; a0.setAttribute('data-p','rec'); a0.textContent='💡 구매추천'; } var a1=nt.querySelector('a[href="backtest.html"]'); if(a1) a1.remove(); } } }catch(e){}                      // 내 일지: 자동 계산(시작 시점·금액·월별 시뮬레이션)을 숨기고 내 체결만 보여 줌
-try{ var xe=document.getElementById('x-exit'); if(xe&&XMODE){ xe.hidden=false; xe.addEventListener('click',function(ev){ ev.preventDefault(); try{ localStorage.removeItem('jx'); }catch(e){} location.href='journal.html?x=0'+location.hash; }); } }catch(e){}          // 내 일지(?x=1)에서 빠져나가기: 기억한 x 모드를 지우고 일반 일지로
+try{ var xe=document.getElementById('x-exit'); if(xe&&XMODE){ xe.hidden=false; setNavH(); window.addEventListener('resize',setNavH); setTimeout(setNavH,300); xe.addEventListener('click',function(ev){ ev.preventDefault(); try{ localStorage.removeItem('jx'); }catch(e){} location.href='journal.html?x=0'+location.hash; }); } }catch(e){}          // 내 일지(?x=1)에서 빠져나가기: 기억한 x 모드를 지우고 일반 일지로
 var LED0=null, SNAP0=null, START_YM=null, START_Y=null, FIRST_YM=null, EXIT_C=null;
 var AMT={dep:null,init:null};               // 사용자가 입력한 월 불입금·초기 자금(원). null이면 장부 기본값(100만원). 초기 자금 = 첫 달에 쓸 돈(그 달 월 불입금은 따로 안 더함)
 try{ var _d=localStorage.getItem('jdep'), _i=localStorage.getItem('jinit'); if(_d!==null&&_d!=='') AMT.dep=+_d; if(_i!==null&&_i!==''&&+_i>0) AMT.init=+_i; }catch(e){}
@@ -2695,7 +2698,7 @@ function myDock(show, n, val, unrl, cost){       // 내 보유 종목: 화면 �
   }
   myDockPad();
 }
-function myDockPad(){ var d=document.getElementById('my-dock'); if(!d) return; var col=d.classList.contains('c'), a=document.getElementById('my-dock-a'); if(a&&!d.hidden) a.textContent=col?'펼치기 ▲':'접기 ▼'; document.body.style.paddingBottom=''; }
+function myDockPad(){ var d=document.getElementById('my-dock'); if(!d) return; var col=d.classList.contains('c'), a=document.getElementById('my-dock-a'); if(a&&!d.hidden) a.textContent=col?'펼치기 ▲':'접기 ▼'; document.body.style.paddingBottom=d.hidden?'':(d.offsetHeight+12)+'px'; }
 var MY_VIEW='card'; try{ MY_VIEW=localStorage.getItem('jmyview')==='list'?'list':'card'; }catch(e){}
 function myPxS(t){ return t.cur==='USD'?'$'+(+t.px).toLocaleString():(+t.px).toLocaleString()+'원'; }
 var MYJ_Y=null;
@@ -2798,7 +2801,7 @@ function renderMy(){
     };
   });
   listEl.querySelectorAll('.my-jy button').forEach(function(bt){ bt.onclick=function(){ MYJ_Y=bt.dataset.y; renderMy(); }; });
-  listEl.querySelectorAll('.my-jm button').forEach(function(bt){ bt.onclick=function(){ var el=listEl.querySelector('.my-mh[data-ym="'+bt.dataset.ym+'"]'); if(el) var jb=listEl.querySelector('.my-jump'), nv=document.querySelector('.navtabs'), off=(nv?nv.offsetHeight:54)+(jb?jb.offsetHeight:36)+8; window.scrollTo({top:el.getBoundingClientRect().top+window.pageYOffset-off,behavior:'smooth'}); }; });
+  listEl.querySelectorAll('.my-jm button').forEach(function(bt){ bt.onclick=function(){ var el=listEl.querySelector('.my-mh[data-ym="'+bt.dataset.ym+'"]'); if(el) var jb=listEl.querySelector('.my-jump'), nv=document.getElementById('topbar'), off=(nv?nv.offsetHeight:54)+(jb?jb.offsetHeight:36)+8; window.scrollTo({top:el.getBoundingClientRect().top+window.pageYOffset-off,behavior:'smooth'}); }; });
   listEl.querySelectorAll('.my-vt button').forEach(function(bt){ bt.onclick=function(){ MY_VIEW=bt.dataset.v; try{ localStorage.setItem('jmyview',MY_VIEW); }catch(e){} renderMy(); }; });
   myRetRender(); myRecRender(open);
   try{ var vs=document.getElementById('view-sold'); if(XMODE&&vs&&!vs.hidden) renderMySold(); }catch(e){}
