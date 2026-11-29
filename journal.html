@@ -57,6 +57,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-lv{font-size:11px;font-weight:700}
 .my-n{display:inline-block;border-radius:4px;font-variant-numeric:tabular-nums}.my-n.tk-up{animation:tkup 1s ease-out}.my-n.tk-dn{animation:tkdn 1s ease-out}
 @keyframes tkup{from{background:color-mix(in srgb,var(--buy) 40%,transparent)}to{background:transparent}}@keyframes tkdn{from{background:color-mix(in srgb,var(--sell) 40%,transparent)}to{background:transparent}}.my-lv.p{color:var(--buy)}.my-lv.n{color:var(--sell)}
+.pchips{display:flex;gap:5px;justify-content:flex-end;margin:2px 0 4px}.pchips button{padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.pchips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-rec{border-top:1px solid var(--line);margin-top:6px;padding-top:2px}
 .my-pre{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.my-pre button{padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:13px;font-weight:700;cursor:pointer}.my-pre button.on{background:color-mix(in srgb,var(--buy) 16%,var(--card));border-color:var(--buy);color:var(--buy)}
 .pre-b{margin:6px 0 4px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.pre-b .pr{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}.pre-b .pr:last-child{border-bottom:none}.pre-b .pg{padding:5px 10px;font-size:11.5px;font-weight:700;background:var(--chip);color:var(--mut)}.pre-b .pn small{display:block;color:var(--mut);font-size:11.5px}.pre-b .pc{font-size:11.5px;font-weight:700;white-space:nowrap}.pre-b .pc.in{color:var(--buy)}.pre-b .pc.out{color:var(--sell)}
@@ -676,6 +677,33 @@ function bindChart(cv){                      // 마우스·터치로 월을 가�
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
   cv.addEventListener('pointerleave',function(ev){ if(ev.pointerType==='mouse' && !down) hideTip(); });
 }
+function sellPxOf(b){ if(b.px!=null) return b.px; return (b.sh>0&&b.gross!=null)?b.gross/b.sh/(b.us&&b.fxUsed?b.fxUsed:1):null; }
+function tradesOf(y,buyYm,sellYm,bpx){            // 이 종목의 거래 목록(산 순서) {list:[{buyYm,bpx,sellYm,spx}], cur: 이 카드의 거래 위치}
+  var list=[], find=function(by){ for(var i=list.length-1;i>=0;i--) if(list[i].buyYm===+by) return list[i]; return null; };
+  if(LED && LED.months){
+    Object.keys(LED.months).sort().forEach(function(m){ var M=LED.months[m];
+      (M.buys||[]).forEach(function(b){ if(b.y===y) list.push({buyYm:+m,bpx:b.px,sellYm:null,spx:null}); });
+      (M.sells||[]).forEach(function(b){ if(b.y!==y) return; var t=find(b.buyYm); if(!t){ t={buyYm:+b.buyYm,bpx:b.buyPx||null,sellYm:null,spx:null}; list.push(t); } if(t.sellYm==null){ t.sellYm=+m; t.spx=sellPxOf(b); } }); });
+  } else if(typeof DATA!=='undefined' && DATA.trades) DATA.trades.forEach(function(t){ if(t.y===y) list.push({buyYm:+t.buyYm,bpx:t.buyPx,sellYm:t.sellYm?+t.sellYm:null,spx:t.sellPx}); });
+  if(buyYm){ var c=find(buyYm); if(!c){ c={buyYm:+buyYm,bpx:bpx||null,sellYm:null,spx:null}; list.push(c); } if(sellYm&&c.sellYm==null) c.sellYm=+sellYm; }
+  list.sort(function(a,b){ return a.buyYm-b.buyYm; });
+  var cur=null; if(buyYm) list.forEach(function(t,i){ if(t.buyYm===+buyYm) cur=i; });
+  return {list:list,cur:cur};
+}
+function chartChips(cv){                         // 차트 위 오른쪽 기간 버튼: 이 거래(기본) · 1년 · 3년 · 전체
+  var host=cv.parentNode; if(!host) return;
+  if(!cv._chips||cv._chips.parentNode!==host){
+    var c=document.createElement('div'); c.className='pchips';
+    [['cur','이 거래'],['12','1년'],['36','3년'],['0','전체']].forEach(function(a){
+      var b=document.createElement('button'); b.type='button'; b.dataset.r=a[0]; b.textContent=a[1];
+      b.addEventListener('click',function(ev){ ev.stopPropagation(); ev.preventDefault(); cv._range=a[0]==='cur'?null:+a[0]; cv._pan=0; cv._hi=null; if(CTIP) CTIP.style.display='none'; drawChart.apply(null,cv._args); });
+      c.appendChild(b);
+    });
+    host.insertBefore(c,cv); cv._chips=c;
+  }
+  var cur=cv._range==null?'cur':String(cv._range);
+  cv._chips.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on',b.dataset.r===cur); });
+}
 function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
   cv._args=[cv, y, endYm, buyYm, sellYm, rawOverride];
   if(!BARS && !rawOverride){
@@ -683,11 +711,11 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
     var g0=cv.getContext('2d'); cv.width=(cv.clientWidth||600); cv.height=230; g0.fillStyle=cssv('--mut'); g0.font='13px -apple-system,sans-serif'; g0.textAlign='center'; g0.fillText('월봉 불러오는 중…',cv.width/2,115);
     return;
   }
-  var key=y+'|'+endYm+'|'+buyYm+'|'+sellYm; if(cv._key!==key){ cv._key=key; cv._hi=null; cv._pan=0; }
+  var key=y+'|'+endYm+'|'+buyYm+'|'+sellYm; if(cv._key!==key){ cv._key=key; cv._hi=null; cv._pan=0; cv._range=null; }
   var W2=cv.clientWidth||600, H=230, dpr=window.devicePixelRatio||1;
   cv.width=W2*dpr; cv.height=H*dpr; cv.style.height=H+'px';
   var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W2,H);
-  g.textBaseline='middle';
+  g.textBaseline='middle'; chartChips(cv);
   var mut=cssv('--mut'), line=cssv('--line'), fg=cssv('--fg'), buyC=cssv('--buy'), sellC=cssv('--sell'), maC=cssv('--ma');
   var u=barsFor(y, rawOverride);
   if(!u || u.yms.length<2){
@@ -707,7 +735,8 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
   var where=u.pos;
   var posOf=function(ym){ var q=+ym; while(where[q]==null && q>yms[0]) q--; return where[q]==null?-1:where[q]; };   // 월 → 배열 위치(빠진 달은 직전 달)
   var bpos=posOf(buyYm);
-  if(bpos>=0 && bpos-3<s0) s0=Math.max(0,bpos-3,e-83);
+  if(cv._range==null){ if(bpos>=0 && bpos-3<s0) s0=Math.max(0,bpos-3,e-83); }
+  else { e=yms.length-1; s0=cv._range===0?0:Math.max(0,e-cv._range+1); }                // 기간 버튼: 1년·3년은 최근까지, 전체는 처음부터
   var n=e-s0+1; if(n<2) return;
   // 옆으로 드래그해서 판매 이후(현재까지)나 더 과거를 볼 수 있음: 기본(0)은 지금까지와 같은 화면
   var lastI=yms.length-1, pan=Math.max(-s0,Math.min(lastI-e,cv._pan||0)); cv._pan=pan; var canPan=(s0>0)||(e<lastI);
@@ -717,7 +746,8 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
   var useLog = lo>0 && hi/lo>4;                                   // 가격이 4배 넘게 달라진 종목은 로그 눈금(초반이 납작해지지 않게)
   var F=useLog?Math.log:function(v){ return v; }, G=useLog?Math.exp:function(v){ return v; };
   var flo=F(lo), fhi=F(hi), fpad=(fhi-flo)*0.08||fhi*0.05; flo=useLog||flo-fpad>=0?flo-fpad:0; fhi+=fpad; lo=G(flo); hi=G(fhi);
-  var L=6, R=52, T=10, B=20, VH=34, GAP=8, pw=W2-L-R, ph=H-T-B-VH-GAP, step=pw/n, vTop=T+ph+GAP;
+  var TRS=tradesOf(y,buyYm,sellYm,(rawOverride&&rawOverride.bpx)||null), MULTI=TRS.list.length>1;     // 거래가 여러 번인 종목: 번호·이 거래만 진하게
+  var L=6, R=MULTI?80:52, T=10, B=20, VH=34, GAP=8, pw=W2-L-R, ph=H-T-B-VH-GAP, step=pw/n, vTop=T+ph+GAP;
   var X=function(i){ return L+(i-s0+0.5)*step; };
   var Y=function(v){ return T+(1-(F(v)-flo)/(fhi-flo))*ph; };
   // 눈금(가로선 4개) + 가격
@@ -729,7 +759,8 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
   }
   // 연도 표시(1월)
   g.textAlign='center';
-  for(var i=s0;i<=e;i++){ if(yms[i]%100===1){ g.fillStyle=mut; g.fillText(String(yms[i]).slice(0,4),X(i),H-8); } }
+  var lastYX=-1e9;                                                              // 기간이 길면(전체 보기) 연도 글자가 겹치지 않게 간격 34 이상일 때만
+  for(var i=s0;i<=e;i++){ if(yms[i]%100===1 && X(i)-lastYX>=34){ lastYX=X(i); g.fillStyle=mut; g.fillText(String(yms[i]).slice(0,4),X(i),H-8); } }
   // 보유 구간 음영
   var holdFrom=Math.max(s0,bpos), holdTo=sellYm?Math.min(e,posOf(sellYm)):e;
   if(bpos>=0 && holdTo>holdFrom){
@@ -795,8 +826,26 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
       }
     }
   };
+  if(MULTI){                                                                    // 여러 번 거래한 종목: 산 순서 번호(①②…)를 화살표·가격 표에 붙이고, 이 카드의 거래는 진하게 나머지는 옅게
+    TRS.list.forEach(function(t,k){
+      var isCur=(TRS.cur===k), op=(TRS.cur!=null&&!isCur)?0.38:1, num='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'.charAt(k)||String(k+1);
+      [[t.buyYm,t.bpx,true],[t.sellYm,t.spx,false]].forEach(function(en){
+        if(!en[0]) return; var p=posOf(en[0]); if(p<s0||p>e) return;
+        var up=en[2], pr=en[1], x=X(p), col=up?buyC:sellC, d=up?1:-1, tipY=up?Y(u.l[p])+3:Y(u.h[p])-3;
+        g.save(); g.globalAlpha=op;
+        if(pr!=null&&pr>0){ var ly=Y(Math.min(hi,Math.max(lo,pr)));
+          g.strokeStyle=col; g.lineWidth=isCur?1.7:1.2; g.setLineDash([5,3]); g.beginPath(); g.moveTo(L,ly); g.lineTo(W2-R,ly); g.stroke(); g.setLineDash([]);
+          tags.push({y:ly,t:num+(up?'산 ':'판 ')+fmtP(pr),c:col,op:op}); }
+        g.beginPath(); g.moveTo(x,tipY); g.lineTo(x-8,tipY+d*14); g.lineTo(x+8,tipY+d*14); g.closePath();
+        g.lineWidth=2; g.strokeStyle=haloC; g.stroke(); g.fillStyle=col; g.fill();
+        g.fillStyle='#fff'; g.font='bold 9px -apple-system,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(String(k+1),x,tipY+d*10.5); g.textBaseline='alphabetic'; g.textAlign='left';
+        g.restore();
+      });
+    });
+  } else {
   Object.keys(evB).forEach(function(k){ mark(k,true,evB[k],pB[k]); });
   Object.keys(evS).forEach(function(k){ mark(k,false,evS[k],pS[k]); });
+  }
   if(tags.length){                                                              // 가격 표: 위에서부터 훑으며 겹치면 아래로 밀어냄
     tags.sort(function(a,b){ return a.y-b.y; });
     var th=14, prev=-1e9;
@@ -804,9 +853,9 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
     var over=prev+th/2-(T+ph); if(over>0){ var nxt=1e9; for(var i=tags.length-1;i>=0;i--){ tags[i].ty=Math.min(tags[i].ty,nxt-th,T+ph-th/2); nxt=tags[i].ty; } }
     g.font='bold 10px -apple-system,sans-serif'; g.textBaseline='middle'; g.textAlign='left';
     tags.forEach(function(t){
-      var tw=g.measureText(t.t).width+8, tx=W2-R+2;
+      var tw=g.measureText(t.t).width+8, tx=W2-R+2; g.save(); if(t.op!=null) g.globalAlpha=t.op;
       g.fillStyle=t.c; g.beginPath(); g.moveTo(tx,t.y); g.lineTo(tx+4,t.ty-th/2); g.lineTo(tx+tw,t.ty-th/2); g.lineTo(tx+tw,t.ty+th/2); g.lineTo(tx+4,t.ty+th/2); g.closePath(); g.fill();
-      g.fillStyle='#fff'; g.fillText(t.t,tx+5,t.ty+0.5);
+      g.fillStyle='#fff'; g.fillText(t.t,tx+5,t.ty+0.5); g.restore();
     });
     g.textBaseline='alphabetic';
   }
