@@ -225,6 +225,8 @@ canvas{display:block;width:100%;height:230px}
 .lr.sell{border-left:4px solid var(--buy);background:rgba(217,54,62,.06)}
 .lr.tax{border-left:4px solid #16a34a;background:rgba(22,163,74,.07)}
 .lr.div{border-left:4px solid #0ea5a4;background:rgba(14,165,164,.07)}
+.mbr{display:none}@media(max-width:560px){.mbr{display:inline}}
+.lr.div .lr-h{padding-bottom:2px}.lr.div .lr-d{padding:0 11px 6px 11px;line-height:1.4;margin-top:-2px}
 .lr.dep{border-left:4px solid var(--mut)}
 .mo-btn.plan{border-style:dashed;border-color:var(--acc);color:var(--acc)}
 .plan-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;vertical-align:middle}
@@ -1207,7 +1209,7 @@ function renderLedger(){
   };
   html+='<div class="lr end"><div class="lr-h"><div><div class="lr-n">'+(FD?'월초 현금 <span class="meta">(지난달 말 현금 − 이달 첫날 구매)</span>':'전달 이월 현금')+'</div></div><div class="lr-a">'+won(bal)+'</div></div></div>';
   var depRow=function(){ bal+=m.dep; add('dep','입금','월 적립금','',signWon(m.dep),bal); };
-  var divRows=function(){ (m.divs||[]).forEach(function(x){ bal+=x.net; add('div','배당',esc(x.name)+(x.us?' <span class="lr-b">미국</span>':''),qtyS(x.sh,x.us)+' × 주당 '+pxS(x.per,x.us)+(x.us&&m.fx?' × '+Math.round(m.fx).toLocaleString()+'원/$':'')+' = 세전 <b>'+won(x.gross)+'</b> − 배당세 '+won(x.tax)+' <span class="meta">('+(x.us?'미국 15%':'한국 15.4%')+')</span>',signWon(x.net),bal); }); };
+  var divRows=function(){ (m.divs||[]).forEach(function(x){ bal+=x.net; add('div','배당',esc(x.name)+(x.us?' <span class="lr-b">미국</span>':''),qtyS(x.sh,x.us)+' × 주당 '+pxS(x.per,x.us)+(x.us&&m.fx?' × '+Math.round(m.fx).toLocaleString()+'원/$':'')+'<br class="mbr"> = 세전 <b>'+won(x.gross)+'</b> − 배당세 '+won(x.tax)+' <span class="meta">('+(x.us?'미국 15%':'한국 15.4%')+')</span>',signWon(x.net),bal); }); };
   var sellRows=function(){
   m.sells.forEach(function(x){
     bal+=x.amt;
