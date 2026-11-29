@@ -226,7 +226,8 @@ canvas{display:block;width:100%;height:230px}
 .lr.tax{border-left:4px solid #16a34a;background:rgba(22,163,74,.07)}
 .lr.div{border-left:4px solid #0ea5a4;background:rgba(14,165,164,.07)}
 .mbr{display:none}@media(max-width:560px){.mbr{display:inline}}
-.lr.div .lr-h{padding:3px 11px 0;align-items:start}.lr.div .lr-k{padding-top:1px;padding-bottom:1px;margin-top:2px}.lr.div .lr-n{padding-top:3px}.lr.div .lr-a{padding-top:3px}.lr.div .lr-d{padding:0 11px 5px 11px;line-height:1.35;margin-top:-4px}@media(max-width:560px){.lr.div .lr-d{margin-top:-17px}}
+.lr.div .lr-h{padding:3px 11px 0;align-items:start}.lr.div .lr-k{padding-top:1px;padding-bottom:1px;margin-top:2px}.lr.div .lr-n{padding-top:3px}.lr.div .lr-a{padding-top:3px}.lr.div .lr-d{padding:0 11px 5px 11px;line-height:1.35;margin-top:-4px}@media(max-width:560px){.lr.div.tight .lr-d{margin-top:-17px}}
+.lr.buy .lr-h,.lr.sell .lr-h{padding:3px 11px 0;align-items:start}.lr.buy .lr-k,.lr.sell .lr-k{padding-top:1px;padding-bottom:1px;margin-top:2px}.lr.buy .lr-n,.lr.sell .lr-n,.lr.buy .lr-a,.lr.sell .lr-a{padding-top:3px}.lr.buy .lr-d,.lr.sell .lr-d{padding:0 11px 5px 11px;line-height:1.4;margin-top:-4px}@media(max-width:560px){.lr.buy.tight .lr-d,.lr.sell.tight .lr-d{margin-top:-17px}}
 .lr.dep{border-left:4px solid var(--mut)}
 .mo-btn.plan{border-style:dashed;border-color:var(--acc);color:var(--acc)}
 .plan-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;vertical-align:middle}
@@ -682,6 +683,19 @@ function bindChart(cv){                      // 마우스·터치로 월을 가�
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
   cv.addEventListener('pointerleave',function(ev){ if(ev.pointerType==='mouse' && !down) hideTip(); });
 }
+function tightenCards(root){                       // 모바일: 카드 제목줄과 설명 사이를 붙이되, 설명 글자가 오른쪽 잔액과 겹치는 카드는 그대로 둠
+  if(!root) return; var cards=root.querySelectorAll('.lr.div,.lr.buy,.lr.sell');
+  cards.forEach(function(c){ c.classList.remove('tight'); });
+  if(window.innerWidth>560) return;
+  cards.forEach(function(c){
+    var d=c.querySelector('.lr-d'), bal=c.querySelector('.lr-a .lr-b'); if(!d||!bal) return;
+    c.classList.add('tight');
+    var br=bal.getBoundingClientRect(), rg=document.createRange(); rg.selectNodeContents(d);
+    var hit=false, rs=rg.getClientRects(); for(var i=0;i<rs.length;i++){ var r=rs[i]; if(r.width>0 && r.right>br.left-4 && r.left<br.right && r.bottom>br.top && r.top<br.bottom){ hit=true; break; } }
+    if(hit) c.classList.remove('tight');
+  });
+}
+window.addEventListener('resize',function(){ tightenCards(document.getElementById('led-list')||document.body); });
 function fmtPx(v){ return v>=1000?Math.round(v).toLocaleString():v>=100?v.toFixed(1):v.toFixed(2); }
 function sellPxOf(b){ if(b.px!=null) return b.px; return (b.sh>0&&b.gross!=null)?b.gross/b.sh/(b.us&&b.fxUsed?b.fxUsed:1):null; }
 function tradesOf(y,buyYm,sellYm,bpx){            // 이 종목의 거래 목록(산 순서) {list:[{buyYm,bpx,sellYm,spx}], cur: 이 카드의 거래 위치}
@@ -1265,7 +1279,7 @@ function renderLedger(){
       if(+NX.ym%100===(LED.meta&&LED.meta.taxMay?5:12)&&NX.tax>0) html+=rsvNote(NX.tax,NX.tax/COSTS.us.cg_tax_rate+COSTS.us.cg_exemption_krw,bal);
     }
   }
-  list.innerHTML=html;
+  list.innerHTML=html; tightenCards(list);
   list.querySelectorAll('.lr-sc').forEach(function(c){
     c.onclick=function(ev){ ev.stopPropagation();
       if(c.dataset.brk && !findFeats({y:c.dataset.sy,buyYm:+c.dataset.sb})){                       // 아직 체결 기록이 없는 다음 달 첫날 구매: 돌파한 달 시점 월봉으로 계산
@@ -1896,7 +1910,7 @@ function renderPlanView(){
     } else html+='<div class="sum-note" style="margin:8px 4px 0"><b>다음 달 첫날 구매 후보</b> (이번 달 말에 확정되면 삽니다): 시트(Apps Script)가 매수 후보를 아직 내려주지 않아 표시할 수 없습니다. 최신 Apps Script로 업데이트하면 여기에 나옵니다.</div>';
   }
   if(P.watch.length) html+='<div class="sum-note" style="margin:6px 4px 0">유예 중: '+P.watch.map(function(w){ return esc(w.name); }).join(', ')+' — 이번 달 처음 판매 기준 이평(한국 6·미국 10) 아래로 내려왔고, 월말에도 아래면 다음 달에 판매됩니다.</div>';
-  list.innerHTML=html;
+  list.innerHTML=html; tightenCards(list);
   list.querySelectorAll('.lr-h[data-g], .lr-d[data-g]').forEach(function(h){
     h.onclick=function(){
       var box=h.parentNode.querySelector('.lr-c'); box.classList.toggle('open');
