@@ -2298,14 +2298,17 @@ function myBarKey(code){                       // 입력한 코드 → 월봉 �
   return barsOf(c)?c:null;
 }
 var MY_ETF={'TIGER 반도체TOP10레버리지':'488080.KS','TIGER 삼성전자단일종목레버리지':'0195R0.KS','TIGER SK하이닉스단일종목레버리지':'0195S0.KS'};   // 이 사이트 종목 목록에 없는 내가 샀던 ETF(코드가 숫자 6자리가 아닌 것 포함): 차트용 월봉만 따로 받음
-function myChartKey(t){ var k=myBarKey(t.code||''); if(k) return k; var m=MY_ETF[t.name]; return m||null; }
-function myEnsureBars(key,cb){                   // 월봉 자료가 없는 내 종목은 시트(Apps Script ?hold=)에서 월봉을 받아 BARS에 넣음
-  if(barsOf(key)){ cb(true); return; }
-  fetch(API+(API.indexOf('?')>=0?'&':'?')+'hold='+encodeURIComponent(key)).then(function(r){ return r.json(); }).then(function(o){
-    var r=o&&o.rows&&o.rows[0], ch=r&&r['차트']; if(!ch||ch.length<2){ cb(false); return; }
-    var a=[]; ch.forEach(function(x){ var c=+x[4], op=+x[1]||c; a.push(+x[0],op,Math.max(+x[2]||0,op,c),Math.min(+x[3]||Infinity,op,c),c,+x[5]||0); });
-    if(!BARS) BARS={}; BARS[key]=a; if(typeof BARS_U!=='undefined'&&BARS_U) delete BARS_U[key]; cb(true);
-  }).catch(function(){ cb(false); });
+function myChartKey(t){ var k=myBarKey(t.code||''); if(k) return k; if(MY_ETF[t.name]) return MY_ETF[t.name]; var c=String(t.code||'').toUpperCase(); return /^[0-9A-Z]{6}$/.test(c)?c+'.KS':null; }      // 사이트 목록에 월봉이 없으면 코드로 시트에서 받아 봄(코스피 .KS → 없으면 코스닥 .KQ)
+function myEnsureBars(key,cb){                   // 월봉 자료가 없는 내 종목은 시트(Apps Script ?hold=)에서 월봉을 받아 BARS에 넣음. cb(성공여부, 실제 키)
+  if(barsOf(key)){ cb(true,key); return; }
+  var tryKey=function(k,next){
+    fetch(API+(API.indexOf('?')>=0?'&':'?')+'hold='+encodeURIComponent(k)).then(function(r){ return r.json(); }).then(function(o){
+      var r=o&&o.rows&&o.rows[0], ch=r&&r['차트']; if(!ch||ch.length<2){ next(); return; }
+      var a=[]; ch.forEach(function(x){ var c=+x[4], op=+x[1]||c; a.push(+x[0],op,Math.max(+x[2]||0,op,c),Math.min(+x[3]||Infinity,op,c),c,+x[5]||0); });
+      if(!BARS) BARS={}; BARS[k]=a; if(typeof BARS_U!=='undefined'&&BARS_U) delete BARS_U[k]; cb(true,k);
+    }).catch(function(){ next(); });
+  };
+  tryKey(key,function(){ if(/\.KS$/.test(key)) tryKey(key.replace(/\.KS$/,'.KQ'),function(){ cb(false,key); }); else cb(false,key); });
 }
 var MYINFO={};                                   // 체결별 계산값(카드 보기용): 산 뒤 보유·평균단가, 판 뒤 실현손익
 function myCalc(){                              // 날짜 순으로 이동평균 단가 계산 → {pos[], realized, buyTotal, sellTotal}
@@ -2769,7 +2772,7 @@ function renderMy(){
       if(!bk){ note('이 종목은 월봉 자료가 없어 차트를 못 그려요.'); box.querySelector('.fold-bar').style.display='none'; cv.style.display='none'; return; }
       if(barsOf(bk)){ show(); return; }
       note('월봉을 받는 중…'); box.querySelector('.fold-bar').style.display='none'; cv.style.display='none';
-      myEnsureBars(bk,function(ok){ if(ok) show(); else note('월봉을 받지 못했어요. 잠시 뒤 다시 눌러 보세요.'); });
+      myEnsureBars(bk,function(ok,k2){ if(ok){ bk=k2; show(); } else note('월봉을 받지 못했어요. 잠시 뒤 다시 눌러 보세요.'); });
     };
   });
   try{ var nv0=document.querySelector('.navtabs'); if(nv0) document.documentElement.style.setProperty('--navh',nv0.offsetHeight+'px'); }catch(e){}
