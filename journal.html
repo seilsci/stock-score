@@ -49,7 +49,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-l .tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px}.my-l .tag.b{background:color-mix(in srgb,var(--buy) 14%,var(--card));color:var(--buy)}.my-l .tag.s{background:color-mix(in srgb,var(--sell) 14%,var(--card));color:var(--sell)}
 .my-l .tx{flex:1;min-width:0}.my-l .tx small{display:block;color:var(--mut);font-size:11.5px}
 .my-vt{display:flex;gap:6px;align-items:center;margin:4px 0 8px}.my-vt button{padding:3px 12px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.my-vt button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}.my-vn{margin-left:auto;font-size:11.5px;color:var(--mut)}
-.my-jump{position:sticky;top:var(--navh,54px);z-index:30;display:flex;align-items:center;gap:8px;overflow-x:auto;white-space:nowrap;background:var(--bg);padding:6px 0;margin:0 0 4px;border-bottom:1px solid var(--line);scrollbar-width:none}.my-jump::-webkit-scrollbar{display:none}.my-jy,.my-jm{display:flex;gap:6px;flex:none}.my-js{width:1px;height:18px;background:var(--line);flex:none}.my-jy button,.my-jm button{padding:3px 11px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.my-jy button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}.my-jm button{background:var(--card)}
+.my-jump{position:sticky;top:var(--navh,54px);z-index:30;display:flex;flex-direction:column;gap:5px;background:var(--bg);padding:6px 0 7px;margin:0 0 4px;border-bottom:1px solid var(--line)}.my-js{display:none}.my-jy,.my-jm{display:flex;gap:4px;width:100%}.my-jy button,.my-jm button{flex:1 1 0;min-width:0;padding:3px 0;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:12px;font-weight:700;text-align:center;cursor:pointer;white-space:nowrap}.my-jy button{flex:0 0 auto;padding:3px 13px}.my-jy button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}.my-jm button{background:var(--card)}
 .my-cn{cursor:pointer}.my-nochart{margin:6px 11px 8px}
 .my-mh{font-size:12px;font-weight:700;color:var(--mut);margin:12px 2px 5px}#my-list .lr{margin-bottom:6px}#my-list .lr-d{position:relative}.my-xx{float:right;font-size:11px !important;border:1px solid var(--line) !important;border-radius:999px;padding:1px 8px !important;color:var(--mut) !important;margin-top:2px}#my-list .lr-b .p{color:var(--buy)}#my-list .lr-b .n{color:var(--sell)}.my-l .tag.d{background:color-mix(in srgb,#0ea5a4 16%,var(--card));color:#0ea5a4}
 .my-l .x{border:none;background:transparent;color:var(--mut);font-size:18px;cursor:pointer;padding:0 4px}
@@ -125,7 +125,7 @@ canvas{display:block;width:100%;height:230px}
 .h-row{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:7px 4px;border-radius:8px;font-size:13px}.h-nm{cursor:pointer}.h-tg{padding:2px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}.h-tg.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .h-cv{display:none;padding:2px 4px 10px}.h-cv.open{display:block}
 .fold-b{font:inherit;font-size:11px;font-weight:700;color:var(--mut);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 9px;cursor:pointer;white-space:nowrap;flex:none;align-self:center;line-height:1.5}
-.fold-bar{display:flex;justify-content:flex-end;align-items:center;padding:0 0 4px}.fold-bar.has-tg{justify-content:space-between}.fold-bar .tgb{display:flex;gap:5px}.fold-bar .tgb button{min-width:28px;padding:2px 0;text-align:center;opacity:.55;text-decoration:line-through;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}.fold-bar .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.fold-bar .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.fold-bar .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}
+.fold-bar{display:flex;justify-content:flex-end;align-items:center;padding:0 0 4px}.fold-bar.has-tg{justify-content:space-between}.fold-bar .tgb{display:flex;gap:5px;flex-wrap:wrap}.fold-bar.has-tg{align-items:flex-start;gap:8px}.fold-bar .tgb button{min-width:28px;padding:2px 0;text-align:center;opacity:.55;text-decoration:line-through;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}.fold-bar .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.fold-bar .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.fold-bar .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}
 .folded>:not(.rc-h):not(.ch-h){display:none!important}
 .h-row.sel{background:var(--chip)}
 .h-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -708,6 +708,12 @@ function tightenCards(root){                       // 모바일: 카드 제목�
 window.addEventListener('resize',function(){ tightenCards(document.getElementById('led-list')||document.body); });
 function latestClose(y){ var u=barsOf(y); if(!u) return null; var i=u.c.length-1; return (u.yms[i]===myThisYm()&&u.c[i]>0)?u.c[i]:null; }      // 이번 달 월봉(최근 종가)
 function fmtPx(v){ return v>=1000?Math.round(v).toLocaleString():(Math.abs(v-Math.round(v))<1e-9?String(Math.round(v)):v.toFixed(2)); }      // 카드에 적힌 가격과 같게(미국 달러는 센트까지)
+function myEventsOf(key,curId){                  // 내 일지 차트: 이 종목의 내 체결을 시간 순으로 1,2,3… (구매는 빨강·판매는 파랑), 누른 카드의 체결이 cur
+  var T=MY.filter(function(t){ return t.side!=='D'&&myKey(t)===key; }).sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:a.id-b.id; }), list=[], cur=null;
+  T.forEach(function(t,i){ var ym=+String(t.d).slice(0,4)*100+ +String(t.d).slice(5,7); if(t.id===curId) cur=i;
+    list.push(t.side==='B'?{buyYm:ym,bpx:t.px,sellYm:null,spx:null}:{buyYm:null,bpx:null,sellYm:ym,spx:t.px}); });
+  return {list:list,cur:cur};
+}
 function sellPxOf(b){ if(b.px!=null) return b.px; return (b.sh>0&&b.gross!=null)?b.gross/b.sh/(b.us&&b.fxUsed?b.fxUsed:1):null; }
 function tradesOf(y,buyYm,sellYm,bpx){            // 이 종목의 거래 목록(산 순서) {list:[{buyYm,bpx,sellYm,spx}], cur: 이 카드의 거래 위치}
   var list=[], find=function(by){ for(var i=list.length-1;i>=0;i--) if(list[i].buyYm===+by) return list[i]; return null; };
@@ -758,7 +764,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
     cv._g=null; return;
   }
   var MYK=cv._my||null;                                                          // 내 일지 종목 차트: 내가 입력한 체결(구매 빨간 점선·판매 파란 점선)만 표시
-  var TRS=MYK?{list:[],cur:null}:tradesOf(y,buyYm,sellYm,(rawOverride&&rawOverride.bpx)||buyPxArg||null);
+  var TRS=MYK?myEventsOf(MYK,cv._myCur):tradesOf(y,buyYm,sellYm,(rawOverride&&rawOverride.bpx)||buyPxArg||null);
   var yms=u.yms, cs=u.c;
   var krY=/\.(KS|KQ)$/.test(y);                                                   // 차트 이동평균선: 10이평(매수·익절 기준)은 항상, 한국은 6이평(판매 기준)도 같이
   var avgM=function(n){ return cs.map(function(x,i){ if(i<n-1) return null; var t=0; for(var k=i-n+1;k<=i;k++) t+=cs[k]; return t/n; }); };
@@ -804,7 +810,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
   for(var i=s0;i<=e;i++){ if(yms[i]%100===1 && X(i)-lastYX>=34){ lastYX=X(i); g.fillStyle=mut; g.fillText(String(yms[i]).slice(0,4),X(i),H-8); } }
   // 보유 구간 음영
   var holdFrom=Math.max(s0,bpos), holdTo=sellYm?Math.min(e,posOf(sellYm)):e;
-  if(bpos>=0 && holdTo>holdFrom && !hideTr(TRS.cur)){
+  if(!MYK && bpos>=0 && holdTo>holdFrom && !hideTr(TRS.cur)){
     g.fillStyle='rgba(124,58,237,.10)';
     g.fillRect(X(holdFrom)-step/2,T,X(holdTo)-X(holdFrom)+step,ph);
   }
@@ -2758,7 +2764,7 @@ function renderMy(){
       var show=function(){
         var o=box.querySelector('.my-nochart'); if(o) o.remove(); box.querySelector('.fold-bar').style.display=''; cv.style.display='';
         var key=myKey(t), fb=null; MY.forEach(function(z){ if(z.side==='B'&&myKey(z)===key&&(!fb||z.d<fb)) fb=z.d; });
-        cv._my=key; drawChart(cv,bk,myThisYm(),fb?+fb.slice(0,4)*100+ +fb.slice(5,7):null,null);
+        cv._my=key; cv._myCur=tid; drawChart(cv,bk,myThisYm(),fb?+fb.slice(0,4)*100+ +fb.slice(5,7):null,null);
       };
       if(!bk){ note('이 종목은 월봉 자료가 없어 차트를 못 그려요.'); box.querySelector('.fold-bar').style.display='none'; cv.style.display='none'; return; }
       if(barsOf(bk)){ show(); return; }
