@@ -2632,6 +2632,21 @@ function myCardsHtml(T){                         // 카드 보기: 매매일지 
   });
   return h;
 }
+function myMerge(a){                              // 체결 목록 a를 지금 것에 더함(같은 번호거나 날짜·종목·종류·수량·가격·금액이 같은 건 건너뜀). 더한 건수를 돌려줌
+  var sig=function(t){ return [t.d,myKey(t),t.side,t.qty,t.px,t.amt||0].join('|'); }, have={}, ids={}; MY.forEach(function(t){ have[sig(t)]=1; ids[t.id]=1; });
+  var add=a.filter(function(t){ return t&&t.d&&t.side&&!ids[t.id]&&!have[sig(t)]; });
+  if(!add.length){ alert('새로 더할 체결이 없어요(이미 들어 있어요).'); return 0; }
+  if(!confirm('새 체결 '+add.length+'건을 지금 '+MY.length+'건에 더할까요?')) return 0;
+  add.forEach(function(t){ MY.push(t); }); mySave(); renderMy(); return add.length;
+}
+function myHashImport(){                         // 주소 뒤에 #addmy=<글자로 바꾼 체결 목록>이 있으면(내 일지 ?x=1) 눌러 열기만 해도 합치기 확인이 뜸
+  try{
+    var m=location.hash.match(/^#addmy=([A-Za-z0-9_\-=]+)$/); if(!m||!XMODE) return;
+    var b64=m[1].replace(/-/g,'+').replace(/_/g,'/'), a=JSON.parse(decodeURIComponent(escape(atob(b64))));
+    history.replaceState(null,'',location.pathname+location.search);
+    if(Array.isArray(a)) myMerge(a);
+  }catch(e){ alert('주소로 가져올 수 없는 글이에요.'); }
+}
 function renderMy(){
   var card=document.getElementById('my-card'); if(!card) return;
   if(!XMODE){ card.style.display='none'; myDock(false); return; }
@@ -2707,12 +2722,7 @@ function wireMy(){
     ['my-q','my-p','my-f','my-t2'].forEach(function(id){ $(id).value=''; $(id).dataset.man=''; }); myAutoFee(); renderMy();
   };
   $('my-exp').onclick=function(){ var tx=JSON.stringify(MY); $('my-bk-t').value=tx; try{ navigator.clipboard.writeText(tx); }catch(e){} $('my-bk-t').select(); };
-  $('my-imp2').onclick=function(){ try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)) throw 0;           // 붙여 넣은 체결을 지금 것에 더함(같은 번호거나 날짜·종목·종류·수량·가격·금액이 같은 건 건너뜀)
-    var sig=function(t){ return [t.d,myKey(t),t.side,t.qty,t.px,t.amt||0].join('|'); }, have={}, ids={}; MY.forEach(function(t){ have[sig(t)]=1; ids[t.id]=1; });
-    var add=a.filter(function(t){ return t&&t.d&&t.side&&!ids[t.id]&&!have[sig(t)]; });
-    if(!add.length){ alert('새로 더할 체결이 없어요(이미 들어 있어요).'); return; }
-    if(!confirm('새 체결 '+add.length+'건을 지금 '+MY.length+'건에 더할까요?')) return;
-    add.forEach(function(t){ MY.push(t); }); mySave(); renderMy(); }catch(e){ alert('불러올 수 없는 글이에요. 체결 목록 형태([...])로 붙여 넣어 주세요.'); } };
+  $('my-imp2').onclick=function(){ try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)) throw 0; myMerge(a); }catch(e){ alert('불러올 수 없는 글이에요. 체결 목록 형태([...])로 붙여 넣어 주세요.'); } };
   $('my-imp').onclick=function(){ try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)) throw 0; if(!confirm('지금 저장된 내 체결 '+MY.length+'건을 지우고 '+a.length+'건으로 바꿀까요?')) return; MY=a; MYDEL=MYDEL.filter(function(d){ return !a.some(function(t){ return t.id===d; }); }); mySave(); renderMy(); }catch(e){ alert('불러올 수 없는 글이에요. 내보내기로 만든 글을 그대로 붙여 넣어 주세요.'); } };
 }
 var SUBV='hist';
@@ -2764,6 +2774,7 @@ fetch('tools/learn/result/ledger.json').then(function(r){ return r.json(); }).th
   if(S0) applyStart(S0);
   else if(!isDefaultAmt() && START_YM) applyStart(START_YM); else renderAll();                      // 저장해 둔 금액이 기본값이 아니면 그 금액으로 다시 계산
   if(XMODE) syncPull();
+  myHashImport();
   try{ if(location.hash==='#ret'||(location.hash!=='#log'&&localStorage.getItem('jtab')==='ret')) showPane('ret'); else if(location.hash==='#log') showPane('log'); }catch(e){}      // #ret 주소나 마지막으로 본 탭(매매일지/수익률)으로 열기                                                                              // 내 일지: 서버에 저장된 체결·금액·시작 시점을 받아 합침
 }).catch(function(){
   document.querySelector('main').innerHTML='<p style="color:var(--mut);padding:40px;text-align:center">데이터를 불러오지 못했어요.</p>';
