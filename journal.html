@@ -2661,12 +2661,13 @@ function myMerge(a){                              // 체결 목록 a를 지금 �
   if(!confirm('새 체결 '+add.length+'건을 지금 '+MY.length+'건에 더할까요?')) return 0;
   add.forEach(function(t){ MY.push(t); }); mySave(); renderMy(); return add.length;
 }
-function myHashImport(){                         // 주소 뒤에 #addmy=<글자로 바꾼 체결 목록>이 있으면(내 일지 ?x=1) 눌러 열기만 해도 합치기 확인이 뜸
+function myHashImport(){                         // 주소 뒤에 #addmy=<글자로 바꾼 체결 목록>(또는 압축한 #addmyz=)이 있으면(내 일지 ?x=1) 눌러 열기만 해도 합치기 확인이 뜸
   try{
-    var m=location.hash.match(/^#addmy=([A-Za-z0-9_\-=]+)$/); if(!m||!XMODE) return;
-    var b64=m[1].replace(/-/g,'+').replace(/_/g,'/'), a=JSON.parse(decodeURIComponent(escape(atob(b64))));
-    history.replaceState(null,'',location.pathname+location.search);
-    if(Array.isArray(a)) myMerge(a);
+    var m=location.hash.match(/^#(addmyz?)=([A-Za-z0-9_\-=]+)$/); if(!m||!XMODE) return;
+    var b64=m[2].replace(/-/g,'+').replace(/_/g,'/'), done=function(a){ history.replaceState(null,'',location.pathname+location.search); if(Array.isArray(a)) myMerge(a); else alert('주소로 가져올 수 없는 글이에요.'); };
+    if(m[1]==='addmy'){ done(JSON.parse(decodeURIComponent(escape(atob(b64))))); return; }
+    var bytes=Uint8Array.from(atob(b64),function(c){ return c.charCodeAt(0); });                 // 압축한 글: 브라우저 내장 해제(DecompressionStream)
+    new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(function(t){ done(JSON.parse(t)); }).catch(function(){ alert('주소로 가져올 수 없는 글이에요.'); });
   }catch(e){ alert('주소로 가져올 수 없는 글이에요.'); }
 }
 function renderMy(){
