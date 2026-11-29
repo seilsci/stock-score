@@ -116,8 +116,7 @@ canvas{display:block;width:100%;height:230px}
 #hold-panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
 #hold-title{font-weight:700;font-size:13px;margin-bottom:10px}
 #hold-list{display:flex;flex-direction:column;gap:1px}
-.h-row{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:7px 4px;border-radius:8px;cursor:pointer;font-size:13px}
-.h-row:hover{background:var(--chip)}
+.h-row{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:7px 4px;border-radius:8px;font-size:13px}.h-nm{cursor:pointer}.h-tg{padding:2px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}.h-tg.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .h-cv{display:none;padding:2px 4px 10px}.h-cv.open{display:block}
 .fold-b{font:inherit;font-size:11px;font-weight:700;color:var(--mut);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 9px;cursor:pointer;white-space:nowrap;flex:none;align-self:center;line-height:1.5}
 .fold-bar{display:flex;justify-content:flex-end;padding:0 0 4px}
@@ -128,7 +127,7 @@ canvas{display:block;width:100%;height:230px}
 @media(max-width:600px){.kw{display:none}}   /* 폰: 미국 종목의 1주당 원화 가격은 숨김(달러만) */
 .h-px{font-size:11px;color:var(--mut);text-align:right}
 .h-ret{font-weight:600;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.h-rs{grid-column:span 2;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end}.h-rs-t{display:flex;align-items:center;justify-content:flex-end;gap:8px}.h-rs small{display:block;text-align:right;white-space:nowrap;font-size:11px;color:var(--mut);line-height:1.5;margin-top:3px}     /* 수익률·점수 아래 '지금' 줄: 수익률과 같은 곳에서 시작해 점수 오른쪽 끝까지 */
+.h-act{display:flex;flex-direction:column;align-items:flex-end;gap:5px}.h-rs{align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end}.h-rs-t{display:flex;align-items:center;justify-content:flex-end;gap:8px}.h-rs small{display:block;text-align:right;white-space:nowrap;font-size:11px;color:var(--mut);line-height:1.5;margin-top:3px}     /* 수익률·점수 아래 '지금' 줄: 수익률과 같은 곳에서 시작해 점수 오른쪽 끝까지 */
 .h-ret.p{color:var(--buy)}.h-ret.n{color:var(--sell)}
 .h-sc{background:var(--chip);border-radius:20px;padding:2px 8px;font-size:11px;font-weight:700;color:var(--mut);cursor:pointer;white-space:nowrap}
 .h-sc:hover{background:var(--acc);color:#fff}
@@ -179,9 +178,10 @@ canvas{display:block;width:100%;height:230px}
 .sd-n{font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sd-r{font-weight:800;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
 .sd-n{cursor:pointer}.sd-tg{align-self:center;padding:2px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}.sd-tg.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.sd-sc{grid-column:3;justify-self:end;align-self:center;font-size:11.5px;color:var(--mut);white-space:nowrap}
 .sd-c{display:none;grid-column:1/4;padding-top:6px}
 .sd-c.open{display:block}
-.sd-s{display:grid !important;grid-template-columns:8.6em 3.4em 5.4em 1fr;column-gap:6px;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:var(--mut);grid-column:1/4;font-variant-numeric:tabular-nums}
+.sd-s{display:grid !important;grid-template-columns:8.6em 3.4em 1fr;column-gap:6px;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;color:var(--mut);grid-column:1/3;font-variant-numeric:tabular-nums}
 #sold-more[hidden]{display:none}
 #sold-more{display:block;width:100%;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-size:13px;font-weight:700;color:var(--fg);cursor:pointer}
 /* 시작 시점 */
@@ -545,20 +545,23 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
         +(evalAmt?(shStr?shStr+' ':'')+'평가 '+evalAmt.toLocaleString()+'원':'종가 '+px(h.curPx))
         +(unitStr?'<br>구매당시 '+unitStr:'')
       +'</div>'
-      +(curUnit?'<div class="h-rs"><div class="h-rs-t"><span class="h-ret '+cls+'">'+pc(ret)+'</span><div class="h-sc" data-sc-i="'+i+'" title="점수 기준 보기">'+(sc==null?'-':sc+'점')+'</div></div><small>지금 '+curUnit+'</small></div>'
-        :'<div class="h-ret '+cls+'">'+pc(ret)+'</div><div class="h-sc" data-sc-i="'+i+'" title="점수 기준 보기">'+(sc==null?'-':sc+'점')+'</div>')
-      +'</div><div class="h-cv"><div class="fold-bar"><button type="button" class="fold-b" data-fold="row">그래프 접기</button></div><canvas></canvas></div></div>';
+      +(curUnit?'<div class="h-rs"><div class="h-rs-t"><span class="h-ret '+cls+'">'+pc(ret)+'</span></div><small>지금 '+curUnit+'</small></div>'
+        :'<div class="h-ret '+cls+'">'+pc(ret)+'</div>')
+      +'<div class="h-act"><button type="button" class="h-tg">열기</button><div class="h-sc" data-sc-i="'+i+'" title="점수 기준 보기">'+(sc==null?'-':sc+'점')+'</div></div></div><div class="h-cv"><div class="fold-bar"><button type="button" class="fold-b" data-fold="row">그래프 접기</button></div><canvas></canvas></div></div>';
   }).join('');
   hAlign(list);
-  list.querySelectorAll('.h-row').forEach(function(row){
-    row.onclick=function(e){
-      if(e.target.classList.contains('h-sc')) return;
+  list.querySelectorAll('.h-row').forEach(function(row){                      // 종목 이름이나 오른쪽의 열기/닫기 버튼을 눌러야 그래프가 열리고 닫혀요(줄의 다른 곳을 눌러도 안 닫힘)
+    var tgb=row.querySelector('.h-tg');
+    var toggle=function(e){
+      if(e) e.stopPropagation();
       var i=+row.dataset.i, box=row.nextElementSibling, h=holds[i];
       SEL_HOLD = h;
       var open=!box.classList.contains('open');
-      box.classList.toggle('open',open); row.classList.toggle('sel',open);
+      box.classList.toggle('open',open); row.classList.toggle('sel',open); tgb.textContent=open?'닫기':'열기'; tgb.classList.toggle('on',open);
       if(open){ var cv=box.querySelector('canvas'); drawChart(cv, h.y, SEL_YM, h.buyYm, null, h.raw||undefined); cv._redraw=function(){ drawChart(cv, h.y, SEL_YM, h.buyYm, null, h.raw||undefined); }; }
     };
+    row._toggle=function(){ toggle(null); };
+    tgb.onclick=toggle; row.querySelector('.h-nm').onclick=toggle;
   });
   list.querySelectorAll('.h-sc').forEach(function(btn){
     btn.onclick=function(e){
@@ -911,7 +914,7 @@ document.addEventListener('click',function(e){
     var c=b.closest('.lr-c, .h-cv'); if(!c) return; var row=null;
     var tr=c.closest('tr.my-gr'); if(tr) row=tr.previousElementSibling;
     else { var ps=c.previousElementSibling; if(ps&&ps.matches('.rc-r, .h-row')) row=ps; else row=c.parentNode.querySelector('.lr-h[data-r], .lr-d[data-r], .lr-h[data-g], .lr-d[data-g]'); }
-    if(row) row.click(); else c.classList.remove('open');
+    if(row&&row._toggle) row._toggle(); else if(row) row.click(); else c.classList.remove('open');
     return;
   }
   var card=b.closest('#cum-card, #yr-card, #ret-card, #chart-box'); if(!card) return;
@@ -2123,7 +2126,7 @@ function renderSoldList(){
   document.getElementById('sold-list').innerHTML=shown.map(function(r){
     var hm=holdMonths(r.buyYm,r.sellYm), cls=r.ret>=0?'p':'n';
     return '<div class="sd-row" data-y="'+esc(r.y)+'" data-b="'+r.buyYm+'" data-s="'+r.sellYm+'"><div class="sd-n">'+esc(r.name)+(r.us?' <span class="lr-b">미국</span>':'')+'</div><div class="sd-r '+cls+'">'+pc(r.ret)+'</div><button type="button" class="sd-tg">열기</button>'
-      +'<div class="sd-s"><span class="c1"><b>'+fmt(r.buyYm)+'</b>→'+fmt(r.sellYm)+'</span><span class="c2">'+hm+'개월</span><span class="c3">점수 <span class="lr-sc" data-sy="'+esc(r.y)+'" data-sb="'+r.buyYm+'" data-sn="'+esc(r.name)+'" data-sp="">'+(r.score==null?'-':r.score)+'</span></span><span class="c4">'+esc(REASON_S[r.reason]||REASON[r.reason]||r.reason||'')+'</span></div><div class="sd-c"><canvas></canvas></div></div>';
+      +'<div class="sd-s"><span class="c1"><b>'+fmt(r.buyYm)+'</b>→'+fmt(r.sellYm)+'</span><span class="c2">'+hm+'개월</span><span class="c4">'+esc(REASON_S[r.reason]||REASON[r.reason]||r.reason||'')+'</span></div><div class="sd-sc">'+''+'점수 <span class="lr-sc" data-sy="'+esc(r.y)+'" data-sb="'+r.buyYm+'" data-sn="'+esc(r.name)+'" data-sp="">'+(r.score==null?'-':r.score)+'</span></div><div class="sd-c"><canvas></canvas></div></div>';
   }).join('');
   document.querySelectorAll('#sold-list .sd-row').forEach(function(row){          // 종목 이름이나 오른쪽 위 열기/닫기 버튼을 눌러야 판매 당시까지의 월봉 그래프가 열리고 닫혀요(그래프·다른 곳을 눌러도 안 닫힘)
     var box=row.querySelector('.sd-c'), btn=row.querySelector('.sd-tg');
