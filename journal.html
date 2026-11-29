@@ -49,7 +49,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-l .tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px}.my-l .tag.b{background:color-mix(in srgb,var(--buy) 14%,var(--card));color:var(--buy)}.my-l .tag.s{background:color-mix(in srgb,var(--sell) 14%,var(--card));color:var(--sell)}
 .my-l .tx{flex:1;min-width:0}.my-l .tx small{display:block;color:var(--mut);font-size:11.5px}
 .my-vt{display:flex;gap:6px;align-items:center;margin:4px 0 8px}.my-vt button{padding:3px 12px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.my-vt button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}.my-vn{margin-left:auto;font-size:11.5px;color:var(--mut)}
-.my-jy,.my-jm{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}.my-jy button,.my-jm button{padding:3px 11px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.my-jy button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}.my-jm button{background:var(--card)}
+.my-jump{position:sticky;top:var(--navh,54px);z-index:30;display:flex;align-items:center;gap:8px;overflow-x:auto;white-space:nowrap;background:var(--bg);padding:6px 0;margin:0 0 4px;border-bottom:1px solid var(--line);scrollbar-width:none}.my-jump::-webkit-scrollbar{display:none}.my-jy,.my-jm{display:flex;gap:6px;flex:none}.my-js{width:1px;height:18px;background:var(--line);flex:none}.my-jy button,.my-jm button{padding:3px 11px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.my-jy button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}.my-jm button{background:var(--card)}
 .my-cn{cursor:pointer}.my-nochart{margin:6px 11px 8px}
 .my-mh{font-size:12px;font-weight:700;color:var(--mut);margin:12px 2px 5px}#my-list .lr{margin-bottom:6px}#my-list .lr-d{position:relative}.my-xx{float:right;font-size:11px !important;border:1px solid var(--line) !important;border-radius:999px;padding:1px 8px !important;color:var(--mut) !important;margin-top:2px}#my-list .lr-b .p{color:var(--buy)}#my-list .lr-b .n{color:var(--sell)}.my-l .tag.d{background:color-mix(in srgb,#0ea5a4 16%,var(--card));color:#0ea5a4}
 .my-l .x{border:none;background:transparent;color:var(--mut);font-size:18px;cursor:pointer;padding:0 4px}
@@ -2657,12 +2657,12 @@ function myDockPad(){ var d=document.getElementById('my-dock'); if(!d) return; v
 var MY_VIEW='card'; try{ MY_VIEW=localStorage.getItem('jmyview')==='list'?'list':'card'; }catch(e){}
 function myPxS(t){ return t.cur==='USD'?'$'+(+t.px).toLocaleString():(+t.px).toLocaleString()+'원'; }
 var MYJ_Y=null;
-function myJumpHtml(T){                          // 카드 목록 위 연월 이동: 거래가 있는 연·월만
+function myJumpHtml(T){                          // 카드 목록 위 연월 이동(거래가 있는 연·월만). 한 줄(가로로 밀기), 목록이 끝나기 전까지 화면 위에 붙어 따라옴
   var by={}; T.forEach(function(t){ var y=String(t.d).slice(0,4), m=String(t.d).slice(5,7); (by[y]=by[y]||{})[m]=1; });
   var ys=Object.keys(by).sort(); if(!ys.length) return '';
   if(!MYJ_Y||!by[MYJ_Y]) MYJ_Y=ys[ys.length-1];
-  return '<div class="my-jy">'+ys.map(function(y){ return '<button type="button" data-y="'+y+'"'+(y===MYJ_Y?' class="on"':'')+'>'+y+'</button>'; }).join('')+'</div>'
-    +'<div class="my-jm">'+Object.keys(by[MYJ_Y]).sort().map(function(m){ return '<button type="button" data-ym="'+MYJ_Y+'-'+m+'">'+(+m)+'월</button>'; }).join('')+'</div>';
+  return '<div class="my-jump"><div class="my-jy">'+ys.map(function(y){ return '<button type="button" data-y="'+y+'"'+(y===MYJ_Y?' class="on"':'')+'>'+y+'</button>'; }).join('')+'</div><i class="my-js"></i>'
+    +'<div class="my-jm">'+Object.keys(by[MYJ_Y]).sort().map(function(m){ return '<button type="button" data-ym="'+MYJ_Y+'-'+m+'">'+(+m)+'월</button>'; }).join('')+'</div></div>';
 }
 function myRowsHtml(T){                          // 목록 보기(예전 모양). 분배금(D)도 한 줄로. 달 제목(이동용)을 넣음
   var cm2='';
@@ -2766,8 +2766,9 @@ function renderMy(){
       myEnsureBars(bk,function(ok){ if(ok) show(); else note('월봉을 받지 못했어요. 잠시 뒤 다시 눌러 보세요.'); });
     };
   });
+  try{ var nv0=document.querySelector('.navtabs'); if(nv0) document.documentElement.style.setProperty('--navh',nv0.offsetHeight+'px'); }catch(e){}
   listEl.querySelectorAll('.my-jy button').forEach(function(bt){ bt.onclick=function(){ MYJ_Y=bt.dataset.y; renderMy(); }; });
-  listEl.querySelectorAll('.my-jm button').forEach(function(bt){ bt.onclick=function(){ var el=listEl.querySelector('.my-mh[data-ym="'+bt.dataset.ym+'"]'); if(el) window.scrollTo({top:el.getBoundingClientRect().top+window.pageYOffset-84,behavior:'smooth'}); }; });
+  listEl.querySelectorAll('.my-jm button').forEach(function(bt){ bt.onclick=function(){ var el=listEl.querySelector('.my-mh[data-ym="'+bt.dataset.ym+'"]'); if(el) var jb=listEl.querySelector('.my-jump'), nv=document.querySelector('.navtabs'), off=(nv?nv.offsetHeight:54)+(jb?jb.offsetHeight:36)+8; window.scrollTo({top:el.getBoundingClientRect().top+window.pageYOffset-off,behavior:'smooth'}); }; });
   listEl.querySelectorAll('.my-vt button').forEach(function(bt){ bt.onclick=function(){ MY_VIEW=bt.dataset.v; try{ localStorage.setItem('jmyview',MY_VIEW); }catch(e){} renderMy(); }; });
   myRetRender(); myRecRender(open);
   try{ var vs=document.getElementById('view-sold'); if(XMODE&&vs&&!vs.hidden) renderMySold(); }catch(e){}
