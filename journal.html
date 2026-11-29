@@ -2673,6 +2673,7 @@ function myMonthlyRet(){                       // 내 체결로 만든 월별 �
 }
 function myRetRender(){
   var host=document.getElementById('my-ret'); if(!host) return;
+  if(!XMODE){ host.innerHTML=''; host.style.display='none'; return; }       // 내 수익률은 내 일지(?x=1)에서만
   var M=myMonthlyRet(), oldR=JSON.stringify(MYRM); MYRM={}; if(M) M.forEach(function(m){ if(m.r!=null) MYRM[m.ym]=m.r; });
   if(JSON.stringify(MYRM)!==oldR&&LED&&SEL_YM){ renderRetChart(); renderMonthTable(); }        // 내 수익률이 바뀌면(체결 입력·시세 갱신) 월별 그래프·표도 다시 그림
   if(!M||!M.length){ host.innerHTML=''; return; }
