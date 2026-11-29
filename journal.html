@@ -396,7 +396,7 @@ canvas{display:block;width:100%;height:230px}
     </div>
     <details class="my-bk"><summary>백업 · 다른 기기로 옮기기</summary>
       <textarea id="my-bk-t" placeholder="내보내기를 누르면 여기에 내 체결 내역이 글자로 나와요. 다른 기기에서는 이 글을 붙여 넣고 불러오기를 누르세요."></textarea>
-      <button type="button" id="my-exp">내보내기(복사)</button><button type="button" id="my-imp">불러오기(덮어쓰기)</button>
+      <button type="button" id="my-exp">내보내기(복사)</button><button type="button" id="my-imp">불러오기(덮어쓰기)</button><button type="button" id="my-imp2">합치기(추가만)</button>
     </details>
     <p class="amt-note" style="margin:8px 0 0">동기화 키를 설정하면 내 체결·금액·시작 시점이 서버(내 시트)에 저장돼 폰·PC가 같아져요. 평가금은 직전 마감 종가 기준이고, 이동평균 단가로 계산해요. 수수료·세금은 자동 계산한 값이며 직접 고칠 수 있어요(미국 양도세는 연말 정산이라 넣지 않아요, 국내 ETF는 세금 0).</p>
   </div>
@@ -2707,6 +2707,12 @@ function wireMy(){
     ['my-q','my-p','my-f','my-t2'].forEach(function(id){ $(id).value=''; $(id).dataset.man=''; }); myAutoFee(); renderMy();
   };
   $('my-exp').onclick=function(){ var tx=JSON.stringify(MY); $('my-bk-t').value=tx; try{ navigator.clipboard.writeText(tx); }catch(e){} $('my-bk-t').select(); };
+  $('my-imp2').onclick=function(){ try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)) throw 0;           // 붙여 넣은 체결을 지금 것에 더함(같은 번호거나 날짜·종목·종류·수량·가격·금액이 같은 건 건너뜀)
+    var sig=function(t){ return [t.d,myKey(t),t.side,t.qty,t.px,t.amt||0].join('|'); }, have={}, ids={}; MY.forEach(function(t){ have[sig(t)]=1; ids[t.id]=1; });
+    var add=a.filter(function(t){ return t&&t.d&&t.side&&!ids[t.id]&&!have[sig(t)]; });
+    if(!add.length){ alert('새로 더할 체결이 없어요(이미 들어 있어요).'); return; }
+    if(!confirm('새 체결 '+add.length+'건을 지금 '+MY.length+'건에 더할까요?')) return;
+    add.forEach(function(t){ MY.push(t); }); mySave(); renderMy(); }catch(e){ alert('불러올 수 없는 글이에요. 체결 목록 형태([...])로 붙여 넣어 주세요.'); } };
   $('my-imp').onclick=function(){ try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)) throw 0; if(!confirm('지금 저장된 내 체결 '+MY.length+'건을 지우고 '+a.length+'건으로 바꿀까요?')) return; MY=a; MYDEL=MYDEL.filter(function(d){ return !a.some(function(t){ return t.id===d; }); }); mySave(); renderMy(); }catch(e){ alert('불러올 수 없는 글이에요. 내보내기로 만든 글을 그대로 붙여 넣어 주세요.'); } };
 }
 var SUBV='hist';
