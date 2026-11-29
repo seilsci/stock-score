@@ -57,7 +57,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-lv{font-size:11px;font-weight:700}
 .my-n{display:inline-block;border-radius:4px;font-variant-numeric:tabular-nums}.my-n.tk-up{animation:tkup 1s ease-out}.my-n.tk-dn{animation:tkdn 1s ease-out}
 @keyframes tkup{from{background:color-mix(in srgb,var(--buy) 40%,transparent)}to{background:transparent}}@keyframes tkdn{from{background:color-mix(in srgb,var(--sell) 40%,transparent)}to{background:transparent}}.my-lv.p{color:var(--buy)}.my-lv.n{color:var(--sell)}
-.pchips{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:2px 0 4px}.pchips .tgb,.pchips .prb{display:flex;gap:5px}.pchips .prb{margin-left:auto}.pchips .tgb button{min-width:28px;padding:3px 0;text-align:center;opacity:.55;text-decoration:line-through}.pchips .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.pchips .tgb button.me{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 55%,transparent)}.pchips button{padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.pchips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.pchips{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:2px 0 4px}.pchips .tgb,.pchips .prb{display:flex;gap:5px}.pchips .prb{margin-left:auto}.pchips .tgb button{min-width:28px;padding:3px 0;text-align:center;opacity:.55;text-decoration:line-through}.pchips .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.pchips .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.pchips .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}.pchips button{padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.pchips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-rec{border-top:1px solid var(--line);margin-top:6px;padding-top:2px}
 .my-pre{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.my-pre button{padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:13px;font-weight:700;cursor:pointer}.my-pre button.on{background:color-mix(in srgb,var(--buy) 16%,var(--card));border-color:var(--buy);color:var(--buy)}
 .pre-b{margin:6px 0 4px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.pre-b .pr{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}.pre-b .pr:last-child{border-bottom:none}.pre-b .pg{padding:5px 10px;font-size:11.5px;font-weight:700;background:var(--chip);color:var(--mut)}.pre-b .pn small{display:block;color:var(--mut);font-size:11.5px}.pre-b .pc{font-size:11.5px;font-weight:700;white-space:nowrap}.pre-b .pc.in{color:var(--buy)}.pre-b .pc.out{color:var(--sell)}
@@ -815,7 +815,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
   var buyPxHint=(rawOverride&&rawOverride.bpx)||null;                             // 예정 구매(장부에 아직 없음)의 가격
   if(buyYm && !evB[buyYm]) addE(evB,pB,buyYm,buyPxHint);                          // 보유 중인 마지막 구매·예정 주문은 거래 기록에 아직 없음
   if(sellYm && !evS[sellYm]) addE(evS,pS,sellYm,null);
-  var haloC=cssv('--card')||'#fff';
+  var haloC=cssv('--card')||'#fff', accC='#7c3aed';
   var fmtP=function(v){ return v>=1000?Math.round(v).toLocaleString():v>=100?v.toFixed(1):v.toFixed(2); };
   var tags=[];                                                                   // 오른쪽 가격 칸에 붙일 체결가 표(그래프를 가리지 않게 숫자는 캔들 영역 밖에 적음)
   var mark=function(ym, up, cnt, prs){
@@ -839,17 +839,18 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
   if(MULTI){                                                                    // 여러 번 거래한 종목: 산 순서 번호(①②…)를 화살표·가격 표에 붙이고, 이 카드의 거래는 진하게 나머지는 옅게
     TRS.list.forEach(function(t,k){
       if(hideTr(k)) return;
-      var isCur=(TRS.cur===k), op=(TRS.cur!=null&&!isCur)?0.38:1, num='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'.charAt(k)||String(k+1);
+      var isCur=(TRS.cur===k), op=(TRS.cur!=null&&!isCur)?0.34:1, num='①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'.charAt(k)||String(k+1);
       [[t.buyYm,t.bpx,true],[t.sellYm,t.spx,false]].forEach(function(en){
         if(!en[0]) return; var p=posOf(en[0]); if(p<s0||p>e) return;
         var up=en[2], pr=en[1], x=X(p), col=up?buyC:sellC, d=up?1:-1, tipY=up?Y(u.l[p])+3:Y(u.h[p])-3;
         g.save(); g.globalAlpha=op;
         if(pr!=null&&pr>0){ var ly=Y(Math.min(hi,Math.max(lo,pr)));
-          g.strokeStyle=col; g.lineWidth=isCur?1.7:1.2; g.setLineDash([5,3]); g.beginPath(); g.moveTo(L,ly); g.lineTo(W2-R,ly); g.stroke(); g.setLineDash([]);
-          tags.push({y:ly,t:num+(up?'산 ':'판 ')+fmtP(pr),c:col,op:op}); }
-        g.beginPath(); g.moveTo(x,tipY); g.lineTo(x-8,tipY+d*14); g.lineTo(x+8,tipY+d*14); g.closePath();
-        g.lineWidth=2; g.strokeStyle=haloC; g.stroke(); g.fillStyle=col; g.fill();
-        g.fillStyle='#fff'; g.font='bold 9px -apple-system,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(String(k+1),x,tipY+d*10.5); g.textBaseline='alphabetic'; g.textAlign='left';
+          g.strokeStyle=col; g.lineWidth=isCur?2.6:1.1; g.setLineDash(isCur?[7,3]:[4,4]); g.beginPath(); g.moveTo(L,ly); g.lineTo(W2-R,ly); g.stroke(); g.setLineDash([]);
+          tags.push({y:ly,t:num+(up?'산 ':'판 ')+fmtP(pr),c:col,op:op,cur:isCur}); }
+        var aw=isCur?10:8, ah=isCur?17:14;                                      // 이 카드의 거래는 화살표를 더 크게 + 보라 테두리
+        g.beginPath(); g.moveTo(x,tipY); g.lineTo(x-aw,tipY+d*ah); g.lineTo(x+aw,tipY+d*ah); g.closePath();
+        g.lineWidth=isCur?3.4:2; g.strokeStyle=isCur?accC:haloC; g.stroke(); g.fillStyle=col; g.fill();
+        g.fillStyle='#fff'; g.font=(isCur?'bold 11px':'bold 9px')+' -apple-system,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(String(k+1),x,tipY+d*(isCur?12.5:10.5)); g.textBaseline='alphabetic'; g.textAlign='left';
         g.restore();
       });
     });
@@ -866,6 +867,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride){
     tags.forEach(function(t){
       var tw=g.measureText(t.t).width+8, tx=W2-R+2; g.save(); if(t.op!=null) g.globalAlpha=t.op;
       g.fillStyle=t.c; g.beginPath(); g.moveTo(tx,t.y); g.lineTo(tx+4,t.ty-th/2); g.lineTo(tx+tw,t.ty-th/2); g.lineTo(tx+tw,t.ty+th/2); g.lineTo(tx+4,t.ty+th/2); g.closePath(); g.fill();
+      if(t.cur){ g.lineWidth=2; g.strokeStyle=accC; g.stroke(); }                 // 이 카드의 거래 표는 보라 테두리
       g.fillStyle='#fff'; g.fillText(t.t,tx+5,t.ty+0.5); g.restore();
     });
     g.textBaseline='alphabetic';
