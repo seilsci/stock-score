@@ -528,14 +528,14 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
   if(!over && isFD() && LED && LED.months[ym]){                          // 첫날 구매 방식: 말일 보유 + 다음 달 1일 구매
     var NXh=fdNextOf(ym);
     if(NXh && NXh.buys && NXh.buys.length){ var doneBuy=+NXh.ym<=myThisYm();              // 이미 체결된 첫날 구매(예: 11/1 구매)는 구매가는 그대로, 지금 가격은 그래프에 표시된 이번 달 최근 종가
-      holds=holds.concat(NXh.buys.map(function(x){ var lc=doneBuy?latestClose(x.y):null; return {y:x.y,name:x.name,buyYm:+NXh.ym,buyPx:x.px,curPx:lc||x.px,sh:x.sh,basis:x.amt,ret:lc?lc/x.px-1:0,score:x.score,sc100:x.sc100}; })); nxTag=fmt(NXh.ym).slice(5)+'월 1일 구매 포함'; }
+      holds=holds.concat(NXh.buys.map(function(x){ var lc=doneBuy?latestClose(x.y):null; return {y:x.y,name:x.name,buyYm:+NXh.ym,buyPx:x.px,curPx:lc||x.px,sh:x.sh,basis:x.amt,ret:lc?lc/x.px-1:0,score:x.score,sc100:x.sc100,brk:x.brk}; })); nxTag=fmt(NXh.ym).slice(5)+'월 1일 구매 포함'; }
   }
   title.innerHTML = over ? fmt(ym)+' 말 + '+(over.nx?fmt(over.nx).slice(5)+'월 1일':'다음 달 1일')+' 예상 보유 종목 '+holds.length+'개 <span class="plan-tag">예정 주문 반영</span>' : fmt(ym)+' 말 보유 종목 '+holds.length+'개'+(nxTag?' <span class="plan-tag">'+nxTag+'</span>':'');
   if(!holds.length){ list.innerHTML='<div style="color:var(--mut);padding:4px 0">현금 보유</div>'; return; }
   list.innerHTML = holds.map(function(h,i){
     var ret=h.ret, cls=ret>=0?'p':'n';
     var isSel = SEL_HOLD && SEL_HOLD.y===h.y;
-    var scN = scoreOf(h.y,h.buyYm); if(scN==null && h.row){ var lsH=localScore(h.y,h.row); if(lsH!=null) scN=lsH; } var sc = scN!=null ? scN : (h.sc100!=null ? h.sc100 : rawPct(h.score));
+    var scN = scoreOf(h.y,h.buyYm); if(scN==null && h.row){ var lsH=localScore(h.y,h.row); if(lsH!=null) scN=lsH; } var sc = scN!=null ? scN : (h.sc100!=null ? h.sc100 : rawPct(h.score)); if(sc==null && h.brk){ var fsc=scoreFromBars(h.y,h.brk,!/\.(KS|KQ)$/.test(h.y)); if(fsc!=null) sc=fsc; }     // 체결 기록이 아직 없는 11월 구매: 돌파한 달 시점 월봉으로 점수 계산
     var hUS = !/\.(KS|KQ)$/.test(h.y), fxv = over ? over.fx : (LED && LED.months[ym] ? LED.months[ym].fx : 1);
     var evalAmt = h.sh && h.curPx ? Math.round(h.sh * h.curPx * (hUS ? fxv : 1)) : null;
     var buyAmt = h.basis ? Math.round(h.basis) : null;
@@ -575,6 +575,9 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
       if(hh.row){                                                             // 이번에 새로 사는 종목: 지금 지표로 바로 나무
         var f=featsForRow(hh.y,hh.row);
         showScoreTree(hh.y,+SEL_YM,hh.name||hh.y,null,{feats:f?Object.keys(f).map(function(k){ return [k,f[k]]; }):[],apiScore:hh.apiScore});
+      } else if(hh.brk && !findFeats({y:hh.y,buyYm:hh.buyYm})){                  // 체결 기록이 아직 없는 구매: 돌파한 달 시점 월봉으로 나무
+        var fb=featsFromBars(hh.y,hh.brk,!/\.(KS|KQ)$/.test(hh.y));
+        showScoreTree(hh.y,+hh.buyYm,hh.name||hh.y,null,{feats:fb?Object.keys(fb).map(function(k){ return [k,fb[k]]; }):[],apiScore:null});
       } else showScoreTree(hh.y, hh.buyYm, hh.name||hh.y, hh.score);
     };
   });
@@ -1819,7 +1822,7 @@ function planHoldings(P){                    // 예상 보유 = 지난달 보유
   P.buys.forEach(function(x){
     if(P.fd&&sold[x.y+'|'+nowYm]) return;                                  // 첫날 구매 방식: 산 달 말에 판매 예정이면 보유에서 뺌
     var lc=(+nowYm<=myThisYm())?latestClose(x.y):null;                       // 이미 체결된 첫날 구매(예: 11/1)는 구매가 그대로, 지금 가격은 이번 달 최근 종가
-    out.push({y:x.y,name:x.name,buyYm:+nowYm,buyPx:x.px,curPx:lc||x.px,sh:x.sh,basis:x.amt,ret:lc?lc/x.px-1:0,score:typeof x.score==='number'?x.score/100:null,sc100:typeof x.score==='number'?x.score:null,row:x.row,apiScore:x.score,raw:chartRaw(x.row,x.px)});
+    out.push({y:x.y,name:x.name,buyYm:+nowYm,buyPx:x.px,curPx:lc||x.px,sh:x.sh,basis:x.amt,ret:lc?lc/x.px-1:0,score:typeof x.score==='number'?x.score/100:null,sc100:typeof x.score==='number'?x.score:null,row:x.row,apiScore:x.score,brk:x.brk,raw:chartRaw(x.row,x.px)});
   });
   return out;
 }
