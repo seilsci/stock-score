@@ -119,7 +119,7 @@ canvas{display:block;width:100%;height:230px}
 .h-row{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:7px 4px;border-radius:8px;font-size:13px}.h-nm{cursor:pointer}.h-tg{padding:2px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}.h-tg.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .h-cv{display:none;padding:2px 4px 10px}.h-cv.open{display:block}
 .fold-b{font:inherit;font-size:11px;font-weight:700;color:var(--mut);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 9px;cursor:pointer;white-space:nowrap;flex:none;align-self:center;line-height:1.5}
-.fold-bar{display:flex;justify-content:flex-end;padding:0 0 4px}
+.fold-bar{display:flex;justify-content:flex-end;align-items:center;padding:0 0 4px}.fold-bar.has-tg{justify-content:space-between}.fold-bar .tgb{display:flex;gap:5px}.fold-bar .tgb button{min-width:28px;padding:2px 0;text-align:center;opacity:.55;text-decoration:line-through;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}.fold-bar .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.fold-bar .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.fold-bar .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}
 .folded>:not(.rc-h):not(.ch-h){display:none!important}
 .h-row.sel{background:var(--chip)}
 .h-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -696,16 +696,18 @@ function tradesOf(y,buyYm,sellYm,bpx){            // 이 종목의 거래 목록
 }
 function chartChips(cv,nTr,curTr){               // 차트 위 거래 번호 버튼(여러 번 거래한 종목만): 처음엔 모두 켜짐, 누르면 그 거래를 숨기고 다시 누르면 보임
   var host=cv.parentNode; if(!host) return; nTr=nTr||0;
-  if(cv._chips&&(cv._chips.parentNode!==host||cv._chipsN!==nTr)){ if(cv._chips.parentNode) cv._chips.parentNode.removeChild(cv._chips); cv._chips=null; }
+  var fb=host.querySelector('.fold-bar'), want=fb||host;                      // 그래프 접기 줄이 있으면 그 줄 왼쪽에 번호를 놓아 빈 공간을 줄임
+  if(cv._chips&&(cv._chips.parentNode!==want||cv._chipsN!==nTr)){ if(cv._chips.parentNode) cv._chips.parentNode.removeChild(cv._chips); cv._chips=null; }
   if(!nTr) return;
   if(!cv._chips){
-    var c=document.createElement('div'); c.className='pchips';
-    var tg=document.createElement('div'); tg.className='tgb'; c.appendChild(tg);
+    var tg=document.createElement('div'); tg.className='tgb';
+    var c=fb?tg:document.createElement('div'); if(!fb){ c.className='pchips'; c.appendChild(tg); }
     for(var k=0;k<nTr;k++){ (function(k){
       var b=document.createElement('button'); b.type='button'; b.dataset.k=k; b.textContent=k+1; b.title='거래 '+(k+1)+' 보이기/숨기기';
       b.addEventListener('click',function(ev){ ev.stopPropagation(); ev.preventDefault(); cv._hide=cv._hide||{}; cv._hide[k]=!cv._hide[k]; cv._hi=null; if(CTIP) CTIP.style.display='none'; drawChart.apply(null,cv._args); });
       tg.appendChild(b); })(k); }
-    host.insertBefore(c,cv); cv._chips=c; cv._chipsN=nTr;
+    if(fb){ fb.insertBefore(c,fb.firstChild); fb.classList.add('has-tg'); } else host.insertBefore(c,cv);
+    cv._chips=c; cv._chipsN=nTr;
   }
   cv._chips.querySelectorAll('.tgb button').forEach(function(b){ var k=+b.dataset.k; b.classList.toggle('on',!(cv._hide&&cv._hide[k])); b.classList.toggle('me',k===curTr); });
 }
