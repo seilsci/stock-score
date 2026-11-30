@@ -627,6 +627,7 @@ function flowRows_(list) {
 
 // ?all=1 이면 모든 종목, 아니면 매수·매도·유예 신호만
 function doGet(e) {
+  if (e && e.parameter && e.parameter.cancel) return cancelPage_(e.parameter.cancel, e.parameter.t);          // 자동 주문 알림 메일의 '취소' 버튼
   if (e && e.parameter && e.parameter.q) return ContentService.createTextOutput(JSON.stringify(searchRows_(e.parameter.q))).setMimeType(ContentService.MimeType.JSON);
   if (e && e.parameter && e.parameter.live) return ContentService.createTextOutput(JSON.stringify(liveRows_(e.parameter.live))).setMimeType(ContentService.MimeType.JSON);
   if (e && e.parameter && e.parameter.px) return ContentService.createTextOutput(JSON.stringify(pxRows_(e.parameter.px))).setMimeType(ContentService.MimeType.JSON);
@@ -843,6 +844,8 @@ function doPost(e) {
     var b = JSON.parse(e.postData.contents), key = PropertiesService.getScriptProperties().getProperty('MY_KEY');
     if (!key) return out({ ok: false, err: 'nokey' });
     if (!b || b.k !== key) return out({ ok: false, err: 'badkey' });
+    if (b.op === 'notify') return out(notify_(b));         // 자동 주문 알림 메일 보내기
+    if (b.op === 'status') return out(status_(b));         // 그 알림이 취소됐는지 확인
     var lock = LockService.getScriptLock(); lock.waitLock(15000);
     try {
       var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('내일지') || ss.insertSheet('내일지');
@@ -865,6 +868,55 @@ function doPost(e) {
       return out({ ok: false, err: 'badop' });
     } finally { lock.releaseLock(); }
   } catch (err) { return out({ ok: false, err: String(err && err.message || err) }); }
+}
+
+/* ── 자동 주문 알림 메일 + 취소 버튼 ──
+ * 서버(주문 프로그램)가 주문 전에 POST {k:MY_KEY, op:'notify', batch:'배치이름', subject:'제목', intro:'안내', lines:['줄1','줄2',…], stage:'2시간 전'}
+ * → 이 스크립트를 만든 구글 계정(소유자) 메일로 알림을 보냄(이메일 주소를 서버나 저장소에 둘 필요 없음). 메일에 '취소' 버튼.
+ * 버튼을 누르면(GET ?cancel=배치&t=토큰) 그 배치가 '취소'로 표시됨. 서버는 주문 직전에 POST {op:'status', batch}로 확인:
+ *   cancelled:true 면 주문하지 않음. 확인 자체가 실패하면 서버는 안전하게 주문하지 않음.
+ * 배치 상태는 스크립트 속성 'B_배치이름'에 {t:토큰, c:0|1, n:보낸 횟수, at:시각} 로 저장(40일 지나면 자동 정리).
+ * ※ 일부 메일 보안 기능이 링크를 미리 열어 보면 취소로 표시될 수 있음(안전한 쪽: 주문이 안 나감). */
+function h_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function batchId_(s) { return String(s || '').replace(/[^\w\-]/g, '').slice(0, 40); }
+function notify_(b) {
+  var props = PropertiesService.getScriptProperties(), id = batchId_(b.batch);
+  if (!id) return { ok: false, err: 'nobatch' };
+  var st = JSON.parse(props.getProperty('B_' + id) || 'null');
+  if (!st) st = { t: Utilities.getUuid().replace(/-/g, ''), c: 0, n: 0, at: Date.now() };
+  st.n++; props.setProperty('B_' + id, JSON.stringify(st));
+  var url = ScriptApp.getService().getUrl() + '?cancel=' + encodeURIComponent(id) + '&t=' + st.t;
+  var lines = (b.lines || []).map(function (x) { return '<li style="margin:4px 0">' + h_(x) + '</li>'; }).join('');
+  var html = '<div style="font-family:-apple-system,Segoe UI,Malgun Gothic,sans-serif;max-width:520px;margin:0 auto;padding:16px;color:#222">'
+    + '<h2 style="margin:0 0 8px">' + h_(b.subject || '자동 주문 알림') + '</h2>'
+    + (b.stage ? '<p style="margin:0 0 8px;color:#a33;font-weight:700">' + h_(b.stage) + '</p>' : '')
+    + (b.intro ? '<p style="margin:0 0 10px">' + h_(b.intro) + '</p>' : '')
+    + '<ul style="padding-left:18px;margin:0 0 16px">' + lines + '</ul>'
+    + '<p style="margin:0 0 14px">취소하지 않으시면 <b>위 내용대로 그대로 진행</b>됩니다.</p>'
+    + '<a href="' + url + '" style="display:block;text-align:center;background:#d32f2f;color:#fff;text-decoration:none;font-size:20px;font-weight:700;padding:16px 12px;border-radius:10px">❌ 이번 주문 취소하기</a>'
+    + '<p style="margin:14px 0 0;color:#888;font-size:12px">버튼을 누르면 바로 취소 표시가 남고, 주문 프로그램은 주문 직전에 이 표시를 확인합니다.</p></div>';
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: (b.stage ? '[' + b.stage + '] ' : '') + (b.subject || '자동 주문 알림'), htmlBody: html, name: '주식 자동 주문' });
+  log_('notify', id + ' #' + st.n);
+  Object.keys(props.getProperties()).forEach(function (k) {        // 오래된 배치 정리
+    if (k.indexOf('B_') !== 0) return;
+    try { var o = JSON.parse(props.getProperty(k)); if (o && o.at && Date.now() - o.at > 40 * 86400000) props.deleteProperty(k); } catch (err) {}
+  });
+  return { ok: true, batch: id, cancelled: st.c === 1, n: st.n };
+}
+function status_(b) {
+  var st = JSON.parse(PropertiesService.getScriptProperties().getProperty('B_' + batchId_(b.batch)) || 'null');
+  if (!st) return { ok: true, known: false, cancelled: false };
+  return { ok: true, known: true, cancelled: st.c === 1 };
+}
+function cancelPage_(batch, t) {
+  var props = PropertiesService.getScriptProperties(), id = batchId_(batch), st = JSON.parse(props.getProperty('B_' + id) || 'null');
+  var page = function (msg, ok) {
+    return HtmlService.createHtmlOutput('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:-apple-system,Segoe UI,Malgun Gothic,sans-serif;text-align:center;padding:48px 20px">'
+      + '<div style="font-size:56px">' + (ok ? '✅' : '⚠️') + '</div><h2>' + h_(msg) + '</h2></body>').setTitle('주문 취소');
+  };
+  if (!st || String(t) !== st.t) return page('링크가 올바르지 않거나 만료됐어요.', false);
+  if (st.c !== 1) { st.c = 1; st.ct = Date.now(); props.setProperty('B_' + id, JSON.stringify(st)); log_('cancel', id); }
+  return page('취소했어요. 이번 주문은 나가지 않아요.', true);
 }
 
 function log_(what, msg) {
