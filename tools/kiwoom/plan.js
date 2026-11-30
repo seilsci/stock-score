@@ -1,0 +1,48 @@
+// 구매 주문 계획 만들기(주문은 안 나감). journal.html '내 보유 기준 추천'의 구매 계산과 같은 방식.
+//   node tools/kiwoom/plan.js --cash 8000000          쓸 수 있는 현금(원)을 직접 넣음
+//   node tools/kiwoom/plan.js                         현금을 안 넣으면 키움 주문가능금액을 읽음
+//   옵션: --n 4(자리 수) --fx 1480(환율, 기본은 장부 마지막 달 값) --nolive(한국 종목 시세를 키움에서 안 받고 시트 값 사용)
+// 후보는 사이트 시트(Apps Script ?pre=1)의 '확인' 후보를 점수 순으로. 이미 가진 회사(키움 잔고)는 건너뜀. 결과는 ~/.kiwoom_plan.json 에도 저장(다음 단계 주문용).
+const fs = require('fs'), os = require('os'), path = require('path');
+const { call, num } = require('./kw');
+const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i >= 0 ? A[i + 1] : d; }, has = k => A.includes('--' + k);
+const root = path.join(__dirname, '..', '..');
+const API = (/var API='([^']+)'/.exec(fs.readFileSync(path.join(root, 'journal.html'), 'utf8')) || [])[1];
+const costs = JSON.parse(fs.readFileSync(path.join(root, 'tools/learn/costs.json'), 'utf8'));
+const usFee = costs.us.commission + costs.us.fx_spread, krFee = costs.kr.commission;
+const coKey = (name, y) => { let n = name || ''; if (!n) return y; n = n.replace(/\s*\(.*?\)\s*/g, '').replace(/\s*(ADR|ADS)\s*$/, '').replace(/\s*(Class|클래스)\s*[A-C]\s*$/, '').replace(/\s+[A-C]$/, ''); if (/[가-힣]/.test(n)) n = n.replace(/(우선주|2우B|3우B|우B|우C|우)$/, ''); return n.trim() || y; };
+const won = n => Math.round(n).toLocaleString() + '원';
+function lastFx() { try { const L = JSON.parse(fs.readFileSync(path.join(root, 'tools/learn/result/ledger.json'), 'utf8')); const ks = Object.keys(L.months).sort(); return L.months[ks[ks.length - 1]].fx; } catch (e) { return 1334; } }
+(async () => {
+  const N = +opt('n', 4), fx = +opt('fx', lastFx());
+  // 1) 현금
+  let cash = opt('cash') != null ? +opt('cash') : null, src = '직접 입력';
+  let held = {}, nHeld = 0;
+  try {
+    const b = await call('/api/dostk/acnt', 'kt00018', { qry_tp: '1', dmst_stex_tp: 'KRX' });
+    if (b.j.return_code === 0) (b.j.acnt_evlt_remn_indv_tot || []).forEach(r => { held[coKey(r.stk_nm, String(r.stk_cd).replace(/^[A-Z]/, ''))] = 1; nHeld++; });
+    if (cash == null) { const d = await call('/api/dostk/acnt', 'kt00001', { qry_tp: '3' }); cash = num(d.j.ord_alow_amt); src = '키움 주문가능금액'; }
+  } catch (e) { console.log('키움 조회 실패(계속 진행):', e.message); }
+  if (cash == null || !(cash > 0)) { console.log('현금이 0이거나 없어요. --cash 금액 으로 넣어 주세요. 예: node tools/kiwoom/plan.js --cash 8000000'); return; }
+  // 2) 후보
+  const r = await fetch(API + (API.includes('?') ? '&' : '?') + 'pre=1'); const o = await r.json();
+  const rows = (o.rows || []).filter(x => x['신호'] === '확인').sort((a, b) => (+b['점수']) - (+a['점수']));
+  console.log(`현금 ${won(cash)} (${src}) · 환율 ${fx} · 후보 ${rows.length}개 · 이미 가진 종목 ${nHeld}개 · 시트 갱신 ${o.updated || '?'}`);
+  let cands = rows.map(x => ({ code: String(x['코드']).toUpperCase(), name: x['이름'], us: x['시장'] === 'US', mkt: x['시장'], px: +x['최근종가'], score: +x['점수'], brk: x['돌파월'] }));
+  // 한국 종목은 키움 현재가로 갱신(장 중이면 지금 가격)
+  if (!has('nolive')) for (const c of cands) if (!c.us) { try { const q = await call('/api/dostk/stkinfo', 'ka10001', { stk_cd: c.code }); if (q.j.return_code === 0 && Math.abs(num(q.j.cur_prc)) > 0) c.px = Math.abs(num(q.j.cur_prc)); } catch (e) {} }
+  // 3) 구매 계산 (journal.html planCore와 같음: 점수 순 · 1주도 못 사면 건너뛰고 다음 순위 · 남은 현금 ÷ min(남은 자리, 남은 후보))
+  const used = {}, list = []; cands.forEach(c => { const k = coKey(c.name, c.code); if (held[k] || used[k]) return; used[k] = 1; list.push(c); });
+  const buys = [], skipped = []; let c0 = cash, slots = N;
+  for (let i = 0; i < list.length && slots > 0; i++) {
+    const x = list[i], per = c0 / Math.min(slots, list.length - i), fee = x.us ? usFee : krFee, pk = x.px * (x.us ? fx : 1), lots = Math.floor(Math.min(per, c0) * (1 - fee) / pk);
+    if (lots < 1) { skipped.push({ ...x, one: pk, per: Math.min(per, c0) }); continue; }
+    const amt = lots * pk / (1 - fee); c0 -= amt; slots--; buys.push({ ...x, sh: lots, amt, fee: amt * fee, pk });
+  }
+  console.log('\n[구매 계획] ' + buys.length + '종목 (주문은 안 나가요)');
+  buys.forEach((b, i) => console.log(`${i + 1}. ${b.name}${b.us ? ' (미국)' : ''}  ${b.code}  ${b.sh}주 × ${b.us ? '$' + b.px.toLocaleString() : won(b.px)}${b.us ? ' (1주 ≈ ' + won(b.pk) + ')' : ''}  ≈ ${won(b.amt)}  수수료 ${won(b.fee)}  점수 ${b.score}`));
+  if (skipped.length) { console.log('\n[1주도 못 사서 건너뜀]'); skipped.forEach(s => console.log(`  ${s.name}  1주 ${won(s.one)} > 배정액 ${won(s.per)}`)); }
+  console.log('\n합계 ' + won(cash - c0) + ' 사용 · 남는 현금 ' + won(c0));
+  fs.writeFileSync(path.join(os.homedir(), '.kiwoom_plan.json'), JSON.stringify({ at: new Date().toISOString(), cash, fx, buys: buys.map(b => ({ code: b.code, name: b.name, us: b.us, mkt: b.mkt, sh: b.sh, px: b.px })) }, null, 1));
+  console.log('주의: 시트 후보는 월 중에는 잠정이에요. 구매는 월말 확정 후보로 다시 돌려서 확인하세요. 미국 가격은 시트 최근 종가예요.');
+})().catch(e => console.log('실패:', e.message));
