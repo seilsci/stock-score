@@ -26,6 +26,12 @@ function lastFx() { try { const L = JSON.parse(fs.readFileSync(path.join(root, '
   if (cash == null || !(cash > 0)) { console.log('현금이 0이거나 없어요. --cash 금액 으로 넣어 주세요. 예: node tools/kiwoom/plan.js --cash 8000000'); return; }
   // 2) 후보
   const r = await fetch(API + (API.includes('?') ? '&' : '?') + 'pre=1'); const o = await r.json();
+  // 신선도 점검: 시트는 매일 한 번 갱신(한국 17:05 · 미국 07:05 KST) → 실시간이 아님. 마지막 장 마감 뒤에 갱신됐는지 확인
+  const kst = d => new Date(d.getTime() + 9 * 3600e3), unk = d => new Date(d.getTime() - 9 * 3600e3);
+  const lastAt = (h, m) => { let t = kst(new Date()); t.setUTCHours(h, m, 0, 0); if (unk(t) > new Date()) t = new Date(t.getTime() - 864e5); while ([0, 6].includes(t.getUTCDay())) t = new Date(t.getTime() - 864e5); return unk(t); };   // 가장 최근 평일의 그 시각(KST) — 공휴일은 고려 안 함
+  const expKR = lastAt(15, 40), expUS = lastAt(6, 10);
+  Object.entries(o.updated || {}).forEach(([k, v]) => { const d = new Date(v), ok = !isNaN(d), exp = /US|미국/i.test(k) ? expUS : expKR; console.log(`시트 '${k}' 갱신: ${v}` + (ok ? (d < exp ? '  ⚠ 마지막 장 마감 이후 갱신이 아니에요(오래된 값일 수 있어요)' : '  ✓ 마감 이후 갱신') : '  (시각 형식을 못 읽음)')); });
+  console.log('※ 시트 값은 실시간이 아니에요. 한국 종목 가격만 키움 현재가로 바꿔 계산해요. 후보 조건(돌파·정배열) 재판정은 사이트의 \'마감 직전 모드\'가 해요.');
   const rows = (o.rows || []).filter(x => x['신호'] === '확인').sort((a, b) => (+b['점수']) - (+a['점수']));
   console.log(`현금 ${won(cash)} (${src}) · 환율 ${fx} · 후보 ${rows.length}개 · 이미 가진 종목 ${nHeld}개 · 시트 갱신 ${o.updated || '?'}`);
   let cands = rows.map(x => ({ code: String(x['코드']).toUpperCase(), name: x['이름'], us: x['시장'] === 'US', mkt: x['시장'], px: +x['최근종가'], score: +x['점수'], brk: x['돌파월'] }));
