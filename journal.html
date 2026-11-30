@@ -2944,7 +2944,16 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
   sync();
 })();
 </script>
-<script src="tk.js?v=2"></script>
+<script>
+(function(){                                      // 값이 안 바뀌었으면 목록·보유 표를 다시 그리지 않음(시세를 받을 때마다 통째로 다시 그려서 화면이 혼자 움직이던 것을 막음)
+  var d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML'); if(!d||!d.set) return;
+  Object.defineProperty(Element.prototype,'innerHTML',{configurable:true,enumerable:d.enumerable,get:d.get,set:function(v){
+    if(this._same){ var h=String(v); if(this._lastH===h&&this.firstChild) return; this._lastH=h; }
+    d.set.call(this,v); }});
+  ['my-list','my-hold','my-sum','my-dock-t'].forEach(function(id){ var e=document.getElementById(id); if(e) e._same=true; });
+})();
+</script>
+<script src="tk.js?v=3"></script>
 <script src="fab.js?v=1127m"></script>
 </body>
 </html>

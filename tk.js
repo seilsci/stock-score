@@ -23,6 +23,6 @@
     });
   }
   var st = document.createElement('style'); st.textContent = '.tk{font-size:11px;font-weight:600;color:var(--mut);letter-spacing:.2px;margin-left:1px}'; document.head.appendChild(st);
-  new MutationObserver(function () { if (!busy) { busy = true; setTimeout(pass, 150); } }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(function () { if (!busy) { busy = true; pass(); } }).observe(document.body, { childList: true, subtree: true });   // 그리기 전에(마이크로태스크) 바로 붙여서 줄이 흔들리지 않게
   setTimeout(pass, 500);
 })();
