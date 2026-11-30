@@ -537,6 +537,12 @@ function hAlign(list){                      // 보유 종목 줄마다 오른쪽
   ['.h-px','.h-rs'].forEach(function(sel){ var a=list.querySelectorAll(sel), m=0; a.forEach(function(e){ e.style.minWidth=''; }); a.forEach(function(e){ m=Math.max(m,e.offsetWidth); }); if(m) a.forEach(function(e){ e.style.minWidth=m+'px'; }); });
 }
 window.addEventListener('resize',function(){ var l=document.getElementById('hold-list'); if(l) hAlign(l); });
+function hMa10(h,ym,over){                         // 보유 종목 목록용 10이평(달러)
+  var u=barsOf(h.y); if(!u||!u.c) return null;
+  var pos=u.pos?u.pos[ym]:null;
+  if(!over && pos!=null && +ym<myThisYm()) return ma10At(u.c,pos);                   // 지난 달: 그달 말 월봉 종가 10개 평균
+  return myMa10(u,h.curPx>0?+h.curPx:null);                                             // 이번 달·예정: 이번 달 봉을 지금 가격으로 바꿔 평균
+}
 function renderHoldings(over){            // over: 예정 달의 예상 보유 {holds, fx}
   var ym = SEL_YM;
   var title = document.getElementById('hold-title');
@@ -558,6 +564,7 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
     var evalAmt = h.sh && h.curPx ? Math.round(h.sh * h.curPx * (hUS ? fxv : 1)) : null;
     var buyAmt = h.basis ? Math.round(h.basis) : null;
     var shStr = h.sh ? (h.sh < 1 ? h.sh.toFixed(3)+'주' : Math.floor(h.sh)+'주') : '';
+    var hMa = hUS ? hMa10(h, ym, over) : null;      // 미국 종목만: 10이평(달러) — 지난 달 화면은 그달 말 값, 이번 달·예정은 지금 가격으로 계산
     var curUnit = (h.curPx ? (hUS ? '$'+(+h.curPx).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+'<span class="kw"> ('+Math.round(h.curPx*fxv).toLocaleString()+'원)</span>' : Math.round(h.curPx).toLocaleString()+'원') : '');     // 현재(그달 말·지금) 1주 가격
     var unitStr = h.buyPx ? (hUS ? '$'+(+h.buyPx).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})+(buyAmt&&h.sh>=1?'<span class="kw"> ('+Math.round(buyAmt/h.sh).toLocaleString()+'원)</span>':'') : Math.round(h.buyPx).toLocaleString()+'원') : '';     // 1주당 구매 단가(미국은 달러 + 수수료 포함 원화)
     return '<div class="h-wrap"><div class="h-row'+(isSel?' sel':'')+'" data-i="'+i+'">'
@@ -567,7 +574,7 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
         +(evalAmt?(shStr?shStr+' ':'')+'평가 '+evalAmt.toLocaleString()+'원':'종가 '+px(h.curPx))
         +(unitStr?'<br>'+(h.buyYm&&+h.buyYm>myThisYm()?'구매예정 ':'구매당시 ')+unitStr:'')
       +'</div>'
-      +(curUnit?'<div class="h-rs"><div class="h-rs-t"><span class="h-ret '+cls+'">'+pc(ret)+'</span></div><small>지금 '+curUnit+'</small></div>'
+      +(curUnit?'<div class="h-rs">'+(hMa?'<small class="h-ma">10이평 $'+hMa.toFixed(2)+'</small>':'')+'<div class="h-rs-t"><span class="h-ret '+cls+'">'+pc(ret)+'</span></div><small>지금 '+curUnit+'</small></div>'
         :'<div class="h-ret '+cls+'">'+pc(ret)+'</div>')
       +'<div class="h-act"><button type="button" class="h-tg">열기</button><div class="h-sc" data-sc-i="'+i+'" title="점수 기준 보기">'+(sc==null?'-':sc+'점')+'</div></div></div><div class="h-cv"><div class="fold-bar"><button type="button" class="fold-b" data-fold="row">그래프 접기</button></div><canvas></canvas></div></div>';
   }).join('');
