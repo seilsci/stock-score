@@ -537,13 +537,20 @@ function hAlign(list){                      // 보유 종목 줄마다 오른쪽
   ['.h-px','.h-rs'].forEach(function(sel){ var a=list.querySelectorAll(sel), m=0; a.forEach(function(e){ e.style.minWidth=''; }); a.forEach(function(e){ m=Math.max(m,e.offsetWidth); }); if(m) a.forEach(function(e){ e.style.minWidth=m+'px'; }); });
 }
 window.addEventListener('resize',function(){ var l=document.getElementById('hold-list'); if(l) hAlign(l); });
+var HMA_TRY={}, HOLD_OVER=null;
 function hMa10(h,ym,over){                         // 보유 종목 목록용 10이평(달러)
-  var u=barsOf(h.y); if(!u||!u.c) return null;
+  var u=barsOf(h.y)||barsOf(String(h.y).replace(/[\s.]+/g,'-'));                       // 'BRK B' → 야후 코드 'BRK-B'
+  if(!u||!u.c){ hNeedBars(h.y); return null; }
   var pos=u.pos?u.pos[ym]:null;
   if(!over && pos!=null && +ym<myThisYm()) return ma10At(u.c,pos);                   // 지난 달: 그달 말 월봉 종가 10개 평균
   return myMa10(u,h.curPx>0?+h.curPx:null);                                             // 이번 달·예정: 이번 달 봉을 지금 가격으로 바꿔 평균
 }
+function hNeedBars(y){                             // 사이트 목록에 월봉이 없는 종목(확인 후보였던 종목 등)은 시트(?hold=)에서 받아 와 목록을 다시 그림(종목마다 한 번만, 실패하면 1분 뒤 한 번 더)
+  var c=String(y||''); if(!c||/\.(KS|KQ)$/.test(c)||HMA_TRY[c]) return; HMA_TRY[c]=1;
+  myEnsureBars(c.replace(/[\s.]+/g,'-'),function(ok){ if(ok){ renderHoldings(HOLD_OVER); } else setTimeout(function(){ HMA_TRY[c]=0; },60000); });
+}
 function renderHoldings(over){            // over: 예정 달의 예상 보유 {holds, fx}
+  HOLD_OVER=over;
   var ym = SEL_YM;
   var title = document.getElementById('hold-title');
   var list = document.getElementById('hold-list');
