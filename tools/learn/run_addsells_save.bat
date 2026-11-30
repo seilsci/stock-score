@@ -1,5 +1,6 @@
 @echo off
 rem stock-score: git pull + SAVE the 3 sells to my journal
+for /f "usebackq delims=" %%a in (`powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('KIWOOM_NOTIFY_KEY','User')"`) do set "KIWOOM_NOTIFY_KEY=%%a"
 set "CMDLINE=cd /c/Users/$USERNAME/stock-score 2>/dev/null || cd /e/GitHub/stock-score 2>/dev/null || cd ~/stock-score; git pull && node tools/kiwoom/add_sells.js --apply; echo; echo "--- saved. Press Enter to close ---"; read"
 if exist "%ProgramFiles%\Git\git-bash.exe" (
   start "" "%ProgramFiles%\Git\git-bash.exe" -c "%CMDLINE%"
