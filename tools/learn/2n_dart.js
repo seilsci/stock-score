@@ -42,14 +42,14 @@ module.exports = { num, unzipFirst, parseCorp, pickAcct };
 const ST = {}; const bump = k => { ST[k] = (ST[k] || 0) + 1; };
 let ABORT = '';
 async function callJ(url) {                                 // → {status, list?}  (키는 주소에만 있고 어디에도 찍지 않음)
-  let wait = 800;
-  for (let t = 0; t < 4; t++) {
+  let wait = 1500;
+  for (let t = 0; t < 6; t++) {
     try {
       const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; research-script)' }, signal: AbortSignal.timeout(40000) }); bump('HTTP ' + r.status);
       if (r.status === 429 || r.status >= 500) { await sleep(wait); wait *= 2; continue; }
       if (!r.ok) return { status: 'HTTP' + r.status };
       return await r.json();
-    } catch (e) { bump('오류'); await sleep(wait); wait *= 2; }
+    } catch (e) { bump('오류 ' + String((e && e.cause && (e.cause.code || e.cause.message)) || (e && e.name) || e).slice(0, 40)); await sleep(wait); wait = Math.min(wait * 2, 30000); }
   }
   return { status: 'NETERR' };
 }
@@ -74,7 +74,7 @@ if (require.main === module) (async () => {
     fs.writeFileSync(cf, JSON.stringify(corp)); console.log('기업코드 목록 저장: 상장사 ' + Object.keys(corp).length + '개');
   }
   const codes = new Set(); { const txt = fs.readFileSync(path.join(DATA, 'events.csv'), 'utf8'); for (const ln of txt.split('\n')) { const y = ln.slice(0, ln.indexOf(',')); if (/^\d{6}\.(KS|KQ)$/.test(y)) codes.add(y.slice(0, 6)); } }
-  const now = new Date(), LASTY = now.getFullYear() - 1, FROM = +process.env.DART_FROM || 2015, MAXN = +process.env.DART_MAX || Infinity, WAIT = +process.env.DART_WAIT || 120, CONC = +process.env.DART_CONC || 3;
+  const now = new Date(), LASTY = now.getFullYear() - 1, FROM = +process.env.DART_FROM || 2015, MAXN = +process.env.DART_MAX || Infinity, WAIT = +process.env.DART_WAIT || 300, CONC = +process.env.DART_CONC || 1;
   const list = [...codes].sort(); let done = 0, calls = 0, nocorp = 0, newYears = 0, idx = 0, processed = 0;
   async function work() {
     while (idx < list.length && !ABORT && processed < MAXN) {
