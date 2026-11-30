@@ -2103,6 +2103,7 @@ fs.writeFileSync(path.join(DATA, 'backtest.txt'), out.join('\n') + '\n');
 //    JOURNAL_STRAT=breakout 이면 예전 방식(돌파 달 월말 구매)으로 만듦. 확인 매수 후보의 점수는 돌파 시점 점수(그때 알던 값). 가상 포지션의 진입가 = 돌파 다음 달 시가(사이트가 월봉만으로 같은 판단을 하도록)
 progress('매매일지', 0);
 const JOURNAL_STRAT = process.env.JOURNAL_STRAT || 'confirm', CONF_THR = +process.env.CONF_THR || 0.1;
+const JOURNAL_FD = JOURNAL_STRAT === 'confirm' && process.env.JOURNAL_FD === '1';   // 체결 시점: 기본 = 같은 날(말일 종가에 판매하고 바로 구매, 2026-11-30 사용자 선택). JOURNAL_FD=1 이면 예전 방식(다음 달 첫날 종가 구매)
 const maAtJ = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
 const alignJ = (o, k) => { const a = maAtJ(o, k, 5), b = maAtJ(o, k, 10), d = maAtJ(o, k, 20); return (a != null && b != null && d != null) ? (a > b && b > d) : null; };
 function confirmTrig(r) {                                            // 돌파 신호가 처음으로 "가상 수익 ≥ 문턱 + 정배열"이 되는 달(월 인덱스)과 가상 수익. 가상 포지션이 먼저 팔리면(익절 트레일·유예·금리) null
@@ -2133,11 +2134,11 @@ const JOURNAL_FINTAX = process.env.JOURNAL_FINTAX !== '0';                 // �
 const JOURNAL_TAXMAY = process.env.JOURNAL_TAXMAY !== '0';                 // 양도세 납부 시기: 실제(다음 해 5월)에 맞춤(2026-11-28 사용자 요청). 끄려면 JOURNAL_TAXMAY=0(옛 방식: 12월 말)
 const JOURNAL_PRESELL = process.env.JOURNAL_PRESELL !== '0';               // 양도세 몫 미리 확보(2026-11-28 채택, 묶음 49): 11월 말 입금 전 현금이 올해 양도세보다 적으면 미리 팖. 끄려면 JOURNAL_PRESELL=0
 const JOURNAL_DIV = process.env.JOURNAL_DIV !== '0';                        // 배당과 배당세(미국 15%·한국 15.4%) 반영(2026-11-28 사용자 요청): 그달 배당락이 있는 보유 종목의 세후 배당을 월말에 현금으로 받음(실제 입금은 1~2개월 늦을 수 있어 약간 낙관). 끄려면 JOURNAL_DIV=0
-const journalSim = simulate(ym => jCand(ym).slice(0, 4), 4, C1, { tpTrail: 2, grace: 2, graceRate: true, rateFn: rateJ, ...journalExitMa, taxPresell: JOURNAL_PRESELL, taxMay: JOURNAL_TAXMAY, finTax: JOURNAL_FINTAX, ...(JOURNAL_DIV ? { divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154 } : {}), lotSize: true, lotAll: true, fill: true, cand: jCand, firstDay: JOURNAL_STRAT === 'confirm', log: true });   // 실제 주문 가능한 정수 주(한국·미국), 못 사면 다음 점수 순위를 사고, 추천이 모자라면 있는 만큼 나눔
+const journalSim = simulate(ym => jCand(ym).slice(0, 4), 4, C1, { tpTrail: 2, grace: 2, graceRate: true, rateFn: rateJ, ...journalExitMa, taxPresell: JOURNAL_PRESELL, taxMay: JOURNAL_TAXMAY, finTax: JOURNAL_FINTAX, ...(JOURNAL_DIV ? { divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154 } : {}), lotSize: true, lotAll: true, fill: true, cand: jCand, firstDay: JOURNAL_FD, log: true });   // 실제 주문 가능한 정수 주(한국·미국), 못 사면 다음 점수 순위를 사고, 추천이 모자라면 있는 만큼 나눔
 const listData = JSON.parse(fs.readFileSync(path.join(DATA, 'lists.json')));
 const nameMap = new Map(listData.map(s => [s.y, { name: s.name, market: s.mk, code: s.code }]));
 const journal = {
-  meta: { flowRule: JOURNAL_FLOW, taxPresell: JOURNAL_PRESELL, taxMay: JOURNAL_TAXMAY, finTax: JOURNAL_FINTAX && JOURNAL_TAXMAY, etfTax: !!C1.kr.etf_gain_tax, dividends: JOURNAL_DIV, strategy: JOURNAL_STRAT === 'confirm' ? '10이평 돌파 후 +10% 이상 + 5>10>20 정배열 매수' + (JOURNAL_FLOW ? '(외국인·기관 같은 방향인 한국 종목 제외)' : '') + ' · tp2x트레일 · 한국 6이평/미국 10이평 이탈 금리유예2달 · 다음 달 첫날 구매' : 'A4 tp2x트레일+금리유예2달', firstDay: JOURNAL_STRAT === 'confirm', dep: 1000000, made: new Date().toISOString() },
+  meta: { flowRule: JOURNAL_FLOW, taxPresell: JOURNAL_PRESELL, taxMay: JOURNAL_TAXMAY, finTax: JOURNAL_FINTAX && JOURNAL_TAXMAY, etfTax: !!C1.kr.etf_gain_tax, dividends: JOURNAL_DIV, strategy: JOURNAL_STRAT === 'confirm' ? '10이평 돌파 후 +10% 이상 + 5>10>20 정배열 매수' + (JOURNAL_FLOW ? '(외국인·기관 같은 방향인 한국 종목 제외)' : '') + ' · tp2x트레일 · 한국 6이평/미국 10이평 이탈 금리유예2달' + (JOURNAL_FD ? ' · 다음 달 첫날 구매' : ' · 말일 종가에 판매·구매(같은 날)') : 'A4 tp2x트레일+금리유예2달', firstDay: JOURNAL_FD, dep: 1000000, made: new Date().toISOString() },
   features: F,
   trades: (journalSim.trades || []).map(t => ({
     y: t.y, name: nameMap.get(t.y)?.name || t.y, market: nameMap.get(t.y)?.market || '',
@@ -2162,7 +2163,7 @@ progress('매매일지', 1); process.stdout.write('\n');
   const nm = y => nameMap.get(y)?.name || y, r0 = x => Math.round(x);
   const months = {};
   const CAND_N = 12;
-  const candsOf = (ymKey, k) => jCand(ymKey).slice(0, CAND_N).map(e => { const o = px(e.r.y), p = JOURNAL_STRAT === 'confirm' ? (fdPx(e.r.y, k + 1) ?? undefined) : o.m.get(k); return p === undefined ? null : { y: e.r.y, name: nm(e.r.y), us: e.r.x[US] === 1, etf: e.r.x[ETF] === 1, px: p, score: +e.s.toFixed(4), brk: e.brk || null }; }).filter(Boolean);   // confirm이면 px = 다음 달 첫날 종가(그 달 말에 확정된 후보를 다음 달 첫날 삼)
+  const candsOf = (ymKey, k) => jCand(ymKey).slice(0, CAND_N).map(e => { const o = px(e.r.y), p = JOURNAL_FD ? (fdPx(e.r.y, k + 1) ?? undefined) : o.m.get(k); return p === undefined ? null : { y: e.r.y, name: nm(e.r.y), us: e.r.x[US] === 1, etf: e.r.x[ETF] === 1, px: p, score: +e.s.toFixed(4), brk: e.brk || null }; }).filter(Boolean);   // confirm이면 px = 다음 달 첫날 종가(그 달 말에 확정된 후보를 다음 달 첫날 삼)
   for (const [ym, m] of (journalSim.ledger || new Map())) {
     months[ym] = {
       dep: m.dep, tax: r0(m.tax), finTax: r0(m.finTax || 0), cash: r0(m.cash), holdVal: r0(m.holdVal), fx: +m.fx.toFixed(2),
@@ -2177,7 +2178,7 @@ progress('매매일지', 1); process.stdout.write('\n');
       order: m.order || []
     };
   }
-  fs.writeFileSync(path.join(DATA, 'ledger.json'), JSON.stringify({ meta: { excludeHeld: true, firstDay: JOURNAL_STRAT === 'confirm', taxPresell: JOURNAL_PRESELL, taxMay: JOURNAL_TAXMAY, finTax: JOURNAL_FINTAX && JOURNAL_TAXMAY, etfTax: !!C1.kr.etf_gain_tax, dividends: JOURNAL_DIV, strategy: JOURNAL_STRAT, dep: DEP, made: new Date().toISOString(), orders: '정수 주(한국·미국), 못 사면 다음 점수 순위, 추천이 모자라면 있는 만큼 나눔' }, months }));
+  fs.writeFileSync(path.join(DATA, 'ledger.json'), JSON.stringify({ meta: { excludeHeld: true, firstDay: JOURNAL_FD, taxPresell: JOURNAL_PRESELL, taxMay: JOURNAL_TAXMAY, finTax: JOURNAL_FINTAX && JOURNAL_TAXMAY, etfTax: !!C1.kr.etf_gain_tax, dividends: JOURNAL_DIV, strategy: JOURNAL_STRAT, dep: DEP, made: new Date().toISOString(), orders: '정수 주(한국·미국), 못 사면 다음 점수 순위, 추천이 모자라면 있는 만큼 나눔' }, months }));
   if (JOURNAL_DIV) {                                       // 일지 화면용 배당(divs.json): 장부의 후보·구매 종목별 월별 주당 배당(그 종목 통화). 시작 시점을 바꿔 다시 계산할 때 보유 종목의 배당을 구하는 데 씀
     const syms = new Set(); Object.values(months).forEach(m => { m.cands.forEach(c => syms.add(c.y)); m.buys.forEach(b => syms.add(b.y)); });
     const dv = {}; syms.forEach(y => { divOf(y, 0); const m = DIVC.get(y); if (!m || !m.size) return; const o = {}; for (const [kk, a] of m) o[ymOf(kk)] = +a.toPrecision(5); dv[y] = o; });
