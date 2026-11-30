@@ -7,7 +7,9 @@
 const fs = require('fs'), os = require('os'), path = require('path'), readline = require('readline');
 const { call, usQuote } = require('./kw');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i >= 0 ? A[i + 1] : d; }, has = k => A.includes('--' + k);
-const SEND = has('send'), YES = has('yes'), FORCE = has('force'), TYPE = (opt('type', 'loc') || 'loc').toLowerCase(), SLIP = +opt('slip', 2), ONLY = opt('only') ? opt('only').toUpperCase().split(',') : null;
+//   ★ --day : 예약이 아니라 '일반 주문'(ust20000)으로 냄. 미국 장이 열려 있는 동안(한국 시간 밤 11:30~새벽 5:50)에만 의미가 있음. 주문 뒤에는 키움이 종가(LOC)에 체결하니 PC를 꺼도 됨.
+//   ★ --live: 보낼 때 키움 현재가를 다시 받아 그 가격 기준으로 지정가를 정함(계획 가격 대신). --day 와 같이 쓰는 것을 권장.
+const SEND = has('send'), DAY = has('day'), LIVE = has('live'), YES = has('yes'), FORCE = has('force'), TYPE = (opt('type', 'loc') || 'loc').toLowerCase(), SLIP = +opt('slip', 2), ONLY = opt('only') ? opt('only').toUpperCase().split(',') : null;
 const TRDE = { loc: '30', limit: '00', market: '03' }[TYPE];
 const ask = q => new Promise(r => { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); rl.question(q, a => { rl.close(); r(a); }); });
 const PLANF = path.join(os.homedir(), '.kiwoom_plan.json'), SENTF = path.join(os.homedir(), '.kiwoom_sent.json');
@@ -32,11 +34,13 @@ const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
     if (!b.us) { console.log(`- ${b.name} (한국): 이 스크립트는 미국만 넣어요 → 직접 주문하세요 (${b.sh}주)`); continue; }
     let stex = b.stex, code = b.kcode || b.code;
     if (!stex) { const q = await usQuote(b.code); if (!q) { console.log(`- ${b.name}: 거래소를 못 찾음 → 건너뜀`); continue; } stex = q.stex; code = q.code; }
-    const limit = Math.round(b.px * (1 + SLIP / 100) * 100) / 100;
-    orders.push({ name: b.name, code, stex, qty: b.sh, limit, px: b.px, cost: b.sh * limit });
+    let px = b.px;
+    if (LIVE) { const q = await usQuote(b.code); if (q) { px = q.px; if (Math.abs(q.px / b.px - 1) > 0.05) console.log(`  ⚠ ${b.code} 현재가 $${q.px}가 계획 가격 $${b.px}과 5% 넘게 달라요`); } else console.log(`  ⚠ ${b.code} 현재가를 못 받아 계획 가격을 써요`); }
+    const limit = Math.round(px * (1 + SLIP / 100) * 100) / 100;
+    orders.push({ name: b.name, code, stex, qty: b.sh, limit, px, cost: b.sh * limit });
   }
   if (!orders.length) { console.log('넣을 미국 주문이 없어요.'); return; }
-  console.log(`\n[예약 매수 ${SEND ? '(실제 전송)' : '(시험 모드: 안 보냄)'}] 방식: ${TYPE === 'loc' ? 'LOC(종가 지정가)' : TYPE === 'limit' ? '지정가' : '시장가'}${TYPE === 'market' ? '' : ' · 지정가 = 계획 가격 +' + SLIP + '%'}`);
+  console.log(`\n[${DAY ? '일반 주문 매수' : '예약 매수'} ${SEND ? '(실제 전송)' : '(시험 모드: 안 보냄)'}${LIVE ? ' · 현재가 기준' : ''}] 방식: ${TYPE === 'loc' ? 'LOC(종가 지정가)' : TYPE === 'limit' ? '지정가' : '시장가'}${TYPE === 'market' ? '' : ' · 지정가 = 계획 가격 +' + SLIP + '%'}`);
   orders.forEach((o, i) => console.log(`${i + 1}. ${o.stex} ${o.code} (${o.name})  ${o.qty}주  ${TYPE === 'market' ? '시장가' : '$' + o.limit}  최대 ≈ $${o.cost.toFixed(2)}`));
   const totMax = orders.reduce((t, o) => t + o.cost, 0);
   console.log('합계 최대 ≈ $' + totMax.toFixed(2));
@@ -48,18 +52,20 @@ const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
   if (!SEND) { console.log('\n시험 모드라 아무것도 안 보냈어요. 실제로 넣으려면 같은 명령에 --send 를 붙이세요.'); return; }
   // 이미 보낸 것·이미 있는 예약 확인
   let sent = {}; try { sent = JSON.parse(fs.readFileSync(SENTF, 'utf8')); } catch (e) {}
-  const day = kstDay(), have = new Set();
-  try { const l = await call('/api/us/ordr', 'ust21205', { fr_rsrv_dt: ymd(new Date(Date.now() - 2 * 864e5)), to_rsrv_dt: ymd(new Date(Date.now() + 10 * 864e5)), rsrv_ord_tp: '0', rsrv_cncl_yn: '0', rsrv_proc_tp: '%', slby_tp: '2', base_dt_tp: '1' });
+  const day = (DAY ? 'D' : '') + kstDay(), have = new Set();
+  if (!DAY) try { const l = await call('/api/us/ordr', 'ust21205', { fr_rsrv_dt: ymd(new Date(Date.now() - 2 * 864e5)), to_rsrv_dt: ymd(new Date(Date.now() + 10 * 864e5)), rsrv_ord_tp: '0', rsrv_cncl_yn: '0', rsrv_proc_tp: '%', slby_tp: '2', base_dt_tp: '1' });
     (l.j.result_list || []).forEach(x => { if (!/^(Y|취소)/.test(String(x.rsrv_cncl_yn || ''))) have.add(String(x.stk_cd).toUpperCase()); }); } catch (e) {}
   const todo = orders.filter(o => { const dup = sent[day + ':' + o.code] || have.has(o.code.toUpperCase()); if (dup) console.log(`- ${o.code}: 이미 넣은 예약이 있어요 → 건너뜀`); return !dup; });
   if (!todo.length) { console.log('새로 넣을 주문이 없어요.'); return; }
-  if (!YES && !/^(예|y)/i.test(await ask(`\n위 ${todo.length}건을 실제로 예약합니다. 진행할까요? (예/y) `))) { console.log('중단했어요. 아무것도 안 보냈어요.'); return; }
+  if (!YES && !/^(예|y)/i.test(await ask(`\n위 ${todo.length}건을 실제로 ${DAY ? '주문' : '예약'}합니다. 진행할까요? (예/y) `))) { console.log('중단했어요. 아무것도 안 보냈어요.'); return; }
   for (const o of todo) {
-    const body = { rsrv_ord_tp: '1', rsrv_strt_dt: '', rsrv_end_dt: '', stex_tp: o.stex, stk_cd: o.code, ord_qty: String(o.qty), ord_uv: TYPE === 'market' ? '' : o.limit.toFixed(2), trde_tp: TRDE };
-    const r = await call('/api/us/ordr', 'ust21200', body);
-    console.log(`${o.code} ${o.qty}주 →`, r.j.return_code === 0 ? `접수 예약번호 ${r.j.rsrv_ord_no} · 주문예정일 ${r.j.frcs_dt}` : `실패 ${r.j.return_msg}`);
-    if (r.j.return_code === 0) { sent[day + ':' + o.code] = { no: r.j.rsrv_ord_no, at: new Date().toISOString() }; fs.writeFileSync(SENTF, JSON.stringify(sent)); }
+    let r;
+    if (DAY) r = await call('/api/us/ordr', 'ust20000', { stex_tp: o.stex, stk_cd: o.code, ord_qty: String(o.qty), ord_uv: TYPE === 'market' ? '' : o.limit.toFixed(2), trde_tp: TRDE });
+    else r = await call('/api/us/ordr', 'ust21200', { rsrv_ord_tp: '1', rsrv_strt_dt: '', rsrv_end_dt: '', stex_tp: o.stex, stk_cd: o.code, ord_qty: String(o.qty), ord_uv: TYPE === 'market' ? '' : o.limit.toFixed(2), trde_tp: TRDE });
+    const no = DAY ? r.j.ord_no : r.j.rsrv_ord_no;
+    console.log(`${o.code} ${o.qty}주 →`, r.j.return_code === 0 ? (DAY ? `주문 접수 주문번호 ${no} · 외화예수금 ${r.j.fc_entra} · 사용증거금 ${r.j.trst_prof_ch}` : `접수 예약번호 ${no} · 주문예정일 ${r.j.frcs_dt}`) : `실패 ${r.j.return_msg}`);
+    if (r.j.return_code === 0) { sent[day + ':' + o.code] = { no, at: new Date().toISOString() }; fs.writeFileSync(SENTF, JSON.stringify(sent)); }
     await new Promise(z => setTimeout(z, 500));
   }
-  console.log('\n끝났어요. 폰 앱의 예약주문 → 조회/정정/취소(온주)에서 확인하세요. 취소: node tools/kiwoom/us_reserve.js --cancel 티커');
+  console.log(DAY ? '\n끝났어요. 폰 앱의 주식주문 → 미체결에서 4건이 보이는지 확인하세요. 종가에 체결되면 PC를 꺼도 돼요. 취소: node tools/kiwoom/us_cancel.js 주문번호 티커' : '\n끝났어요. 폰 앱의 예약주문 → 조회/정정/취소(온주)에서 확인하세요. 취소: node tools/kiwoom/us_reserve.js --cancel 티커');
 })().catch(e => console.log('실패:', e.message));
