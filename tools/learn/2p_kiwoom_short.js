@@ -73,6 +73,7 @@ function aggregate() {
     if (!r.rows.length) { fail++; if (fail >= 8 && !got) { console.log('\n⚠ 연속으로 못 받았어요: ' + r.msg + '\n  먼저 node tools/learn/2p_kiwoom_short.js probe 로 확인하세요.'); break; } await sleep(WAIT); continue; }
     const d = {}; r.rows.forEach(x => { d[x.dt] = [x.sh, x.tot]; });
     fs.writeFileSync(f, JSON.stringify({ _done: 1, d })); got++; done++;
+    if (got <= 3) { const ks = Object.keys(d).sort(); console.log(`${code}: ${ks.length}일 · ${ks[0]} ~ ${ks[ks.length - 1]}`); }
     if (done % 20 === 0) process.stdout.write(`\r종목 ${skip + done}/${list.length} (이번 ${got}) 실패 ${fail}   `);
     await sleep(WAIT);
   }
