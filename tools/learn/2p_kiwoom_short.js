@@ -13,7 +13,7 @@ const { call, num } = require('../kiwoom/kw');
 const DATA = process.env.DATA || path.join(__dirname, 'data');
 const DIR = path.join(DATA, 'kiwoom_short'), OUT = path.join(DATA, 'krx_short');
 const FROM = process.env.KS_FROM || '20110101', WAIT = +(process.env.KS_WAIT || 500), MAXN = +(process.env.KS_MAX || 1e9);
-const PATHS = process.env.KS_PATH ? [process.env.KS_PATH] : ['/api/dostk/shsa', '/api/dostk/stkinfo'];
+const PATHS = process.env.KS_PATH ? [process.env.KS_PATH] : ['/api/dostk/shsa'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
 const listOf = j => { for (const k of Object.keys(j || {})) if (Array.isArray(j[k])) return j[k]; return []; };
@@ -24,10 +24,14 @@ async function fetchRange(code, from, to, probe) {                    // → {ro
   for (;;) {
     let r = null;
     for (const p of (GOODPATH ? [GOODPATH] : PATHS)) {
-      const t = await call(p, 'ka10014', { stk_cd: code, tm_tp: '1', strt_dt: from, end_dt: to }, next);
+      let t = null;
+      for (let k = 0; k < 3; k++) {                                   // 일시 오류(요청 제한 등)는 잠깐 쉬고 다시
+        try { t = await call(p, 'ka10014', { stk_cd: code, tm_tp: '1', strt_dt: from, end_dt: to }, next); } catch (e) { t = { j: { return_code: -1, return_msg: e.message }, http: 0 }; }
+        if (t.j.return_code === 0 || listOf(t.j).length) break; await sleep(2000 * (k + 1));
+      }
       if (probe) console.log(`${p} → HTTP ${t.http} return_code ${t.j.return_code} ${t.j.return_msg || ''}`);
       if (t.j.return_code === 0 || listOf(t.j).length) { r = t; GOODPATH = p; break; }
-      msg = t.j.return_msg || ('HTTP ' + t.http);
+      msg = `${code} ${from}~${to} ${p}: ${t.j.return_msg || ('HTTP ' + t.http)}`;
     }
     if (!r) return { rows, msg };
     const L = listOf(r.j);
