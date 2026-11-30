@@ -19,8 +19,15 @@ const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
   const ageH = (Date.now() - new Date(plan.at).getTime()) / 3600e3;
   console.log(`계획: ${new Date(plan.at).toLocaleString('ko-KR')} (${ageH.toFixed(1)}시간 전) · 현금 ${Math.round(plan.cash).toLocaleString()}원 · 환율 ${plan.fx} · 매수 ${plan.buys.length}종목`);
   if (ageH > 12 && !FORCE) { console.log('계획이 12시간보다 오래됐어요. plan.js를 다시 돌려서 새로 만드세요. (그래도 쓰려면 --force)'); return; }
+  // --qty BRKB=2,FAST=26,PRU=11,EW=14 : 홈페이지 추천 수량 등을 직접 지정(이 티커들만 주문, 수량은 지정한 값)
+  const norm = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const QTY = {}; if (opt('qty')) opt('qty').split(',').forEach(p => { const [k, v] = p.split('='); if (k && +v > 0) QTY[norm(k)] = Math.floor(+v); });
+  const useQty = Object.keys(QTY).length > 0;
+  if (useQty) console.log('수량을 직접 지정했어요:', Object.entries(QTY).map(([k, v]) => k + ' ' + v + '주').join(', '));
   const orders = [];
-  for (const b of plan.buys) {
+  for (const b0 of plan.buys) {
+    let b = b0;
+    if (useQty) { const k = [norm(b0.code), norm(b0.kcode)].find(x => QTY[x]); if (!k) continue; b = { ...b0, sh: QTY[k] }; }
     if (ONLY && !ONLY.includes(String(b.code).toUpperCase()) && !ONLY.includes(String(b.kcode || '').toUpperCase())) continue;
     if (!b.us) { console.log(`- ${b.name} (한국): 이 스크립트는 미국만 넣어요 → 직접 주문하세요 (${b.sh}주)`); continue; }
     let stex = b.stex, code = b.kcode || b.code;
@@ -31,7 +38,13 @@ const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
   if (!orders.length) { console.log('넣을 미국 주문이 없어요.'); return; }
   console.log(`\n[예약 매수 ${SEND ? '(실제 전송)' : '(시험 모드: 안 보냄)'}] 방식: ${TYPE === 'loc' ? 'LOC(종가 지정가)' : TYPE === 'limit' ? '지정가' : '시장가'}${TYPE === 'market' ? '' : ' · 지정가 = 계획 가격 +' + SLIP + '%'}`);
   orders.forEach((o, i) => console.log(`${i + 1}. ${o.stex} ${o.code} (${o.name})  ${o.qty}주  ${TYPE === 'market' ? '시장가' : '$' + o.limit}  최대 ≈ $${o.cost.toFixed(2)}`));
-  console.log('합계 최대 ≈ $' + orders.reduce((t, o) => t + o.cost, 0).toFixed(2));
+  const totMax = orders.reduce((t, o) => t + o.cost, 0);
+  console.log('합계 최대 ≈ $' + totMax.toFixed(2));
+  try {                                                                    // 가진 달러와 비교(수수료 0.25% 여유 포함)
+    const u = await call('/api/us/acnt', 'ust21110', {}), row = (u.j.result_list || []).find(x => x.crnc_code === 'USD') || {}, have = Number(String(row.fc_pymn_alowa || row.fc_entra || 0).replace(/[^\d.\-]/g, ''));
+    const need = totMax * 1.0025;
+    console.log(`필요(수수료 포함) ≈ $${need.toFixed(2)} · 키움 달러 $${have.toFixed(2)} → ${have >= need ? '여유 $' + (have - need).toFixed(2) + ' ✓' : '⚠ 부족 $' + (need - have).toFixed(2) + ' (예약이 거절될 수 있어요)'}`);
+  } catch (e) {}
   if (!SEND) { console.log('\n시험 모드라 아무것도 안 보냈어요. 실제로 넣으려면 같은 명령에 --send 를 붙이세요.'); return; }
   // 이미 보낸 것·이미 있는 예약 확인
   let sent = {}; try { sent = JSON.parse(fs.readFileSync(SENTF, 'utf8')); } catch (e) {}
