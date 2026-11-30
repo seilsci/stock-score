@@ -95,7 +95,7 @@ for B in $BATCHES; do
   TB=$(date +%s); BB=$((B%100)); RE=0; [ "$B" -ge 100 ] && RE=1      # 100 이상 번호 = (번호−100)번 묶음을 새 규칙(양도세 5월 납부·4월 미리 확보·배당 세후)으로 다시
   if [ "$RE" = 1 ]; then export AD9_REAL=1; else unset AD9_REAL; fi
   if [ "$BB" = 64 ]; then if [ -n "$DART_KEY" ]; then echo "── DART 한국 재무제표 받기(이어받기, 하루 요청 한도에 걸리면 멈추고 내일 이어받음) $(date '+%H:%M')"; node 2n_dart.js 2>&1; else echo "── DART_KEY 없음: 재무 받기 건너뜀(결과는 '자료 없음'으로 나옴)"; fi; fi
-  if [ "$BB" = 65 ]; then if [ -n "$KRX_COOKIE" ]; then echo "── KRX 한국 공매도 받기(이어받기) $(date '+%H:%M')"; node 2o_krx_short.js 2>&1; else echo "── KRX_COOKIE 없음: 공매도 받기 건너뜀(결과는 '자료 없음'으로 나옴)"; fi; fi
+  if [ "$BB" = 65 ]; then if [ -n "$KIWOOM_APPKEY" ]; then echo "── 키움 한국 공매도 받기(ka10014, 이어받기) $(date '+%H:%M')"; node 2p_kiwoom_short.js 2>&1; elif [ -n "$KRX_COOKIE" ]; then echo "── KRX 한국 공매도 받기(이어받기) $(date '+%H:%M')"; node 2o_krx_short.js 2>&1; else echo "── 키움 키·KRX_COOKIE 없음: 공매도 받기 건너뜀(결과는 '자료 없음'으로 나옴)"; fi; fi
   if [ "$BB" = 16 ]; then echo "── 일봉 받기(이미 받은 종목은 건너뜀, 처음이면 10~20분) $(date '+%H:%M')"; node 2g_daily.js 2>&1; fi
   if [ "$BB" = 17 ]; then echo "── 공매도 받기(FINRA 공개 파일, 이미 받은 달은 건너뜀, 처음이면 10~20분) $(date '+%H:%M')"; CONC=${SHORT_CONC:-12} node 2h_short.js 2>&1; fi
   if [ "$BB" = 18 ]; then echo "── 업종·S&P500 자료 받기(키 불필요, 이미 받은 것은 건너뜀) $(date '+%H:%M')"; node 2j_sp500.js 2>&1; node 2i_sic.js 2>&1; fi
