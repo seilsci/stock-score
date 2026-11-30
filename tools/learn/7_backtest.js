@@ -352,6 +352,19 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         if (cur) { cur.buys.push({ y: r.y, us, sh, px: p, fx: us ? fxf(k) : null, amt: a, gross: a * (1 - fee), fee: a * fee, feeRate: fee, score: bScore }); cur.order.push(r.y); }
         cash -= a; slots--;
       }
+      if (opt.topUp && cash > 0) {                          // 남는 돈 채우기(2026-11-30 사용자: "애매하게 돈 남는 것도 싫다"): 이번에 산 종목에 점수 순서대로 1주씩 돌아가며 더 삼(더 살 수 없을 때까지). topUp이 숫자면 한 종목이 이번 구매액의 그 비율을 넘지 않게
+        const mine = holds.filter(h => h.buyK === k && !h.topped), cap = typeof opt.topUp === 'number' ? opt.topUp : 1;
+        let moved = true, guard = 0;
+        while (moved && guard++ < 500) {
+          moved = false; const spent = mine.reduce((t, h) => t + h.basis, 0) || 1;
+          for (const h of mine) {
+            const fee = h.us ? usFee : C.kr.commission, pK = h.buyPx * (h.us ? fxf(k) : 1), a1 = pK / (1 - fee);
+            if (cash < a1) continue; if (cap < 1 && (h.basis + a1) / (spent + a1) > cap) continue;
+            h.sh += 1; h.basis += a1; cash -= a1; moved = true;
+            if (cur) { const b = cur.buys.find(x => x.y === h.y); if (b) { b.sh += 1; b.amt += a1; b.gross += a1 * (1 - fee); b.fee += a1 * fee; } }
+          }
+        }
+      }
     } else if (holds.length && cash > 0) {
       // 매수 신호 없을 때: 보유 종목에 균등 추가 매수 (reinvest 변형용 — simulate 호출 시 reinvest:true 옵션)
       if (opt.reinvest) {
