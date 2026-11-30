@@ -78,6 +78,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .rc-g{font-size:12px;font-weight:700;margin:10px 0 4px}.rc-g.s{color:var(--sell)}.rc-g.b{color:var(--buy)}.rc-g.w{color:var(--ma)}.rc-g.k{color:var(--mut)}
 .rc-r{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}.rc-r small{display:block;color:var(--mut);font-size:11.5px}.rc-r b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .my-auto{font-style:normal;font-size:10.5px;font-weight:700;color:var(--acc);margin-left:6px}.my-form label>em.my-auto{position:absolute;right:2px;top:0}.my-form label{position:relative}.my-form label .my-lb{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:0}
+.my-form.h{display:none}.my-sbt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.my-sync button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-sync{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--mut);margin:-2px 0 10px}.my-sync button{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap}
 .my-rt{margin:4px 0 10px}.my-rt .my-h{margin:10px 0 6px}.my-rts{overflow-x:auto}
 .my-mt{border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums;min-width:100%}.my-mt th{font-weight:600;color:var(--mut);padding:4px 5px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.my-mt td{padding:5px 5px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -387,8 +388,8 @@ canvas{display:block;width:100%;height:230px}
       <div id="my-rec-b"></div>
     </div>
     <div class="my-h"><span class="my-t">내 체결 내역</span><span class="my-c" id="my-cnt"></span></div>
-    <div class="my-sync"><span id="my-sync-t">동기화 확인 중…</span><button type="button" id="my-sync-k">동기화 키 설정</button></div>
-    <div class="my-form">
+    <div class="my-sync"><span id="my-sync-t">동기화 확인 중…</span><span class="my-sbt"><button type="button" id="my-form-t">체결 직접 입력</button><button type="button" id="my-sync-k">동기화 키 설정</button></span></div>
+    <div class="my-form h">
       <label>날짜<input id="my-d" type="date"></label>
       <div class="my-sgl">구분<div class="my-seg"><button type="button" class="b on" data-side="B">매수</button><button type="button" class="s" data-side="S">매도</button></div></div>
       <div id="my-sp" class="my-sp" hidden></div>
@@ -2933,6 +2934,15 @@ fetch('tools/learn/result/ledger.json').then(function(r){ return r.json(); }).th
 document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visibilityState==='visible'&&DATA) syncPull(); });
 </script>
 <script src="tidy.js"></script>
+<script>
+(function(){                                      // 체결 직접 입력창: 기본은 숨김, 버튼으로 열고 닫고 상태를 이 기기에 기억(숨김 버튼이 눌린 채 유지)
+  var f=document.querySelector('.my-form'), b=document.getElementById('my-form-t'); if(!f||!b) return;
+  var open=false; try{ open=localStorage.getItem('jmyform')==='o'; }catch(e){}
+  var sync=function(){ f.classList.toggle('h',!open); b.textContent=open?'입력창 숨기기':'체결 직접 입력'; b.classList.toggle('on',open); };
+  b.onclick=function(){ open=!open; try{ localStorage.setItem('jmyform',open?'o':''); }catch(e){} sync(); };
+  sync();
+})();
+</script>
 <script src="tk.js?v=1"></script>
 <script src="fab.js?v=1127m"></script>
 </body>
