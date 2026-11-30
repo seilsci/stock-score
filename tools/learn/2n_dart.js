@@ -74,7 +74,7 @@ if (require.main === module) (async () => {
     fs.writeFileSync(cf, JSON.stringify(corp)); console.log('기업코드 목록 저장: 상장사 ' + Object.keys(corp).length + '개');
   }
   const codes = new Set(); { const txt = fs.readFileSync(path.join(DATA, 'events.csv'), 'utf8'); for (const ln of txt.split('\n')) { const y = ln.slice(0, ln.indexOf(',')); if (/^\d{6}\.(KS|KQ)$/.test(y)) codes.add(y.slice(0, 6)); } }
-  const now = new Date(), LASTY = now.getFullYear() - 1, FROM = +process.env.DART_FROM || 2015, MAXN = +process.env.DART_MAX || Infinity, WAIT = +process.env.DART_WAIT || 300, CONC = +process.env.DART_CONC || 1;
+  const now = new Date(), LASTY = now.getFullYear() - 1, FROM = +process.env.DART_FROM || 2015, MAXN = +process.env.DART_MAX || Infinity, WAIT = +process.env.DART_WAIT || 800, CONC = +process.env.DART_CONC || 1;
   const list = [...codes].sort(); let done = 0, calls = 0, nocorp = 0, newYears = 0, idx = 0, processed = 0;
   async function work() {
     while (idx < list.length && !ABORT && processed < MAXN) {
