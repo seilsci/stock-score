@@ -4,7 +4,7 @@
 //   옵션: --n 4(자리 수) --fx 1480(환율, 기본은 장부 마지막 달 값) --nolive(한국 종목 시세를 키움에서 안 받고 시트 값 사용)
 // 후보는 사이트 시트(Apps Script ?pre=1)의 '확인' 후보를 점수 순으로. 이미 가진 회사(키움 잔고)는 건너뜀. 결과는 ~/.kiwoom_plan.json 에도 저장(다음 단계 주문용).
 const fs = require('fs'), os = require('os'), path = require('path');
-const { call, num } = require('./kw');
+const { call, num, usQuote } = require('./kw');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i >= 0 ? A[i + 1] : d; }, has = k => A.includes('--' + k);
 const root = path.join(__dirname, '..', '..');
 const API = (/var API='([^']+)'/.exec(fs.readFileSync(path.join(root, 'journal.html'), 'utf8')) || [])[1];
@@ -37,12 +37,17 @@ function lastFx() { try { const L = JSON.parse(fs.readFileSync(path.join(root, '
   let cands = rows.map(x => ({ code: String(x['코드']).toUpperCase(), name: x['이름'], us: x['시장'] === 'US', mkt: x['시장'], px: +x['최근종가'], score: +x['점수'], brk: x['돌파월'] }));
   // 한국 종목은 키움 현재가로 갱신(장 중이면 지금 가격)
   if (!has('nolive')) for (const c of cands) if (!c.us) { try { const q = await call('/api/dostk/stkinfo', 'ka10001', { stk_cd: c.code }); if (q.j.return_code === 0 && Math.abs(num(q.j.cur_prc)) > 0) c.px = Math.abs(num(q.j.cur_prc)); } catch (e) {} }
+  // 미국 종목도 키움 현재가·환율로(--nolive 이면 시트 값). 환율은 키움이 주는 값(--fx 로 직접 지정하면 그 값)
+  let fxK = null; const src2 = {};
+  if (!has('nolive')) for (const c of cands) if (c.us) { try { const q = await usQuote(c.code); if (q) { c.px = q.px; c.stex = q.stex; c.kcode = q.code; src2[c.code] = '키움'; if (!fxK && q.fx > 0) fxK = q.fx; } } catch (e) {} }
+  const fxU = opt('fx') ? +opt('fx') : (fxK || fx);
+  if (fxK) console.log('미국 가격·환율은 키움 값(환율 ' + fxK + '). 못 찾은 종목은 시트 값을 써요.');
   // 3) 구매 계산 (journal.html planCore와 같음: 점수 순 · 1주도 못 사면 건너뛰고 다음 순위 · 남은 현금 ÷ min(남은 자리, 남은 후보))
   const used = {}, list = cands.filter(c => !held[coKey(c.name, c.code)]);        // 같은 회사는 '산 뒤에' 막음(비싼 쪽이 1주도 못 사서 건너뛰면 같은 회사의 싼 쪽을 살 수 있게)
   const buys = [], skipped = []; let c0 = cash, slots = N;
   for (let i = 0; i < list.length && slots > 0; i++) {
     const x = list[i]; if (used[coKey(x.name, x.code)]) continue;
-    const per = c0 / Math.min(slots, list.length - i), fee = x.us ? usFee : krFee, pk = x.px * (x.us ? fx : 1), lots = Math.floor(Math.min(per, c0) * (1 - fee) / pk);
+    const per = c0 / Math.min(slots, list.length - i), fee = x.us ? usFee : krFee, pk = x.px * (x.us ? fxU : 1), lots = Math.floor(Math.min(per, c0) * (1 - fee) / pk);
     if (lots < 1) { skipped.push({ ...x, one: pk, per: Math.min(per, c0) }); continue; }
     const amt = lots * pk / (1 - fee); c0 -= amt; slots--; used[coKey(x.name, x.code)] = 1; buys.push({ ...x, sh: lots, amt, fee: amt * fee, pk });
   }
@@ -50,6 +55,6 @@ function lastFx() { try { const L = JSON.parse(fs.readFileSync(path.join(root, '
   buys.forEach((b, i) => console.log(`${i + 1}. ${b.name}${b.us ? ' (미국)' : ''}  ${b.code}  ${b.sh}주 × ${b.us ? '$' + b.px.toLocaleString() : won(b.px)}${b.us ? ' (1주 ≈ ' + won(b.pk) + ')' : ''}  ≈ ${won(b.amt)}  수수료 ${won(b.fee)}  점수 ${b.score}`));
   if (skipped.length) { console.log('\n[1주도 못 사서 건너뜀]'); skipped.forEach(s => console.log(`  ${s.name}  1주 ${won(s.one)} > 배정액 ${won(s.per)}`)); }
   console.log('\n합계 ' + won(cash - c0) + ' 사용 · 남는 현금 ' + won(c0));
-  fs.writeFileSync(path.join(os.homedir(), '.kiwoom_plan.json'), JSON.stringify({ at: new Date().toISOString(), cash, fx, buys: buys.map(b => ({ code: b.code, name: b.name, us: b.us, mkt: b.mkt, sh: b.sh, px: b.px })) }, null, 1));
-  console.log('주의: 시트 후보는 월 중에는 잠정이에요. 구매는 월말 확정 후보로 다시 돌려서 확인하세요. 미국 가격은 시트 최근 종가예요.');
+  fs.writeFileSync(path.join(os.homedir(), '.kiwoom_plan.json'), JSON.stringify({ at: new Date().toISOString(), cash, fx: fxU, buys: buys.map(b => ({ code: b.code, kcode: b.kcode, stex: b.stex, name: b.name, us: b.us, mkt: b.mkt, sh: b.sh, px: b.px })) }, null, 1));
+  console.log('주의: 시트 후보는 월 중에는 잠정이에요. 구매는 월말 확정 후보로 다시 돌려서 확인하세요. ');
 })().catch(e => console.log('실패:', e.message));

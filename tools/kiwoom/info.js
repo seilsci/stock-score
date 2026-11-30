@@ -1,9 +1,10 @@
 // 키움 읽기 전용 조회(주문 안 나감). 
 //   node tools/kiwoom/info.js deposit            예수금·주문가능금액
 //   node tools/kiwoom/info.js price 005930 000660   현재가(여러 종목 가능)
+//   node tools/kiwoom/info.js usprice NVDA "BRK B"   미국 현재가·환율(거래소는 자동으로 찾음)
 //   node tools/kiwoom/info.js fills [YYYYMMDD]   그날 주문·체결 내역(기본 오늘)
 //   맨 뒤에 --raw 를 붙이면 응답의 필드 이름·원본 값을 보여 줌(필드 이름 맞추기용)
-const { call, num } = require('./kw');
+const { call, num, usQuote } = require('./kw');
 const args = process.argv.slice(2), RAW = args.includes('--raw'), A = args.filter(a => a !== '--raw'), cmd = A[0];
 const fmt = n => num(n).toLocaleString();
 const abs = n => Math.abs(num(n));
@@ -28,6 +29,15 @@ async function price(codes) {
     console.log(c, j.stk_nm || '', '현재가', fmt(abs(j.cur_prc)) + '원', '전일대비', (j.flu_rt || '') + '%', '거래량', fmt(j.trde_qty));
   }
 }
+async function usprice(codes) {
+  if (!codes.length) { console.log('티커를 넣어 주세요. 예: node tools/kiwoom/info.js usprice NVDA'); return; }
+  for (const c of codes) {
+    const q = await usQuote(c);
+    if (!q) { console.log(c, '→ 못 찾음(거래소·티커 확인 필요)'); continue; }
+    if (RAW) console.log(c, '필드:', Object.keys(q.j).join(', '));
+    console.log(c, '→', q.stex, q.code, q.nm || '', '현재가 $' + q.px.toLocaleString(), '전일대비', (q.j.flu_rt || '') + '%', '환율', q.fx);
+  }
+}
 async function fills(date) {
   const d = date || new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const r = await call('/api/dostk/acnt', 'kt00007', { ord_dt: d, qry_tp: '1', stk_bond_tp: '1', sell_tp: '0', stk_cd: '', fr_ord_no: '', dmst_stex_tp: 'KRX' });
@@ -40,6 +50,7 @@ async function fills(date) {
 (async () => {
   if (cmd === 'deposit') await deposit();
   else if (cmd === 'price') await price(A.slice(1));
+  else if (cmd === 'usprice') await usprice(A.slice(1));
   else if (cmd === 'fills') await fills(A[1]);
   else console.log('사용법: deposit | price 종목코드... | fills [YYYYMMDD]   (--raw 붙이면 필드 이름 표시)');
 })().catch(e => console.log('실패:', e.message));

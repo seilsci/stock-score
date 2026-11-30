@@ -22,4 +22,24 @@ async function call(apiPath, apiId, body, contKey) {            // → {j(본문
   return { j, http: r.status, cont: r.headers.get('cont-yn') === 'Y', next: r.headers.get('next-key') || '' };
 }
 const num = v => { const n = Number(String(v == null ? '' : v).replace(/[^\d.\-+]/g, '')); return isFinite(n) ? n : 0; };   // "000000012345" "-000123" → 숫자
-module.exports = { call, getToken, num, BASE };
+const EXF = path.join(os.homedir(), '.kiwoom_ex.json');                 // 티커 → 거래소·키움 티커 기억(저장소 밖)
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+function tickerVariants(t) {                                             // 시트 티커('BRK B')가 키움에서는 'BRKb' 등 다를 수 있어 몇 가지를 시도
+  const o = String(t).toUpperCase(), set = [o], m = /^([A-Z]+)[ .\-]([A-Z])$/.exec(o);
+  if (m) { set.push(m[1] + m[2].toLowerCase(), m[1] + '.' + m[2], m[1] + '-' + m[2], m[1] + ' ' + m[2]); }
+  return [...new Set(set)];
+}
+async function usQuote(ticker) {                                         // → {stex, code, nm, px, fx, j} | null  (미국 현재가 usa20100, 거래소를 모르면 ND·NY·NA 차례로)
+  let EX = {}; try { EX = JSON.parse(fs.readFileSync(EXF, 'utf8')); } catch (e) {}
+  const tried = [];
+  const cand = []; const k0 = EX[String(ticker).toUpperCase()]; if (k0) cand.push([k0.stex, k0.code]);
+  for (const v of tickerVariants(ticker)) for (const ex of ['ND', 'NY', 'NA']) cand.push([ex, v]);
+  for (const [ex, code] of cand) {
+    if (tried.includes(ex + code)) continue; tried.push(ex + code);
+    const r = await call('/api/us/mrkcond', 'usa20100', { stex_tp: ex, stk_cd: code }); await sleepMs(350);
+    const j = r.j, px = Math.abs(num(j.cur_prc));
+    if (j.return_code === 0 && px > 0) { EX[String(ticker).toUpperCase()] = { stex: ex, code }; try { fs.writeFileSync(EXF, JSON.stringify(EX)); } catch (e) {} return { stex: ex, code, nm: j.stk_nm, px, fx: num(j.base_exrt), j }; }
+  }
+  return null;
+}
+module.exports = { call, getToken, num, BASE, usQuote };
