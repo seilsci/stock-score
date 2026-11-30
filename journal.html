@@ -2699,7 +2699,8 @@ function myDock(show, n, val, unrl, cost){       // 내 보유 종목: 화면 �
   d.hidden=!show;
   if(show){
     var pct=cost>0?(unrl/cost*100):0, c=unrl>=0?'p':'n';
-    document.getElementById('my-dock-t').innerHTML='내 보유 종목 '+n+'개 · 평가 '+won(val)+' · <b class="'+c+'">'+(unrl>=0?'+':'−')+won(Math.abs(unrl))+' ('+(pct>=0?'+':'')+pct.toFixed(1)+'%)</b>';
+    var cashT='내 현금 <b>'+won(MYCASH)+'</b> · ';        // 보유 종목이 없어도 현금 잔고는 보이게
+    document.getElementById('my-dock-t').innerHTML=n>0?cashT+'보유 '+n+'개 · 평가 '+won(val)+' · <b class="'+c+'">'+(unrl>=0?'+':'−')+won(Math.abs(unrl))+' ('+(pct>=0?'+':'')+pct.toFixed(1)+'%)</b>':cashT+'보유 종목 없음';
     if(!d._w){ d._w=1; var cl=false; try{ cl=localStorage.getItem('jdock')==='c'; }catch(e){} d.classList.toggle('c',cl);
       document.getElementById('my-dock-h').onclick=function(){ var c2=!d.classList.contains('c'); d.classList.toggle('c',c2); try{ localStorage.setItem('jdock',c2?'c':''); }catch(e){} myDockPad(); if(window._fabPlace) window._fabPlace(); };
       window.addEventListener('resize',myDockPad); }
@@ -2783,7 +2784,7 @@ function renderMy(){
   document.getElementById('my-cnt').textContent=MY.length+'건';
   document.getElementById('my-sum').innerHTML=MY.length?'<div class="my-sum"><div>보유 원가<b>'+won(cost)+'</b></div><div>보유 평가금<b>'+won(val)+'</b></div><div>평가손익<b class="'+cls(unrl)+'">'+signWon(unrl)+'</b></div><div>실현손익<b class="'+cls(R.realized)+'">'+signWon(R.realized)+'</b></div><div style="grid-column:2">합계손익<b class="'+cls(tot)+'">'+signWon(tot)+'</b></div></div>':'';
   document.getElementById('my-hold').innerHTML=open.length?'<table class="my-tb"><tr><th>보유 종목</th><th>수량</th><th>평균단가(원)</th><th>평가금(원)</th><th>평가손익</th><th></th></tr>'+rows+'</table>'+'<p class="amt-note" style="margin:0 0 8px">평가금 기준: '+(liveN?'현재가('+(liveSrc.naver?'국내 네이버 거의 실시간':'')+(liveSrc.naver&&liveSrc.yahoo?' · ':'')+(liveSrc.yahoo?'야후, 약 15분 지연':'')+', '+new Date(liveT).toTimeString().slice(0,8)+' 갱신, 장 시간에는 5초마다 자동)'+(monthly||Object.keys(pxDates).length?' · 일부는 직전 종가':''):Object.keys(pxDates).length?'직전 마감 종가('+Object.keys(pxDates).sort().join(', ')+')':'월봉 자료의 최근 종가')+(monthly&&Object.keys(pxDates).length?' · 일부는 월봉 최근 종가':'')+(unk?' · 코드를 비웠거나 시세를 못 찾은 종목('+unk+')은 매입 원가로 보여요':'')+'</p>':'';
-  myDock(open.length>0, open.length, val, unrl, cost);
+  myDock(open.length>0||MYCASH!==0||MY.length>0, open.length, val, unrl, cost);
   myTween(); mySellPick();
   document.querySelectorAll('#my-hold tr[data-hg]').forEach(function(tr){                // 보유 종목 줄: 누르면 월봉 그래프, 점수 칩을 누르면 점수 나무
     var a=MYH_G[+tr.dataset.hg], box=tr.nextElementSibling&&tr.nextElementSibling.querySelector('.lr-c'), k=a.y+'|'+a.buy;
