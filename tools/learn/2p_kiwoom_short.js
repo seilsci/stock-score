@@ -75,7 +75,7 @@ function aggregate() {
     if (M && M._done === 2) { skip++; continue; }
     const r = { rows: [], msg: '' };                                   // 1년씩 나눠 받음(한 번에 긴 기간을 주면 최근 약 3년만 오는 것으로 보여서)
     for (let y = +to.slice(0, 4); y >= +FROM.slice(0, 4); y--) {
-      const a = Math.max(FROM, y + '0101'), b = Math.min(to, y + '1231');
+      const a = String(Math.max(+FROM, +(y + '0101'))), b = String(Math.min(+to, +(y + '1231')));   // 키움은 날짜를 문자열로 받음
       const t = await fetchRange(code, a, b, false); r.rows.push(...t.rows); if (t.msg) r.msg = t.msg; await sleep(WAIT);
     }
     if (!r.rows.length) { fail++; if (fail >= 8 && !got) { console.log('\n⚠ 연속으로 못 받았어요: ' + r.msg + '\n  먼저 node tools/learn/2p_kiwoom_short.js probe 로 확인하세요.'); break; } await sleep(WAIT); continue; }
