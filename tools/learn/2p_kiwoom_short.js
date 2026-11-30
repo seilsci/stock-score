@@ -68,11 +68,15 @@ function aggregate() {
   for (const code of list) {
     if (got >= MAXN) break;
     const f = path.join(DIR, code + '.json'); let M = null; try { M = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) {}
-    if (M && M._done) { skip++; continue; }
-    const r = await fetchRange(code, FROM, to, false);
+    if (M && M._done === 2) { skip++; continue; }
+    const r = { rows: [], msg: '' };                                   // 1년씩 나눠 받음(한 번에 긴 기간을 주면 최근 약 3년만 오는 것으로 보여서)
+    for (let y = +to.slice(0, 4); y >= +FROM.slice(0, 4); y--) {
+      const a = Math.max(FROM, y + '0101'), b = Math.min(to, y + '1231');
+      const t = await fetchRange(code, a, b, false); r.rows.push(...t.rows); if (t.msg) r.msg = t.msg; await sleep(WAIT);
+    }
     if (!r.rows.length) { fail++; if (fail >= 8 && !got) { console.log('\n⚠ 연속으로 못 받았어요: ' + r.msg + '\n  먼저 node tools/learn/2p_kiwoom_short.js probe 로 확인하세요.'); break; } await sleep(WAIT); continue; }
     const d = {}; r.rows.forEach(x => { d[x.dt] = [x.sh, x.tot]; });
-    fs.writeFileSync(f, JSON.stringify({ _done: 1, d })); got++; done++;
+    fs.writeFileSync(f, JSON.stringify({ _done: 2, d })); got++; done++;
     if (got <= 3) { const ks = Object.keys(d).sort(); console.log(`${code}: ${ks.length}일 · ${ks[0]} ~ ${ks[ks.length - 1]}`); }
     if (done % 20 === 0) process.stdout.write(`\r종목 ${skip + done}/${list.length} (이번 ${got}) 실패 ${fail}   `);
     await sleep(WAIT);
