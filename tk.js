@@ -14,8 +14,10 @@
     busy = false; collect();
     document.querySelectorAll(SEL).forEach(function (el) {
       if (el.getAttribute('data-tk')) return;
-      var n = el.firstChild; if (!n || n.nodeType !== 3) return;
-      var tk = MAP[norm(n.nodeValue)]; el.setAttribute('data-tk', '1'); if (!tk) return;
+      var n = el.firstChild; if (!n) return;
+      var nmEl = n.nodeType === 1 && n.classList && n.classList.contains('my-nm');          // 체결 카드: 이름이 <span class="my-nm"> 안에 있음(길면 …로 줄임)
+      if (!nmEl && n.nodeType !== 3) return;
+      var tk = MAP[norm(nmEl ? n.textContent : n.nodeValue)]; el.setAttribute('data-tk', '1'); if (!tk) return;
       var s = document.createElement('span'); s.className = 'tk'; s.textContent = tk;
       el.insertBefore(document.createTextNode(' '), n.nextSibling); el.insertBefore(s, n.nextSibling.nextSibling);
     });
