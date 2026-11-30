@@ -1,0 +1,45 @@
+// 키움 읽기 전용 조회(주문 안 나감). 
+//   node tools/kiwoom/info.js deposit            예수금·주문가능금액
+//   node tools/kiwoom/info.js price 005930 000660   현재가(여러 종목 가능)
+//   node tools/kiwoom/info.js fills [YYYYMMDD]   그날 주문·체결 내역(기본 오늘)
+//   맨 뒤에 --raw 를 붙이면 응답의 필드 이름·원본 값을 보여 줌(필드 이름 맞추기용)
+const { call, num } = require('./kw');
+const args = process.argv.slice(2), RAW = args.includes('--raw'), A = args.filter(a => a !== '--raw'), cmd = A[0];
+const fmt = n => num(n).toLocaleString();
+const abs = n => Math.abs(num(n));
+const fail = (what, r) => console.log(what + ' 실패:', { http: r.http, return_code: r.j.return_code, return_msg: r.j.return_msg });
+const arrOf = j => { for (const k of Object.keys(j)) if (Array.isArray(j[k])) return [k, j[k]]; return [null, []]; };
+
+async function deposit() {
+  const r = await call('/api/dostk/acnt', 'kt00001', { qry_tp: '3' });
+  if (r.j.return_code !== 0) return fail('예수금', r);
+  const j = r.j;
+  if (RAW) console.log('필드:', Object.keys(j).join(', '));
+  console.log('[예수금]', { 예수금: fmt(j.entr), 주문가능금액: fmt(j.ord_alow_amt), 'D+2 추정예수금': fmt(j.d2_entra), 출금가능금액: fmt(j.pymn_alow_amt) });
+  if (RAW) console.log('원본(값이 있는 것만):', Object.fromEntries(Object.entries(j).filter(([k, v]) => typeof v === 'string' && /[1-9]/.test(v) && v.length < 30)));
+}
+async function price(codes) {
+  if (!codes.length) { console.log('종목 코드를 넣어 주세요. 예: node tools/kiwoom/info.js price 005930'); return; }
+  for (const c of codes) {
+    const r = await call('/api/dostk/stkinfo', 'ka10001', { stk_cd: c });
+    if (r.j.return_code !== 0) { fail(c, r); continue; }
+    const j = r.j;
+    if (RAW) console.log(c, '필드:', Object.keys(j).join(', '));
+    console.log(c, j.stk_nm || '', '현재가', fmt(abs(j.cur_prc)) + '원', '전일대비', (j.flu_rt || '') + '%', '거래량', fmt(j.trde_qty));
+  }
+}
+async function fills(date) {
+  const d = date || new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const r = await call('/api/dostk/acnt', 'kt00007', { ord_dt: d, qry_tp: '1', stk_bond_tp: '1', sell_tp: '0', stk_cd: '', fr_ord_no: '', dmst_stex_tp: 'KRX' });
+  if (r.j.return_code !== 0) return fail('체결내역', r);
+  const [k, rows] = arrOf(r.j);
+  if (RAW) { console.log('최상위 필드:', Object.keys(r.j).join(', ')); console.log('줄 필드:', rows[0] ? Object.keys(rows[0]).join(', ') : '(내역 없음)'); }
+  console.log('[주문·체결 내역]', d, rows.length + '건');
+  rows.forEach(x => console.log((x.stk_nm || x.stk_cd || '') + ' ' + (x.io_tp_nm || x.sell_tp || '') + ' 주문' + fmt(x.ord_qty) + '주 체결' + fmt(x.cntr_qty) + '주 체결가 ' + fmt(x.cntr_pric || x.cntr_uv)));
+}
+(async () => {
+  if (cmd === 'deposit') await deposit();
+  else if (cmd === 'price') await price(A.slice(1));
+  else if (cmd === 'fills') await fills(A[1]);
+  else console.log('사용법: deposit | price 종목코드... | fills [YYYYMMDD]   (--raw 붙이면 필드 이름 표시)');
+})().catch(e => console.log('실패:', e.message));
