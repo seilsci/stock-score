@@ -735,6 +735,7 @@ function tightenCards(root){                       // 모바일: 카드 제목�
   cards.forEach(function(c){
     var d=c.querySelector('.lr-d'), bal=c.querySelector('.lr-a .lr-b'); if(!d||!bal) return;
     c.classList.add('tight');
+    if(c.closest&&c.closest('#my-list')) return;                 // 내 일지 카드: 날짜 줄이 짧아서 겹침 검사 없이 항상 붙임(신규 카드만 줄바꿈이 달라지던 문제)
     var br=bal.getBoundingClientRect(), rg=document.createRange(); rg.selectNodeContents(d);
     var hit=false, rs=rg.getClientRects(); for(var i=0;i<rs.length;i++){ var r=rs[i]; if(r.width>0 && r.right>br.left-4 && r.left<br.right && r.bottom>br.top && r.top<br.bottom){ hit=true; break; } }
     if(hit) c.classList.remove('tight');
@@ -2875,7 +2876,7 @@ function renderMy(){
   });
   var T=MY.slice().sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:a.id-b.id; });                  // 카드·목록은 오래된 순
   var listEl=document.getElementById('my-list');
-  listEl.innerHTML='<div class="my-vt"><button type="button" data-v="card"'+(MY_VIEW==='card'?' class="on"':'')+'>카드</button><button type="button" data-v="list"'+(MY_VIEW==='list'?' class="on"':'')+'>목록</button><span class="my-vn">체결 '+T.filter(function(t){ return t.side!=='D'; }).length+'건'+(T.some(function(t){ return t.side==='D'; })?' · 분배금 '+T.filter(function(t){ return t.side==='D'; }).length+'건':'')+'</span></div>'+myJumpHtml(T)+(MY_VIEW==='card'?myCardsHtml(T):myRowsHtml(T));
+  listEl.innerHTML='<div class="my-vt"><button type="button" data-v="card"'+(MY_VIEW==='card'?' class="on"':'')+'>카드</button><button type="button" data-v="list"'+(MY_VIEW==='list'?' class="on"':'')+'>목록</button><span class="my-vn">체결 '+T.filter(function(t){ return t.side!=='D'; }).length+'건'+(T.some(function(t){ return t.side==='D'; })?' · 분배금 '+T.filter(function(t){ return t.side==='D'; }).length+'건':'')+'</span></div>'+myJumpHtml(T)+(MY_VIEW==='card'?myCardsHtml(T):myRowsHtml(T)); tightenCards(listEl);
   listEl.querySelectorAll('.lr[data-tid]').forEach(function(card){                   // 카드의 종목 이름을 누르면 월봉 차트(내 구매 빨간 점선·판매 파란 점선)
     var nm=card.querySelector('.my-cn'), box=card.querySelector('.lr-c'); if(!nm||!box) return;
     nm.onclick=function(){
