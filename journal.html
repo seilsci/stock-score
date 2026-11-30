@@ -539,7 +539,7 @@ function hAlign(list){                      // 보유 종목 줄마다 오른쪽
 window.addEventListener('resize',function(){ var l=document.getElementById('hold-list'); if(l) hAlign(l); });
 var HMA_TRY={}, HOLD_OVER=null;
 function hMaN(h,ym,over,n){                        // 보유 종목 목록용 이평: 미국 10이평(달러) · 한국 6이평(원, 판매 기준 이평)
-  var u=barsOf(h.y)||barsOf(String(h.y).replace(/[\s.]+/g,'-'));                       // 'BRK B' → 야후 코드 'BRK-B'
+  var u=barsOf(h.y)||barsOf(String(h.y).replace(/[\s.]+/g,'-'))||(h.raw?barsFor(h.y,h.raw):null);      // 'BRK B' → 야후 코드 'BRK-B' · 예정 구매는 시트에서 받은 월봉(raw)
   if(!u||!u.c){ hNeedBars(h.y); return null; }
   var pos=u.pos?u.pos[ym]:null;
   if(!over && pos!=null && +ym<myThisYm()){ if(pos<n-1) return null; var t=0; for(var k=pos-n+1;k<=pos;k++) t+=+u.c[k]; return t/n; }      // 지난 달: 그달 말 월봉 종가 n개 평균
@@ -556,7 +556,7 @@ function hFillChips(){                            // 구매 당시 점수가 '-'
 }
 function hNeedBars(y){                             // 사이트 목록에 월봉이 없는 종목(확인 후보였던 종목 등)은 시트(?hold=)에서 받아 와 목록을 다시 그림(종목마다 한 번만, 실패하면 1분 뒤 한 번 더)
   var c=String(y||''); if(!c||/\.(KS|KQ)$/.test(c)||HMA_TRY[c]) return; HMA_TRY[c]=1;
-  myEnsureBars(c.replace(/[\s.]+/g,'-'),function(ok){ if(ok){ renderHoldings(HOLD_OVER); hFillChips(); } else setTimeout(function(){ HMA_TRY[c]=0; },60000); });
+  myEnsureBars(c.replace(/[\s.]+/g,'-'),function(ok){ if(ok){ renderHoldings(HOLD_OVER); hFillChips(); } else setTimeout(function(){ HMA_TRY[c]=0; renderHoldings(HOLD_OVER); },60000); });
 }
 function renderHoldings(over){            // over: 예정 달의 예상 보유 {holds, fx}
   HOLD_OVER=over;
