@@ -2895,7 +2895,10 @@ function showPane(p){ var rec=(p==='rec'); document.body.classList.toggle('xrec'
   try{ localStorage.setItem('jtab',tabKey); sessionStorage.setItem('jtabs',tabKey); }catch(e){}                  // sessionStorage: 같은 탭에서 새로고침하면 보던 탭 그대로
   applySub();
   if(p==='ret'&&LED&&SEL_YM){ renderCumChart(); renderYearChart(); renderRetChart(); renderMonthTable(); myRetRender(); }       // 숨겨져 있던 그래프는 보일 때 다시 그려야 폭이 맞음
-  window.scrollTo(0,0);
+  if(XMODE&&p==='log'&&!rec) myToBottom(); else window.scrollTo(0,0);          // 내 일지 매매일지 탭은 맨 아래(최근 체결·보유 종목)부터 보여 줌
+}
+function myToBottom(){                              // 최근 거래가 맨 아래라서 열자마자 맨 아래로(카드가 늦게 그려져도 1초쯤 다시 맞춤)
+  if(!XMODE) return; var go=function(){ window.scrollTo(0,document.documentElement.scrollHeight); }; go(); setTimeout(go,300); setTimeout(go,1000);
 }
 document.querySelectorAll('.navtabs .ntab[data-p]').forEach(function(b){ b.onclick=function(ev){ ev.preventDefault(); showPane(b.dataset.p); }; });
 function renderAll(){
@@ -2928,7 +2931,7 @@ fetch('tools/learn/result/ledger.json').then(function(r){ return r.json(); }).th
   else if(!isDefaultAmt() && START_YM) applyStart(START_YM); else renderAll();                      // 저장해 둔 금액이 기본값이 아니면 그 금액으로 다시 계산
   if(XMODE) syncPull();
   myHashImport();
-  try{ var cur=location.hash==='#ret'?'ret':location.hash==='#log'?'log':(sessionStorage.getItem('jtabs')||(XMODE?'rec':'log')); showPane(cur==='ret'?'ret':(cur==='rec'&&XMODE)?'rec':'log'); window.scrollTo(0,0); }catch(e){}      // #ret·#log 주소가 있으면 그 탭, 없으면 이 탭에서 마지막에 보던 탭(새로고침해도 유지), 처음 들어오면 매매일지
+  try{ var cur=location.hash==='#ret'?'ret':location.hash==='#log'?'log':(sessionStorage.getItem('jtabs')||(XMODE?'rec':'log')); var pn=(cur==='ret'?'ret':(cur==='rec'&&XMODE)?'rec':'log'); showPane(pn); if(!(XMODE&&pn==='log')) window.scrollTo(0,0); }catch(e){}      // #ret·#log 주소가 있으면 그 탭, 없으면 이 탭에서 마지막에 보던 탭(새로고침해도 유지), 처음 들어오면 매매일지
 }).catch(function(){
   document.querySelector('main').innerHTML='<p style="color:var(--mut);padding:40px;text-align:center">데이터를 불러오지 못했어요.</p>';
 });
