@@ -2716,8 +2716,7 @@ function myDock(show, n, val, unrl, cost){       // 내 보유 종목: 화면 �
   d.hidden=!show;
   if(show){
     var pct=cost>0?(unrl/cost*100):0, c=unrl>=0?'p':'n';
-    var cashT='현금 <b>'+won(MYCASH)+'</b> · ';        // 보유 종목이 없어도 현금 잔고는 보이게
-    document.getElementById('my-dock-t').innerHTML=n>0?cashT+n+'개 · 평가 '+won(val)+' · <b class="'+c+'">'+(unrl>=0?'+':'−')+won(Math.abs(unrl))+'('+(pct>=0?'+':'')+pct.toFixed(1)+'%)</b>':cashT+'보유 종목 없음';
+    document.getElementById('my-dock-t').innerHTML=n>0?'보유 '+n+'개 · 평가 '+won(val)+' · <b class="'+c+'">'+(unrl>=0?'+':'−')+won(Math.abs(unrl))+'('+(pct>=0?'+':'')+pct.toFixed(1)+'%)</b>':'보유 종목 없음';      // 현금은 구매추천 탭에서만 쓰므로 여기엔 안 보임
     if(!d._w){ d._w=1; var cl=false; try{ cl=localStorage.getItem('jdock')==='c'; }catch(e){} d.classList.toggle('c',cl);
       document.getElementById('my-dock-h').onclick=function(){ var c2=!d.classList.contains('c'); d.classList.toggle('c',c2); try{ localStorage.setItem('jdock',c2?'c':''); }catch(e){} myDockPad(); if(window._fabPlace) window._fabPlace(); };
       window.addEventListener('resize',myDockPad); }
