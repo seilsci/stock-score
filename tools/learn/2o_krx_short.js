@@ -26,11 +26,12 @@ function parseRows(json) {                                  // → [{code, sell,
   return out;
 }
 const CANDS = [                                              // [bld, 추가 변수] — 전 종목 공매도 종합(기간 합계)일 가능성이 있는 후보들
+  ['dbms/MDC/STAT/srt/MDCSTAT30001', { mktTpCd: '1', searchType: '1' }],      // 사용자가 화면에서 확인한 요청 이름(2026-11-30) 먼저
+  ['dbms/MDC/STAT/srt/MDCSTAT30001', { mktId: 'STK' }],
+  ['dbms/MDC/STAT/srt/MDCSTAT30001', { mktId: 'ALL' }],
   ['dbms/MDC/STAT/srt/MDCSTAT30101', { searchType: '1', mktTpCd: '1' }],
   ['dbms/MDC/STAT/srt/MDCSTAT30101', { inqCond: 'STMFRTSCIFDRCD', mktId: 'STK' }],
   ['dbms/MDC/STAT/srt/MDCSTAT30101', { mktId: 'STK' }],
-  ['dbms/MDC/STAT/srt/MDCSTAT30001', { mktTpCd: '1', searchType: '1' }],
-  ['dbms/MDC/STAT/srt/MDCSTAT30001', { mktId: 'STK' }],
   ['dbms/MDC/STAT/srt/MDCSTAT30401', { mktTpCd: '1' }],
 ];
 const ST = {}; const bump = k => { ST[k] = (ST[k] || 0) + 1; };
