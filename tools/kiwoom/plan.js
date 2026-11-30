@@ -21,6 +21,8 @@ function lastFx() { try { const L = JSON.parse(fs.readFileSync(path.join(root, '
   try {
     const b = await call('/api/dostk/acnt', 'kt00018', { qry_tp: '1', dmst_stex_tp: 'KRX' });
     if (b.j.return_code === 0) (b.j.acnt_evlt_remn_indv_tot || []).forEach(r => { held[coKey(r.stk_nm, String(r.stk_cd).replace(/^[A-Z]/, ''))] = 1; nHeld++; });
+    try { const ub = await call('/api/us/acnt', 'ust21070', { stex_tp: '', stk_cd: '' });            // 미국 보유 종목도 '이미 가진 회사'에 포함
+      if (ub.j.return_code === 0) (ub.j.result_list || []).forEach(r => { if (num(r.poss_qty) > 0) { held[coKey(r.frgn_stk_nm, String(r.stk_cd).toUpperCase())] = 1; nHeld++; } }); } catch (e) {}
     if (cash == null) {
       const u = await call('/api/us/acnt', 'ust21110', {});                              // 해외주식 예수금: 달러 예수금
       const row = (u.j.result_list || []).find(x => x.crnc_code === 'USD') || {};

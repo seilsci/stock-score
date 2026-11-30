@@ -41,6 +41,14 @@ async function usdeposit() {                       // 해외주식 예수금(ust
   console.log('[예수금 상세] 매도환율(USD)', j.usd_exch_rate, '· 해외원화주문설정금', fmt(j.krw_ord_set_amt) + '원');
   for (const k of ['d0', 'd1', 'd2', 'd3', 'd4']) console.log(`  ${k.toUpperCase()} ${j[k + '_setl_dt'] || ''}  외화예수금 $${j[k + '_usd_fx_entr']}  정산금 $${j[k + '_usd_exct_amt'] || '-'} (매수 ${j[k + '_usd_buy_excta'] || '-'} / 매도 ${j[k + '_usd_sell_excta'] || '-'})  원화환산 ${fmt(j[k + '_won_conv_alow_ch'])}원`);
 }
+async function usbalance() {                        // 미국 보유 종목(ust21070 원장잔고확인)
+  const r = await call('/api/us/acnt', 'ust21070', { stex_tp: '', stk_cd: '' });
+  if (r.j.return_code !== 0) return fail('미국 잔고', r);
+  const rows = r.j.result_list || [];
+  if (RAW) { console.log('최상위 필드:', Object.keys(r.j).join(', ')); console.log('줄 필드:', rows[0] ? Object.keys(rows[0]).join(', ') : '(보유 종목 없음)'); }
+  console.log('[미국 보유 종목]', rows.length + '개 · 총평가 $' + r.j.tot_evlt_amt + ' · 총매입 $' + r.j.tot_prch_amt + ' · 손익 $' + r.j.tot_pl_amt + ' (' + r.j.tot_pl_rt + '%)');
+  rows.forEach(x => console.log(`  ${x.stk_cd} ${x.frgn_stk_nm || ''}  보유 ${fmt(x.poss_qty)}주(매도가능 ${fmt(x.sell_alowq)})  매입단가 $${x.frgn_stk_book_uv}  현재가 $${x.now_pric}  평가 $${x.evlt_amt}  손익 ${x.pl_rt}%`));
+}
 async function usprice(codes) {
   if (!codes.length) { console.log('티커를 넣어 주세요. 예: node tools/kiwoom/info.js usprice NVDA'); return; }
   for (const c of codes) {
@@ -63,6 +71,7 @@ async function fills(date) {
   if (cmd === 'deposit') await deposit();
   else if (cmd === 'price') await price(A.slice(1));
   else if (cmd === 'usdeposit') await usdeposit();
+  else if (cmd === 'usbalance') await usbalance();
   else if (cmd === 'usprice') await usprice(A.slice(1));
   else if (cmd === 'fills') await fills(A[1]);
   else console.log('사용법: deposit | price 종목코드... | fills [YYYYMMDD]   (--raw 붙이면 필드 이름 표시)');
