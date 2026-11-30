@@ -338,7 +338,7 @@ canvas{display:block;width:100%;height:230px}
   <div class="navtabs"><a class="ntab" href="index.html">📈 종목</a><a class="ntab on" href="#" data-p="log">📒 매매일지</a><a class="ntab" href="#" data-p="ret">📊 수익률</a><a class="ntab" href="backtest.html">🧪 백테스트</a></div>
   </div>
   <h1 id="pg-title">매매일지</h1>
-  <div class="sub"><div><span id="dep-label">첫달 100만원 · 월 100만원</span> · <span id="sell-label">매수 10이평 돌파 · 매도 한국 6이평·미국 10이평 이탈 · tp2x트레일 · 국채10년 금리 유예2달</span> ·</div><div><span id="strat-label">이평 돌파 후 +10%·정배열 매수(다음 달 첫날 구매)</span> · 비용·세금 반영</div></div>
+  <div class="sub"><div><span id="dep-label">첫달 100만원 · 월 100만원</span> · <span id="sell-label">매수 10이평 돌파 · 매도 한국 6이평·미국 10이평 이탈 · tp2x트레일 · 국채10년 금리 유예2달</span> ·</div><div><span id="strat-label">이평 돌파 후 +10%·정배열 매수(말일 종가에 판매·구매)</span> · 비용·세금 반영</div></div>
 
   <div class="subtabs" id="subtabs"><button type="button" data-v="how">📖 매매방법</button><button type="button" data-v="hist" class="on">🧾 거래내역 보기</button><button type="button" data-v="sold">💰 매도 거래 내역</button></div>
   <div id="view-sold" hidden>
@@ -357,14 +357,14 @@ canvas{display:block;width:100%;height:230px}
       <div class="jf-step"><em>2</em><div><strong>입금</strong><span>매달 <b id="jf-dep">100만원</b>이 들어온다</span></div></div>
       <div class="jf-step"><em>3</em><div><strong>세금</strong><span>다음 해 <b>5월</b>에 작년 미국 주식 이익에서 <b>250만원 공제 후 22%</b>를 내고, 작년 금융소득(배당+해외형 ETF 차익)이 <b>2,000만원을 넘으면 종합과세 추가분</b>도 같이 낸다. 4월 말에 현금이 모자라면 모자란 세금만큼만 <b>미리 팔아</b> 마련해 둔다</span></div></div>
       <div class="jf-step"><em>4</em><div><strong>후보 확정</strong><span class="nw">돌파 후 +10%·5&gt;10&gt;20 정배열을 <b>이번 달 처음</b> 채우면 후보<br>🇰🇷 한국은 외국인·기관 수급이 <b>같은 방향이면 제외</b></span></div></div>
-      <div class="jf-day nx"><i>🛒</i><b>다음 달 1일 (첫날 종가)</b></div>
+      <div class="jf-day nx"><i>🛒</i><b>같은 날 이어서 (말일 종가)</b></div>
       <div class="jf-step nx"><em>5</em><div><strong>점수 상위 4종목 구매</strong><span>현금을 4종목에 <b>똑같이 나눠 배정</b>하고 <b>정수 주</b>만 산다(소수점 없음)</span>
         <div class="jf-mini"><u>1주 값이 배정액보다 비싸면 → 다음 순위</u><u>후보가 4개보다 적으면 → 있는 종목끼리 나눔</u><u>남는 돈 → 현금으로 이월</u></div></div></div>
     </div>
     <div class="jf-grid">
       <div class="jf-c"><div class="jf-ic">💸</div><strong>비용·세금</strong><p>수수료(한국 0.015%, 미국 0.35%), 한국 매도 거래세(연도별), 미국 양도세(다음 해 5월 납부)는 모두 반영. 해외·채권·금 등 국내주식형이 아닌 ETF는 팔 때 매매차익 15.4%도 반영(국내주식형 ETF는 비과세). 배당은 받는 달에 세후(미국 15%·한국 15.4%)로 현금에 넣고, 배당+해외형 ETF 차익이 연 2,000만원을 넘으면 종합과세 추가분(금융소득만 있다고 가정, 기본공제 150만원)을 5월에 계산해 현금에서 냅니다(건강보험료는 제외). 미국 종목은 월말 환율로 원화 환산</p></div>
       <div class="jf-c"><div class="jf-ic">📊</div><strong>지수와 비교</strong><p>같은 입금으로 코스피·S&amp;P500·나스닥100(원화 환산)을 매달 말에 샀다면의 평가금 (<span id="bn-note">가격 지수, 배당·수수료·세금 제외</span>)</p></div>
-      <div class="jf-c"><div class="jf-ic">🔁</div><strong>시작 시점 바꾸기</strong><p>고른 달부터 빈손으로 시작해 같은 규칙으로 다시 계산. 시작한 달은 입금만 하고 구매는 다음 달 첫날</p></div>
+      <div class="jf-c"><div class="jf-ic">🔁</div><strong>시작 시점 바꾸기</strong><p>고른 달부터 빈손으로 시작해 같은 규칙으로 다시 계산. 시작한 달은 입금만 하고, 이후 말일마다 같은 규칙으로 판매·구매</p></div>
       <div class="jf-c"><div class="jf-ic">🔮</div><strong>예정 달(잠정)</strong><p>지금 가격을 월말 종가로 가정해 미리 계산한 값. 월말까지 가격·후보에 따라 바뀔 수 있음</p></div>
     </div>
     <p class="jf-foot">백테스트 기록이며 앞으로의 수익을 보장하지 않습니다.</p>
@@ -2630,7 +2630,7 @@ function myRecRender(open){
   myRecLoad(keys);
   var R=myRecCompute(open);
   if(!R){ host.innerHTML='<p class="amt-note">추천을 계산하는 중… (후보·월봉을 불러오는 중이에요)</p>'; return; }
-  document.getElementById('my-rec-m').textContent=fmt(R.ym)+' 말 판단 · '+fmt(R.dnx).slice(5)+'월 1일 구매';
+  document.getElementById('my-rec-m').textContent=fmt(R.ym)+' 말일 판단 · 같은 날 판매·구매';
   var G=[], S=[], h='', rn=function(n){ return Math.round(n).toLocaleString()+'원'; };
   var rowOf={}; R.nc.forEach(function(c){ rowOf[c.y]=c; });
   var line=function(o){                       // 한 줄: 이름(누르면 월봉 그래프) · 점수 칩(누르면 나무) · 설명 · 오른쪽 금액
@@ -2649,7 +2649,7 @@ function myRecRender(open){
   if(R.P.watch.length){ h+='<div class="rc-g w">유예 중 (다음 달에도 판매 기준 이평 아래면 매도)</div>'+R.P.watch.map(function(x){ var hs=holdSc(x); return line({hold:true,name:x.name||x.y,us:x.us,score:hs.score,sc:hs.sc,g:hg(x,false),sub:'지금 판매 기준 이평 아래 · 이번 달 말 종가에 따라 달라져요'}); }).join(''); }
   if(R.keep.length) h+='<div class="rc-g k">계속 보유 ('+R.keep.length+'종목)</div>'+R.keep.map(function(x){ var hs=holdSc(x); return line({hold:true,name:x.name||x.y,us:isUSy(x.y),score:hs.score,sc:hs.sc,g:hg(x,false),sub:'이번 판단에서는 팔지 않아요'}); }).join('');
   if(R.nobars.length) h+='<div class="rc-g k">판단 못 함 (월봉 자료 없음)</div><div class="rc-r"><div>'+R.nobars.map(function(p){ return esc(p.name||p.code)+' <span class="lr-sc no">-</span> <small style="display:inline">'+myNoScoreText(p.code)+'</small>'; }).join('<br>')+'<small>종목 이름을 검색해서 고르면 코드가 자동으로 채워져요</small></div></div>';
-  h+='<div class="rc-g b">'+fmt(R.dnx).slice(5)+'월 1일 구매 추천 (잠정 · 후보 '+R.nc.length+'개)</div>';
+  h+='<div class="rc-g b">'+fmt(R.ym).slice(5)+'월 말일 구매 추천 (잠정 · 후보 '+R.nc.length+'개)</div>';
   var buyTot=R.P2.buys.reduce(function(t,x){ return t+x.amt; },0), pctOf=function(a){ return R.P.cash1>0?(a/R.P.cash1*100).toFixed(1)+'%':''; };
   h+='<div class="rc-r"><div>구매에 쓸 수 있는 돈<small>내 현금 + 판매 추천 수령액</small></div><div class="rc-rt">'+(R.P.cash1>0&&R.P2.buys.length?'<span class="rc-pct">구매 '+pctOf(buyTot)+'</span>':'')+'<b>'+rn(R.P.cash1)+'</b></div></div>';
   h+=R.P.cash1<=0?'':R.P2.buys.length?R.P2.buys.map(function(x){ var cs=candSc(x); return line({name:x.name,us:x.us,score:cs.score,sc:cs.sc,g:cg(x),sub:x.sh+'주 × '+(x.us?pxS(x.px,true):rn(x.px))+(x.us?' (환율 '+Math.round(x.fxUsed||0).toLocaleString()+') · 1주당 ≈ '+rn(x.px*(x.fxUsed||0)):'')+' · 수수료 '+rn(x.fee),pct:pctOf(x.amt),right:rn(x.amt)}); }).join(''):'<div class="rc-r"><div>'+(R.nc.length?'지금 돈으로 살 수 있는 후보가 없어요':'이번 달 확정 후보가 아직 없어요(월말에 정해져요)')+'</div></div>';
