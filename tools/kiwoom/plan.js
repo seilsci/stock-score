@@ -33,17 +33,18 @@ function lastFx() { try { const L = JSON.parse(fs.readFileSync(path.join(root, '
   Object.entries(o.updated || {}).forEach(([k, v]) => { const d = new Date(v), ok = !isNaN(d), exp = /US|미국/i.test(k) ? expUS : expKR; console.log(`시트 '${k}' 갱신: ${v}` + (ok ? (d < exp ? '  ⚠ 마지막 장 마감 이후 갱신이 아니에요(오래된 값일 수 있어요)' : '  ✓ 마감 이후 갱신') : '  (시각 형식을 못 읽음)')); });
   console.log('※ 시트 값은 실시간이 아니에요. 한국 종목 가격만 키움 현재가로 바꿔 계산해요. 후보 조건(돌파·정배열) 재판정은 사이트의 \'마감 직전 모드\'가 해요.');
   const rows = (o.rows || []).filter(x => x['신호'] === '확인').sort((a, b) => (+b['점수']) - (+a['점수']));
-  console.log(`현금 ${won(cash)} (${src}) · 환율 ${fx} · 후보 ${rows.length}개 · 이미 가진 종목 ${nHeld}개 · 시트 갱신 ${o.updated || '?'}`);
+  console.log(`현금 ${won(cash)} (${src}) · 환율 ${fx} · 후보 ${rows.length}개 · 이미 가진 종목 ${nHeld}개 · 시트 갱신 ${Object.entries(o.updated || {}).map(([k, v]) => k + ' ' + v).join(' · ') || '?'}`);
   let cands = rows.map(x => ({ code: String(x['코드']).toUpperCase(), name: x['이름'], us: x['시장'] === 'US', mkt: x['시장'], px: +x['최근종가'], score: +x['점수'], brk: x['돌파월'] }));
   // 한국 종목은 키움 현재가로 갱신(장 중이면 지금 가격)
   if (!has('nolive')) for (const c of cands) if (!c.us) { try { const q = await call('/api/dostk/stkinfo', 'ka10001', { stk_cd: c.code }); if (q.j.return_code === 0 && Math.abs(num(q.j.cur_prc)) > 0) c.px = Math.abs(num(q.j.cur_prc)); } catch (e) {} }
   // 3) 구매 계산 (journal.html planCore와 같음: 점수 순 · 1주도 못 사면 건너뛰고 다음 순위 · 남은 현금 ÷ min(남은 자리, 남은 후보))
-  const used = {}, list = []; cands.forEach(c => { const k = coKey(c.name, c.code); if (held[k] || used[k]) return; used[k] = 1; list.push(c); });
+  const used = {}, list = cands.filter(c => !held[coKey(c.name, c.code)]);        // 같은 회사는 '산 뒤에' 막음(비싼 쪽이 1주도 못 사서 건너뛰면 같은 회사의 싼 쪽을 살 수 있게)
   const buys = [], skipped = []; let c0 = cash, slots = N;
   for (let i = 0; i < list.length && slots > 0; i++) {
-    const x = list[i], per = c0 / Math.min(slots, list.length - i), fee = x.us ? usFee : krFee, pk = x.px * (x.us ? fx : 1), lots = Math.floor(Math.min(per, c0) * (1 - fee) / pk);
+    const x = list[i]; if (used[coKey(x.name, x.code)]) continue;
+    const per = c0 / Math.min(slots, list.length - i), fee = x.us ? usFee : krFee, pk = x.px * (x.us ? fx : 1), lots = Math.floor(Math.min(per, c0) * (1 - fee) / pk);
     if (lots < 1) { skipped.push({ ...x, one: pk, per: Math.min(per, c0) }); continue; }
-    const amt = lots * pk / (1 - fee); c0 -= amt; slots--; buys.push({ ...x, sh: lots, amt, fee: amt * fee, pk });
+    const amt = lots * pk / (1 - fee); c0 -= amt; slots--; used[coKey(x.name, x.code)] = 1; buys.push({ ...x, sh: lots, amt, fee: amt * fee, pk });
   }
   console.log('\n[구매 계획] ' + buys.length + '종목 (주문은 안 나가요)');
   buys.forEach((b, i) => console.log(`${i + 1}. ${b.name}${b.us ? ' (미국)' : ''}  ${b.code}  ${b.sh}주 × ${b.us ? '$' + b.px.toLocaleString() : won(b.px)}${b.us ? ' (1주 ≈ ' + won(b.pk) + ')' : ''}  ≈ ${won(b.amt)}  수수료 ${won(b.fee)}  점수 ${b.score}`));
