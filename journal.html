@@ -2740,11 +2740,25 @@ function myRowsHtml(T){                          // 목록 보기(예전 모양)
     })();
   }).join('');
 }
+function myTradeChip(t){                         // 체결 카드의 점수 칩(일반 매매일지처럼): 거래한 날이 월초(7일 이하)면 지난달 말, 아니면 그달 기준으로 월봉에서 계산 · 누르면 점수 나무
+  if(t.side!=='B'&&t.side!=='S') return '';
+  try{
+    var bk=myBarKey(t.code||''); if(!bk||!barsOf(bk)) return '';
+    var d=String(t.d), dy=+d.slice(8,10), ym=+d.slice(0,4)*100+ +d.slice(5,7), sm=dy<=7?myPrevYm(ym):ym, us=!/\.(KS|KQ)$/.test(bk), sc=scoreFromBars(bk,sm,us);
+    return sc==null?'':' <span class="lr-sc" data-cy="'+bk+'" data-cm="'+sm+'" data-cn="'+esc(t.name||t.code)+'">'+sc+'</span>';
+  }catch(e){ return ''; }
+}
+document.addEventListener('click',function(ev){   // 체결 카드의 점수 칩을 누르면 점수 나무(카드가 열리고 닫히지 않게 먼저 처리)
+  var c=ev.target&&ev.target.closest&&ev.target.closest('.lr-sc[data-cy]'); if(!c) return;
+  ev.stopPropagation(); ev.preventDefault();
+  var y=c.dataset.cy, sm=+c.dataset.cm, us=!/\.(KS|KQ)$/.test(y), f=featsFromBars(y,sm,us); if(!f) return;
+  showScoreTree(y,sm,c.dataset.cn,null,{feats:Object.keys(f).map(function(k){ return [k,f[k]]; }),apiScore:null,label:' 거래 시점 점수(그때 지표), ',note:'이 점수는 거래한 시점의 지표를 최신 모델로 계산한 값입니다. 시장 지수 관련 3개 항목은 0으로 처리됩니다.'});
+},true);
 function myCardsHtml(T,noHead){                  // 카드 보기: 매매일지 카드와 같은 모양. 달별로 묶음(noHead면 달 제목 없이)
   var h='', cm='';
   T.forEach(function(t){
     var ym=String(t.d).slice(0,7); if(ym!==cm){ cm=ym; if(!noHead) h+='<div class="my-mh" data-ym="'+ym+'">'+ym+'</div>'; }
-    var nm=esc(t.name||t.code)+(t.cur==='USD'?' <span class="lr-b">미국</span>':''), inf=MYINFO[t.id]||{}, det='', right='', sub='', cls='', kind='';
+    var nm=esc(t.name||t.code)+(t.cur==='USD'?' <span class="lr-b">미국</span>':'')+myTradeChip(t), inf=MYINFO[t.id]||{}, det='', right='', sub='', cls='', kind='';
     var del='<button type="button" class="x my-xx" data-del="'+t.id+'" aria-label="삭제">삭제</button>';
     if(t.side==='D'){ cls='div'; kind='분배금'; right='+'+Math.round(t.amt||0).toLocaleString()+'원'; sub=''; det=esc(t.d)+' · 분배금(세금 뺀 입금액)'; }
     else {
