@@ -14,25 +14,28 @@ const guess = (name, n, ctx) => {                                       // 필�
   if (/dt$|date|_dt_/i.test(name)) return D0;
   return ['0', '1', '2', '00', '01', '02', 'A'][n % 7];
 };
-// id의 필수 항목을 자동으로 채워 성공할 때까지(최대 12번) 시도. → {ok, j, body, log}
+// id의 필수 항목을 자동으로 채워 성공할 때까지(최대 30번) 시도. 구분값 오류·'자료 없음'이면 해당 구분 항목의 값을 바꿔 가며 시도.
+const CAND = ['0', '1', '2', '3', '9', '00', '01', '02'], LABEL = { '예약주문구분': 'rsrv_ord_tp', '기준일구분': 'base_dt_tp' };
 async function adapt(id, body0, ctx, tag) {
-  let body = { ...body0 }, n = 0, last = null;
-  for (let i = 0; i < 12; i++) {
+  let body = { ...body0 }, n = 0, last = null; const idx = {};
+  for (let i = 0; i < 30; i++) {
     const r = await call('/api/us/ordr', id, body); last = r;
     const msg = r.j.return_msg || '';
     console.log(`  ${tag || id} ${JSON.stringify(body)} → ${r.j.return_code === 0 ? '성공' : '실패 ' + msg}`);
+    await new Promise(z => setTimeout(z, 300));
     if (r.j.return_code === 0) return { ok: true, j: r.j, body };
     const miss = missingOf(msg);
     if (miss.length) { n++; miss.forEach(k => { body[k] = guess(k, body[k] == null ? 0 : n, ctx); }); continue; }
-    const m2 = /\[?(\w+)?.*?(기준일구분|구분값)/.exec(msg);               // '기준일구분값을 확인' 류: 구분 항목 후보 이름을 바꿔 시도
-    if (m2 && i < 6) { const names = ['std_dt_tp', 'base_dt_tp', 'qry_dt_tp', 'dt_tp', 'inq_dt_tp', 'stnd_dt_tp']; names.slice(0, 1 + i).forEach(k => { if (body[k] == null) body[k] = '1'; }); continue; }
+    let fld = null; for (const [lab, f] of Object.entries(LABEL)) if (msg.includes(lab)) fld = f;
+    if (!fld && /자료가 존재하지/.test(msg) && body.rsrv_ord_tp != null) fld = 'rsrv_ord_tp';          // 이 구분값엔 자료 없음 → 다음 값
+    if (fld) { idx[fld] = (idx[fld] == null ? CAND.indexOf(String(body[fld] == null ? '' : body[fld])) : idx[fld]) + 1; if (idx[fld] >= CAND.length) break; body[fld] = CAND[idx[fld]]; continue; }
     break;
   }
   return { ok: false, j: last && last.j, body };
 }
 (async () => {
   let found = null;
-  for (const [id, b0] of [['ust21204', { rsrv_ord_tp: '0' }], ['ust21205', {}]]) {
+  for (const [id, b0] of [['ust21204', { rsrv_ord_tp: '0' }], ['ust21205', { base_dt_tp: '1', rsrv_ord_tp: '0' }]]) {
     console.log('▶ ' + id);
     const res = await adapt(id, b0, { from: FROM, to: TO });
     if (!res.ok) continue;
