@@ -45,7 +45,7 @@ async function callJ(url) {                                 // → {status, list
   let wait = 1500;
   for (let t = 0; t < 6; t++) {
     try {
-      const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; research-script)' }, signal: AbortSignal.timeout(40000) }); bump('HTTP ' + r.status);
+      const r = await fetch(url, { signal: AbortSignal.timeout(40000) });       // 기업코드 받기와 같게 특별한 머리말 없이(ECONNRESET 때문에 뺌) bump('HTTP ' + r.status);
       if (r.status === 429 || r.status >= 500) { await sleep(wait); wait *= 2; continue; }
       if (!r.ok) return { status: 'HTTP' + r.status };
       return await r.json();
