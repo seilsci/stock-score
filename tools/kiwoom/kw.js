@@ -36,8 +36,14 @@ async function usQuote(ticker) {                                         // → 
   for (const v of tickerVariants(ticker)) for (const ex of ['ND', 'NY', 'NA']) cand.push([ex, v]);
   for (const [ex, code] of cand) {
     if (tried.includes(ex + code)) continue; tried.push(ex + code);
-    const r = await call('/api/us/mrkcond', 'usa20100', { stex_tp: ex, stk_cd: code }); await sleepMs(350);
+    let r = null, err = '';
+    for (let t = 0; t < 3 && !r; t++) {                                  // 502 같은 일시 오류는 잠깐 쉬고 다시(최대 3번)
+      try { r = await call('/api/us/mrkcond', 'usa20100', { stex_tp: ex, stk_cd: code }); } catch (e) { err = e.message; await sleepMs(1500 * (t + 1)); }
+    }
+    await sleepMs(350);
+    if (!r) { usQuote.lastErr = ex + ' ' + code + ': ' + err.slice(0, 80); continue; }
     const j = r.j, px = Math.abs(num(j.cur_prc));
+    if (j.return_code !== 0) usQuote.lastErr = ex + ' ' + code + ': ' + (j.return_msg || j.return_code);
     if (j.return_code === 0 && px > 0) { EX[String(ticker).toUpperCase()] = { stex: ex, code }; try { fs.writeFileSync(EXF, JSON.stringify(EX)); } catch (e) {} return { stex: ex, code, nm: j.stk_nm, px, fx: num(j.base_exrt), j }; }
   }
   return null;

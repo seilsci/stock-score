@@ -33,7 +33,7 @@ async function usprice(codes) {
   if (!codes.length) { console.log('티커를 넣어 주세요. 예: node tools/kiwoom/info.js usprice NVDA'); return; }
   for (const c of codes) {
     const q = await usQuote(c);
-    if (!q) { console.log(c, '→ 못 찾음(거래소·티커 확인 필요)'); continue; }
+    if (!q) { console.log(c, '→ 못 찾음 · 마지막 오류:', usQuote.lastErr || '(없음)'); continue; }
     if (RAW) console.log(c, '필드:', Object.keys(q.j).join(', '));
     console.log(c, '→', q.stex, q.code, q.nm || '', '현재가 $' + q.px.toLocaleString(), '전일대비', (q.j.flu_rt || '') + '%', '환율', q.fx);
   }
