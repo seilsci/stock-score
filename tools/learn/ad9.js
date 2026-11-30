@@ -1361,7 +1361,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(70)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(70) || on(72)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -1582,6 +1582,54 @@ function build(c, which) {
           log(`## 65 한국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%)` + (have === 0 ? ' → 자료 없음: KRX_COOKIE를 넣고 node 2o_krx_short.js 먼저 실행' : ''));
         }); });
       }
+    }
+    if (on(72)) {                                                              // ═════ 묶음 72: 미국 내부자 거래(SEC Form 4, 공시일 기준 = 그 달 말까지 알려진 값) — 미국 후보에만 적용, 한국·자료 없음은 중립. 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
+      PFX = '72';
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const flowOK = drop(isSame)(mBase);
+      const F = (sec, name, cand, o) => add(S(sec), name, { cand, rule: rule10, o: { exitMaFn: KR6, ...(o || {}) } });
+      const hash01 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
+      const flowPass = e => { const v = isSame(e.r.y, e.cj); return v == null || !v; };
+      const IN = new Map();
+      const inMonth = ym => { if (IN.has(ym)) return IN.get(ym); let v = null; try { v = JSON.parse(fs.readFileSync(path.join(DATA, 'insider', ym + '.json'), 'utf8')); } catch (e) {} IN.set(ym, v); return v; };
+      const tkOf = y => String(y).toUpperCase().replace(/[\s.]+/g, '-');
+      const agg = (y, k, n) => {                                              // 확인 달 k까지 n개월 합: {b 매수 건수, bv 매수 금액, s 매도 건수, sv 매도 금액, bu 매수한 서로 다른 내부자 수(월 최대)}
+        if (isKR(y)) return null; const t = tkOf(y); let b = 0, bv = 0, s = 0, sv = 0, bu = 0, any = false;
+        for (let i = 0; i < n; i++) { const m = inMonth(ymOf(k - i)); if (!m) continue; any = true; const a = m.m[t]; if (a) { b += a[0]; bv += a[1]; s += a[2]; sv += a[3]; bu = Math.max(bu, a[4]); } }
+        return any ? { b, bv, s, sv, bu } : null;
+      };
+      const PCT = new Map();                                                  // (달·창) → 그 달 미국 후보들의 '순매도 금액'(매도−매수) 정렬 목록(위치로 순위)
+      const pctNS = (y, k, n) => {
+        const a = agg(y, k, n); if (!a) return null; const key = k + '|' + n;
+        if (!PCT.has(key)) { const arr = []; mBase.forEach(list => list.forEach(e => { if (e.cj !== k || isKR(e.r.y)) return; const z = agg(e.r.y, k, n); if (z) arr.push(z.sv - z.bv); })); arr.sort((p, q) => p - q); PCT.set(key, arr); }
+        const arr = PCT.get(key); if (arr.length < 20) return null; const v = a.sv - a.bv; let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < v) lo = mid + 1; else hi = mid; } return lo / arr.length;      // 0=내부자가 가장 많이 샀음(순매도 가장 작음), 1=가장 많이 팜
+      };
+      const filt = g => wrap(mBase, arr => arr.filter(e => { if (!flowPass(e)) return false; const v = g(e.r.y, e.cj); return v == null || v; }));
+      const mixOwn = g => wrap(mBase, a0 => { const a = a0.filter(flowPass), rk = f => { const r = new Map(); [...a].sort((x, y) => f(y) - f(x)).forEach((e, i) => r.set(e, i)); return r; }; const r1 = rk(e => e.s), r2 = rk(e => g(e.r.y, e.cj) ?? 0.5); return [...a].sort((x, y) => (r1.get(x) + r2.get(x)) - (r1.get(y) + r2.get(y))); });
+      const first = pred => wrap(mBase, a0 => { const a = a0.filter(flowPass), hit = a.filter(e => pred(e.r.y, e.cj) === true), rest = a.filter(e => pred(e.r.y, e.cj) !== true); return hit.concat(rest); });     // 조건에 맞는 후보를 점수 순 그대로 앞에 둠
+      const share = g => { let t = 0, d = 0; mBase.forEach(a => a.forEach(e => { if (isKR(e.r.y) || !flowPass(e)) return; const v = g(e.r.y, e.cj); if (v == null) return; t++; if (!v) d++; })); return t ? d / t : 0; };
+      const randDrop = (g, seed) => { const p = share(g); return wrap(mBase, arr => arr.filter(e => { if (!flowPass(e)) return false; if (isKR(e.r.y) || g(e.r.y, e.cj) == null) return true; return hash01(seed + '|' + e.r.y + '|' + e.cj) >= p; })); };
+      let have = 0, total = 0; mBase.forEach(a => a.forEach(e => { if (!isKR(e.r.y)) { total++; if (agg(e.r.y, e.cj, 3)) have++; } }));
+      F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+      [[0.1, 3], [0.2, 3], [0.3, 3], [0.2, 6]].forEach(([q, n]) => F('A 순매도 상위 제외', `최근 ${n}개월 내부자 순매도(매도−매수 금액)가 미국 후보 중 상위 ${q * 100}%인 종목 제외`, filt((y, k) => { const p = pctNS(y, k, n); return p == null ? null : p < 1 - q; })));
+      F('B 대조', '내부자가 가장 많이 산(순매도 하위 20%) 종목 제외 — 반대로 해 보기', filt((y, k) => { const p = pctNS(y, k, 3); return p == null ? null : p >= 0.2; }));
+      F('C 순위 섞기', '점수 순위와 내부자 순매수(많이 산) 순위의 평균', mixOwn((y, k) => { const p = pctNS(y, k, 3); return p == null ? null : 1 - p; }));
+      F('C 순위 섞기', '점수 순위와 내부자 순매도(많이 판) 순위의 평균(대조)', mixOwn((y, k) => pctNS(y, k, 3)));
+      F('D 매수 우선', '최근 3개월 서로 다른 내부자 2명 이상이 공개시장 매수한 후보를 앞에(클러스터 매수)', first((y, k) => { const a = agg(y, k, 3); return a == null ? null : a.bu >= 2; }));
+      F('D 매수 우선', '최근 3개월 공개시장 매수가 한 번이라도 있는 후보를 앞에', first((y, k) => { const a = agg(y, k, 3); return a == null ? null : a.b >= 1; }));
+      F('D 매수 우선', '최근 3개월 공개시장 매수가 있는 미국 종목은 제외(대조)', filt((y, k) => { const a = agg(y, k, 3); return a == null ? null : a.b === 0; }));
+      for (const sd of ['a', 'b', 'c']) F('E 무작위 제외 대조', `순매도 상위 20% 제외와 같은 비율의 미국 후보를 무작위로 제외(씨앗 ${sd})`, randDrop((y, k) => { const p = pctNS(y, k, 3); return p == null ? null : p < 0.8; }, 'k' + sd));
+      // F 시장 전체 지표: 그 달 시장 전체에서 공개시장 매수가 일어난 종목 비율(=기사의 '내부자 매수 비율'과 비슷) — 지난 36개월(당시까지 알려진 값만)과 비교해 높은 달/낮은 달에 신규 매수를 쉼
+      const ratio = ym => { const m = inMonth(ym); if (!m) return null; const b = m.mk[4], s = m.mk[5]; return b + s > 100 ? b / (b + s) : null; };
+      const mkSig = (ym, hi) => { const r = ratio(ym); if (r == null) return null; const hist = []; let k = ym; for (let i = 1; i <= 36; i++) { k = k % 100 === 1 ? k - 89 : k - 1; const v = ratio(k); if (v != null) hist.push(v); } if (hist.length < 12) return null; hist.sort((a, b) => a - b); const med = hist[hist.length >> 1]; return hi ? r > med : r < med; };
+      F('F 시장 지표', '시장 내부자 매수 비율이 지난 36개월 중간값보다 낮은 달은 신규 매수 쉼', flowOK, { buyBlock: (k, ym) => mkSig(ym, false) === true });
+      F('F 시장 지표', '시장 내부자 매수 비율이 지난 36개월 중간값보다 높은 달은 신규 매수 쉼(대조)', flowOK, { buyBlock: (k, ym) => mkSig(ym, true) === true });
+      posts.push(() => { log(''); log('## 72 채택 기준(미리 정함): 연평균·해마다 이긴 해(≥10/14)·낙폭·3·5년 최악 창·상위 10거래 뺀 평균이 모두 좋아지고 같은 비율 무작위 제외 대조(E)보다 뚜렷이 좋을 때만 채택. 결과를 보고 기준을 바꾸지 않음. 대상은 미국 후보(내부자 공시 자료가 있는 달)이고 SEC 일괄 파일은 마지막 두어 분기가 아직 없을 수 있음(그 달은 중립).'); });
+      posts.push(() => { post12('72-', '72 미국 내부자 거래(SEC Form 4)'); safe('72 진단', () => {
+        const byY = {}; mBase.forEach(arr => arr.forEach(e => { if (isKR(e.r.y)) return; const Y = Math.floor(e.r.ym / 100), o = byY[Y] || (byY[Y] = { n: 0, h: 0, b: 0 }); o.n++; const a = agg(e.r.y, e.cj, 3); if (a) { o.h++; if (a.b > 0) o.b++; } }));
+        log(''); log('## 72 연결 진단 — 미국 후보 중 내부자 자료가 연결된 비율(그중 최근 3개월 공개시장 매수가 있는 종목 수): ' + Object.keys(byY).sort().map(Y => `${Y} ${byY[Y].h}/${byY[Y].n}(매수 ${byY[Y].b})`).join(' · '));
+        log(`## 72 미국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%)` + (have === 0 ? ' → 자료 없음: node 2r_insider.js 먼저 실행' : ''));
+      }); });
     }
     if (on(63)) {                                                              // ═════ 묶음 63: 금융소득종합과세에 다른 소득(연봉 등)이 있다고 가정 — 새 규칙(AD9_REAL=1 → 번호 163)으로, 지금 규칙(한국6·미국10+수급) 기준
       PFX = '63';
