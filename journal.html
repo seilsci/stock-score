@@ -545,9 +545,18 @@ function hMaN(h,ym,over,n){                        // 보유 종목 목록용 �
   if(!over && pos!=null && +ym<myThisYm()){ if(pos<n-1) return null; var t=0; for(var k=pos-n+1;k<=pos;k++) t+=+u.c[k]; return t/n; }      // 지난 달: 그달 말 월봉 종가 n개 평균
   return myMaN(u,h.curPx>0?+h.curPx:null,n);                                            // 이번 달·예정: 이번 달 봉을 지금 가격으로 바꿔 평균
 }
+function hFillChips(){                            // 구매 당시 점수가 '-'인 칩(체결 기록이 없는 종목)은 월봉으로 구매 전달 말 점수를 계산해 채움(월봉이 없으면 받아 와서 다시)
+  document.querySelectorAll('.lr-sc[data-sy][data-sb]').forEach(function(c){
+    if(c.textContent.trim()!=='-'||c.dataset.fb) return;
+    var y=c.dataset.sy, pm=prevYmOf(c.dataset.sb), us=!/\.(KS|KQ)$/.test(y), key=y;
+    if(!barsOf(key)){ var hy=String(y).replace(/[\s.]+/g,'-'); if(barsOf(hy)) key=hy; else { hNeedBars(y); return; } }
+    var sc=scoreFromBars(key,pm,us); if(sc==null) return;
+    c.textContent=sc; c.dataset.brk=pm; c.dataset.us=us?'1':'0'; c.dataset.fb='1';
+  });
+}
 function hNeedBars(y){                             // 사이트 목록에 월봉이 없는 종목(확인 후보였던 종목 등)은 시트(?hold=)에서 받아 와 목록을 다시 그림(종목마다 한 번만, 실패하면 1분 뒤 한 번 더)
   var c=String(y||''); if(!c||/\.(KS|KQ)$/.test(c)||HMA_TRY[c]) return; HMA_TRY[c]=1;
-  myEnsureBars(c.replace(/[\s.]+/g,'-'),function(ok){ if(ok){ renderHoldings(HOLD_OVER); } else setTimeout(function(){ HMA_TRY[c]=0; },60000); });
+  myEnsureBars(c.replace(/[\s.]+/g,'-'),function(ok){ if(ok){ renderHoldings(HOLD_OVER); hFillChips(); } else setTimeout(function(){ HMA_TRY[c]=0; },60000); });
 }
 function renderHoldings(over){            // over: 예정 달의 예상 보유 {holds, fx}
   HOLD_OVER=over;
@@ -2993,7 +3002,7 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
   ['my-list','my-hold','my-sum','my-dock-t'].forEach(function(id){ var e=document.getElementById(id); if(e) e._same=true; });
 })();
 </script>
-<script src="tk.js?v=3"></script>
+<script src="tk.js?v=4"></script>
 <script src="fab.js?v=1127m"></script>
 </body>
 </html>

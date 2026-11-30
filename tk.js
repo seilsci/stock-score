@@ -11,7 +11,7 @@
     try { var S = DATA && DATA.snapshots; if (S) Object.keys(S).forEach(function (k) { (S[k] || []).forEach(function (x) { if (x && x.us && x.y) add(x.name, x.y); }); }); } catch (e) {}
   }
   function pass() {
-    busy = false; collect();
+    busy = false; collect(); try { if (window.hFillChips) window.hFillChips(); } catch (e) {}
     document.querySelectorAll(SEL).forEach(function (el) {
       if (el.getAttribute('data-tk')) return;
       var n = el.firstChild; if (!n) return;
