@@ -29,6 +29,18 @@ async function price(codes) {
     console.log(c, j.stk_nm || '', '현재가', fmt(abs(j.cur_prc)) + '원', '전일대비', (j.flu_rt || '') + '%', '거래량', fmt(j.trde_qty));
   }
 }
+async function usdeposit() {                       // 해외주식 예수금(ust21110) + 날짜별 정산(ust21160)
+  const r = await call('/api/us/acnt', 'ust21110', {});
+  if (r.j.return_code !== 0) return fail('해외 예수금', r);
+  const usd = (r.j.result_list || []).find(x => x.crnc_code === 'USD') || {};
+  if (RAW) console.log('필드:', Object.keys(r.j).join(', '), '· 통화줄:', Object.keys(usd).join(', '));
+  console.log('[해외주식 예수금]', { 원화예수금: fmt(r.j.krw_entra) + '원', 'USD 외화예수금': usd.fc_entra, 'USD 출금가능': usd.fc_pymn_alowa, 'USD 주문가능': usd.fc_ord_alowa });
+  const d = await call('/api/us/acnt', 'ust21160', {});
+  if (d.j.return_code !== 0) { fail('예수금 상세', d); return; }
+  const j = d.j;
+  console.log('[예수금 상세] 매도환율(USD)', j.usd_exch_rate, '· 해외원화주문설정금', fmt(j.krw_ord_set_amt) + '원');
+  for (const k of ['d0', 'd1', 'd2', 'd3', 'd4']) console.log(`  ${k.toUpperCase()} ${j[k + '_setl_dt'] || ''}  외화예수금 $${j[k + '_usd_fx_entr']}  정산금 $${j[k + '_usd_exct_amt'] || '-'} (매수 ${j[k + '_usd_buy_excta'] || '-'} / 매도 ${j[k + '_usd_sell_excta'] || '-'})  원화환산 ${fmt(j[k + '_won_conv_alow_ch'])}원`);
+}
 async function usprice(codes) {
   if (!codes.length) { console.log('티커를 넣어 주세요. 예: node tools/kiwoom/info.js usprice NVDA'); return; }
   for (const c of codes) {
@@ -50,6 +62,7 @@ async function fills(date) {
 (async () => {
   if (cmd === 'deposit') await deposit();
   else if (cmd === 'price') await price(A.slice(1));
+  else if (cmd === 'usdeposit') await usdeposit();
   else if (cmd === 'usprice') await usprice(A.slice(1));
   else if (cmd === 'fills') await fills(A[1]);
   else console.log('사용법: deposit | price 종목코드... | fills [YYYYMMDD]   (--raw 붙이면 필드 이름 표시)');

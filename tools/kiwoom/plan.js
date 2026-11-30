@@ -1,6 +1,6 @@
 // 구매 주문 계획 만들기(주문은 안 나감). journal.html '내 보유 기준 추천'의 구매 계산과 같은 방식.
 //   node tools/kiwoom/plan.js --cash 8000000          쓸 수 있는 현금(원)을 직접 넣음
-//   node tools/kiwoom/plan.js                         현금을 안 넣으면 키움 주문가능금액을 읽음
+//   node tools/kiwoom/plan.js                         현금을 안 넣으면 키움 달러 예수금(출금가능)을 읽어 그 달러로 계산(환율은 키움 값) → 없으면 국내 주문가능금액
 //   옵션: --n 4(자리 수) --fx 1480(환율, 기본은 장부 마지막 달 값) --nolive(한국 종목 시세를 키움에서 안 받고 시트 값 사용)
 // 후보는 사이트 시트(Apps Script ?pre=1)의 '확인' 후보를 점수 순으로. 이미 가진 회사(키움 잔고)는 건너뜀. 결과는 ~/.kiwoom_plan.json 에도 저장(다음 단계 주문용).
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -16,12 +16,18 @@ function lastFx() { try { const L = JSON.parse(fs.readFileSync(path.join(root, '
 (async () => {
   const N = +opt('n', 4), fx = +opt('fx', lastFx());
   // 1) 현금
-  let cash = opt('cash') != null ? +opt('cash') : null, src = '직접 입력';
+  let cash = opt('cash') != null ? +opt('cash') : null, src = '직접 입력', usdCash = 0;
   let held = {}, nHeld = 0;
   try {
     const b = await call('/api/dostk/acnt', 'kt00018', { qry_tp: '1', dmst_stex_tp: 'KRX' });
     if (b.j.return_code === 0) (b.j.acnt_evlt_remn_indv_tot || []).forEach(r => { held[coKey(r.stk_nm, String(r.stk_cd).replace(/^[A-Z]/, ''))] = 1; nHeld++; });
-    if (cash == null) { const d = await call('/api/dostk/acnt', 'kt00001', { qry_tp: '3' }); cash = num(d.j.ord_alow_amt); src = '키움 주문가능금액'; }
+    if (cash == null) {
+      const u = await call('/api/us/acnt', 'ust21110', {});                              // 해외주식 예수금: 달러 예수금
+      const row = (u.j.result_list || []).find(x => x.crnc_code === 'USD') || {};
+      usdCash = Math.floor(num(row.fc_pymn_alowa || row.fc_entra) * 100) / 100;           // 보수적으로 출금가능(=실제 보유) 달러 기준
+      if (usdCash > 0) { src = '키움 달러 예수금 $' + usdCash.toLocaleString(); cash = 1; }
+      else { const d = await call('/api/dostk/acnt', 'kt00001', { qry_tp: '3' }); cash = num(d.j.ord_alow_amt); src = '키움 국내 주문가능금액'; }
+    }
   } catch (e) { console.log('키움 조회 실패(계속 진행):', e.message); }
   if (cash == null || !(cash > 0)) { console.log('현금이 0이거나 없어요. --cash 금액 으로 넣어 주세요. 예: node tools/kiwoom/plan.js --cash 8000000'); return; }
   // 2) 후보
@@ -42,6 +48,7 @@ function lastFx() { try { const L = JSON.parse(fs.readFileSync(path.join(root, '
   if (!has('nolive')) for (const c of cands) if (c.us) { try { const q = await usQuote(c.code); if (q) { c.px = q.px; c.stex = q.stex; c.kcode = q.code; src2[c.code] = '키움'; if (!fxK && q.fx > 0) fxK = q.fx; } } catch (e) {} }
   const fxU = opt('fx') ? +opt('fx') : (fxK || fx);
   if (fxK) console.log('미국 가격·환율은 키움 값(환율 ' + fxK + '). 못 찾은 종목은 시트 값을 써요.');
+  if (usdCash > 0) { cash = usdCash * fxU; console.log(`달러 예수금 $${usdCash.toLocaleString()} × 환율 ${fxU} = ${won(cash)} 로 계산해요`); }
   // 3) 구매 계산 (journal.html planCore와 같음: 점수 순 · 1주도 못 사면 건너뛰고 다음 순위 · 남은 현금 ÷ min(남은 자리, 남은 후보))
   const used = {}, list = cands.filter(c => !held[coKey(c.name, c.code)]);        // 같은 회사는 '산 뒤에' 막음(비싼 쪽이 1주도 못 사서 건너뛰면 같은 회사의 싼 쪽을 살 수 있게)
   const buys = [], skipped = []; let c0 = cash, slots = N;
