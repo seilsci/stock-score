@@ -30,3 +30,10 @@
 2026-11-30 10:11 exp@pc total=162 b64=113 b65=49
 2026-12-01 10:18 exp@pc total=3398 b64=45 b65=727 b70=74 b72=379 b66=2126 b67=45
 2026-12-01 10:56 learn@pc total=984 build=14 train=8 explore=129 check=7 backtest=767 download=975 limit=0
+2026-12-01 11:18 exp@pc total=1037 b68=1037
+2026-12-01 11:21 exp@pc total=130 b64=40 b68=90
+2026-12-01 11:24 exp@pc total=40 b68=40
+2026-12-01 11:28 exp@pc total=191 b66=41 b67=40 b68=40 b72=69
+2026-12-01 11:47 exp@pc total=39 b73=39
+2026-12-01 11:57 exp@pc total=45 b74=45
+2026-12-01 12:18 learn@pc total=986 build=10 train=8 explore=118 check=7 backtest=817 download=977 limit=0
