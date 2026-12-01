@@ -1603,7 +1603,7 @@ function build(c, which) {
       const pctNS = (y, k, n) => {
         const a = agg(y, k, n); if (!a) return null; const key = k + '|' + n;
         if (!PCT.has(key)) { const arr = []; mBase.forEach(list => list.forEach(e => { if (e.cj !== k || isKR(e.r.y)) return; const z = agg(e.r.y, k, n); if (z) arr.push(z.sv - z.bv); })); arr.sort((p, q) => p - q); PCT.set(key, arr); }
-        const arr = PCT.get(key); if (arr.length < 20) return null; const v = a.sv - a.bv; let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < v) lo = mid + 1; else hi = mid; } return lo / arr.length;      // 0=내부자가 가장 많이 샀음(순매도 가장 작음), 1=가장 많이 팜
+        const arr = PCT.get(key); if (arr.length < 8) return null; const v = a.sv - a.bv; let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < v) lo = mid + 1; else hi = mid; } return lo / arr.length;      // 0=내부자가 가장 많이 샀음(순매도 가장 작음), 1=가장 많이 팜
       };
       const filt = g => wrap(mBase, arr => arr.filter(e => { if (!flowPass(e)) return false; const v = g(e.r.y, e.cj); return v == null || v; }));
       const mixOwn = g => wrap(mBase, a0 => { const a = a0.filter(flowPass), rk = f => { const r = new Map(); [...a].sort((x, y) => f(y) - f(x)).forEach((e, i) => r.set(e, i)); return r; }; const r1 = rk(e => e.s), r2 = rk(e => g(e.r.y, e.cj) ?? 0.5); return [...a].sort((x, y) => (r1.get(x) + r2.get(x)) - (r1.get(y) + r2.get(y))); });
@@ -1653,7 +1653,7 @@ function build(c, which) {
       const pctIn = (tag, f) => (y, k) => {                                    // 그 달 한국 후보들 중 f 값의 순위(0 낮음 ~ 1 높음). 후보가 20개 미만이면 null
         const v = f(y, k); if (v == null) return null; const key = tag + '|' + k;
         if (!PC.has(key)) { const arr = []; mBase.forEach(list => list.forEach(e => { if (e.cj !== k || !isKR(e.r.y)) return; const z = f(e.r.y, k); if (z != null) arr.push(z); })); arr.sort((p, q) => p - q); PC.set(key, arr); }
-        const arr = PC.get(key); if (arr.length < 20) return null; let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < v) lo = mid + 1; else hi = mid; } return lo / arr.length;
+        const arr = PC.get(key); if (arr.length < 8) return null; let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < v) lo = mid + 1; else hi = mid; } return lo / arr.length;
       };
       const diag = (tag, f) => { const byY = {}; let t = 0, h = 0; mBase.forEach(arr => arr.forEach(e => { if (!isKR(e.r.y)) return; const Y = Math.floor(e.r.ym / 100), o = byY[Y] || (byY[Y] = { n: 0, h: 0 }); o.n++; t++; if (f(e.r.y, e.cj) != null) { o.h++; h++; } })); log(''); log(`## ${tag} 연결 진단 — 한국 후보 ${t}건 중 값이 연결된 ${h}건(${t ? (h / t * 100).toFixed(0) : 0}%): ` + Object.keys(byY).sort().map(Y => `${Y} ${byY[Y].h}/${byY[Y].n}`).join(' · ') + (h === 0 ? ' → 자료 없음: node 2s_kiwoom_kr.js 먼저 실행' : '')); };
       const crit = n => log(`## ${n} 채택 기준(미리 정함): 연평균·해마다 이긴 해(≥10/14)·낙폭·3·5년 최악 창·상위 10거래 뺀 평균이 모두 좋아지고 같은 비율 무작위 제외 대조(G)보다 뚜렷이 좋을 때만 채택. 결과를 보고 기준을 바꾸지 않음. 자료는 키움(삼성전자 등 한국 후보의 확인 달 말 값)이고 자료 없는 후보는 중립.`);
