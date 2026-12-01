@@ -628,7 +628,7 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
 var BARS = null, BARS_P = null, BARS_U = {};
 function loadBars(cb){                       // 월봉(2MB)은 차트를 처음 열 때만 받음
   if(BARS){ cb(); return; }
-  if(!BARS_P) BARS_P = fetch('tools/learn/result/bars.json').then(function(r){ return r.json(); }).then(function(b){ BARS=b; }).catch(function(){ BARS={}; });
+  if(!BARS_P) BARS_P = fetch('tools/learn/result/bars.json').then(function(r){ return r.json(); }).then(function(b){ BARS=b; }).catch(function(){ BARS={_s:6}; });
   BARS_P.then(cb);
 }
 function ymIdx(ym){ ym=+ym; return Math.floor(ym/100)*12+ym%100-1; }
@@ -2361,16 +2361,17 @@ function myNeedBars(list){                       // 월봉이 없는 보유 종�
 var MY_ETF={'TIGER 반도체TOP10레버리지':'488080.KS','TIGER 삼성전자단일종목레버리지':'0195R0.KS','TIGER SK하이닉스단일종목레버리지':'0195S0.KS'};   // 이 사이트 종목 목록에 없는 내가 샀던 ETF(코드가 숫자 6자리가 아닌 것 포함): 차트용 월봉만 따로 받음
 function myChartKey(t){ var k=myBarKey(t.code||''); if(k) return k; if(MY_ETF[t.name]) return MY_ETF[t.name]; var c=String(t.code||'').toUpperCase(); return /^[0-9A-Z]{6}$/.test(c)?c+'.KS':null; }      // 사이트 목록에 월봉이 없으면 코드로 시트에서 받아 봄(코스피 .KS → 없으면 코스닥 .KQ)
 function myEnsureBars(key,cb){                   // 월봉 자료가 없는 내 종목은 시트(Apps Script ?hold=)에서 월봉을 받아 BARS에 넣음. cb(성공여부, 실제 키)
+  if(!BARS){ loadBars(function(){ myEnsureBars(key,cb); }); return; }      // bars.json이 먼저 올라온 뒤에 덧붙임(먼저 빈 BARS를 만들면 loadBars가 '이미 로드됨'으로 착각해 bars.json을 안 받는 문제 방지)
   if(barsOf(key)){ cb(true,key); return; }
   var MC={}; try{ MC=JSON.parse(localStorage.getItem('jmybars')||'{}')||{}; }catch(e){}      // 한 번 받은 내 종목 월봉은 이 기기에 기억(다음엔 안 받음, 하루 지나면 새로 받아 덮어씀)
   var hit=[key,key.replace(/\.KS$/,'.KQ')].filter(function(k){ return MC[k]&&MC[k].a&&MC[k].a.length>=12; })[0];
-  if(hit){ if(!BARS) BARS={}; BARS[hit]=MC[hit].a; if(typeof BARS_U!=='undefined'&&BARS_U) delete BARS_U[hit]; cb(true,hit);
+  if(hit){ if(!BARS) BARS={_s:6}; BARS[hit]=MC[hit].a; if(typeof BARS_U!=='undefined'&&BARS_U) delete BARS_U[hit]; cb(true,hit);
     if(Date.now()-(MC[hit].t||0)>864e5){ MC[hit].t=Date.now(); try{ localStorage.setItem('jmybars',JSON.stringify(MC)); }catch(e){} } return; }
   var tryKey=function(k,next){
     fetch(API+(API.indexOf('?')>=0?'&':'?')+'hold='+encodeURIComponent(k)).then(function(r){ return r.json(); }).then(function(o){
       var r=o&&o.rows&&o.rows[0], ch=r&&r['차트']; if(!ch||ch.length<2){ next(); return; }
       var a=[]; ch.forEach(function(x){ var c=+x[4], op=+x[1]||c; a.push(+x[0],op,Math.max(+x[2]||0,op,c),Math.min(+x[3]||Infinity,op,c),c,+x[5]||0); });
-      if(!BARS) BARS={}; BARS[k]=a; if(typeof BARS_U!=='undefined'&&BARS_U) delete BARS_U[k];
+      if(!BARS) BARS={_s:6}; BARS[k]=a; if(typeof BARS_U!=='undefined'&&BARS_U) delete BARS_U[k];
       try{ MC[k]={t:Date.now(),a:a}; localStorage.setItem('jmybars',JSON.stringify(MC)); }catch(e){}
       cb(true,k);
     }).catch(function(){ next(); });
