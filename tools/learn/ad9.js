@@ -34,6 +34,7 @@ function build(c, which) {
   const mk = (q, rule) => pool({ thr: 0.1, rule: rule || rule10, rateName: (rule && rule.rateName) || '국채10년 6개월', ...q });
   const candOf = m => ym => m.get(ym) || [];
   const mBase = mk({});
+  try { const pr = new Set(); mBase.forEach(arr => arr.forEach(e => { if (isKR(e.r.y)) pr.add(String(e.r.y).slice(0, 6) + '|' + ymOf(e.cj)); })); fs.writeFileSync(path.join(DATA, 'kr_cand_pairs.txt'), [...pr].sort().join('\n')); } catch (e) {}          // 키움 대차·신용 받기(2s_kiwoom_kr.js)가 읽는 후보 목록
   V.push({ sec: '기준', name: 'A 지금(확인 매수·tp2x·유예2·금리·상위 4)', cand: candOf(mBase), rule: rule10 });
   const add = (sec, name, extra) => { V.push({ sec, name, rule: rule10, ...extra }); };
   const addPool = (sec, name, q, extra = {}, rule) => { const m = mk(q, rule); add(sec, name, { cand: candOf(m), ...(rule ? { rule } : {}), ...extra }); return m; };
@@ -1361,7 +1362,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(70) || on(72)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(70) || on(72)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -1630,6 +1631,57 @@ function build(c, which) {
         log(''); log('## 72 연결 진단 — 미국 후보 중 내부자 자료가 연결된 비율(그중 최근 3개월 공개시장 매수가 있는 종목 수): ' + Object.keys(byY).sort().map(Y => `${Y} ${byY[Y].h}/${byY[Y].n}(매수 ${byY[Y].b})`).join(' · '));
         log(`## 72 미국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%)` + (have === 0 ? ' → 자료 없음: node 2r_insider.js 먼저 실행' : ''));
       }); });
+    }
+    if (on(66) || on(67)) {                                                    // ═════ 묶음 66(한국 대차잔고)·67(한국 신용잔고율) — 키움 자료(2s_kiwoom_kr.js), 확인 달 말 값만 사용, 한국 후보에만 적용·미국과 자료 없음은 중립. 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const flowOK = drop(isSame)(mBase);
+      const F = (sec, name, cand) => add(S(sec), name, { cand, rule: rule10, o: { exitMaFn: KR6 } });
+      const hash01 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
+      const flowPass = e => { const v = isSame(e.r.y, e.cj); return v == null || !v; };
+      const filt = g => wrap(mBase, arr => arr.filter(e => { if (!flowPass(e)) return false; const v = g(e.r.y, e.cj); return v == null || v; }));
+      const mixOwn = g => wrap(mBase, a0 => { const a = a0.filter(flowPass), rk = f => { const r = new Map(); [...a].sort((x, y) => f(y) - f(x)).forEach((e, i) => r.set(e, i)); return r; }; const r1 = rk(e => e.s), r2 = rk(e => g(e.r.y, e.cj) ?? 0.5); return [...a].sort((x, y) => (r1.get(x) + r2.get(x)) - (r1.get(y) + r2.get(y))); });
+      const share = g => { let t = 0, d = 0; mBase.forEach(a => a.forEach(e => { if (!isKR(e.r.y) || !flowPass(e)) return; const v = g(e.r.y, e.cj); if (v == null) return; t++; if (!v) d++; })); return t ? d / t : 0; };
+      const randDrop = (g, seed) => { const p = share(g); return wrap(mBase, arr => arr.filter(e => { if (!flowPass(e)) return false; if (!isKR(e.r.y) || g(e.r.y, e.cj) == null) return true; return hash01(seed + '|' + e.r.y + '|' + e.cj) >= p; })); };
+      const KD = new Map();
+      const rec = y => { const c = String(y).slice(0, 6); if (KD.has(c)) return KD.get(c); let v = null; try { v = JSON.parse(fs.readFileSync(path.join(DATA, 'kiwoom_kr', c + '.json'), 'utf8')); } catch (e) {} KD.set(c, v); return v; };
+      const m3 = k => { let y = Math.floor(ymOf(k) / 100), m = ymOf(k) % 100 - 3; while (m < 1) { m += 12; y--; } return y * 100 + m; };
+      const dbG = (y, k) => { if (!isKR(y)) return null; const r = rec(y); if (!r || !r.s) return null; const a = r.s[ymOf(k)], b = r.s[m3(k)]; if (!a || !b) return null; return b[0] > 0 ? a[0] / b[0] - 1 : (a[0] > 0 ? 9 : 0); };         // 대차잔고 수량 3개월 증가율
+      const crL = (y, k) => { if (!isKR(y)) return null; const r = rec(y); const v = r && r.c && r.c[ymOf(k)]; return v ? v[1] : null; };                                          // 신용(융자)잔고율 %
+      const crD = (y, k) => { if (!isKR(y)) return null; const r = rec(y); if (!r || !r.c) return null; const a = r.c[ymOf(k)], b = r.c[m3(k)]; return a && b ? a[1] - b[1] : null; };                       // 3개월 변화(%p)
+      const PC = new Map();
+      const pctIn = (tag, f) => (y, k) => {                                    // 그 달 한국 후보들 중 f 값의 순위(0 낮음 ~ 1 높음). 후보가 20개 미만이면 null
+        const v = f(y, k); if (v == null) return null; const key = tag + '|' + k;
+        if (!PC.has(key)) { const arr = []; mBase.forEach(list => list.forEach(e => { if (e.cj !== k || !isKR(e.r.y)) return; const z = f(e.r.y, k); if (z != null) arr.push(z); })); arr.sort((p, q) => p - q); PC.set(key, arr); }
+        const arr = PC.get(key); if (arr.length < 20) return null; let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < v) lo = mid + 1; else hi = mid; } return lo / arr.length;
+      };
+      const diag = (tag, f) => { const byY = {}; let t = 0, h = 0; mBase.forEach(arr => arr.forEach(e => { if (!isKR(e.r.y)) return; const Y = Math.floor(e.r.ym / 100), o = byY[Y] || (byY[Y] = { n: 0, h: 0 }); o.n++; t++; if (f(e.r.y, e.cj) != null) { o.h++; h++; } })); log(''); log(`## ${tag} 연결 진단 — 한국 후보 ${t}건 중 값이 연결된 ${h}건(${t ? (h / t * 100).toFixed(0) : 0}%): ` + Object.keys(byY).sort().map(Y => `${Y} ${byY[Y].h}/${byY[Y].n}`).join(' · ') + (h === 0 ? ' → 자료 없음: node 2s_kiwoom_kr.js 먼저 실행' : '')); };
+      const crit = n => log(`## ${n} 채택 기준(미리 정함): 연평균·해마다 이긴 해(≥10/14)·낙폭·3·5년 최악 창·상위 10거래 뺀 평균이 모두 좋아지고 같은 비율 무작위 제외 대조(G)보다 뚜렷이 좋을 때만 채택. 결과를 보고 기준을 바꾸지 않음. 자료는 키움(삼성전자 등 한국 후보의 확인 달 말 값)이고 자료 없는 후보는 중립.`);
+      if (on(66)) {
+        PFX = '66'; const P = pctIn('db', dbG);
+        F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+        [0.1, 0.2, 0.3].forEach(q => F('A 증가 상위 제외', `대차잔고(수량)가 최근 3개월 동안 늘어난 정도가 한국 후보 중 상위 ${q * 100}%인 종목 제외`, filt((y, k) => { const p = P(y, k); return p == null ? null : p < 1 - q; })));
+        F('B 대조', '대차잔고가 가장 줄어든(증가율 하위 20%) 종목 제외 — 반대로 해 보기', filt((y, k) => { const p = P(y, k); return p == null ? null : p >= 0.2; }));
+        F('C 순위 섞기', '점수 순위와 대차잔고 증가가 작은 순위의 평균', mixOwn((y, k) => { const p = P(y, k); return p == null ? null : 1 - p; }));
+        F('C 순위 섞기', '점수 순위와 대차잔고 증가가 큰 순위의 평균(대조)', mixOwn(P));
+        F('D 절대', '3개월 동안 대차잔고가 50% 넘게 늘어난 종목 제외', filt((y, k) => { const g = dbG(y, k); return g == null ? null : g <= 0.5; }));
+        for (const sd of ['a', 'b', 'c']) F('G 무작위 제외 대조', `증가 상위 20% 제외와 같은 비율의 한국 후보를 무작위로 제외(씨앗 ${sd})`, randDrop((y, k) => { const p = P(y, k); return p == null ? null : p < 0.8; }, 'k' + sd));
+        posts.push(() => { crit('66'); });
+        posts.push(() => { post12('66-', '66 한국 대차잔고(키움)'); safe('66 진단', () => diag('66', dbG)); });
+      }
+      if (on(67)) {
+        PFX = '67'; const PL = pctIn('crl', crL), PD = pctIn('crd', crD);
+        F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+        [0.1, 0.2, 0.3].forEach(q => F('A 신용잔고율 높은 종목 제외', `신용잔고율이 한국 후보 중 상위 ${q * 100}%인 종목 제외(빚내서 산 개인이 많은 종목)`, filt((y, k) => { const p = PL(y, k); return p == null ? null : p < 1 - q; })));
+        F('B 대조', '신용잔고율이 가장 낮은(하위 20%) 종목 제외 — 반대로 해 보기', filt((y, k) => { const p = PL(y, k); return p == null ? null : p >= 0.2; }));
+        F('C 증가', '신용잔고율이 최근 3개월 동안 늘어난 정도가 상위 20%인 종목 제외', filt((y, k) => { const p = PD(y, k); return p == null ? null : p < 0.8; }));
+        F('D 순위 섞기', '점수 순위와 신용잔고율이 낮은 순위의 평균', mixOwn((y, k) => { const p = PL(y, k); return p == null ? null : 1 - p; }));
+        F('D 순위 섞기', '점수 순위와 신용잔고율이 높은 순위의 평균(대조)', mixOwn(PL));
+        F('E 절대', '신용잔고율이 3%를 넘는 종목 제외', filt((y, k) => { const v = crL(y, k); return v == null ? null : v <= 3; }));
+        F('E 절대', '신용잔고율이 5%를 넘는 종목 제외', filt((y, k) => { const v = crL(y, k); return v == null ? null : v <= 5; }));
+        for (const sd of ['a', 'b', 'c']) F('G 무작위 제외 대조', `높은 상위 20% 제외와 같은 비율의 한국 후보를 무작위로 제외(씨앗 ${sd})`, randDrop((y, k) => { const p = PL(y, k); return p == null ? null : p < 0.8; }, 'k' + sd));
+        posts.push(() => { crit('67'); });
+        posts.push(() => { post12('67-', '67 한국 신용잔고율(키움)'); safe('67 진단', () => diag('67', crL)); });
+      }
     }
     if (on(63)) {                                                              // ═════ 묶음 63: 금융소득종합과세에 다른 소득(연봉 등)이 있다고 가정 — 새 규칙(AD9_REAL=1 → 번호 163)으로, 지금 규칙(한국6·미국10+수급) 기준
       PFX = '63';
