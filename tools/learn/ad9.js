@@ -935,6 +935,22 @@ function build(c, which) {
     posts.push(() => safe('73 진단', () => { let t = 0, h2 = 0, h15 = 0; mBase.forEach(arr => arr.forEach(e => { const o = px(e.r.y), j = mi(e.cj); const g = gapOf(o, j); if (g == null) return; t++; if (g + 1 >= 2) h2++; if (g + 1 >= 1.5) h15++; })); log(''); log(`## 73 진단 — 확인 후보 ${t}건 중 확인 달 종가가 10이평의 2배 이상 ${h2}건(${t ? (h2 / t * 100).toFixed(1) : 0}%), 1.5배 이상 ${h15}건(${t ? (h15 / t * 100).toFixed(1) : 0}%)`); }));
   }
 
+  if (on(74)) {                                                                // ═════ 묶음 74: 한국 후보가 실제 판매 기준(6이평)을 이미 밑돌면 후보에서 뺀다 — 후보 풀의 가상 포지션은 10이평 기준이라 '10이평 위·6이평 아래'인 종목이 매수 대상이면서 유예 대상이 될 수 있는 틈
+    const S = n => `74-${n}`;
+    const X = (sec, name, cond) => {
+      const ck = 'z74' + sec + name, m = mk({ ck, cond }), cand = candOf(m);
+      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: {} }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6 } });
+    };
+    X('기준', '기준(지금 규칙)', () => true);
+    const below6 = ({ o, j, r }) => { if (!isKR(r.y)) return false; const m6 = maAtN(o, j, 6), c = cl(o, j); return !!(m6 && c && c < m6); };
+    X('A 판매 이평 아래 제외', '한국: 확인 달 종가가 6이평 아래면 제외(미국은 10이평=판매 기준이라 이미 위)', c => !below6(c));
+    X('B 여유 두기', '한국: 확인 달 종가가 6이평의 1.03배 이상일 때만(바로 유예에 걸리지 않게)', ({ o, j, r }) => { if (!isKR(r.y)) return true; const m6 = maAtN(o, j, 6), c = cl(o, j); return !(m6 && c) || c >= m6 * 1.03; });
+    X('C 대조', '한국: 6이평 아래인 종목만 삼(반대로 해 보기)', c => below6(c) || !isKR(c.r.y));
+    posts.push(() => { log(''); log('## 74 채택 기준(미리 정함): 연평균·해마다 이긴 해(≥10/14)·낙폭·3·5년 최악 창·상위 10거래 뺀 평균이 모두 좋아지고, 거래 평균도 나빠지지 않을 때만 채택. 성적이 같으면(±0.3%p) 논리 정리 목적으로 넣을지 사용자 판단. 결과를 보고 기준을 바꾸지 않음.'); });
+    posts.push(() => post12('74-', '74 한국 판매 이평(6이평) 아래 후보 제외'));
+    posts.push(() => safe('74 진단', () => { let t = 0, b6 = 0; mBase.forEach(arr => arr.forEach(e => { if (!isKR(e.r.y)) return; const o = px(e.r.y), j = mi(e.cj), m6 = maAtN(o, j, 6), c = cl(o, j); if (!(m6 && c)) return; t++; if (c < m6) b6++; })); log(''); log(`## 74 진단 — 한국 확인 후보 ${t}건 중 확인 달 종가가 6이평 아래 ${b6}건(${t ? (b6 / t * 100).toFixed(1) : 0}%)`); }));
+  }
+
 
   // ═════ 묶음 23: 후보 순위 2 — 지표 하나씩 순위(양방향)·추세 매끄러움·위험조정·가속·베타·업종 모멘텀·한미 백분위·국면별·시장 우선·시총 섞기·종목 성적 기억·환율 국면 (10이평 · 한국6/미국10 규칙)
   if (on(23)) {
