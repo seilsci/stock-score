@@ -2563,7 +2563,7 @@ function myPreEval(r){                         // 후보 행 하나를 실시간
       if(ma){ if(p>=2*ma) tp=true; else if(tp){ alive=false; break; }
         if(p<ma){ cnt++; var back=n-1-j; if(cnt>=(rb[back]?1:2)){ alive=false; break; } } else cnt=0; }
       var a5=maAt(j,5), a20=maAt(j,20);
-      if(p/p0-1>=0.1&&a5&&a20&&ma&&a5>ma&&ma>a20){ met=true; if(j===n-1&&!(p>=2*ma)) trig={ym:mon[b].ym}; break; }
+      if(p/p0-1>=0.1&&a5&&a20&&ma&&a5>ma&&ma>a20){ met=true; if(j===n-1&&!(p>=2*ma)&&!(!us&&p<maAt(j,6))) trig={ym:mon[b].ym}; break; }
     }
     if(alive&&met&&trig&&trig.ym===mon[b].ym){ var sc=scoreFromBars(y,mon[b].ym,us); trig.sc=sc!=null?sc:(+r['점수']||0); }
     else if(reach&&!met){ var rt=c[n-1]/p0-1, al=maAt(n-1,5)>maAt(n-1,M)&&maAt(n-1,M)>maAt(n-1,20), ma1=maAt(n-1,M);

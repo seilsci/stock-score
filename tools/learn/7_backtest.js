@@ -2120,6 +2120,7 @@ const JOURNAL_FD = JOURNAL_STRAT === 'confirm' && process.env.JOURNAL_FD === '1'
 const maAtJ = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
 const alignJ = (o, k) => { const a = maAtJ(o, k, 5), b = maAtJ(o, k, 10), d = maAtJ(o, k, 20); return (a != null && b != null && d != null) ? (a > b && b > d) : null; };
 const NO2X = process.env.JOURNAL_NO2X !== '0';                       // 2026-12-01 사용자 지적: 확인 달 종가가 이미 10이평의 2배 이상인 종목은 사지 않음(묶음 73: 성적 변화 없음, 논리 정리). 끄려면 JOURNAL_NO2X=0
+const NO6 = process.env.JOURNAL_NO6 !== '0';                         // 2026-12-01 묶음 74: 한국 후보는 확인 달 종가가 실제 판매 기준(6이평) 아래면 후보에서 뺌(매수 대상이면서 유예 대상이 되는 틈 제거, +24.4→+25.7%). 끄려면 JOURNAL_NO6=0
 function confirmTrig(r) {                                            // 돌파 신호가 처음으로 "가상 수익 ≥ 문턱 + 정배열"이 되는 달(월 인덱스)과 가상 수익. 가상 포지션이 먼저 팔리면(익절 트레일·유예·금리) null
   const o = px(r.y), t0 = mi(r.ym), p0 = o.op.get(t0 + 1) || fdPx(r.y, t0 + 1); if (!(p0 > 0)) return null;
   let tp = false, cnt = 0;
@@ -2127,7 +2128,7 @@ function confirmTrig(r) {                                            // 돌파 �
     const p = o.m.get(j); if (p === undefined) return null;
     const ma = ma10(o, j);
     if (ma) { if (p >= 2 * ma) tp = true; else if (tp) return null; if (p < ma) { cnt++; const n = rateJ(j) === true ? 1 : 2; if (cnt >= n) return null; } else cnt = 0; }
-    if (p / p0 - 1 >= CONF_THR && alignJ(o, j) === true) return (NO2X && ma && p >= 2 * ma) ? null : { j, pnl: p / p0 - 1, p0 };      // 처음 조건을 채운 달에 종가가 이미 10이평의 2배 이상이면(익절 트레일이 이미 켜진 상태) 후보에서 뺌
+    if (p / p0 - 1 >= CONF_THR && alignJ(o, j) === true) return ((NO2X && ma && p >= 2 * ma) || (NO6 && /\.(KS|KQ)$/.test(r.y) && p < maAtJ(o, j, 6))) ? null : { j, pnl: p / p0 - 1, p0 };      // 처음 조건을 채운 달에 종가가 이미 10이평의 2배 이상이면(익절 트레일이 이미 켜진 상태) 후보에서 뺌
   }
   return null;
 }

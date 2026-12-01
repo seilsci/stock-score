@@ -449,7 +449,7 @@ function confirmInfo2_(s, mon, liq) {
         } else cnt = 0;
       }
       var a5 = maAt(j, 5), a20 = maAt(j, 20);
-      if (p / p0 - 1 >= 0.1 && a5 != null && a20 != null && ma != null && a5 > ma && ma > a20) { met = true; trig = (j === n - 1) && !(p >= 2 * ma); break; }   // 이미 10이평의 2배 이상이면 후보에서 뺌(익절 트레일이 이미 켜진 상태에서 사는 모순 제거, 묶음 73)   // 처음 조건을 채운 달이 이번 달이어야 후보
+      if (p / p0 - 1 >= 0.1 && a5 != null && a20 != null && ma != null && a5 > ma && ma > a20) { met = true; var a6 = maAt(j, 6); trig = (j === n - 1) && !(p >= 2 * ma) && !(s.market !== 'US' && a6 != null && p < a6); break; }   // 이미 10이평의 2배 이상이면 후보에서 뺌(익절 트레일이 이미 켜진 상태에서 사는 모순 제거, 묶음 73)   // 처음 조건을 채운 달이 이번 달이어야 후보
     }
     if (alive && trig) {
       var sc = scoreMonthly_(mon.slice(0, b + 1), s);
