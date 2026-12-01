@@ -1683,7 +1683,7 @@ function build(c, which) {
         posts.push(() => { crit('67'); });
         posts.push(() => { post12('67-', '67 한국 신용잔고율(키움)'); safe('67 진단', () => diag('67', crL)); });
       }
-      if (on(68)) {
+      if (on(68)) try {
         PFX = '68'; const PG = pctIn('pg', pgR);
         F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
         [0.1, 0.2, 0.3].forEach(q => F('A 순매수 비율 높은 종목 제외', `확인 달 프로그램 순매수 비율(순매수 금액÷거래대금)이 한국 후보 중 상위 ${q * 100}%인 종목 제외`, filt((y, k) => { const p = PG(y, k); return p == null ? null : p < 1 - q; })));
@@ -1695,7 +1695,7 @@ function build(c, which) {
         for (const sd of ['a', 'b', 'c']) F('G 무작위 제외 대조', `순매수 비율 상위 20% 제외와 같은 비율의 한국 후보를 무작위로 제외(씨앗 ${sd})`, randDrop((y, k) => { const p = PG(y, k); return p == null ? null : p < 0.8; }, 'k' + sd));
         posts.push(() => { crit('68'); });
         posts.push(() => { post12('68-', '68 한국 프로그램매매(키움)'); safe('68 진단', () => diag('68', pgR)); });
-      }
+      } catch (e) { log(''); log('## 68 오류: ' + (e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e)); }
     }
     if (on(63)) {                                                              // ═════ 묶음 63: 금융소득종합과세에 다른 소득(연봉 등)이 있다고 가정 — 새 규칙(AD9_REAL=1 → 번호 163)으로, 지금 규칙(한국6·미국10+수급) 기준
       PFX = '63';
