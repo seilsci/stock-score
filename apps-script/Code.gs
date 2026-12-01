@@ -102,7 +102,7 @@ function updateKR() {
   list.forEach(function (s, i) { if (mons[i]) { var r = makeRow_(s, mons[i], liq); if (r) { r._s = s; rows.push(r); } } });
   T.lap('계산·점수', t);
   t = new Date();
-  T.note(addDiv_(rows)); T.lap('배당률', t);
+  T.note(addDiv_(rows, '한국')); T.lap('배당률', t);
   t = new Date();
   var fl = flowCheck_(rows);                                              // 수급 규칙: 확인 후보 중 외국인·기관 같은 방향인 종목은 후보에서 뺌
   T.lap('수급확인', t); T.note(fl);
@@ -186,7 +186,7 @@ function updateUS() {
   list.forEach(function (s, i) { if (mons[i]) { var r = makeRow_(s, mons[i], liq); if (r) { r._s = s; rows.push(r); } } });
   T.lap('계산·점수', t);
   t = new Date();
-  T.note(addDiv_(rows)); T.lap('배당률', t);
+  T.note(addDiv_(rows, '미국')); T.lap('배당률', t);
   rows.sort(function (a, b) { return b[4] - a[4]; });
   t = new Date();
   var wd = writeRows_('미국', rows);
@@ -368,12 +368,16 @@ function scoreMonthly_(mon, s) {
 /* ───────── 신호 계산 ───────── */
 // 금리가 오르는 중인지(매도 유예를 건너뛰는 조건): 미국 국채 10년 금리(FRED DGS10 하루 단위)가 6개월 전 달말보다 높으면 true. 못 받으면 false
 //   tools/learn/7_backtest.js rateJ와 같은 규칙으로 유지할 것(그 달 마지막 거래일 값 비교; 이번 달은 가장 최근 값)
-var FF = null;     // { 'YYYY-MM': 그 달 마지막 값 }
+var FF = null, FF_TRIED = false;     // { 'YYYY-MM': 그 달 마지막 값 }
 function rateUp_() { return rateAt_(0); }
 // 이번 달에서 back개월 전 시점의 판단(확인 매수의 가상 포지션 유예 계산용)
 function rateAt_(back0) {
   if (FF === null) {
     FF = {};
+    try { var ffc = CacheService.getScriptCache().get('ff'); if (ffc) FF = JSON.parse(ffc); } catch (e) { FF = {}; }
+  }
+  if (!FF_TRIED && Object.keys(FF).length === 0) {
+    FF_TRIED = true;
     try {
       var d0 = new Date(); d0.setFullYear(d0.getFullYear() - 3);
       UrlFetchApp.fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd=' + Utilities.formatDate(d0, 'Asia/Seoul', 'yyyy-MM-dd'), { headers: CFG.UA })
@@ -381,6 +385,7 @@ function rateAt_(back0) {
           var p = l.trim().split(',');
           if (p.length > 1 && p[1] && p[1] !== '.') FF[p[0].slice(0, 7)] = +p[1];     // 날짜순이라 덮어쓰면 그 달 마지막 값
         });
+      if (Object.keys(FF).length) CacheService.getScriptCache().put('ff', JSON.stringify(FF), 21600);     // 6시간 기억
     } catch (e) { FF = {}; }
   }
   var now = new Date(Utilities.formatDate(new Date(), 'Asia/Seoul', "yyyy-MM-dd'T'12:00:00"));
@@ -638,6 +643,12 @@ function doGet(e) {
   var key = 'doGet:' + (all ? 'all' : 'sig');
   var hit = cacheGet_(key);
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
+  var text = sigText_(all);
+  cachePut_(key, text);
+  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+}
+// 사이트용 기본 응답 만들기(시트 읽기 → JSON 문자열). doGet과 갱신 직후 캐시 미리 채우기(warmCache_)가 함께 씀
+function sigText_(all) {
   var ss = SpreadsheetApp.getActive(), out = { updated: {}, rows: [], rateUp: rateUp_() };   // rateUp: 미국 국채 10년 금리 상승 중인지(6개월 전 달말 대비)(매매일지의 매도 예정 계산용)
   ['한국', '미국'].forEach(function (n) {
     var sh = ss.getSheetByName(n);
@@ -665,29 +676,49 @@ function doGet(e) {
       }
     });
   });
-  var text = JSON.stringify(out);
-  cachePut_(key, text);
-  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
+  return JSON.stringify(out);
+}
+// 갱신 직후 첫 방문자가 느린 첫 응답을 기다리지 않게 캐시를 미리 채움(실패해도 갱신에는 영향 없음)
+function warmCache_() {
+  var t = new Date();
+  try { cachePut_('doGet:sig', sigText_(false)); return '미리채움 ' + ((new Date() - t) / 1000).toFixed(1); } catch (e) { return '미리채움 실패'; }
 }
 
 /* ───────── 도구 ───────── */
 // 배당률(%): 네이버 종목 정보의 배당수익률(한국 m.stock.naver.com/api/stock/<코드>/integration, 미국·ETF api.stock.naver.com/stock/<로이터코드>/basic). 값이 없거나 받기 실패면 빈칸.
-function addDiv_(rows) {
-  var urls = rows.map(function (r) {
-    var s = r._s || {};
+function addDiv_(rows, sheetName) {
+  // 배당수익률은 천천히 바뀌므로 매번 받지 않음: 시트에 있는 이전 값을 재사용하고, 종목마다 7일에 한 번만 새로 받음(이전 값이 없는 종목은 바로 받음).
+  // '배당 없음'은 0으로 기록해 '아직 안 받음'(빈칸)과 구분. 이전 값 읽기가 실패하면 예전처럼 전부 받음.
+  var prev = {};
+  try {
+    var q = "'" + sheetName + "'!", rs = Sheets.Spreadsheets.Values.batchGet(SpreadsheetApp.getActive().getId(), { ranges: [q + 'B2:B', q + 'S2:S'], majorDimension: 'COLUMNS', valueRenderOption: 'UNFORMATTED_VALUE' }).valueRanges;
+    var codes = ((rs[0].values || [[]])[0]) || [], ys = ((rs[1].values || [[]])[0]) || [];
+    for (var i = 0; i < codes.length; i++) if (ys[i] !== undefined && ys[i] !== '') prev[String(codes[i])] = +ys[i];
+  } catch (e) { prev = {}; }
+  var day = Math.floor(Date.now() / 864e5), hc = function (c) { var h = 0; for (var k = 0; k < c.length; k++) h += c.charCodeAt(k); return h; };
+  var need = [];
+  rows.forEach(function (r, i) {
+    var c = String(r[1]), p = prev[c];
+    if (p === undefined || (hc(c) + day) % 7 === 0) need.push(i); else r[18] = p;
+  });
+  var urls = need.map(function (i) {
+    var r = rows[i], s = r._s || {};
     return s.market === 'US' ? 'https://api.stock.naver.com/stock/' + encodeURIComponent(s.reuters || s.code) + '/basic'
                              : 'https://m.stock.naver.com/api/stock/' + r[1] + '/integration';
   });
   var bodies = fetchAll_(urls), n = 0;
-  rows.forEach(function (r, i) {
-    var y = '';
-    try {
-      var d = JSON.parse(bodies[i]), a = d.totalInfos || d.stockItemTotalInfos || [];
-      for (var k = 0; k < a.length; k++) if (a[k].code === 'dividendYieldRatio') { var v = parseFloat(String(a[k].value).replace(/[^0-9.\-]/g, '')); if (v >= 0) { y = Math.round(v * 100) / 100; n++; } break; }
-    } catch (e) {}
+  need.forEach(function (i, k) {
+    var r = rows[i], p = prev[String(r[1])], y = p !== undefined ? p : '';        // 받기 실패하면 이전 값 유지(없으면 빈칸)
+    if (bodies[k]) {
+      try {
+        var d = JSON.parse(bodies[k]), a = d.totalInfos || d.stockItemTotalInfos || [], found = false;
+        for (var m = 0; m < a.length; m++) if (a[m].code === 'dividendYieldRatio') { var v = parseFloat(String(a[m].value).replace(/[^0-9.\-]/g, '')); if (v >= 0) { y = Math.round(v * 100) / 100; found = true; } break; }
+        if (!found) y = 0; n++;
+      } catch (e) {}
+    }
     r[18] = y;
   });
-  return '(배당률 ' + n + '/' + rows.length + ')';
+  return '(배당률 새로 ' + need.length + '·재사용 ' + (rows.length - need.length) + ')';
 }
 
 function fetchAll_(urls) {
@@ -737,7 +768,8 @@ function writeRows_(name, rows) {
     t = new Date(); sh.getRange(1, 1, values.length, HEAD.length).setValues(values); tm.push('쓰기 ' + sec(t));
     t = new Date(); sh.getRange('U1:V1').setValues([['갱신', stamp]]); tm.push('갱신시각 ' + sec(t));
   }
-  t = new Date(); cacheClear_(); tm.push('캐시 ' + sec(t));   // 새 데이터가 들어왔으니 저장해 둔 응답을 지움
+  t = new Date(); cacheClear_(); tm.push('캐시 ' + sec(t));
+  tm.push(warmCache_());   // 새 데이터가 들어왔으니 저장해 둔 응답을 지움
   return '(' + tm.join(', ') + ')';
 }
 
