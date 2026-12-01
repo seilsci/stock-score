@@ -690,10 +690,11 @@ function addDiv_(rows, sheetName) {
   // 배당수익률은 천천히 바뀌므로 매번 받지 않음: 시트에 있는 이전 값을 재사용하고, 종목마다 7일에 한 번만 새로 받음(이전 값이 없는 종목은 바로 받음).
   // '배당 없음'은 0으로 기록해 '아직 안 받음'(빈칸)과 구분. 이전 값 읽기가 실패하면 예전처럼 전부 받음.
   var prev = {};
-  try {
-    var q = "'" + sheetName + "'!", rs = Sheets.Spreadsheets.Values.batchGet(SpreadsheetApp.getActive().getId(), { ranges: [q + 'B2:B', q + 'S2:S'], majorDimension: 'COLUMNS', valueRenderOption: 'UNFORMATTED_VALUE' }).valueRanges;
-    var codes = ((rs[0].values || [[]])[0]) || [], ys = ((rs[1].values || [[]])[0]) || [];
-    for (var i = 0; i < codes.length; i++) if (ys[i] !== undefined && ys[i] !== '') prev[String(codes[i])] = +ys[i];
+  try {                                  // Sheets 고급 서비스가 꺼져 있어도 되도록 SpreadsheetApp으로 한 번에 읽음(B~S열)
+    var sh0 = SpreadsheetApp.getActive().getSheetByName(sheetName);
+    if (sh0 && sh0.getLastRow() > 1) sh0.getRange(2, 2, sh0.getLastRow() - 1, 18).getValues().forEach(function (v) {
+      var y = v[17]; if (y !== '' && y !== null && y !== undefined && !isNaN(+y)) prev[String(v[0])] = +y;
+    });
   } catch (e) { prev = {}; }
   var day = Math.floor(Date.now() / 864e5), hc = function (c) { var h = 0; for (var k = 0; k < c.length; k++) h += c.charCodeAt(k); return h; };
   var need = [];
