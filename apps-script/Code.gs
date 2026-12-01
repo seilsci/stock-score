@@ -435,7 +435,7 @@ function confirmInfo2_(s, mon, liq) {
     if (!(c[b - 1] <= pm && c[b] > mb)) continue;                       // 돌파 달
     if (liq && !liq.has(mon, b)) continue;                              // 그 돌파 달에 거래대금 상위가 아니었으면 후보가 아님(백테스트는 그 달 상위인 종목의 돌파만 신호로 봄)
     var p0 = mon[b + 1].open; if (!(p0 > 0)) continue;
-    var tp = false, cnt = 0, alive = true, trig = false, reach = false;
+    var tp = false, cnt = 0, alive = true, trig = false, reach = false, met = false;
     for (var j = b + 1; j <= n - 1 && alive; j++) {
       if (j === n - 1) reach = true;                                    // 이번 달 전까지 살아 있음
       var ma = maAt(j, M), p = c[j];
@@ -449,12 +449,12 @@ function confirmInfo2_(s, mon, liq) {
         } else cnt = 0;
       }
       var a5 = maAt(j, 5), a20 = maAt(j, 20);
-      if (p / p0 - 1 >= 0.1 && a5 != null && a20 != null && ma != null && a5 > ma && ma > a20) { trig = (j === n - 1); break; }   // 처음 조건을 채운 달이 이번 달이어야 후보
+      if (p / p0 - 1 >= 0.1 && a5 != null && a20 != null && ma != null && a5 > ma && ma > a20) { met = true; trig = (j === n - 1) && !(p >= 2 * ma); break; }   // 이미 10이평의 2배 이상이면 후보에서 뺌(익절 트레일이 이미 켜진 상태에서 사는 모순 제거, 묶음 73)   // 처음 조건을 채운 달이 이번 달이어야 후보
     }
     if (alive && trig) {
       var sc = scoreMonthly_(mon.slice(0, b + 1), s);
       if (sc !== '' && (best === null || sc > best.sc)) best = { ym: mon[b].ym, sc: sc };
-    } else if (reach && !trig && c[n - 1] / p0 - 1 >= 0.06) {
+    } else if (reach && !met && c[n - 1] / p0 - 1 >= 0.06) {
       var sc2 = scoreMonthly_(mon.slice(0, b + 1), s);
       if (sc2 !== '' && (nbest === null || sc2 > nbest.sc)) nbest = { ym: mon[b].ym, sc: sc2 };
     }
