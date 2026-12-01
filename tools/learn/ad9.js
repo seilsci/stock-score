@@ -1632,7 +1632,7 @@ function build(c, which) {
         log(`## 72 미국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%)` + (have === 0 ? ' → 자료 없음: node 2r_insider.js 먼저 실행' : ''));
       }); });
     }
-    if (on(66) || on(67)) {                                                    // ═════ 묶음 66(한국 대차잔고)·67(한국 신용잔고율) — 키움 자료(2s_kiwoom_kr.js), 확인 달 말 값만 사용, 한국 후보에만 적용·미국과 자료 없음은 중립. 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
+    if (on(66) || on(67) || on(68)) {                                                    // ═════ 묶음 66(한국 대차잔고)·67(한국 신용잔고율) — 키움 자료(2s_kiwoom_kr.js), 확인 달 말 값만 사용, 한국 후보에만 적용·미국과 자료 없음은 중립. 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
       const flowOK = drop(isSame)(mBase);
       const F = (sec, name, cand) => add(S(sec), name, { cand, rule: rule10, o: { exitMaFn: KR6 } });
@@ -1648,6 +1648,7 @@ function build(c, which) {
       const dbG = (y, k) => { if (!isKR(y)) return null; const r = rec(y); if (!r || !r.s) return null; const a = r.s[ymOf(k)], b = r.s[m3(k)]; if (!a || !b) return null; return b[0] > 0 ? a[0] / b[0] - 1 : (a[0] > 0 ? 9 : 0); };         // 대차잔고 수량 3개월 증가율
       const crL = (y, k) => { if (!isKR(y)) return null; const r = rec(y); const v = r && r.c && r.c[ymOf(k)]; return v ? v[1] : null; };                                          // 신용(융자)잔고율 %
       const crD = (y, k) => { if (!isKR(y)) return null; const r = rec(y); if (!r || !r.c) return null; const a = r.c[ymOf(k)], b = r.c[m3(k)]; return a && b ? a[1] - b[1] : null; };                       // 3개월 변화(%p)
+      const pgR = (y, k) => { if (!isKR(y)) return null; const r = rec(y); const v = r && r.p && r.p[ymOf(k)]; return v && v[1] > 0 ? v[0] / v[1] : null; };                                          // 프로그램매매: 그달 순매수 금액 ÷ 그달 거래대금(현재가×거래량)
       const PC = new Map();
       const pctIn = (tag, f) => (y, k) => {                                    // 그 달 한국 후보들 중 f 값의 순위(0 낮음 ~ 1 높음). 후보가 20개 미만이면 null
         const v = f(y, k); if (v == null) return null; const key = tag + '|' + k;
@@ -1681,6 +1682,19 @@ function build(c, which) {
         for (const sd of ['a', 'b', 'c']) F('G 무작위 제외 대조', `높은 상위 20% 제외와 같은 비율의 한국 후보를 무작위로 제외(씨앗 ${sd})`, randDrop((y, k) => { const p = PL(y, k); return p == null ? null : p < 0.8; }, 'k' + sd));
         posts.push(() => { crit('67'); });
         posts.push(() => { post12('67-', '67 한국 신용잔고율(키움)'); safe('67 진단', () => diag('67', crL)); });
+      }
+      if (on(68)) {
+        PFX = '68'; const PG = pctIn('pg', pgR);
+        F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+        [0.1, 0.2, 0.3].forEach(q => F('A 순매수 비율 높은 종목 제외', `확인 달 프로그램 순매수 비율(순매수 금액÷거래대금)이 한국 후보 중 상위 ${q * 100}%인 종목 제외`, filt((y, k) => { const p = PG(y, k); return p == null ? null : p < 1 - q; })));
+        [0.1, 0.2, 0.3].forEach(q => F('B 순매도 많은 종목 제외', `프로그램 순매수 비율이 한국 후보 중 하위 ${q * 100}%(프로그램이 가장 많이 판 종목)인 종목 제외`, filt((y, k) => { const p = PG(y, k); return p == null ? null : p >= q; })));
+        F('C 순위 섞기', '점수 순위와 프로그램 순매수 비율이 높은 순위의 평균', mixOwn(PG));
+        F('C 순위 섞기', '점수 순위와 프로그램 순매수 비율이 낮은 순위의 평균(대조)', mixOwn((y, k) => { const p = PG(y, k); return p == null ? null : 1 - p; }));
+        F('D 절대', '프로그램 순매수가 그달 거래대금의 +3%를 넘은 종목 제외', filt((y, k) => { const v = pgR(y, k); return v == null ? null : v <= 0.03; }));
+        F('D 절대', '프로그램 순매도가 그달 거래대금의 −3%를 넘은 종목 제외', filt((y, k) => { const v = pgR(y, k); return v == null ? null : v >= -0.03; }));
+        for (const sd of ['a', 'b', 'c']) F('G 무작위 제외 대조', `순매수 비율 상위 20% 제외와 같은 비율의 한국 후보를 무작위로 제외(씨앗 ${sd})`, randDrop((y, k) => { const p = PG(y, k); return p == null ? null : p < 0.8; }, 'k' + sd));
+        posts.push(() => { crit('68'); });
+        posts.push(() => { post12('68-', '68 한국 프로그램매매(키움)'); safe('68 진단', () => diag('68', pgR)); });
       }
     }
     if (on(63)) {                                                              // ═════ 묶음 63: 금융소득종합과세에 다른 소득(연봉 등)이 있다고 가정 — 새 규칙(AD9_REAL=1 → 번호 163)으로, 지금 규칙(한국6·미국10+수급) 기준
