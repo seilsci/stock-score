@@ -37,3 +37,4 @@
 2026-12-01 11:47 exp@pc total=39 b73=39
 2026-12-01 11:57 exp@pc total=45 b74=45
 2026-12-01 12:18 learn@pc total=986 build=10 train=8 explore=118 check=7 backtest=817 download=977 limit=0
+2026-12-02 15:47 learn@pc total=1096 build=13 train=8 explore=122 check=7 backtest=749 download=1087 limit=0
