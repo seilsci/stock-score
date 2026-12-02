@@ -242,6 +242,12 @@ var DATA = null, M = 'KR', S = '매수', SEL = null, LIST = [];
 try { if (/[?&]x=1(&|$)/.test(location.search)) localStorage.setItem('jx', '1'); else if (/[?&]x=0(&|$)/.test(location.search)) localStorage.removeItem('jx'); if (localStorage.getItem('jx') === '1') { document.getElementById('tj').href = 'journal.html?x=1#log'; document.getElementById('tr').href = 'journal.html?x=1#ret'; } } catch (e) {}
 try { M = localStorage.getItem('m') || 'KR'; S = localStorage.getItem('s') || '매수'; } catch (e) {}
 
+// 확인 후보는 월말 종가로 확정됨 → 기준일이 그 달 마지막 날이 아니면 잠정(월 중 가격으로 조건을 넘긴 것, 월말에 빠질 수 있음)
+function provisional(d) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); if (!m) return false;
+  var last = new Date(+m[1], +m[2], 0).getDate();
+  return +m[3] < last;
+}
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function cap(r) {
   var c = +r['시총'];
@@ -290,7 +296,8 @@ function render() {
     var tag = (r['종류'] && r['종류'] !== 'stock' ? '<span class="tag">' + esc(String(r['종류']).toUpperCase()) + '</span>' : '') +
               (r['신호'] === '유예' ? '<span class="tag yu">유예 1개월째</span>' : '') +
               (r['신호'] === '익절' ? (r['익절상태'] === '하락' ? '<span class="tag yu">2배 선 아래로 하락 · 이번 달 말 익절 매도</span>' : '<span class="tag">2배 도달 · 트레일 중</span>') : '') +
-              (r['신호'] === '확인' && r['돌파월'] ? '<span class="tag">' + String(r['돌파월']).slice(0, 4) + '-' + String(r['돌파월']).slice(4) + ' 돌파</span>' : '');
+              (r['신호'] === '확인' && r['돌파월'] ? '<span class="tag">' + String(r['돌파월']).slice(0, 4) + '-' + String(r['돌파월']).slice(4) + ' 돌파</span>' : '') +
+              (r['신호'] === '확인' && provisional(r['기준일']) ? '<span class="tag yu">잠정 · 월말 종가로 확정</span>' : '');
     var sc = r['점수'] != null && r['점수'] !== '' ? +r['점수'] : null;
     var scHtml = S === '매수' && sc != null ? '<span class="score ' + (sc >= 70 ? 'hi' : sc >= 40 ? 'md' : '') + '">' + sc + '</span>' : '';
     return '<div class="row' + (SEL && SEL['코드'] === r['코드'] && SEL['시장'] === r['시장'] ? ' sel' : '') + '" data-i="' + i + '"><div class="rk">' + (i + 1) + '</div><div>' +
