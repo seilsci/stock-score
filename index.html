@@ -221,10 +221,10 @@ a{color:inherit}
           <div class="nt-b"><span>큰 손실(−20%↓) 비율</span><div class="nt-r"><em>점수 상위 4</em><i style="width:18%;background:var(--sell)"></i><b>4%</b></div><div class="nt-r"><em>무작위 4</em><i style="width:50%;background:#9aa1ab"></i><b>11%</b></div><div class="nt-r"><em>점수 하위 4</em><i style="width:100%;background:var(--buy)"></i><b>22%</b></div></div>
           <p>대박을 더 잘 찾는 게 아니라 손실을 덜 고름. 점수는 올라갈 확률이 아니라 예상 수익 순위(0~100).</p></div>
         <div class="nt-c"><div class="nt-i">📏</div><strong>기대 수익은 낮춰서</strong>
-          <div class="nt-b"><span>연평균</span><div class="nt-r"><em>고른 기간</em><i style="width:100%;background:#9aa1ab"></i><b>+25%대</b></div><div class="nt-r"><em>처음 본 기간</em><i style="width:45%;background:var(--sell)"></i><b>+11.3%</b></div><div class="nt-r"><em>현실 기대</em><i style="width:48%;background:var(--acc)"></i><b>+10~14%</b></div></div>
+          <div class="nt-b"><span>연평균</span><div class="nt-r"><em>고른 기간</em><i style="width:100%;background:#9aa1ab"></i><b>+24%</b></div><div class="nt-r"><em>처음 본 기간</em><i style="width:50%;background:var(--sell)"></i><b>+12.0%</b></div><div class="nt-r"><em>현실 기대</em><i style="width:50%;background:var(--acc)"></i><b>+10~14%</b></div></div>
           <p>같은 자료로 여러 번 골라 부풀려진 값을 빼고 보면 연 +10~14%.</p></div>
         <div class="nt-c"><div class="nt-i">📉</div><strong>반 토막도 각오</strong>
-          <div class="nt-big">−46%</div>
+          <div class="nt-big">−45%</div>
           <p>2007~2009년 최대 낙폭. 3~5년 동안 손실인 구간도 있었어요(2009년 반등은 놓침).</p></div>
         <div class="nt-c"><div class="nt-i">🪦</div><strong>상장폐지 영향은 작게</strong>
           <div class="nt-big sm">연 −1%p 안팎</div>
@@ -642,7 +642,7 @@ function showScore(r) {
   var bar = function (x, m) { var w = Math.min(50, Math.abs(x) / m * 50); return '<div class="tr-bar"><i class="' + (x >= 0 ? 'pos' : 'neg') + '" style="width:' + w + '%"></i></div>'; };
   var total = e.score - Math.round(e.base);
   var h = '<h2>' + esc(r['이름']) + ' · ' + e.score + '점은 왜?</h2>'
-    + '<div class="sc-sub" style="color:var(--fg);background:var(--chip);border-radius:8px;padding:8px 10px"><b>참고용입니다.</b> 점수는 돌파한 달 시점의 "예상 수익의 순위"이며 올라갈 확률이 아닙니다. 백테스트에서 점수 상위 4는 같은 날 지수보다 연 약 +4%p 나았는데, 대박을 더 잘 찾아서가 아니라 −20% 이하 큰 손실을 무작위의 0.42배로 피해서였어요. 다만 성적은 소수의 대박 거래에 크게 기대고, 상장폐지 종목이 빠진 자료(영향은 연 1%p 안팎)라 앞으로를 보장하지 않습니다.</div><div class="sc-sub">평범한 신호의 점수(기준)에서 시작해, 항목마다 점수를 올리고 내려서 최종 점수가 됩니다. 아래 숫자가 <b>그 항목이 점수를 몇 점 올리거나 내렸는지</b>예요. 항목을 눌러 펼쳐 보세요.</div>'
+    + '<div class="sc-sub" style="color:var(--fg);background:var(--chip);border-radius:8px;padding:8px 10px"><b>참고용입니다.</b> 점수는 돌파한 달 시점의 "예상 수익의 순위"이며 올라갈 확률이 아닙니다. 백테스트에서 점수 상위 4는 같은 날 지수보다 연 약 +4%p 나았는데, 대박을 더 잘 찾아서가 아니라 −20% 이하 큰 손실을 무작위의 0.46배로 피해서였어요. 다만 성적은 소수의 대박 거래에 크게 기대고, 상장폐지 종목이 빠진 자료(영향은 연 1%p 안팎)라 앞으로를 보장하지 않습니다.</div><div class="sc-sub">평범한 신호의 점수(기준)에서 시작해, 항목마다 점수를 올리고 내려서 최종 점수가 됩니다. 아래 숫자가 <b>그 항목이 점수를 몇 점 올리거나 내렸는지</b>예요. 항목을 눌러 펼쳐 보세요.</div>'
     + '<div class="tr-root"><span class="big">' + e.score + '점</span><span>= 기본점수 ' + Math.round(e.base) + '점 ' + (total >= 0 ? '+ ' : '− ') + Math.abs(total) + '점<br><span class="meta">학습 때 신호 중 상위 ' + Math.max(1, 100 - e.score) + '%</span></span></div>'
     + '<div class="tr-kids">'
     + '<div class="tr-node"><div class="tr-base"><span><b>기본점수</b> <span class="meta">(평균적인 매수 신호, 예측 수익 ' + sgn(e.b) + '%)</span></span><b>' + Math.round(e.base) + '점</b></div></div>';
