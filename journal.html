@@ -2183,7 +2183,7 @@ function renderStartCard(){
     +'<div class="yr-row">'+years.map(function(y){ return '<button class="yr-btn'+(y===selY?' sel':'')+'" data-sy="'+y+'">'+y+'</button>'; }).join('')+'</div>'
     +'<div class="mo-row">'+MONTHS.map(function(m){ var ym=selY+m, ok=yms.indexOf(ym)>=0;
         return '<button class="mo-btn'+(ym===START_YM?' sel':'')+'" data-sm="'+ym+'"'+(ok?'':' hidden')+'>'+m+'월</button>'; }).join('')+'</div>'
-    +'<div class="st-note">'+(START_YM===FIRST_YM&&isDefaultAmt()?'기본(2011-12)부터 매달 100만원씩 같은 규칙으로 투자한 기록입니다. ':'선택한 달부터 첫 달에 '+manText(curInit())+'으로 시작해 ' + '그다음 달부터 매달 '+manText(curDep())+'씩 같은 규칙으로 투자했다면의 계산입니다. ')
+    +'<div class="st-note">'+(START_YM===FIRST_YM&&isDefaultAmt()?'기본('+FIRST_YM.slice(0,4)+'-'+FIRST_YM.slice(4)+')부터 매달 100만원씩 같은 규칙으로 투자한 기록입니다. ':'선택한 달부터 첫 달에 '+manText(curInit())+'으로 시작해 ' + '그다음 달부터 매달 '+manText(curDep())+'씩 같은 규칙으로 투자했다면의 계산입니다. ')
     +'시작 시점을 바꾸면 아래 모든 그래프·거래 내역이 다시 계산돼요.</div>';
   card.innerHTML=h;
   card.querySelectorAll('[data-sy]').forEach(function(b){
