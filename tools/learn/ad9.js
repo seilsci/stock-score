@@ -1883,13 +1883,19 @@ function build(c, which) {
         return ym => ({ r: { y, x: x0, ym: +ym }, s: 0, cj: mi(+ym) });
       };
       const IX = [['S&P500', 'sp', 'IDX_SP', true], ['나스닥100', 'nq', 'IDX_NQ', true], ['코스피', 'ks', 'IDX_KS.KS', false]].map(([nm, key, y, us]) => ({ nm, key, mkc: mkIdx(key, y, us) }));
+      // 지수는 사는 순간 매수 조건(이평 위 + 5>10>20 정배열)을 못 채웠을 수 있음 → 처음 채울 때까지는 판매 규칙을 안 쓰고(보유만), 채운 뒤부터 종목과 같은 판매 규칙(한국 6·미국 10이평·유예·금리·익절)을 적용
+      const exitIdx = (h, k) => {
+        if (!/^IDX_/.test(h.y)) return KR6(h, k);
+        if (!h.armedIdx) { const a = h.last, m5 = maAtN(h.px, k, 5), m10 = maAtN(h.px, k, 10), m20 = maAtN(h.px, k, 20); if (a && m5 && m10 && m20 && a > m10 && m5 > m10 && m10 > m20) h.armedIdx = true; }
+        return h.armedIdx ? KR6(h, k) : null;
+      };
       const LMA = key => (key === 'ks' ? 6 : 10);
       const aboveMa = (key, ym) => { const k = mi(+ym), a = idxAt(key, k), m = idxMa(key, k, LMA(key)); return !!(a && m && a > m); };
       const useIdx = (ix, mode) => ym => { const l = flowOK(ym), n = l.length; if (mode === 'A' && n === 0) return [ix.mkc(ym)]; if (mode === 'T' && n === 0 && aboveMa(ix.key, ym)) return [ix.mkc(ym)]; if (mode === 'B' && n < 4) return l.concat([ix.mkc(ym)]); return l; };
-      add(S('A 규칙'), '지금 규칙(후보 없는 달은 현금)', { cand: flowOK, rule: rule10, o: { exitMaFn: KR6 } });
-      IX.forEach(ix => add(S('B 후보 0개인 달'), `${ix.nm}을 한 종목처럼 삼(후보 0개인 달)`, { cand: useIdx(ix, 'A'), rule: rule10, o: { exitMaFn: KR6 } }));
-      IX.forEach(ix => add(S('C 후보 0개 + 지수 이평 위'), `${ix.nm}(후보 0개인 달, 지수가 판매 이평 위일 때만)`, { cand: useIdx(ix, 'T'), rule: rule10, o: { exitMaFn: KR6 } }));
-      IX.forEach(ix => add(S('D 빈 자리 채우기'), `${ix.nm}(후보가 4개 미만이면 빈 자리에 한 종목으로)`, { cand: useIdx(ix, 'B'), rule: rule10, o: { exitMaFn: KR6 } }));
+      add(S('A 규칙'), '지금 규칙(후보 없는 달은 현금)', { cand: flowOK, rule: rule10, o: { exitMaFn: exitIdx } });
+      IX.forEach(ix => add(S('B 후보 0개인 달'), `${ix.nm}을 한 종목처럼 삼(후보 0개인 달)`, { cand: useIdx(ix, 'A'), rule: rule10, o: { exitMaFn: exitIdx } }));
+      IX.forEach(ix => add(S('C 후보 0개 + 지수 이평 위'), `${ix.nm}(후보 0개인 달, 지수가 판매 이평 위일 때만)`, { cand: useIdx(ix, 'T'), rule: rule10, o: { exitMaFn: exitIdx } }));
+      IX.forEach(ix => add(S('D 빈 자리 채우기'), `${ix.nm}(후보가 4개 미만이면 빈 자리에 한 종목으로)`, { cand: useIdx(ix, 'B'), rule: rule10, o: { exitMaFn: exitIdx } }));
       posts.push(() => safe('75 지수 구매', () => {
         log(''); log('## 75 지수를 산 달(후보 0개인 달 기준 신호 달 → 다음 달 첫날 구매, 지수는 첫날 가격을 전달 말 종가로 근사)');
         const noC = []; for (let k = START + 1; k <= END; k++) { const ym = ymOf(k); if (((flowOK(ym) || []).length) === 0) noC.push(ym); }
