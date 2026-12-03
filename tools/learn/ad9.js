@@ -1397,7 +1397,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(75)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -1869,6 +1869,51 @@ function build(c, which) {
           log(`${(nm + ` ${Ys[0]}~${Ys[Ys.length - 1]}`).padEnd(20)} ` + mine.map(v => pc(cagrOver(v.full.yearly, Ys)).padStart(17)).join('') + IX.map(([, k]) => pc(ixC(k)).padStart(10)).join('')); });
       }));
       posts.push(() => post12('45-', '45 남는 현금 지수 투자'));
+    }
+    if (on(75)) {                                                              // ═════ 묶음 75: 후보가 없는 달엔 그 돈을 지수에 넣어 두고, 후보가 나오면 팔아서 주식을 삼(지수는 지수 판매 규칙으로도 팔아 봄) — 2005~ 자료(DATA=data_2003 필요)
+      PFX = '75';
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const flowOK = drop(isSame)(mBase);                                      // 지금 규칙의 후보(수급 거름 포함)
+      const LMA = key => (key === 'ks' ? 6 : 10);                              // 지수 판매 이평: 코스피 6 · 미국 지수 10 (종목 규칙과 같게)
+      const idxRet = (key, k) => { const us = key === 'sp' || key === 'nq'; const a = idxAt(key, k), b = idxAt(key, k - 1); return a && b ? (a * (us ? fx(k) : 1)) / (b * (us ? fx(k - 1) : 1)) - 1 : 0; };   // 그 달 지수 수익률(미국 지수는 원화 환산, TR)
+      const above = (key, k) => { const a = idxAt(key, k), m = idxMa(key, k, LMA(key)); return !!(a && m && a > m); };
+      const cntMemo = new Map();
+      const cntBelow = (key, k) => { const id = key + '|' + k; if (cntMemo.has(id)) return cntMemo.get(id); let v = 0; const a = idxAt(key, k), m = idxMa(key, k, LMA(key)); if (a && m) v = a < m ? cntBelow(key, k - 1) + 1 : 0; cntMemo.set(id, v); return v; };   // 지수가 판매 이평 아래에 연속으로 있은 달 수
+      const sellNow = (key, k) => cntBelow(key, k) >= (rateJ(k) === true ? 1 : 2);   // 종목과 같은 판매 규칙: 아래 2개월째(금리 상승 중이면 1개월째)
+      const K0 = mi(200501);
+      const SLS = [];                                                          // 변형별 지수 보유 달 기록
+      // 달 k의 현금이 지수에 있는가: 직전 달 말(k-1)의 후보 수와 지수 상태로 정함(첫날 체결이라 후보가 있으면 k월 첫날에 지수를 팔아 주식을 삼 → 그 달 지수 수익 없음)
+      //   H = 후보가 나올 때까지만 보유(지수 판매 규칙 없음) · S = 지수 판매 규칙도 적용(판 뒤엔 지수가 이평 위로 올라올 때까지 다시 안 넣음) · T = 지수가 이평 위일 때만 넣고 판매 규칙 적용
+      const mkSleeve = (keys, mode, maxN, label) => {
+        const memo = new Map(), seen = new Set(), rec = { label, months: [] };
+        const st = k => {
+          if (memo.has(k)) return memo.get(k);
+          let r = { on: false, lock: false };
+          if (k > K0) {
+            const p = st(k - 1), n = (flowOK(ymOf(k - 1)) || []).length, noC = n <= maxN, key = keys[0], ab = above(key, k - 1), sl = sellNow(key, k - 1);
+            if (!noC) r = { on: false, lock: p.lock && !ab };
+            else if (mode === 'H') r = { on: true, lock: false };
+            else if (mode === 'S') { if (p.on) r = sl ? { on: false, lock: true } : { on: true, lock: false }; else { const lk = p.lock && !ab; r = lk ? { on: false, lock: true } : { on: true, lock: false }; } }
+            else { if (p.on) r = sl ? { on: false, lock: true } : { on: true, lock: false }; else r = ab ? { on: true, lock: false } : { on: false, lock: false }; }
+          }
+          memo.set(k, r); return r;
+        };
+        SLS.push(rec);
+        return { cashRetFn: k => { const on = st(k).on; if (!seen.has(k)) { seen.add(k); if (on) rec.months.push(k); } return on ? keys.reduce((s2, key) => s2 + idxRet(key, k), 0) / keys.length : 0; } };
+      };
+      add(S('A 규칙'), '지금 규칙(후보 없는 달은 현금)', { cand: flowOK, rule: rule10, o: { exitMaFn: KR6 } });
+      const IXS = [['S&P500', ['sp']], ['나스닥100', ['nq']], ['코스피', ['ks']], ['S&P500·코스피 절반씩', ['sp', 'ks']]];
+      const MODES = [['H', 'B 후보 나올 때까지 보유', '후보 나올 때까지만 보유(지수 판매 규칙 없음)'], ['S', 'C 지수 판매 규칙 적용', '지수 판매 규칙(이평 아래 2개월째) 적용'], ['T', 'D 이평 위일 때만 넣기', '지수가 이평 위일 때만 넣고 판매 규칙 적용']];
+      MODES.forEach(([m, sec, desc]) => IXS.forEach(([nm, keys]) => { const lab = `${nm} · ${desc}`; add(S(sec), lab, { cand: flowOK, rule: rule10, o: { exitMaFn: KR6, ...mkSleeve(keys, m, 0, lab) } }); }));
+      [['H', '후보 나올 때까지만 보유'], ['S', '지수 판매 규칙 적용']].forEach(([m, d]) => { const lab = `S&P500 · 후보 1개 이하인 달도 · ${d}`; add(S('E 후보 1개 이하'), lab, { cand: flowOK, rule: rule10, o: { exitMaFn: KR6, ...mkSleeve(['sp'], m, 1, lab) } }); });
+      posts.push(() => safe('75 지수 보유 달', () => {
+        log(''); log('## 75 지수에 넣어 둔 달(후보 수 조건 충족 + 지수 규칙; 한 번 계산한 달만, 연속 구간으로 묶음)');
+        const noC0 = []; for (let k = K0 + 1; k <= END; k++) if (((flowOK(ymOf(k - 1)) || []).length) === 0) noC0.push(k);
+        log(`후보가 0개인 달(신호 달 기준) ${noC0.length}개: ` + noC0.map(k => ymOf(k - 1)).join(' '));
+        SLS.forEach(r => { const ms = r.months.slice().sort((a, b) => a - b); const spans = []; ms.forEach(k => { const L = spans[spans.length - 1]; if (L && L[1] === k - 1) L[1] = k; else spans.push([k, k]); });
+          log(`· ${r.label.slice(0, 60)} — 지수 보유 ${ms.length}개월: ` + (spans.map(([a, b]) => (a === b ? ymOf(a) : ymOf(a) + '~' + ymOf(b))).join(', ') || '없음')); });
+      }));
+      posts.push(() => post12('75-', '75 후보 없는 달 지수 보유'));
     }
     if (on(43)) {                                                              // ═════ 묶음 43: 점수 강화 — ① 수급 지표를 점수 모델에 넣기(한국만, 돌파 달 값) ② 정답을 '손실 피하기'로 바꿔 학습 (모두 지금 규칙: 한국6·미국10 + 수급 거르기)
       PFX = '43';
