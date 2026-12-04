@@ -276,6 +276,14 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
     if (!d) return false;
     h.pendK = k + d; h.pendReason = reason; return true;
   };
+  // opt.eqSet 시험: 살 수 있는 종목을 먼저 정해 같은 금액으로 나눔 — 자리 수 n(최대 slots)부터 줄여 가며, 몫(현금÷n)으로 1주 이상 살 수 있는 후보를 점수 순으로 n개 모을 수 있는 가장 큰 n을 고름
+  const eqSelect = (E, cash, slots) => {
+    for (let n = Math.min(slots, E.length); n >= 1; n--) {
+      const per = cash / n, S = E.filter(e => Math.floor(per * (1 - e.fee) / e.pk) >= 1).slice(0, n);
+      if (S.length >= n) return { set: new Set(S.map(e => e.y)), per };
+    }
+    return { set: new Set(), per: 0 };
+  };
   const doBuys0 = (sigK, k, priceAt) => {      // sigK: 신호가 난 달, k: 체결하는 달, priceAt: 체결가(월말 종가 또는 다음 달 첫날 종가)
     // 보유 종목에 추가 매수(opt.addFrac: 현금의 몇 %를 보유 종목에, opt.addGroup: all 전체 · win 수익 중인 것만 · lose 손실 중인 것만). 대상에게 같은 금액씩, 정수 주만. 대상이 없거나 못 사는 돈은 아래 신규 매수로 감
     if (opt.addFrac > 0 && holds.length) {
@@ -305,10 +313,24 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       const per0 = cash / NN;
       let slots = NN;
       const pickedCo = new Set();                           // 이번 구매에서 이미 고른 회사(opt.oneCo)
+      let eqSel = null;
+      if (fill && opt.eqSet) {                              // 시험용: 살 수 있는 종목 먼저 확정 → 같은 금액(몫 고정)
+        const E = [], pc = new Set();
+        for (let li = 0; li < list.length; li++) {
+          const { r } = list[li];
+          if (holds.some(h => h.y === r.y)) continue;
+          if (opt.oneCo !== false) { const ckf = opt.coKeyFn || coKey, ck = ckf(r.y); if (pc.has(ck) || holds.some(h => ckf(h.y) === ck)) continue; pc.add(ck); }
+          const o = px(r.y), p = priceAt(o, r); if (p === undefined || !(p > 0)) continue;
+          if (opt.firstDay) { const hi = o.hi.get(k), lo = o.lo.get(k); if (hi > 0 && lo > 0 && (p > hi * 1.03 || p < lo * 0.97)) continue; }
+          const us = r.x[US] === 1; E.push({ y: r.y, pk: p * (us ? fxf(k) : 1), fee: us ? usFee : C.kr.commission });
+        }
+        eqSel = eqSelect(E, cash, slots);
+      }
       if (opt.maxHold) slots = Math.max(0, Math.min(slots, opt.maxHold - holds.length));      // 총 보유 종목 상한: 상한을 넘기지 않는 만큼만 새로 삼(현금은 남겨 둠)
       for (let li = 0; li < list.length; li++) {
         if (fill && slots <= 0) break;
         const { r } = list[li];
+        if (eqSel && !eqSel.set.has(r.y)) continue;           // eqSet: 확정된 종목만
         if (holds.some(h => h.y === r.y)) continue;           // 이미 가진 종목은 또 사지 않음(매수 후보에서 뺌)
         if (opt.banMonths && (banUntil.get(r.y) || 0) > k) continue;      // 판 뒤 banMonths달은 다시 안 삼
         if (opt.failP && hash01(r.y + '|' + k + '|' + (opt.failSeed || 1)) < opt.failP) continue;      // 주문 실패 시험: 확률로 이 종목은 못 사고 다음 순위로
@@ -317,6 +339,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         if (opt.perFixed) { per = opt.perFixed; if (cash < per) { injected += per - cash; cash = per; } }      // 시험용: 후보마다 고정 금액(모자라면 바깥에서 넣은 것으로 침)
         if (fill && opt.wRank) { const nn = Math.min(slots, list.length - li); if (nn > 1) per = opt.wRank > 0 ? cash * 2 / (nn + 1) : cash * 2 / (nn * (nn + 1)); }   // wRank: 순위 비례 비중(+1: 앞순위에 더, −1: 뒷순위에 더(대조)). 남은 nn자리에 nn, nn−1, … 1 (또는 반대) 몫
         if (fill && opt.wFn) { const nn = Math.min(slots, list.length - li); if (nn > 1) { let sw = 0, w0 = 0; for (let q = li, c = 0; q < list.length && c < nn; q++, c++) { const ww = opt.wFn(list[q].r, k) || 1; sw += ww; if (q === li) w0 = ww; } per = cash * w0 / sw; } }      // wFn: 종목별 비중 가중치(남은 후보 몫에서 나눔)
+        if (eqSel) per = eqSel.per;
         if (opt.firstFrac) per *= opt.firstFrac;                // 분할 매수: 첫 몫만 먼저
         const o = px(r.y), p = priceAt(o, r); if (p === undefined || !(p > 0)) { if (opt.firstDay) fdMiss++; continue; }
         if (opt.firstDay) { const hi = o.hi.get(k), lo = o.lo.get(k); if (hi > 0 && lo > 0 && (p > hi * 1.03 || p < lo * 0.97)) { fdMiss++; continue; } }      // 첫날 종가가 그달 월봉 저가~고가를 벗어나면(액면·감자 조정이 안 맞는 일봉 자료) 그 종목은 건너뛰고 다음 순위를 삼
