@@ -2401,7 +2401,7 @@ function myCalc(){                              // 날짜 순으로 이동평균
     var k=myKey(t); if(!k) return; var p=P[k]||(P[k]={key:k,name:t.name,code:t.code,qty:0,cost:0,cur:t.cur,fx:t.fx}), a=myAmt(t);
     if(t.name) p.name=t.name; if(t.code) p.code=t.code; p.cur=t.cur; p.fx=t.fx;
     if(t.side==='B'){ if(p.qty<=1e-9) p.open=t.d; p.qty+=t.qty; p.cost+=a+(t.fee||0); MYINFO[t.id]={qty:p.qty,avg:p.qty>0?p.cost/p.qty:0}; }
-    else { var q=Math.min(t.qty,p.qty), avg=p.qty>0?p.cost/p.qty:0, costPart=avg*q, net=a-(t.fee||0)-(t.tax||0); real+=net-costPart; rlist.push({name:p.name,d:t.d,pl:net-costPart,ret:costPart>0?net/costPart-1:0}); MYINFO[t.id]={pl:net-costPart,ret:costPart>0?net/costPart-1:0,avg:avg}; p.qty-=q; p.cost-=costPart; if(p.qty<1e-9){ p.qty=0; p.cost=0; } MYINFO[t.id].qty=p.qty; }
+    else { var q=Math.min(t.qty,p.qty), avg=p.qty>0?p.cost/p.qty:0, costPart=avg*q, net=a-(t.fee||0)-(t.tax||0); real+=net-costPart; rlist.push({name:p.name,d:t.d,us:t.cur==='USD',pl:net-costPart,ret:costPart>0?net/costPart-1:0}); MYINFO[t.id]={pl:net-costPart,ret:costPart>0?net/costPart-1:0,avg:avg}; p.qty-=q; p.cost-=costPart; if(p.qty<1e-9){ p.qty=0; p.cost=0; } MYINFO[t.id].qty=p.qty; }
   });
   return {pos:Object.keys(P).map(function(k){ return P[k]; }),realized:real,rlist:rlist};
 }
@@ -2791,6 +2791,24 @@ function myAvgFx(key){                           // 달러 종목의 평균 매�
   T.forEach(function(t){ if(t.cur!=='USD'||!(t.fx>0)) return; if(t.side==='B'){ q+=t.qty; c+=t.qty*t.px; k+=t.qty*t.px*t.fx; } else { var r=q>0?Math.min(1,t.qty/q):0; c-=c*r; k-=k*r; q-=t.qty; if(q<1e-9){ q=0; c=0; k=0; } } });
   return q>1e-9&&c>0?k/c:null;
 }
+function mySellNet(open,R,fxBase){               // '지금 전부 판다면' 받을 돈: 환전 우대 스프레드·판매 수수료·한국 거래세·해외형 ETF 세금·미국 양도세(올해 실현분과 합쳐 추가로 나올 몫)를 뺌 → {종목키:{net,fxc,fee,krt,etft,ust}}
+  var C=COSTS, out={}; if(!C) return out;
+  var ymNow=myThisYm(), yr=String(ymNow).slice(0,4), usReal=0, G={}, posSum=0, usUn=0;
+  (R.rlist||[]).forEach(function(r){ if(r.us&&String(r.d).slice(0,4)===yr) usReal+=r.pl; });
+  open.forEach(function(p){
+    var i=myPxInfo(p); if(i.px==null) return; var isUS=i.isUS, gross=p.qty*i.px*(isUS?fxBase:1), etf=myEtf(p.name);
+    var fxc=isUS?gross*MYFX_EFF:0, fee=gross*(isUS?C.us.commission:C.kr.commission), krt=(!isUS&&!(C.kr.etf_exempt&&etf))?gross*krTaxY(ymNow):0, after=gross-fxc-fee-krt;
+    var etft=(!isUS)?etfGainTax(p.name,etf,after,p.cost):0, net=after-etft, o=out[p.key]={net:net,fxc:fxc,fee:fee,krt:krt,etft:etft,ust:0,us:isUS};
+    if(isUS){ o.g=net-p.cost; usUn+=o.g; if(o.g>0) posSum+=o.g; }
+  });
+  var T=function(g){ return C.us.cg_tax_rate*Math.max(0,g-C.us.cg_exemption_krw); }, inc=T(usReal+usUn)-T(usReal);
+  if(inc>0&&posSum>0) Object.keys(out).forEach(function(k){ var o=out[k]; if(o.us&&o.g>0){ o.ust=inc*o.g/posSum; o.net-=o.ust; } });
+  return out;
+}
+function myPxInfo(p){                            // 보유 종목의 현재 가격·미국 여부(실시간 → 직전 종가 → 월봉 순)
+  var cc=(p.code||'').toUpperCase(), lv=MYLIVE[cc], q1=lv?null:MYPX[cc], bk=myBarKey(p.code), u=bk&&barsOf(bk), px=lv?lv.px:(q1?q1.px:(u?u.cs[u.cs.length-1]:null)), isUS=lv?lv.cur!=='KRW':(q1?q1.cur!=='KRW':(bk?!/\.(KS|KQ)$/.test(bk):(p.cur==='USD')));
+  return {px:px,isUS:isUS};
+}
 function myTradeChip(t){                         // 체결 카드의 점수 칩: 구매 당시 점수 = 거래한 달의 지난달 말 지표(내 보유 종목 표의 점수와 같은 기준) · 누르면 점수 나무
   if(t.side!=='B'&&t.side!=='S') return '';
   try{
@@ -2844,15 +2862,16 @@ function renderMy(){
   var fxLv=MYLIVE['KRW=X'], fxLive=!!(fxLv&&fxLv.px>0), fxBase=fxLive?fxLv.px:myFxNow(), fx=fxBase*(1-MYFX_EFF), R=myCalc(), open=R.pos.filter(function(p){ return p.qty>0; }), cost=0, val=0, unk=0, rows='', pxDates={}, monthly=0, liveN=0, liveT=0, liveSrc={}; MYH_G=[]; MYH_S=[];
   var openCodes=open.map(function(p){ return (p.code||'').toUpperCase(); }).filter(function(c){ return c; });
   myFetchPx(openCodes); myLiveStart(open.some(function(p){ return p.cur==='USD'; })?openCodes.concat(['KRW=X']):openCodes); if(!SYM) loadSym(function(){ renderMy(); });
+  var SELL=mySellNet(open,R,fxBase);
   open.forEach(function(p){
     var cc=(p.code||'').toUpperCase(), lv=MYLIVE[cc], q1=lv?null:MYPX[cc], bk=myBarKey(p.code), u=bk&&barsOf(bk), px=lv?lv.px:(q1?q1.px:(u?u.cs[u.cs.length-1]:null)), isUS=lv?lv.cur!=='KRW':(q1?q1.cur!=='KRW':(bk?!/\.(KS|KQ)$/.test(bk):(p.cur==='USD')));
     if(lv){ liveN++; liveT=Math.max(liveT,lv.t||0); liveSrc[lv.src]=1; } else if(q1) pxDates[q1.date]=1; else if(px!=null) monthly++;
-    var v=px!=null?p.qty*px*(isUS?fx:1):null; cost+=p.cost; if(v!=null) val+=v; else { val+=p.cost; unk++; }
+    var sl=SELL[p.key], v=px!=null?(sl?sl.net:p.qty*px*(isUS?fx:1)):null; cost+=p.cost; if(v!=null) val+=v; else { val+=p.cost; unk++; }
     var pl=v!=null?v-p.cost:null, avg=p.cost/p.qty, l3='', l3a='';
     if(isUS&&v!=null){ var afx=myAvgFx(p.key), aus=myAvgUsd(p.key);
-      if(afx&&aus){ var sP=(px-aus)*p.qty*afx, fP=p.qty*px*(fx-afx), fe=-(p.cost-p.qty*aus*afx), sg=function(x){ return '<span class="'+(x>=0?'p':'n')+'">'+(x>=0?'+':'−')+Math.abs(Math.round(x)).toLocaleString()+'</span>'; };
-        l3a='<span class="hl3"><i>주가 '+sg(sP)+'</i><i>환율 '+sg(fP)+'</i><i>수수료 '+sg(fe)+'</i></span>';
-        l3='<span class="hl3">환율 <b>'+Math.round(afx).toLocaleString()+'</b>→<b>'+Math.round(fx).toLocaleString()+'</b> <span class="'+(fx>=afx?'p':'n')+'">('+(fx>=afx?'+':'−')+Math.abs((fx/afx-1)*100).toFixed(1)+'%)</span></span>'; } }
+      if(afx&&aus){ var sc2=sl?sl.fxc+sl.fee+sl.krt+sl.etft+sl.ust:p.qty*px*fxBase*MYFX_EFF, sP=(px-aus)*p.qty*afx, fP=p.qty*px*(fxBase-afx), fe=-(p.cost-p.qty*aus*afx)-sc2, sg=function(x){ return '<span class="'+(x>=0?'p':'n')+'">'+(x>=0?'+':'−')+Math.abs(Math.round(x)).toLocaleString()+'</span>'; };
+        l3a='<span class="hl3"><i>주가 '+sg(sP)+'</i><i>환율 '+sg(fP)+'</i><i>수수료·세금 '+sg(fe)+'</i></span>';
+        l3='<span class="hl3">환율 <b>'+Math.round(afx).toLocaleString()+'</b>→<b>'+Math.round(fxBase).toLocaleString()+'</b> <span class="'+(fxBase>=afx?'p':'n')+'">('+(fxBase>=afx?'+':'−')+Math.abs((fxBase/afx-1)*100).toFixed(1)+'%)</span></span>'; } }
     var hbk=bk, hgi=-1, hsc=null, hsi=-1;
     if(hbk&&barsOf(hbk)){ hgi=MYH_G.length; MYH_G.push({y:hbk,my:p.key,end:myThisYm(),buy:(p.open?+p.open.slice(0,4)*100+ +p.open.slice(5,7):myThisYm()),sell:null});
       var pm=myPrevYm(MYH_G[hgi].buy), sc0=scoreFromBars(hbk,pm,!/\.(KS|KQ)$/.test(hbk)), f0=sc0!=null?featsFromBars(hbk,pm,!/\.(KS|KQ)$/.test(hbk)):null;
@@ -2868,7 +2887,7 @@ function renderMy(){
   var unrl=val-cost, tot=unrl+R.realized, cls=function(x){ return x>=0?'p':'n'; };
   document.getElementById('my-cnt').textContent=MY.length+'건';
   document.getElementById('my-sum').innerHTML=MY.length?'<div class="my-sum"><div>보유 원가<b>'+won(cost)+'</b></div><div>보유 평가금<b>'+won(val)+'</b></div><div>평가손익<b class="'+cls(unrl)+'">'+signWon(unrl)+'</b></div><div>실현손익<b class="'+cls(R.realized)+'">'+signWon(R.realized)+'</b></div><div style="grid-column:2">합계손익<b class="'+cls(tot)+'">'+signWon(tot)+'</b></div></div>':'';
-  document.getElementById('my-hold').innerHTML=open.length?'<div class="hh"><span>가격(등락)</span><span>수량</span><span>평가금</span><span>평가손익</span></div><table class="my-tb my-tb2">'+rows+'</table>'+'<p class="amt-note" style="margin:0 0 8px">'+(open.some(function(p){ return p.cur==='USD'||(MYLIVE[(p.code||'').toUpperCase()]||{}).cur==='USD'; })?'<span class="kw">미국 종목 환율: 지금 $1 = '+Math.round(fxBase*100)/100+'원('+(fxLive?'야후 실시간':'직전 월말 장부 값')+')에 환전 우대 95%(스프레드 1%→'+(MYFX_EFF*100).toFixed(2)+'%)를 빼고 평가 → '+Math.round(fx*100)/100+'원. 손익 = 주가 + 환율 + 수수료(매입 수수료·환전분) 합. <br></span>':'')+'평가금 기준: '+(liveN?'현재가('+(liveSrc.naver?'국내 네이버 거의 실시간':'')+(liveSrc.naver&&liveSrc.yahoo?' · ':'')+(liveSrc.yahoo?'야후, 약 15분 지연':'')+', '+new Date(liveT).toTimeString().slice(0,8)+' 갱신, 장 시간에는 5초마다 자동)'+(monthly||Object.keys(pxDates).length?' · 일부는 직전 종가':''):Object.keys(pxDates).length?'직전 마감 종가('+Object.keys(pxDates).sort().join(', ')+')':'월봉 자료의 최근 종가')+(monthly&&Object.keys(pxDates).length?' · 일부는 월봉 최근 종가':'')+(unk?' · 코드를 비웠거나 시세를 못 찾은 종목('+unk+')은 매입 원가로 보여요':'')+'</p>':'';
+  document.getElementById('my-hold').innerHTML=open.length?'<div class="hh"><span>가격(등락)</span><span>수량</span><span>평가금</span><span>평가손익</span></div><table class="my-tb my-tb2">'+rows+'</table>'+'<p class="amt-note" style="margin:0 0 8px">'+(open.length?'<span class="kw">평가금 = 지금 전부 판다면 받을 돈: 판매 수수료(미국 0.25%·한국 0.015%)·미국 환전 0.05%(우대 95%)·한국 매도 거래세·해외형 ETF 세금·미국 양도세(올해 실현분과 합쳐 추가로 나올 몫, 추정)를 뺀 값. 지금 $1 = '+Math.round(fxBase*100)/100+'원('+(fxLive?'야후 실시간':'직전 월말 장부 값')+'). 손익 구성 = 주가 + 환율 + 수수료·세금 합. <br></span>':'')+'평가금 기준: '+(liveN?'현재가('+(liveSrc.naver?'국내 네이버 거의 실시간':'')+(liveSrc.naver&&liveSrc.yahoo?' · ':'')+(liveSrc.yahoo?'야후, 약 15분 지연':'')+', '+new Date(liveT).toTimeString().slice(0,8)+' 갱신, 장 시간에는 5초마다 자동)'+(monthly||Object.keys(pxDates).length?' · 일부는 직전 종가':''):Object.keys(pxDates).length?'직전 마감 종가('+Object.keys(pxDates).sort().join(', ')+')':'월봉 자료의 최근 종가')+(monthly&&Object.keys(pxDates).length?' · 일부는 월봉 최근 종가':'')+(unk?' · 코드를 비웠거나 시세를 못 찾은 종목('+unk+')은 매입 원가로 보여요':'')+'</p>':'';
   myDock(open.length>0||MYCASH!==0||MY.length>0, open.length, val, unrl, cost);
   myTween(); mySellPick();
   document.querySelectorAll('#my-hold tr[data-hg]').forEach(function(tr){                // 보유 종목 줄: 누르면 월봉 그래프, 점수 칩을 누르면 점수 나무
