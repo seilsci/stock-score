@@ -363,7 +363,7 @@ canvas{display:block;width:100%;height:230px}
       <div class="jf-step"><em>4</em><div><strong>후보 확정</strong><span class="nw">돌파 후 +10%·5&gt;10&gt;20 정배열을 <b>이번 달 처음</b> 채우면 후보<br>🇰🇷 한국은 외국인·기관 수급이 <b>같은 방향이면 제외</b></span></div></div>
       <div class="jf-day nx"><i>🛒</i><b>같은 날 이어서 (말일 종가)</b></div>
       <div class="jf-step nx"><em>5</em><div><strong>점수 상위 4종목 구매</strong><span>현금을 4종목에 <b>똑같이 나눠 배정</b>하고 <b>정수 주</b>만 산다(소수점 없음)</span>
-        <div class="jf-mini"><u>1주 값이 배정액보다 비싸면 → 다음 순위</u><u>후보가 4개보다 적으면 → 있는 종목끼리 나눔</u><u>남는 돈 → 현금으로 이월</u></div></div></div>
+        <div class="jf-mini"><u>1주 값이 배정액보다 비싸면 → 다음 순위</u><u>후보가 4개보다 적으면 → 있는 종목끼리 나눔</u><u>살 수 있는 종목끼리 같은 금액 → 정수 주</u><u>남는 돈 → 몫에 못 미친 종목부터 1주씩, 그래도 남으면 현금으로 이월</u></div></div></div>
     </div>
     <div class="jf-grid">
       <div class="jf-c"><div class="jf-ic">💸</div><strong>비용·세금</strong><p>수수료(한국 0.015%, 미국 0.35%), 한국 매도 거래세(연도별), 미국 양도세(다음 해 5월 납부)는 모두 반영. 해외·채권·금 등 국내주식형이 아닌 ETF는 팔 때 매매차익 15.4%도 반영(국내주식형 ETF는 비과세). 배당은 받는 달에 세후(미국 15%·한국 15.4%)로 현금에 넣고, 배당+해외형 ETF 차익이 연 2,000만원을 넘으면 종합과세 추가분(금융소득만 있다고 가정, 기본공제 150만원)을 5월에 계산해 현금에서 냅니다(건강보험료는 제외). 미국 종목은 월말 환율로 원화 환산</p></div>
@@ -1683,6 +1683,24 @@ function rsvNote(rsv,gain,bal){                                            // 5�
   var ex=COSTS.us.cg_exemption_krw, rt=COSTS.us.cg_tax_rate;
   return '<div class="sum-note" style="margin:6px 4px 0">🧾 이 중 <b>'+won(rsv)+'</b>은 <b>5월 말 미국 주식 양도세 몫</b>으로 남겨 둔 돈이에요. (작년 미국 실현이익 '+won(gain)+' − 공제 '+won(ex)+') × '+(rt*100).toFixed(0)+'%. 해외 주식 양도세는 다음 해 5월에 신고·납부하므로, 그 돈을 먼저 떼어 두고 나머지 돈으로만 4종목을 나눠 삽니다.'+(bal-rsv>1000?' 그 밖의 '+won(bal-rsv)+'은 정수 주로 딱 맞게 못 쓴 잔돈이에요.':'')+'</div>';
 }
+function eqAlloc(E,cash,slots){                  // 구매 금액 나누기: E=[{r,pk(원화 주가),fee,co(같은 회사 키)}] 점수 순 후보. ① 몫(현금÷n)으로 1주 이상 살 수 있는 후보를 점수 순으로 n개(최대 slots) 모을 수 있는 가장 큰 n을 고름 ② 같은 몫으로 정수 주 ③ 남은 돈은 몫에 가장 못 미친 종목부터 1주씩 더(살 수 있는 한)
+  var per=0, S=[], n, i, e, used;
+  for(n=Math.min(slots,E.length); n>=1; n--){
+    per=cash/n; S=[]; used={};
+    for(i=0; i<E.length&&S.length<n; i++){ e=E[i]; if(Math.floor(per*(1-e.fee)/e.pk)<1) continue; if(e.co&&used[e.co]) continue; if(e.co) used[e.co]=1; S.push(e); }
+    if(S.length>=n) break; S=[];
+  }
+  var res=S.map(function(x){ var sh=Math.floor(per*(1-x.fee)/x.pk); return {e:x,sh:sh,a:sh*x.pk/(1-x.fee)}; }), left=cash;
+  res.forEach(function(q){ left-=q.a; });
+  for(var g=0; g<500; g++){
+    var bi=-1, bg=-Infinity;
+    res.forEach(function(q,j){ var a1=q.e.pk/(1-q.e.fee); if(left>=a1&&per-q.a>bg){ bg=per-q.a; bi=j; } });
+    if(bi<0) break; var q2=res[bi], a2=q2.e.pk/(1-q2.e.fee); q2.sh++; q2.a+=a2; left-=a2;
+  }
+  var last=-1; E.forEach(function(x,j){ if(S.indexOf(x)>=0) last=j; });
+  var skipped=S.length?E.filter(function(x,j){ return j<last&&S.indexOf(x)<0; }):E.slice();
+  return {buys:res, skipped:skipped.map(function(x){ return {e:x,per:S.length?per:cash}; }), left:left};
+}
 function planCore(o){
   var C=COSTS, usFee=C.us.commission+C.us.fx_spread, krFee=C.kr.commission, year=Math.floor(+o.nowYm/100);
   var sells=[], watch=[], cash=o.cash, fdBuys=[], fdSkipped=[], holdsAll=o.holds, fdRsv=0, fdGain=0;
@@ -1690,14 +1708,12 @@ function planCore(o){
     var heldF={}; o.holds.forEach(function(h){ heldF[coKeyN(h.name,h.y)]=1; });
     var finX=(o.finPrev&&LED.meta&&LED.meta.finTax)?finExtraJ(o.finPrev.F,o.finPrev.wh):0;
     var rsvF=(+o.nowYm%100===5)?Math.min(Math.max(0,o.cash),C.us.cg_tax_rate*Math.max(0,(o.usGainPrev||0)-C.us.cg_exemption_krw)+finX):0; fdRsv=rsvF; fdGain=o.usGainPrev||0;   // 12월 첫날 구매: 나올 양도세를 먼저 떼어 둠
-    var cF=o.cash-rsvF, slotsF=o.N||4, listF=o.cands||[];
-    for(var lf=0; lf<listF.length && slotsF>0; lf++){
-      var rf=listF[lf]; if(heldF[coKeyN(rf.name,rf.y)]) continue;
-      var perF=cF/Math.min(slotsF,listF.length-lf), feeF=rf.us?usFee:krFee, pkF=rf.px*(rf.us?o.fx:1), lotsF=Math.floor(Math.min(perF,cF)*(1-feeF)/pkF);
-      if(lotsF<1){ fdSkipped.push({y:rf.y,name:rf.name,us:rf.us,px:rf.px,one:pkF,per:Math.min(perF,cF)}); continue; }
-      var aF=lotsF*pkF/(1-feeF); cF-=aF; slotsF--; heldF[coKeyN(rf.name,rf.y)]=1;
-      fdBuys.push({y:rf.y,name:rf.name,us:rf.us,sh:lotsF,px:rf.px,fxUsed:rf.us?o.fx:null,gross:aF*(1-feeF),fee:aF*feeF,feeRate:feeF,amt:aF,score:rf.score,brk:rf.brk});
-    }
+    var cF=o.cash-rsvF, slotsF=o.N||4, listF=o.cands||[], EF=[];
+    listF.forEach(function(rf){ if(heldF[coKeyN(rf.name,rf.y)]) return; EF.push({r:rf,pk:rf.px*(rf.us?o.fx:1),fee:rf.us?usFee:krFee,co:coKeyN(rf.name,rf.y)}); });
+    var AF=eqAlloc(EF,cF,slotsF);
+    AF.skipped.forEach(function(q){ var rf=q.e.r; fdSkipped.push({y:rf.y,name:rf.name,us:rf.us,px:rf.px,one:q.e.pk,per:Math.min(q.per,cF)}); });
+    AF.buys.forEach(function(q){ var rf=q.e.r, feeF=q.e.fee, aF=q.a; fdBuys.push({y:rf.y,name:rf.name,us:rf.us,sh:q.sh,px:rf.px,fxUsed:rf.us?o.fx:null,gross:aF*(1-feeF),fee:aF*feeF,feeRate:feeF,amt:aF,score:rf.score,brk:rf.brk}); });
+    cF=AF.left;
     cash=cF+rsvF;
     holdsAll=o.holds.concat(fdBuys.map(function(x){ return {y:x.y,name:x.name,buyYm:+o.nowYm,buyPx:x.px,curPx:x.px,sh:x.sh,basis:x.amt,score:x.score}; }));
   }
@@ -1753,14 +1769,11 @@ function planCore(o){
   if(o.fd){ buys=fdBuys; skipped=fdSkipped; }
   else {
   var held={}; (o.holds||[]).forEach(function(h){ held[coKeyN(h.name,h.y)]=1; }); sells.forEach(function(x){ delete held[coKeyN(x.name,x.y)]; });
-  for(var li=0; li<list.length && slots>0; li++){                                          // 점수 순위대로: 1주도 못 사면 건너뛰고 다음 순위를 산다
-    var r=list[li]; if(held[coKeyN(r.name,r.y)]) continue;                                               // 이미 가진 종목은 매수 후보에서 뺌
-    var per=c/Math.min(slots,list.length-li);                                             // 남은 현금 ÷ (남은 자리, 남은 후보 중 작은 쪽) → 추천이 모자라면 있는 만큼 나눔
-    var fee=r.us?usFee:krFee, pKrw=r.px*(r.us?o.fx:1), lots=Math.floor(Math.min(per,c)*(1-fee)/pKrw);
-    if(lots<1){ skipped.push({y:r.y,name:r.name,us:r.us,px:r.px,one:pKrw,per:Math.min(per,c)}); continue; }
-    var a=lots*pKrw/(1-fee); c-=a; slots--;
-    buys.push({y:r.y,name:r.name,us:r.us,sh:lots,px:r.px,fxUsed:r.us?o.fx:null,gross:a*(1-fee),fee:a*fee,feeRate:fee,amt:a,score:r.score,row:r.row});
-  }
+  var EB=[]; list.forEach(function(r){ if(held[coKeyN(r.name,r.y)]) return; EB.push({r:r,pk:r.px*(r.us?o.fx:1),fee:r.us?usFee:krFee,co:coKeyN(r.name,r.y)}); });
+  var AB=eqAlloc(EB,c,slots);                                                            // 살 수 있는 종목을 먼저 정해 같은 금액으로 나누고, 남은 돈은 몫에 못 미친 종목부터 1주씩
+  AB.skipped.forEach(function(q){ var r=q.e.r; skipped.push({y:r.y,name:r.name,us:r.us,px:r.px,one:q.e.pk,per:Math.min(q.per,c)}); });
+  AB.buys.forEach(function(q){ var r=q.e.r, fee=q.e.fee, a=q.a; buys.push({y:r.y,name:r.name,us:r.us,sh:q.sh,px:r.px,fxUsed:r.us?o.fx:null,gross:a*(1-fee),fee:a*fee,feeRate:fee,amt:a,score:r.score,row:r.row}); });
+  c=AB.left;
   }
   return {sells:sells,watch:watch,buys:buys,skipped:skipped,tax:taxPaid,cash0:o.cash,cashAfterSell:cash,cash1:cash1,cashEnd:c,fdRsv:fdRsv,fdGain:fdGain};
 }
@@ -2048,6 +2061,21 @@ function simulateFrom(S){
     var M0=LED0.months[ym], fx=M0.fx, Y=+ym.slice(0,4), mo=+ym.slice(4), sells=[], keep=[], buys=[], skipped=[];
     var buyStep=function(cands, hasCands){                                       // 점수(후보) 순서대로 정수 주 구매: 1주도 못 사면 다음 순위, 후보가 모자라면 있는 만큼 나눔
       var slots=4;
+      if(hasCands){                                                              // 새 규칙: 살 수 있는 종목을 먼저 정해 같은 금액으로 나누고, 남은 돈은 몫에 못 미친 종목부터 1주씩(eqAlloc). 옛 장부 재생(hasCands 아님)은 옛 방식 그대로
+        var E2=[];
+        cands.forEach(function(r){
+          if(exHeld && holds.some(function(h){ return coKeyN(h.name,h.y)===coKeyN(r.name,r.y); })) return;
+          var bb=barsOf(r.y), isBuy=!!(bb&&bb.pos[ym]!=null), ex=EX[r.y+'|'+ym]; if(ex===undefined){ ex=isBuy?exitFor(r.y,+ym):undefined; if(ex===undefined) isBuy=false; }
+          if(!isBuy){ skipped.push({y:r.y,name:r.name,us:r.us,px:r.px,one:r.px*(r.us?fx:1),per:Math.min(cash/Math.min(slots,cands.length),cash)}); return; }
+          E2.push({r:r,ex:ex,pk:r.px*(r.us?fx:1),fee:r.us?usFee:krFee,co:coKeyN(r.name,r.y)});
+        });
+        var A2=eqAlloc(E2,cash,slots);
+        A2.skipped.forEach(function(q){ var r=q.e.r; skipped.push({y:r.y,name:r.name,us:r.us,px:r.px,one:q.e.pk,per:Math.min(q.per,cash)}); });
+        A2.buys.forEach(function(q){ var r=q.e.r, fee=q.e.fee, a=q.a, ex=q.e.ex;
+          holds.push({y:r.y,name:r.name,us:r.us,etf:(r.etf!==undefined?r.etf:isEtfHold({y:r.y,buyYm:+ym})),sh:q.sh,buyYm:+ym,buyPx:r.px,basis:a,last:r.px,score:r.score,exit:ex?ex.ym:null,exitReason:ex?ex.reason:null});
+          buys.push({y:r.y,name:r.name,us:r.us,sh:q.sh,px:r.px,fxUsed:r.us?fx:null,gross:a*(1-fee),fee:a*fee,feeRate:fee,amt:a,score:r.score}); });
+        cash=A2.left; return;
+      }
       for(var li=0; li<cands.length && slots>0; li++){
         var r=cands[li], per=cash/Math.min(slots,cands.length-li), ex, isBuy;
         if(exHeld && holds.some(function(h){ return coKeyN(h.name,h.y)===coKeyN(r.name,r.y); })) continue;      // 이미 가진 종목은 또 사지 않음(새 장부만: 옛 장부는 원래 일지와 같게)

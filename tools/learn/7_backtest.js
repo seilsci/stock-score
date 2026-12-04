@@ -276,10 +276,12 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
     if (!d) return false;
     h.pendK = k + d; h.pendReason = reason; return true;
   };
-  // opt.eqSet 시험: 살 수 있는 종목을 먼저 정해 같은 금액으로 나눔 — 자리 수 n(최대 slots)부터 줄여 가며, 몫(현금÷n)으로 1주 이상 살 수 있는 후보를 점수 순으로 n개 모을 수 있는 가장 큰 n을 고름
+  // 구매 금액 나누기(2026-12-04 사용자 지시 "3주 3주 4주지, 남은 돈을 다시 비율에 따라 배분"): 예전에는 순위대로 사면서 '남은 현금÷남은 후보 수'로 나눠, 앞 종목이 1주 값 때문에 적게 사면 뒤 종목(점수 낮음)이 큰 몫을 가져갔음(13%·40%·45%).
+  // 지금: ① 몫(현금÷n)으로 1주 이상 살 수 있는 후보(같은 회사는 하나)를 점수 순으로 n개(최대 slots) 모을 수 있는 가장 큰 n을 고름 ② 같은 몫으로 정수 주 ③ 남은 돈은 몫에 가장 못 미친 종목부터 1주씩 더(살 수 있는 한). opt.oldAlloc=true면 예전 방식(비교용). journal.html eqAlloc과 같은 규칙.
   const eqSelect = (E, cash, slots) => {
     for (let n = Math.min(slots, E.length); n >= 1; n--) {
-      const per = cash / n, S = E.filter(e => Math.floor(per * (1 - e.fee) / e.pk) >= 1).slice(0, n);
+      const per = cash / n, S = [], used = new Set();
+      for (const e of E) { if (S.length >= n) break; if (Math.floor(per * (1 - e.fee) / e.pk) < 1) continue; if (e.co !== undefined && used.has(e.co)) continue; if (e.co !== undefined) used.add(e.co); S.push(e); }
       if (S.length >= n) return { set: new Set(S.map(e => e.y)), per };
     }
     return { set: new Set(), per: 0 };
@@ -314,15 +316,16 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       let slots = NN;
       const pickedCo = new Set();                           // 이번 구매에서 이미 고른 회사(opt.oneCo)
       let eqSel = null;
-      if (fill && opt.eqSet) {                              // 시험용: 살 수 있는 종목 먼저 확정 → 같은 금액(몫 고정)
-        const E = [], pc = new Set();
+      if (fill && opt.lotSize && opt.lotAll && !opt.oldAlloc && !opt.wRank && !opt.wFn && !opt.minDiv && !opt.perFixed && !opt.firstFrac) {      // 구매 금액 나누기 새 규칙(위 eqSelect 설명)
+        const E = [];
         for (let li = 0; li < list.length; li++) {
           const { r } = list[li];
           if (holds.some(h => h.y === r.y)) continue;
-          if (opt.oneCo !== false) { const ckf = opt.coKeyFn || coKey, ck = ckf(r.y); if (pc.has(ck) || holds.some(h => ckf(h.y) === ck)) continue; pc.add(ck); }
+          const ckf = opt.coKeyFn || coKey, ck = ckf(r.y);
+          if (opt.oneCo !== false && holds.some(h => ckf(h.y) === ck)) continue;
           const o = px(r.y), p = priceAt(o, r); if (p === undefined || !(p > 0)) continue;
           if (opt.firstDay) { const hi = o.hi.get(k), lo = o.lo.get(k); if (hi > 0 && lo > 0 && (p > hi * 1.03 || p < lo * 0.97)) continue; }
-          const us = r.x[US] === 1; E.push({ y: r.y, pk: p * (us ? fxf(k) : 1), fee: us ? usFee : C.kr.commission });
+          const us = r.x[US] === 1; E.push({ y: r.y, pk: p * (us ? fxf(k) : 1), fee: us ? usFee : C.kr.commission, co: opt.oneCo !== false ? ck : undefined });
         }
         eqSel = eqSelect(E, cash, slots);
       }
@@ -374,6 +377,16 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
           buyFeats: r.x });
         if (cur) { cur.buys.push({ y: r.y, us, sh, px: p, fx: us ? fxf(k) : null, amt: a, gross: a * (1 - fee), fee: a * fee, feeRate: fee, score: bScore }); cur.order.push(r.y); }
         cash -= a; slots--;
+      }
+      if (eqSel && eqSel.per > 0 && opt.eqTop !== false && cash > 0) {      // 남은 돈: 몫에 가장 못 미친 종목부터 1주씩(살 수 있는 한)
+        const mine = holds.filter(h => h.buyK === k && eqSel.set.has(h.y));
+        for (let g = 0; g < 500; g++) {
+          let best = null, bg = -Infinity;
+          for (const h of mine) { const fee = h.us ? usFee : C.kr.commission, a1 = h.buyPx * (h.us ? fxf(k) : 1) / (1 - fee); if (cash >= a1 && eqSel.per - h.basis > bg) { bg = eqSel.per - h.basis; best = { h, a1, fee }; } }
+          if (!best) break;
+          best.h.sh += 1; best.h.basis += best.a1; cash -= best.a1;
+          if (cur) { const b = cur.buys.find(x => x.y === best.h.y); if (b) { b.sh += 1; b.amt += best.a1; b.gross += best.a1 * (1 - best.fee); b.fee += best.a1 * best.fee; } }
+        }
       }
       if (opt.topUp && cash > 0) {                          // 남는 돈 채우기(2026-11-30 사용자: "애매하게 돈 남는 것도 싫다"): 이번에 산 종목에 점수 순서대로 1주씩 돌아가며 더 삼(더 살 수 없을 때까지). topUp이 숫자면 한 종목이 이번 구매액의 그 비율을 넘지 않게
         const mine = holds.filter(h => h.buyK === k && !h.topped), cap = typeof opt.topUp === 'number' ? opt.topUp : 1;
