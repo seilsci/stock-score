@@ -2148,6 +2148,26 @@ function build(c, which) {
     }
   }
 
+  // ═════ 묶음 79: 시험 시작 효과 확인 — 2005-01 후보 0개가 시장 때문인지(지수는 이평 위·정배열이었음) 점수 모델에 학습 자료가 없어서인지. 달마다 돌파 이벤트 수·점수 있는 수·확인 후보 수를 찍음(진단만, 변형 없음)
+  if (on(79)) {
+    posts.push(() => safe('79 시작 효과', () => {
+      const sc = new Set(); scored[kA].forEach(list => list.forEach(e => sc.add(e.r)));
+      const ev = ALL.map(r => ({ y: Math.floor(r.ym / 100), ym: r.ym, has: sc.has(r) }));
+      log(''); log('## 79 연도별 돌파 이벤트와 점수 — 점수는 걸어가며 학습(그 전 연도로 학습, 학습 자료 500건 미만이면 그 해는 점수 없음)');
+      log('연도   돌파 이벤트   점수 있음   점수 없음   점수 있는 비율');
+      const ys = [...new Set(ev.map(e => e.y))].sort((a, b) => a - b).filter(y => y <= 2008);
+      ys.forEach(y => { const a = ev.filter(e => e.y === y), h = a.filter(e => e.has).length; log(`${y}  ${String(a.length).padStart(10)}  ${String(h).padStart(9)}  ${String(a.length - h).padStart(9)}  ${a.length ? (h / a.length * 100).toFixed(0).padStart(8) + '%' : '       -'}`); });
+      log(''); log('## 79 달별(2004-09~2005-12) — 돌파 이벤트 수 · 그중 점수 있는 수 · 그 달의 확인 매수 후보 수(점수 순, 수급 거름 전)');
+      log('달       돌파 이벤트   점수 있음   점수 없음   확인 후보');
+      for (let k = mi(200409); k <= mi(200512); k++) {
+        const ym = ymOf(k), a = ev.filter(e => e.ym === +ym), h = a.filter(e => e.has).length, n = (candOf(mBase)(ym) || []).length;
+        log(`${ym}  ${String(a.length).padStart(10)}  ${String(h).padStart(9)}  ${String(a.length - h).padStart(9)}  ${String(n).padStart(8)}${k === mi(200501) ? '   ← 후보 0개였던 달' : ''}`);
+      }
+      const n0 = [...new Set(ev.filter(e => e.y === 2004).map(e => e.has))];
+      log(''); log(`## 79 판정: 2004년 돌파 이벤트 ${ev.filter(e => e.y === 2004).length}건 중 점수 있는 것 ${ev.filter(e => e.y === 2004 && e.has).length}건` + (ev.filter(e => e.y === 2004 && e.has).length === 0 && ev.some(e => e.y === 2004) ? ' → 2004년 돌파는 전부 점수가 없어 2005-01 확인 후보가 될 수 없음(시험 시작 효과 확인)' : ' → 점수 있는 2004년 돌파가 있음: 다른 원인 확인 필요'));
+    }));
+  }
+
   if (posts.length) AD8.ad9post = () => posts.forEach(f => f());
 
 
