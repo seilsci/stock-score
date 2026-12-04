@@ -1397,7 +1397,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(75) || on(76)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(75) || on(76) || on(77)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -1870,8 +1870,8 @@ function build(c, which) {
       }));
       posts.push(() => post12('45-', '45 남는 현금 지수 투자'));
     }
-    if (on(75) || on(76)) {                                                    // ═════ 묶음 75(76은 같은 준비를 쓰는 후속 시험): 지수를 '다른 종목처럼' 봄 — 후보가 없는 달엔 지수를 후보 한 종목으로 넣어 사고, 판매는 종목과 똑같은 규칙(이평 아래 유예 2달·금리 상승 즉시·익절 2배)으로만 함(후보가 나와도 지수를 따로 팔지 않음) — 2005~ 자료(DATA=data_2003 필요)
-      PFX = on(76) ? '76' : '75';
+    if (on(75) || on(76) || on(77)) {                                                  // ═════ 묶음 75(76은 같은 준비를 쓰는 후속 시험): 지수를 '다른 종목처럼' 봄 — 후보가 없는 달엔 지수를 후보 한 종목으로 넣어 사고, 판매는 종목과 똑같은 규칙(이평 아래 유예 2달·금리 상승 즉시·익절 2배)으로만 함(후보가 나와도 지수를 따로 팔지 않음) — 2005~ 자료(DATA=data_2003 필요)
+      PFX = on(77) ? '77' : on(76) ? '76' : '75';
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
       const flowOK = drop(isSame)(mBase);                                      // 지금 규칙의 후보(수급 거름 포함)
       // 지수를 가짜 종목으로 등록: 월말 종가 = bench.json(TR, 미국 지수는 달러), 첫날 가격 ≈ 전달 말 종가(지수 첫날 종가 자료가 없어서 근사), 월 고저 = 전달·이번 달 말 종가 범위
@@ -1928,6 +1928,35 @@ function build(c, which) {
             log(`[${v.name}] 지수 거래 ${ts.length}건`);
             ts.forEach(t => log(`  ${String(t.y).replace('IDX_', '').padEnd(6)} ${t.buyYm}→${t.sellYm}  지수 ${pc(t.sellPx / t.buyPx - 1)}  원화 수익 ${pc(t.ret)}  (${t.reason})`));
           }));
+        }));
+      }
+      if (on(77)) {                                                            // ═════ 묶음 77: 지수 보유 이득이 어디서 나왔나 — 연도별 수익률 차이·누적, 현금 방식과 거래가 어떻게 달라졌나(전체 거래 목록은 data_2003/b77_trades_*.txt 파일로도 저장)
+        const NM = { c: '현금(지금 규칙)', n: '나스닥100 지금 방식', k: '코스피 지금 방식', cf: '현금 · 환율 고정', nf: '나스닥100 · 환율 고정' };
+        const A77 = (name, ix, o) => add(S('A'), name, { cand: ix ? useIdx(ix, 'A') : flowOK, rule: rule10, o: { exitMaFn: exitIdx, ...o } });
+        A77(NM.c, null, {}); A77(NM.n, IX[1], {}); A77(NM.k, IX[2], {}); A77(NM.cf, null, { fxFlat: true }); A77(NM.nf, IX[1], { fxFlat: true });
+        const get = nm => V.find(v => v.name === nm);
+        posts.push(() => safe('77 연도별', () => {
+          const vs = [NM.c, NM.n, NM.k, NM.cf, NM.nf].map(get); if (vs.some(v => !v || !v.full || !v.full.yearly)) { log('## 77 연도별: 결과 없음'); return; }
+          const yrs = YEARS_ALL.filter(y => y >= 2005), cum = [1, 1, 1, 1, 1], pp = x => ((x * 100 >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%p').padStart(8);
+          log(''); log('## 77 연도별 수익률(월 100만원 적립 시뮬) — 같은 해 현금 대비 차이(%p) · 누적 배수(그 해까지)');
+          log('해        현금    나스닥   코스피 | 나스닥-현금 코스피-현금 | 누적: 현금  나스닥  코스피 | 환율고정: 현금   나스닥 (나스닥-현금)');
+          yrs.forEach(y => { const r = vs.map(v => v.full.yearly[y] ?? 0); r.forEach((x, i) => { cum[i] *= 1 + x; });
+            log(`${String(y).padEnd(6)} ${pc(r[0]).padStart(8)} ${pc(r[1]).padStart(8)} ${pc(r[2]).padStart(8)} | ${pp(r[1] - r[0])} ${pp(r[2] - r[0])} | ${cum[0].toFixed(2).padStart(10)} ${cum[1].toFixed(2).padStart(6)} ${cum[2].toFixed(2).padStart(6)} | ${pc(r[3]).padStart(8)} ${pc(r[4]).padStart(8)} ${pp(r[4] - r[3])}`); });
+          log(`연평균: 현금 ${pc(vs[0].full.cagr)} · 나스닥 ${pc(vs[1].full.cagr)} · 코스피 ${pc(vs[2].full.cagr)} · 환율 고정 현금 ${pc(vs[3].full.cagr)} · 환율 고정 나스닥 ${pc(vs[4].full.cagr)}`);
+        }));
+        posts.push(() => safe('77 거래', () => {
+          const run = v => (simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(v.rule, v.o || {}), cand: v.cand, log: true }, DEP).trades || []).filter(t => t.buyYm);
+          const T = {}; [NM.c, NM.n, NM.k].forEach(nm => { const v = get(nm); T[nm] = v ? run(v).sort((a, b) => (+a.buyYm) - (+b.buyYm) || String(a.y).localeCompare(String(b.y))) : []; });
+          const key = t => t.y + '|' + t.buyYm, fT = t => `${String(t.y).replace('IDX_', '[지수] ').padEnd(12)} ${t.buyYm}→${t.sellYm}  ${pc(t.ret).padStart(8)}  (${t.reason})`;
+          log(''); log('## 77 거래 비교 — 현금 방식에는 없고 지수 방식에만 있는 거래, 그 반대(후보 없는 달 지수를 들고 있느라 달라진 거래 포함)');
+          [[NM.n, NM.c], [NM.k, NM.c]].forEach(([a, b]) => {
+            const sa = new Set(T[a].map(key)), sb = new Set(T[b].map(key)), onlyA = T[a].filter(t => !sb.has(key(t))), onlyB = T[b].filter(t => !sa.has(key(t)));
+            log(`### ${a}: 거래 ${T[a].length}건 vs ${b}: ${T[b].length}건 — ${a}에만 ${onlyA.length}건 · ${b}에만 ${onlyB.length}건`);
+            log(`  [${a}에만 있는 거래]`); onlyA.slice(0, 40).forEach(t => log('   ' + fT(t))); if (onlyA.length > 40) log(`   … 외 ${onlyA.length - 40}건`);
+            log(`  [${b}에만 있는 거래]`); onlyB.slice(0, 40).forEach(t => log('   ' + fT(t))); if (onlyB.length > 40) log(`   … 외 ${onlyB.length - 40}건`);
+          });
+          [NM.c, NM.n, NM.k].forEach(nm => { try { fs.writeFileSync(path.join(DATA, 'b77_trades_' + nm.replace(/[^가-힣A-Za-z0-9]/g, '_') + '.txt'), T[nm].map(fT).join('\n') + '\n'); } catch (e) {} });
+          log('(전체 거래 목록은 data_2003 폴더의 b77_trades_*.txt 파일에 저장함)');
         }));
       }
     }
