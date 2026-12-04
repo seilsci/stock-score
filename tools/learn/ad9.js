@@ -1397,7 +1397,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(75) || on(76) || on(77)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(75) || on(76) || on(77) || on(78)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -1870,8 +1870,8 @@ function build(c, which) {
       }));
       posts.push(() => post12('45-', '45 남는 현금 지수 투자'));
     }
-    if (on(75) || on(76) || on(77)) {                                                  // ═════ 묶음 75(76은 같은 준비를 쓰는 후속 시험): 지수를 '다른 종목처럼' 봄 — 후보가 없는 달엔 지수를 후보 한 종목으로 넣어 사고, 판매는 종목과 똑같은 규칙(이평 아래 유예 2달·금리 상승 즉시·익절 2배)으로만 함(후보가 나와도 지수를 따로 팔지 않음) — 2005~ 자료(DATA=data_2003 필요)
-      PFX = on(77) ? '77' : on(76) ? '76' : '75';
+    if (on(75) || on(76) || on(77) || on(78)) {                                                  // ═════ 묶음 75(76은 같은 준비를 쓰는 후속 시험): 지수를 '다른 종목처럼' 봄 — 후보가 없는 달엔 지수를 후보 한 종목으로 넣어 사고, 판매는 종목과 똑같은 규칙(이평 아래 유예 2달·금리 상승 즉시·익절 2배)으로만 함(후보가 나와도 지수를 따로 팔지 않음) — 2005~ 자료(DATA=data_2003 필요)
+      PFX = on(78) ? '78' : on(77) ? '77' : on(76) ? '76' : '75';
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
       const flowOK = drop(isSame)(mBase);                                      // 지금 규칙의 후보(수급 거름 포함)
       // 지수를 가짜 종목으로 등록: 월말 종가 = bench.json(TR, 미국 지수는 달러), 첫날 가격 ≈ 전달 말 종가(지수 첫날 종가 자료가 없어서 근사), 월 고저 = 전달·이번 달 말 종가 범위
@@ -1957,6 +1957,29 @@ function build(c, which) {
           });
           [NM.c, NM.n, NM.k].forEach(nm => { try { fs.writeFileSync(path.join(DATA, 'b77_trades_' + nm.replace(/[^가-힣A-Za-z0-9]/g, '_') + '.txt'), T[nm].map(fT).join('\n') + '\n'); } catch (e) {} });
           log('(전체 거래 목록은 data_2003 폴더의 b77_trades_*.txt 파일에 저장함)');
+        }));
+      }
+      if (on(78)) {                                                            // ═════ 묶음 78: 지수 거래 월별 점검 — 구매 달부터 판매 달까지 달마다 지수 종가·이평·정배열·'종목 규칙 적용 시작(armed)'·판매 이평 아래 여부·금리 상승 여부(첫 거래가 2개월 만에 팔린 이유 확인용)
+        IX.forEach(ix => add(S('A'), ix.nm + ' 지금 방식', { cand: useIdx(ix, 'A'), rule: rule10, o: { exitMaFn: exitIdx } }));
+        posts.push(() => safe('78 월별', () => {
+          log(''); log('## 78 지수 거래 월별 점검 — 구매 달부터 판매 달까지(armed = 지수가 10이평 위·5>10>20 정배열을 처음 채운 달부터 종목과 같은 판매 규칙 적용; 판매 이평은 코스피 6·미국 10)');
+          IX.forEach(ix => safe('78 ' + ix.nm, () => {
+            const v = V.find(x => x.name === ix.nm + ' 지금 방식'); if (!v) return;
+            const sm = simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(v.rule, v.o || {}), cand: v.cand, log: true }, DEP);
+            (sm.trades || []).filter(t => /^IDX_/.test(t.y)).forEach(t => {
+              log(`[${ix.nm}] 구매 ${t.buyYm} → 판매 ${t.sellYm} (${t.reason}) · 지수 ${pc(t.sellPx / t.buyPx - 1)}`);
+              log('  달       종가      MA5      MA6     MA10     MA20  정배열 10위 판매이평위 금리상승  비고');
+              let armed = false; const sk = mi(+t.sellYm), sellN = ix.key === 'ks' ? 6 : 10;
+              for (let k = mi(+t.buyYm); k <= sk; k++) {
+                const a = idxAt(ix.key, k), m5 = idxMa(ix.key, k, 5), m6 = idxMa(ix.key, k, 6), m10 = idxMa(ix.key, k, 10), m20 = idxMa(ix.key, k, 20), ms = sellN === 6 ? m6 : m10;
+                const al = !!(a && m5 && m10 && m20 && a > m10 && m5 > m10 && m10 > m20), up10 = !!(a && m10 && a > m10), upS = !!(a && ms && a > ms), rt = rateJ(k);
+                const note = [!armed && al ? '← 매수 조건 처음 충족(armed)' : '', k === sk ? '← 판매' : ''].filter(Boolean).join(' ');
+                if (al) armed = true;
+                const f = x => (x == null ? '-' : x.toFixed(1)).padStart(8);
+                log(`  ${ymOf(k)} ${f(a)} ${f(m5)} ${f(m6)} ${f(m10)} ${f(m20)}   ${al ? 'O' : '-'}     ${up10 ? 'O' : '-'}     ${upS ? 'O' : '-'}       ${rt === true ? '상승' : rt === false ? '아님' : '?'}   ${note}`);
+              }
+            });
+          }));
         }));
       }
     }
