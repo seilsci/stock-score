@@ -1898,9 +1898,9 @@ function build(c, which) {
       IX.forEach(ix => add(S('D 빈 자리 채우기'), `${ix.nm}(후보가 4개 미만이면 빈 자리에 한 종목으로)`, { cand: useIdx(ix, 'B'), rule: rule10, o: { exitMaFn: exitIdx } }));
       posts.push(() => safe('75 지수 구매', () => {
         log(''); log('## 75 지수를 산 달(후보 0개인 달 기준 신호 달 → 다음 달 첫날 구매, 지수는 첫날 가격을 전달 말 종가로 근사)');
-        const noC = []; for (let k = START + 1; k <= END; k++) { const ym = ymOf(k); if (((flowOK(ym) || []).length) === 0) noC.push(ym); }
+        const noC = []; for (let k = mi(200501); k <= END; k++) { const ym = ymOf(k); if (((flowOK(ym) || []).length) === 0) noC.push(ym); }
         log(`후보가 0개인 신호 달 ${noC.length}개: ` + noC.join(' '));
-        const few = []; for (let k = START + 1; k <= END; k++) { const ym = ymOf(k), n = (flowOK(ym) || []).length; if (n < 4) few.push(ym + '(' + n + ')'); }
+        const few = []; for (let k = mi(200501); k <= END; k++) { const ym = ymOf(k), n = (flowOK(ym) || []).length; if (n < 4) few.push(ym + '(' + n + ')'); }
         log(`후보가 4개 미만인 신호 달 ${few.length}개: ` + few.join(' '));
         log('지수 이평 위(후보 0개인 달): ' + noC.map(ym => ym + (aboveMa('sp', ym) ? '·S&P위' : '·S&P아래') + (aboveMa('nq', ym) ? '·나스닥위' : '·나스닥아래') + (aboveMa('ks', ym) ? '·코스피위' : '·코스피아래')).join(' / '));
       }));
