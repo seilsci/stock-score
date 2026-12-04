@@ -1397,7 +1397,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(75)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(75) || on(76)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -1870,8 +1870,8 @@ function build(c, which) {
       }));
       posts.push(() => post12('45-', '45 남는 현금 지수 투자'));
     }
-    if (on(75)) {                                                              // ═════ 묶음 75: 지수를 '다른 종목처럼' 봄 — 후보가 없는 달엔 지수를 후보 한 종목으로 넣어 사고, 판매는 종목과 똑같은 규칙(이평 아래 유예 2달·금리 상승 즉시·익절 2배)으로만 함(후보가 나와도 지수를 따로 팔지 않음) — 2005~ 자료(DATA=data_2003 필요)
-      PFX = '75';
+    if (on(75) || on(76)) {                                                    // ═════ 묶음 75(76은 같은 준비를 쓰는 후속 시험): 지수를 '다른 종목처럼' 봄 — 후보가 없는 달엔 지수를 후보 한 종목으로 넣어 사고, 판매는 종목과 똑같은 규칙(이평 아래 유예 2달·금리 상승 즉시·익절 2배)으로만 함(후보가 나와도 지수를 따로 팔지 않음) — 2005~ 자료(DATA=data_2003 필요)
+      PFX = on(76) ? '76' : '75';
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
       const flowOK = drop(isSame)(mBase);                                      // 지금 규칙의 후보(수급 거름 포함)
       // 지수를 가짜 종목으로 등록: 월말 종가 = bench.json(TR, 미국 지수는 달러), 첫날 가격 ≈ 전달 말 종가(지수 첫날 종가 자료가 없어서 근사), 월 고저 = 전달·이번 달 말 종가 범위
@@ -1892,11 +1892,11 @@ function build(c, which) {
       const LMA = key => (key === 'ks' ? 6 : 10);
       const aboveMa = (key, ym) => { const k = mi(+ym), a = idxAt(key, k), m = idxMa(key, k, LMA(key)); return !!(a && m && a > m); };
       const useIdx = (ix, mode) => ym => { const l = flowOK(ym), n = l.length; if (mode === 'A' && n === 0) return [ix.mkc(ym)]; if (mode === 'T' && n === 0 && aboveMa(ix.key, ym)) return [ix.mkc(ym)]; if (mode === 'B' && n < 4) return l.concat([ix.mkc(ym)]); return l; };
-      add(S('A 규칙'), '지금 규칙(후보 없는 달은 현금)', { cand: flowOK, rule: rule10, o: { exitMaFn: exitIdx } });
-      IX.forEach(ix => add(S('B 후보 0개인 달'), `${ix.nm}을 한 종목처럼 삼(후보 0개인 달)`, { cand: useIdx(ix, 'A'), rule: rule10, o: { exitMaFn: exitIdx } }));
-      IX.forEach(ix => add(S('C 후보 0개 + 지수 이평 위'), `${ix.nm}(후보 0개인 달, 지수가 판매 이평 위일 때만)`, { cand: useIdx(ix, 'T'), rule: rule10, o: { exitMaFn: exitIdx } }));
-      IX.forEach(ix => add(S('D 빈 자리 채우기'), `${ix.nm}(후보가 4개 미만이면 빈 자리에 한 종목으로)`, { cand: useIdx(ix, 'B'), rule: rule10, o: { exitMaFn: exitIdx } }));
-      posts.push(() => safe('75 지수 구매', () => {
+      if (on(75)) add(S('A 규칙'), '지금 규칙(후보 없는 달은 현금)', { cand: flowOK, rule: rule10, o: { exitMaFn: exitIdx } });
+      if (on(75)) IX.forEach(ix => add(S('B 후보 0개인 달'), `${ix.nm}을 한 종목처럼 삼(후보 0개인 달)`, { cand: useIdx(ix, 'A'), rule: rule10, o: { exitMaFn: exitIdx } }));
+      if (on(75)) IX.forEach(ix => add(S('C 후보 0개 + 지수 이평 위'), `${ix.nm}(후보 0개인 달, 지수가 판매 이평 위일 때만)`, { cand: useIdx(ix, 'T'), rule: rule10, o: { exitMaFn: exitIdx } }));
+      if (on(75)) IX.forEach(ix => add(S('D 빈 자리 채우기'), `${ix.nm}(후보가 4개 미만이면 빈 자리에 한 종목으로)`, { cand: useIdx(ix, 'B'), rule: rule10, o: { exitMaFn: exitIdx } }));
+      if (on(75)) posts.push(() => safe('75 지수 구매', () => {
         log(''); log('## 75 지수를 산 달(후보 0개인 달 기준 신호 달 → 다음 달 첫날 구매, 지수는 첫날 가격을 전달 말 종가로 근사)');
         const noC = []; for (let k = mi(200501); k <= END; k++) { const ym = ymOf(k); if (((flowOK(ym) || []).length) === 0) noC.push(ym); }
         log(`후보가 0개인 신호 달 ${noC.length}개: ` + noC.join(' '));
@@ -1904,7 +1904,32 @@ function build(c, which) {
         log(`후보가 4개 미만인 신호 달 ${few.length}개: ` + few.join(' '));
         log('지수 이평 위(후보 0개인 달): ' + noC.map(ym => ym + (aboveMa('sp', ym) ? '·S&P위' : '·S&P아래') + (aboveMa('nq', ym) ? '·나스닥위' : '·나스닥아래') + (aboveMa('ks', ym) ? '·코스피위' : '·코스피아래')).join(' / '));
       }));
-      posts.push(() => post12('75-', '75 후보 없는 달 지수를 종목처럼'));
+      if (on(75)) posts.push(() => post12('75-', '75 후보 없는 달 지수를 종목처럼'));
+      if (on(76)) {                                                            // ═════ 묶음 76: 후보 0개인 달 지수 보유 — ① 환율을 고정해 환율 효과 분리 ② 지수를 파는 시점을 단순하게(고정 보유 기간·종목 후보가 나오면 판매·종목 규칙 처음부터) ③ 지수 거래 하나하나(사고판 달·지수 가격 수익·실제 원화 수익)
+        //   금리 상승 즉시 판매·익절 2배 트레일은 지수에도 그대로 적용됨(rule10). 환율 고정(fxFlat)은 시작 시점 환율로 모든 미국 종목(지수 포함)을 계산 → 같은 줄의 '지금 규칙(현금)'과도 같은 조건으로 비교.
+        const notIdx = h => !/^IDX_/.test(h.y);
+        const exitNoMa = (h, k) => (notIdx(h) ? KR6(h, k) : null);                // 지수는 이평으로 팔지 않음(아래 exitFn으로만 판매)
+        const IXs = IX.filter(ix => ix.key !== 'sp');                              // 나스닥100·코스피만(S&P500은 나스닥과 비슷해 뺌)
+        const V76 = [];                                                            // 지수 거래를 뽑아 볼 변형 이름
+        const A76 = (sec, name, ix, o, tag) => { add(S(sec), name, { cand: ix ? useIdx(ix, 'A') : flowOK, rule: rule10, o: { exitMaFn: exitIdx, ...o } }); if (tag) V76.push(name); };
+        A76('A 기준', '지금 규칙(후보 없는 달은 현금)', null, {});
+        IX.forEach(ix => A76('A 기준', `${ix.nm}(지금 방식: 지수가 종목 규칙을 채운 뒤부터 같은 규칙으로 판매)`, ix, {}, true));
+        A76('B 환율 고정', '지금 규칙(현금) · 환율 고정', null, { fxFlat: true });
+        IX.forEach(ix => A76('B 환율 고정', `${ix.nm} · 환율 고정(시작 시점 환율로)`, ix, { fxFlat: true }, ix.key !== 'ks'));
+        IXs.forEach(ix => [6, 12, 24].forEach(T => A76('C 고정 보유', `${ix.nm} · ${T}개월 보유 뒤 판매(이평 판매 없음)`, ix, { exitMaFn: exitNoMa, exitFn: (h, k) => (!notIdx(h) && k - h.buyK >= T ? 'idxT' : null) }, T === 12)));
+        IXs.forEach(ix => [1, 4].forEach(n => A76('D 후보가 나오면', `${ix.nm} · 종목 후보가 ${n}개 이상 나오는 달 말에 판매`, ix, { exitMaFn: exitNoMa, exitFn: (h, k, cx) => (!notIdx(h) && (cx.cands || []).filter(c => notIdx({ y: c.r.y })).length >= n ? 'idxC' : null) }, n === 1)));
+        IXs.forEach(ix => A76('E 종목 규칙 처음부터', `${ix.nm} · 처음부터 종목과 같은 판매 규칙(이평 아래면 유예 2달 뒤 판매)`, ix, { exitMaFn: KR6 }, true));
+        posts.push(() => post12('76-', '76 후보 없는 달 지수 보유 — 환율·판매 시점'));
+        posts.push(() => safe('76 지수 거래', () => {
+          log(''); log('## 76 지수 거래 하나하나 — 사고판 달(신호 달 다음 달 첫날 구매)·지수 가격 수익(미국 지수는 달러 기준)·실제 원화 수익(수수료·환율·세금 반영)');
+          V.filter(v => V76.includes(v.name)).forEach(v => safe('76 거래', () => {
+            const sm = simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(v.rule, v.o || {}), cand: v.cand, log: true }, DEP);
+            const ts = (sm.trades || []).filter(t => /^IDX_/.test(t.y));
+            log(`[${v.name}] 지수 거래 ${ts.length}건`);
+            ts.forEach(t => log(`  ${String(t.y).replace('IDX_', '').padEnd(6)} ${t.buyYm}→${t.sellYm}  지수 ${pc(t.sellPx / t.buyPx - 1)}  원화 수익 ${pc(t.ret)}  (${t.reason})`));
+          }));
+        }));
+      }
     }
     if (on(43)) {                                                              // ═════ 묶음 43: 점수 강화 — ① 수급 지표를 점수 모델에 넣기(한국만, 돌파 달 값) ② 정답을 '손실 피하기'로 바꿔 학습 (모두 지금 규칙: 한국6·미국10 + 수급 거르기)
       PFX = '43';
