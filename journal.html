@@ -1840,13 +1840,14 @@ function loadPlan(){
   Promise.all(ps).then(function(r){
     mergeLiveBars(r[3]);
     var api=r[2], lastYm=Object.keys(LED.months).sort().pop(), L=LED.months[lastYm];
-    var picks=api.rows.filter(function(x){ return x['신호']==='매수' && x['점수']!=null && x['점수']!==''; })
+    var SIGN=(LED0&&LED0.meta&&LED0.meta.strategy==='confirm')?'확인':'매수';    // 같은 날 체결 장부(strategy=confirm)는 사이트 '매수 대상'과 같은 '확인' 후보를 말일에 삼
+    var picks=api.rows.filter(function(x){ return x['신호']===SIGN && x['점수']!=null && x['점수']!==''; })
       .sort(function(a,b){ return (+b['점수'])-(+a['점수']) || (+b['시총'])-(+a['시총']); })
       .map(function(x){ return {y:x['시장']==='US'?x['코드']:x['코드']+(x['시장']==='KOSPI'?'.KS':'.KQ'),name:x['이름'],us:x['시장']==='US',px:+x['최근종가'],score:+x['점수'],cap:x['시총'],row:x}; });
     var fd=isFD(), cands=fd?(L.cands||[]).map(function(c){ var sc=c.brk?scoreOf(c.y,c.brk):null; return {y:c.y,name:c.name,us:c.us,px:c.px,score:sc!=null?sc:'-',brk:c.brk}; }):null;
     var core=planCore({nowYm:nextYmOf(lastYm),lastYm:lastYm,holds:DATA.snapshots[lastYm]||[],cash:L.cash,dep:planDep(),fx:L.fx,rateUp:api.rateUp===true,picks:picks,N:4,usGainYtd:usGainYtdOf(nextYmOf(lastYm)),usGainPrev:usGainOfYear(Math.floor(+nextYmOf(lastYm)/100)-1),finPrev:finOfYear(Math.floor(+nextYmOf(lastYm)/100)-1),fd:fd,cands:cands});
     core.fd=fd; core.next=api.rows.filter(function(x){ return x['신호']==='확인'; }).sort(function(a,b){ return (+b['점수'])-(+a['점수']); });
-    core.api={updated:api.updated,rateUp:api.rateUp,candidates:api.rows.filter(function(x){ return x['신호']==='매수'; }).length};
+    core.api={updated:api.updated,rateUp:api.rateUp,candidates:api.rows.filter(function(x){ return x['신호']===SIGN; }).length};
     core.fx=L.fx; core.base=DATA.snapshots[lastYm]||[];
     PLAN=core; PLAN_YM=nextYmOf(lastYm); PLAN_BUSY=false; renderAll();
   }).catch(function(e){ PLAN_BUSY=false; PLAN_ERR=String(e&&e.message||e); renderAll(); });
