@@ -2181,7 +2181,19 @@ const JOURNAL_FLOW = process.env.JOURNAL_FLOW !== '0', FLOW = JOURNAL_FLOW ? req
 const flowSame = (y, ym) => FLOW && /\.(KS|KQ)$/.test(y) ? FLOW.same(y.slice(0, 6), ym) : null;
 if (FLOW) confirmMap.forEach((a, ym) => { const kept = a.filter(e => flowSame(e.r.y, ym) !== true); if (kept.length < a.length) flowOut.set(ym, a.length - kept.length); confirmMap.set(ym, kept); });
 if (FLOW) { let tot = 0, nvM = 0; flowOut.forEach(v => { tot += v; }); confirmMap.forEach((a, ym) => { if (FLOW.src(ym) === 'naver') nvM++; }); console.log(`\n수급 규칙: 외국인·기관 같은 방향인 한국 후보 ${tot}건 제외(${flowOut.size}개월) · 네이버 자료로 판단한 달 ${nvM}개`); }
-const jCand = JOURNAL_STRAT === 'confirm' ? (ym => confirmMap.get(ym) || []) : (ym => scored[kA].get(ym) || []);
+// 고정 구매(pins.json, 2026-12-05 사용자 요청: "올해 11월부터 내 구매랑 맞춰줘"): 실제로 산 종목을 그 달 후보 맨 앞에 둠(나머지 달은 그대로). 후보에 없는 종목은 그 종목의 가장 최근 돌파 기록으로 넣음
+const JPINS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'pins.json'), 'utf8')); } catch (e) { return {}; } })();
+const jCand0 = JOURNAL_STRAT === 'confirm' ? (ym => confirmMap.get(ym) || []) : (ym => scored[kA].get(ym) || []);
+const jCand = ym => {
+  const pins = JPINS[String(ym)]; const base = jCand0(ym); if (!pins || !pins.length) return base;
+  const out = [];
+  for (const y of pins) {
+    let e = base.find(x => x.r.y === y);
+    if (!e) { let best = null; scored[kA].forEach((list, ym2) => list.forEach(x => { if (x.r.y === y && ym2 <= ym && (!best || ym2 > best.ym2)) best = { ym2, x }; })); if (best) e = { r: Object.assign({}, best.x.r, { ym, exoff: null }), s: best.x.s, pnl: 0, brk: best.x.r.ym }; }
+    if (e) out.push(e); else console.log(`⚠ 고정 구매 ${ym} ${y}: 후보·기록을 찾지 못해 건너뜀`);
+  }
+  return out.concat(base.filter(x => !pins.includes(x.r.y)));
+};
 const JOURNAL_EXIT_MA = process.env.JOURNAL_EXIT_MA || 'kr6us10';        // 판매 기준 이평: kr6us10 = 한국 6이평 · 미국 10이평(2026-11-27 채택, 익절 트레일·후보 풀은 10이평 그대로), ma10 = 예전 방식
 const journalExitMa = JOURNAL_EXIT_MA === 'kr6us10' ? { exitMaFn: (h, k) => maAtJ(h.px, k, /\.(KS|KQ)$/.test(h.y) ? 6 : 10) } : {};
 const JOURNAL_FINTAX = process.env.JOURNAL_FINTAX !== '0';                 // 금융소득종합과세(2,000만원 초과분)를 실제 납부 시기(다음 해 5월)에 내는 계산. 끄려면 JOURNAL_FINTAX=0
