@@ -60,7 +60,7 @@ function divOf(y, k) {
   return m.get(k) || 0;
 }
 const now = new Date(), CUR = now.getFullYear() * 100 + now.getMonth() + 1;
-const START = mi((START_Y - 1) * 100 + 12), END = mi(CUR) - 1;
+const START = process.env.BT_START_YM ? mi(+process.env.BT_START_YM) : mi((START_Y - 1) * 100 + 12), END = mi(CUR) - 1;      // BT_START_YM=200502처럼 월 단위로 첫 입금 달을 지정(없으면 BT_START 전해 12월)
 const yOfK = k => Math.floor((k - 1) / 12);
 
 // ── 가격(월말 종가)·환율
@@ -565,7 +565,10 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       if (!h.b0) h.b0 = h.basis; const fee2 = h.us ? usFee : C.kr.commission, pk2 = h.last * (h.us ? fxf(k) : 1), lots2 = Math.floor(Math.min(h.b0 * f, cash) * (1 - fee2) / pk2);
       if (lots2 >= 1) { const cost = lots2 * pk2 / (1 - fee2); h.sh += lots2; h.basis += cost; cash -= cost; }
     }
-    if (!opt.firstDay) doBuys(k, k, (o) => o.m.get(k));
+    if (!opt.firstDay) {                                  // 같은 날 구매: 양도세 몫을 미리 확보한 달(taxMay면 4월 말, 아니면 11월 말)에는 그 몫을 떼어 두고 남은 돈(= 새 입금)으로만 산다 → 미리 판 돈이 구매에 쓰여 세금 낼 때 모자라는 일을 막음
+      const rsvS = (opt.taxPresell && opt.taxReserve !== false && (k - 1) % 12 === (opt.taxMay ? 3 : 10)) ? Math.min(Math.max(0, cash), dueTax(opt.taxMay ? yOfK(k) - 1 : yOfK(k))) : 0;
+      cash -= rsvS; doBuys(k, k, (o) => o.m.get(k)); cash += rsvS;
+    }
     else pend = k;
     let after = cash; for (const h of holds) after += val(h, k);
     if (prevAfter > 0) { const rr = (after - depK) / prevAfter - 1; rets.push({ k, r: rr }); eqIdx *= 1 + rr; eqPeak = Math.max(eqPeak, eqIdx); eqHist.push(eqIdx); }

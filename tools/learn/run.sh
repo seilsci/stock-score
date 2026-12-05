@@ -13,7 +13,7 @@ command -v node >/dev/null || { echo "node가 없어요. https://nodejs.org 에�
 export WIDE=${WIDE-1} UNIVERSE=${UNIVERSE-cap} LIQ_KR=${LIQ_KR-0} LIQ_US=${LIQ_US-0}
 # 매매일지 시작(2026-12-02 사용자 "시작시점을 2005년부터"): 신호를 2003-01부터 만들고(MIN_YM) 시뮬·장부는 2005년 보고(첫 입금 2004-12 말)부터(BT_START).
 #   첫날 가격(FD_P1=2003-01)·지수 비교(BENCH_FROM)도 같은 시작. 수급 자료는 2011-12부터라 그 전 달은 수급 규칙 없이 계산(옛 기간 시험과 같음). 예전(2012 보고·2011-12 입금)으로: MIN_YM=200812 BT_START=2012 FD_P1=1199145600 BENCH_FROM=201101 tools/learn/run.sh
-export MIN_YM=${MIN_YM:-200301} BT_START=${BT_START:-2005} FD_P1=${FD_P1:-1041379200} BENCH_FROM=${BENCH_FROM:-200301}
+export MIN_YM=${MIN_YM:-200301} BT_START=${BT_START:-2005} BT_START_YM=${BT_START_YM:-200502} FD_P1=${FD_P1:-1041379200} BENCH_FROM=${BENCH_FROM:-200301}
 export SCORE_MODEL=${SCORE_MODEL:-ridge}    # 점수 모델: ridge(옛 선형, 기본) 또는 gbm(트리: 보유 제외 적용 뒤 이득이 사라져 채택 보류). 매매일지·장부 점수도 이것을 씀
 # 실행한 곳 표시: PC(Windows Git Bash)와 클라우드는 속도가 달라 실행 시간 기록·예상을 따로 관리(RUN_WHERE=pc|cloud로 바꿀 수 있음)
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WHERE=${RUN_WHERE:-pc};; *) WHERE=${RUN_WHERE:-cloud};; esac

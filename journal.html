@@ -1760,13 +1760,18 @@ function planCore(o){
       cash+=got2; if(whole){ pool.splice(bi,1); watch=watch.filter(function(w){ return w.y!==h2.y; }); } else break;
     }
   }
+  var rsvA=0;                                                                               // 4월 말 구매: 미리 판 돈(양도세 몫)은 떼어 두고 새 입금으로만 산다(백테스트와 같은 규칙)
+  if(!o.fd && +o.nowYm%100===4 && o.taxPresell!==false){
+    var finXA=(o.finPrev&&LED.meta&&LED.meta.finTax)?finExtraJ(o.finPrev.F,o.finPrev.wh):0;
+    rsvA=Math.min(Math.max(0,cash),C.us.cg_tax_rate*Math.max(0,(o.usGainPrev||0)-C.us.cg_exemption_krw)+finXA);
+  }
   var taxPaid=0;
   if(+o.nowYm%100===5){                                                                     // 5월: 작년 한 해 미국 주식 실현 이익에서 250만원 공제 후 22%를 냄(다음 해 5월 확정신고·납부)
     var gain=o.usGainPrev||0;
     var finX5=(o.finPrev&&LED.meta&&LED.meta.finTax)?finExtraJ(o.finPrev.F,o.finPrev.wh):0;
     taxPaid=C.us.cg_tax_rate*Math.max(0,gain-C.us.cg_exemption_krw)+finX5; taxPaid=Math.min(taxPaid,cash+o.dep); cash-=taxPaid;   // 입금을 먼저 받아 그 돈으로 낸다
   }
-  var cash1=cash+o.dep, N=o.N||4, buys=[], skipped=[], c=cash1, slots=N, list=o.picks||[];
+  var cash1=cash+o.dep, N=o.N||4, buys=[], skipped=[], c=cash1-rsvA, slots=N, list=o.picks||[];
   if(o.fd){ buys=fdBuys; skipped=fdSkipped; }
   else {
   var held={}; (o.holds||[]).forEach(function(h){ held[coKeyN(h.name,h.y)]=1; }); sells.forEach(function(x){ delete held[coKeyN(x.name,x.y)]; });
@@ -1774,7 +1779,7 @@ function planCore(o){
   var AB=eqAlloc(EB,c,slots);                                                            // 살 수 있는 종목을 먼저 정해 같은 금액으로 나누고, 남은 돈은 몫에 못 미친 종목부터 1주씩
   AB.skipped.forEach(function(q){ var r=q.e.r; skipped.push({y:r.y,name:r.name,us:r.us,px:r.px,one:q.e.pk,per:Math.min(q.per,c)}); });
   AB.buys.forEach(function(q){ var r=q.e.r, fee=q.e.fee, a=q.a; buys.push({y:r.y,name:r.name,us:r.us,sh:q.sh,px:r.px,fxUsed:r.us?o.fx:null,gross:a*(1-fee),fee:a*fee,feeRate:fee,amt:a,score:r.score,row:r.row}); });
-  c=AB.left;
+  c=AB.left+rsvA;
   }
   return {sells:sells,watch:watch,buys:buys,skipped:skipped,tax:taxPaid,cash0:o.cash,cashAfterSell:cash,cash1:cash1,cashEnd:c,fdRsv:fdRsv,fdGain:fdGain};
 }
@@ -2134,7 +2139,9 @@ function simulateFrom(S){
     if(!fd){                                                                        // 옛 방식: 그달 말 종가에 구매
       var hasCands=!!(M0.cands&&M0.cands.length);                              // 새 장부: 그달 점수 상위 후보 12개 / 옛 장부: 원래 일지가 본 후보만
       var cands=hasCands?M0.cands:((M0.order&&M0.order.length)?M0.order.map(function(y){ return M0.buys.filter(function(b){ return b.y===y; })[0]||M0.skipped.filter(function(b){ return b.y===y; })[0]; }).filter(Boolean):M0.buys.concat(M0.skipped));
-      buyStep(cands, hasCands);
+      var rsvS=0;                                                               // 4월 말 구매: 미리 판 양도세 몫은 떼어 두고 새 입금으로만 산다(백테스트와 같은 규칙)
+      if(LED0.meta.taxPresell && mo===(TM?4:11)) rsvS=Math.min(Math.max(0,cash),C.us.cg_tax_rate*Math.max(0,(usGain[TM?Y-1:Y]||0)-C.us.cg_exemption_krw)+finXof(TM?Y-1:Y));
+      cash-=rsvS; buyStep(cands, hasCands); cash+=rsvS;
     } else pend=(M0.cands&&M0.cands.length)?M0.cands:null;                      // 첫날 구매: 이달 말에 확정된 후보는 다음 달 첫날 삼
     var hv=0;
     holds.forEach(function(h){ h.last=closeAt(h.y,ym,h.last); hv+=h.sh*h.last*(h.us?fx:1); });
