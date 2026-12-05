@@ -1593,15 +1593,15 @@ function renderYearChart(){
   var vals=years.map(function(y){ return ys[y]-1; });
   var win=vals.filter(function(v){ return v>0; }).length;
   var best=0, worst=0; vals.forEach(function(v,i){ if(v>vals[best]) best=i; if(v<vals[worst]) worst=i; });
-  var full=years.filter(function(y){ return cnt[y]===12; });          // 12개월 다 있는 해만 연평균(복리)에 씀
+  var full=years.filter(function(y,i){ return !(i===years.length-1 && cnt[y]<12 && years.length>1); });          // 연평균(복리): 시작한 해는 12개월이 안 돼도 포함, 아직 진행 중인 올해는 제외
   var gp=1; full.forEach(function(y){ gp*=ys[y]; });
   var cagr=full.length?Math.pow(gp,1/full.length)-1:null;
   var last=years[years.length-1], partial=cnt[last]<12;
   card.innerHTML='<div class="rc-h"><div class="rc-t">연도별 수익률</div>'
     +(cagr!=null?'<div class="rc-y '+(cagr>=0?'p':'n')+'">'+pc(cagr)+'<span style="font-size:11px;color:var(--mut);font-weight:600"> 연평균</span></div>':'')+'</div>'
-    +'<canvas id="yc"></canvas>'+benchLegend('연평균(12개월 있는 해)', (function(){ var o={}; BK.forEach(function(k){ var f=full.filter(function(y){ return bcnt[k][y]===12; }), p=1; f.forEach(function(y){ p*=bys[k][y]; }); o[k]=f.length?Math.pow(p,1/f.length)-1:null; }); return o; })())
+    +'<canvas id="yc"></canvas>'+benchLegend('연평균(시작한 해 포함, 올해 제외)', (function(){ var o={}; BK.forEach(function(k){ var f=full.filter(function(y){ return bys[k][y]!=null; }), p=1; f.forEach(function(y){ p*=bys[k][y]; }); o[k]=f.length?Math.pow(p,1/f.length)-1:null; }); return o; })())
     +'<div class="rc-s"><span>플러스 <b>'+win+'</b> / '+years.length+'년</span><span>최고 <b class="p">'+years[best]+' '+pc(vals[best])+'</b></span><span>최저 <b class="'+(vals[worst]>=0?'p':'n')+'">'+years[worst]+' '+pc(vals[worst])+'</b></span></div>'
-    +'<div class="rc-s">연평균은 12개월이 모두 있는 '+full.length+'개 연도의 복리 평균입니다.'+(years.filter(function(y){ return cnt[y]<12; }).length?' 별(*) 표시 연도는 12개월이 안 되는 해(시작한 해, 올해)의 수익률입니다.':'')+'</div>';
+    +'<div class="rc-s">연평균은 시작한 해(12개월이 안 돼도 포함)부터 지난해까지 '+full.length+'개 연도의 복리 평균입니다. 올해(진행 중)는 뺍니다.'+(years.filter(function(y){ return cnt[y]<12; }).length?' 별(*) 표시 연도는 12개월이 안 되는 해(시작한 해, 올해)의 수익률입니다.':'')+'</div>';
   var cv=document.getElementById('yc');
   var W2=cv.clientWidth||600, H=190, dpr=window.devicePixelRatio||1;
   cv.width=W2*dpr; cv.height=H*dpr; cv.style.height=H+'px';
