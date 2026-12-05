@@ -87,6 +87,15 @@ try {
   if (!sameDay && !/첫날/.test(idx)) warn.push('장부는 첫날 체결인데 index.html 설명에 "첫날"이 없음');
   if (sameDay && /시작한 달은 입금만/.test(jn)) warn.push('journal.html에 옛 문구 "시작한 달은 입금만"이 남음');
 } catch (e) { info.push('설명 점검 못 함: ' + e.message); }
+// 7. 구매 금액 나누기: 한 달 구매끼리 금액 차이는 '1주 값'의 2배 안쪽이어야 함(같은 금액으로 사고 남는 돈을 1주씩 나누므로 비싼 종목은 한 주만큼 모자라거나 더 받을 수 있음). 더 벌어지면 배분 오류
+{ const bad = []; for (const m of ms) { const bs = M[m].buys; if (bs.length < 2) continue; const amts = bs.map(b => b.amt), one = Math.max(...bs.map(b => b.amt / Math.max(1, b.sh))); if (Math.max(...amts) - Math.min(...amts) > one * 2 + 10) bad.push(`${m}(최대 ${Math.round(Math.max(...amts) / 1e4)}만·최소 ${Math.round(Math.min(...amts) / 1e4)}만, 1주 값 ${Math.round(one / 1e4)}만)`); }
+  if (bad.length) warn.push('구매 금액이 고르지 않은 달: ' + bad.join(', ')); else say('구매 금액 나누기 일치: 모든 달 금액 차이가 1주 값의 2배 안쪽'); }
+// 8. 비용·세금 계산 재검산: 구매 수수료율·한국 매도세·5월 양도세
+try { const C = JSON.parse(fs.readFileSync(path.join(__dirname, 'costs.json'), 'utf8')), usFee = C.us.commission + C.us.fx_spread, krFee = C.kr.commission; let badF = 0, badT = 0;
+  for (const m of ms) for (const b of M[m].buys) { const r = b.us ? usFee : krFee; if (Math.abs((b.feeRate ?? r) - r) > 1e-9 || Math.abs(b.fee - b.amt * r) > 2) badF++; }
+  if (badF) warn.push(`구매 수수료가 costs.json과 다른 거래 ${badF}건`); else say('구매 수수료 재검산 일치');
+  if (meta.taxMay) for (const y of years) { const b = M[(+y + 1) + '05']; if (!b) continue; let g = 0; for (const m of ms) if (m.slice(0, 4) === y) for (const s2 of M[m].sells) if (s2.us) g += s2.amt - s2.basis; const exp = C.us.cg_tax_rate * Math.max(0, g - C.us.cg_exemption_krw); if (Math.abs(b.tax - exp) > Math.max(10000, exp * 0.01)) { badT++; warn.push(`${+y + 1}-05 양도세 ${Math.round(b.tax / 1e4)}만원 ≠ ${y}년 미국 매도 이익으로 계산한 ${Math.round(exp / 1e4)}만원`); } }
+  if (!badT) say('5월 양도세 재검산 일치(작년 미국 매도 이익 − 250만원, 22%)'); } catch (e) { info.push('비용·세금 재검산 못 함: ' + e.message); }
 // 5. 페이지 HTML에 적힌 값(오프라인 대체값) ↔ 이번 계산값
 for (const f of ['backtest.html', 'index.html']) {
   try {
