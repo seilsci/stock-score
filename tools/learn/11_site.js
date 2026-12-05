@@ -1,0 +1,109 @@
+// 사이트(index.html·backtest.html)에 보이는 장부 기반 숫자를 새 장부에서 계산해 data/site_stats.json 으로 만들고,
+// 장부·설명·비용이 서로 맞는지 점검해 data/site_check.txt 로 남긴다 (run.sh가 매번 실행, result/로 같이 올라감).
+// 페이지는 [data-st] 요소의 글자를 이 파일 값으로 바꿔 보여 줌(이 파일이 없거나 실패하면 HTML에 적힌 값이 그대로 보임).
+// 사용: node 11_site.js [--strict]  (--strict면 ⚠가 있으면 종료코드 1)
+const { fs, path, DATA } = require('./common');
+const ROOT = path.join(__dirname, '..', '..');
+const rd = f => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'));
+const L = rd('ledger.json'), T = (() => { try { return rd('trades.json'); } catch (e) { return null; } })();
+const meta = L.meta, ms = Object.keys(L.months).sort(), M = L.months, dep = meta.dep;
+const warn = [], info = [];
+
+// ── 월별 수익률(일지 calcRets와 같은 식): (월말 총자산 − 그달 입금) ÷ 지난달 총자산 − 1
+const RET = {}; for (let i = 1; i < ms.length; i++) { const a = M[ms[i]], b = M[ms[i - 1]]; RET[ms[i]] = (a.cash + a.holdVal - dep) / (b.cash + b.holdVal) - 1; }
+const yr = {}, cnt = {}; Object.keys(RET).forEach(k => { const y = k.slice(0, 4); yr[y] = (yr[y] || 1) * (1 + RET[k]); cnt[y] = (cnt[y] || 0) + 1; });
+const years = Object.keys(yr).sort();
+// 연평균: 시작한 해는 12개월이 안 돼도 포함, 아직 진행 중인 마지막 해는 제외(수익률 탭과 같은 규칙)
+const used = years.filter((y, i) => !(i === years.length - 1 && cnt[y] < 12 && years.length > 1));
+const geo = ys => ys.length ? Math.pow(ys.reduce((p, y) => p * yr[y], 1), 1 / ys.length) - 1 : null;
+const rng = (a, b, ys = used) => ys.filter(y => +y >= a && +y <= b);
+const full = used.filter(y => cnt[y] === 12);
+const pc = (v, d = 1) => v == null ? '-' : (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(d) + '%';
+
+// ── 누적·최대 낙폭
+let c = 1, pk = 1, mdd = 0, pm = null, dd = null; for (const k of ms) { if (RET[k] == null) continue; c *= 1 + RET[k]; if (c > pk) { pk = c; pm = k; } if (c / pk - 1 < mdd) { mdd = c / pk - 1; dd = [pm, k]; } }
+const ymLabel = ym => ym ? `${ym.slice(0, 4)}년 ${+ym.slice(4)}월` : '';
+
+// ── 월 적립 IRR(연환산): 매달 입금(그달 dep) → 그 달 말 총자산(현금+보유 평가)
+const irr = last => { const n = ms.filter(m => m <= last), fin = M[last].cash + M[last].holdVal; let lo = -0.5, hi = 1; const f = r => -n.reduce((s, m, i) => s + (M[m].dep || dep) * Math.pow(1 + r, n.length - 1 - i), 0) + fin; let mid = 0; for (let i = 0; i < 200; i++) { mid = (lo + hi) / 2; if (f(mid) > 0) lo = mid; else hi = mid; } return Math.pow(1 + mid, 12) - 1; };
+
+// ── 이익이 몰린 거래: 거래(종목+산 달)별 (판 돈 − 원가) + 아직 보유 중인 평가이익
+const P = {}, NM = {};
+for (const m of ms) for (const s of M[m].sells) { const k = s.y + '|' + s.buyYm; P[k] = (P[k] || 0) + s.amt - s.basis; NM[k] = s.name; }
+const lastYm = ms[ms.length - 1];
+if (T && T.snapshots && T.snapshots[lastYm]) for (const h of T.snapshots[lastYm]) { const us = !/\.(KS|KQ)$/.test(h.y), k = h.y + '|' + h.buyYm; P[k] = (P[k] || 0) + h.sh * h.curPx * (us ? M[lastYm].fx : 1) - h.basis; NM[k] = h.name; }
+const tot = Object.values(P).reduce((a, b) => a + b, 0), top = Object.entries(P).sort((a, b) => b[1] - a[1]);
+const t1 = top[0], t2 = top[1], top2 = (t1[1] + t2[1]) / tot, top1 = t1[1] / tot;
+const short = n => n.replace(/ \(.*\)$/, '').replace(' ADR', '');
+
+const text = {
+  cagr21: pc(geo(used)), cagr0625: pc(geo(rng(2006, 2025, full))), cagr0611: pc(geo(rng(2006, 2011))), cagr0511: pc(geo(rng(+years[0], 2011))),
+  cagr1225: pc(geo(rng(2012, 2025))), y2024: pc(yr['2024'] - 1, 0), y2005: pc(yr[years[0]] - 1, 0),
+  ex2024: pc(geo(used.filter(y => y !== '2024'))), ex2020_24: pc(geo(used.filter(y => y !== '2024' && y !== '2020'))),
+  mdd: pc(mdd, 0), mddTrough: dd ? ymLabel(dd[1]) : '', irr0511: pc(irr('201112')), irrAll: pc(irr(lastYm)), cum: pc(c - 1),
+  top2pct: Math.round(top2 * 100) + '%', top2title: `이익의 ${Math.round(top2 * 100)}%가 두 거래`, top2names: `${short(NM[t1[0]])}(${Math.round(top1 * 100)}%)·${short(NM[t2[0]])}`,
+  usedYears: used.length + '년', firstYear: years[0],
+};
+const num = { top2w: Math.round(top2 * 100) };
+const oy = [2005, 2006, 2007, 2008, 2009, 2010, 2011].map(y => yr[y] != null ? Math.round((yr[y] - 1) * 1000) / 10 : null);
+const out = { made: new Date().toISOString(), ledgerMade: meta.made, first: ms[0], last: lastYm, text, num, oy, usedYears: used };
+fs.writeFileSync(path.join(DATA, 'site_stats.json'), JSON.stringify(out, null, 1));
+
+// ── 점검 ──
+const lines = [];
+const say = s => lines.push(s);
+// 1. 구매 없는 달 / 후보가 있는데 못 산 달 / 세금 낼 돈이 모자란 달
+const zero = [], lowBuy = [], taxShort = [];
+for (const m of ms) {
+  const x = M[m], nb = x.buys.length, nc = (x.cands || []).length;
+  if (nb === 0 && nc === 0) zero.push(m);
+  else if (nb === 0) warn.push(`구매 0건인데 후보 ${nc}개: ${m} (현금 ${Math.round(x.cash / 1e4)}만원)`);
+  else if (nb < 4 && nc >= 4) lowBuy.push(`${m}(후보 ${nc}·구매 ${nb}·이월 ${Math.round(x.cash / 1e4)}만원)`);
+  if (x.tax + (x.finTax || 0) > 0 && x.cash === 0 && nb === 0) taxShort.push(m);
+}
+if (taxShort.length) warn.push('세금을 내느라 구매 못 한 달: ' + taxShort.join(', '));
+say(`후보가 없어 구매 없는 달: ${zero.length}개 ${zero.join(' ')}`);
+if (lowBuy.length) say(`후보가 4개 이상인데 구매가 4개 미만인 달: ${lowBuy.join(', ')}`);
+// 2. 4월 말 확보한 세금 몫 ↔ 5월 세금 (확보가 세금과 비슷해야 함)
+if (meta.taxMay && meta.taxPresell) for (const y of years) {
+  const a = M[y + '04'], b = M[y + '05']; if (!a || !b) continue;
+  const tx = b.tax + (b.finTax || 0);
+  if (tx > 0 && a.cash < tx * 0.98) warn.push(`${y}년 4월 말 현금 ${Math.round(a.cash / 1e4)}만원 < 5월 세금 ${Math.round(tx / 1e4)}만원(미리 확보 부족)`);
+}
+// 3. 비용(costs.json) ↔ 일지 설명 문구
+try {
+  const C = JSON.parse(fs.readFileSync(path.join(__dirname, 'costs.json'), 'utf8')), j = fs.readFileSync(path.join(ROOT, 'journal.html'), 'utf8');
+  const m = j.match(/수수료\(한국 ([\d.]+)%, 미국 ([\d.]+)%\)/);
+  if (m) {
+    const kr = +(C.kr.commission * 100).toFixed(3), us = +((C.us.commission + C.us.fx_spread) * 100).toFixed(3);
+    if (+m[1] !== kr || +m[2] !== us) warn.push(`일지 설명 수수료(한국 ${m[1]}%·미국 ${m[2]}%) ≠ costs.json(한국 ${kr}%·미국 ${us}%)`);
+    else say(`비용 문구 일치: 한국 ${kr}%·미국 ${us}%`);
+  }
+} catch (e) { info.push('비용 문구 점검 못 함: ' + e.message); }
+// 4. 체결 방식 ↔ 사이트 설명
+try {
+  const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), jn = fs.readFileSync(path.join(ROOT, 'journal.html'), 'utf8'), sameDay = !meta.firstDay;
+  if (sameDay && !/같은 날\(말일\)/.test(idx)) warn.push('장부는 같은 날 체결인데 index.html 설명에 "같은 날(말일)"이 없음');
+  if (!sameDay && !/첫날/.test(idx)) warn.push('장부는 첫날 체결인데 index.html 설명에 "첫날"이 없음');
+  if (sameDay && /시작한 달은 입금만/.test(jn)) warn.push('journal.html에 옛 문구 "시작한 달은 입금만"이 남음');
+} catch (e) { info.push('설명 점검 못 함: ' + e.message); }
+// 5. 페이지 HTML에 적힌 값(오프라인 대체값) ↔ 이번 계산값
+for (const f of ['backtest.html', 'index.html']) {
+  try {
+    const h = fs.readFileSync(path.join(ROOT, f), 'utf8'), re = /data-st="(\w+)"[^>]*>([^<]*)</g; let m, bad = 0, n = 0;
+    while ((m = re.exec(h))) { n++; const v = text[m[1]]; if (v != null && !m[2].includes(v)) { bad++; info.push(`${f} ${m[1]}: HTML "${m[2].trim().slice(0, 30)}" → 계산 "${v}" (화면은 계산값으로 표시됨)`); } }
+    say(`${f}: 자동 갱신 숫자 ${n}곳, HTML 대체값이 옛 값인 곳 ${bad}곳`);
+  } catch (e) { info.push(f + ' 점검 못 함'); }
+}
+// 6. 손으로 갱신해야 하는 숫자
+say('손으로 갱신: backtest.html 막대(묶음 41)·"0.46배" 카드(stock_exp.bat 결과). 시험 카드의 옛 숫자는 시험 당시 값.');
+
+const head = [`# 사이트 숫자·설명 점검 (${new Date().toISOString().slice(0, 16)}Z, 장부 ${ms[0]}~${lastYm}, 체결 ${meta.firstDay ? '다음 달 첫날' : '같은 날'})`, '',
+  `연평균 ${text.cagr21}(${used.length}년: ${used[0]}~${used[used.length - 1]}, 시작한 해 포함·올해 제외) · 누적 ${text.cum} · 최대 낙폭 ${text.mdd}(${text.mddTrough}) · IRR ${text.irrAll}`,
+  `2006~2025(12개월 있는 해) ${text.cagr0625} · 2012~2025 ${text.cagr1225} · 2005~2011 ${text.cagr0511} · 2006~2011 ${text.cagr0611} · 2024년 ${text.y2024}(빼면 ${text.ex2024}, 2020·2024 빼면 ${text.ex2020_24})`,
+  `이익이 몰린 거래: ${text.top2title} — ${text.top2names}`, ''];
+const body = warn.length ? ['⚠ 확인 필요:', ...warn.map(s => '  - ' + s), ''] : ['✔ 이상 없음(⚠ 0개)', ''];
+const all = head.concat(body, lines, info.length ? ['', '참고:', ...info.map(s => '  · ' + s)] : []).join('\n') + '\n';
+fs.writeFileSync(path.join(DATA, 'site_check.txt'), all);
+console.log(all);
+if (warn.length && process.argv.includes('--strict')) process.exit(1);

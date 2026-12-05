@@ -221,10 +221,10 @@ a{color:inherit}
           <div class="nt-b"><span>큰 손실(−20%↓) 비율</span><div class="nt-r"><em>점수 상위 4</em><i style="width:18%;background:var(--sell)"></i><b>4%</b></div><div class="nt-r"><em>무작위 4</em><i style="width:50%;background:#9aa1ab"></i><b>11%</b></div><div class="nt-r"><em>점수 하위 4</em><i style="width:100%;background:var(--buy)"></i><b>22%</b></div></div>
           <p>대박을 더 잘 찾는 게 아니라 손실을 덜 고름. 점수는 올라갈 확률이 아니라 예상 수익 순위(0~100).</p></div>
         <div class="nt-c"><div class="nt-i">📏</div><strong>기대 수익은 낮춰서</strong>
-          <div class="nt-b"><span>연평균</span><div class="nt-r"><em>고른 기간</em><i style="width:100%;background:#9aa1ab"></i><b>+27.2%</b></div><div class="nt-r"><em>처음 본 기간</em><i style="width:50%;background:var(--sell)"></i><b>+12.0%</b></div><div class="nt-r"><em>현실 기대</em><i style="width:50%;background:var(--acc)"></i><b>+10~14%</b></div></div>
+          <div class="nt-b"><span>연평균</span><div class="nt-r"><em>고른 기간</em><i style="width:100%;background:#9aa1ab"></i><b data-st="cagr1225">+27.2%</b></div><div class="nt-r"><em>처음 본 기간</em><i style="width:50%;background:var(--sell)"></i><b data-st="cagr0511">+12.7%</b></div><div class="nt-r"><em>현실 기대</em><i style="width:50%;background:var(--acc)"></i><b>+10~14%</b></div></div>
           <p>같은 자료로 여러 번 골라 부풀려진 값을 빼고 보면 연 +10~14%.</p></div>
         <div class="nt-c"><div class="nt-i">📉</div><strong>반 토막도 각오</strong>
-          <div class="nt-big">−44%</div>
+          <div class="nt-big" data-st="mdd">−44%</div>
           <p>2007~2009년 최대 낙폭. 3~5년 동안 손실인 구간도 있었어요(2009년 반등은 놓침).</p></div>
         <div class="nt-c"><div class="nt-i">🪦</div><strong>상장폐지 영향은 작게</strong>
           <div class="nt-big sm">연 −1%p 안팎</div>
@@ -689,6 +689,13 @@ fetch(API).then(function (r) { return r.json(); }).then(function (d) {
   document.getElementById('upd').textContent = '데이터를 불러오지 못했어요';
   document.getElementById('L').innerHTML = '<div class="msg">잠시 뒤 새로고침해 주세요.</div>';
 });
+</script>
+<script>
+// 장부에서 계산한 숫자(tools/learn/11_site.js → result/site_stats.json)로 [data-st] 글자를 바꿈. 파일이 없으면 HTML에 적힌 값 그대로.
+fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){ return r.ok?r.json():null; }).then(function(S){
+  if(!S) return;
+  document.querySelectorAll('[data-st]').forEach(function(e){ var v=S.text&&S.text[e.getAttribute('data-st')]; if(v!=null&&v!=='') e.textContent=v; });
+}).catch(function(){});
 </script>
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>

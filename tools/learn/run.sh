@@ -60,16 +60,17 @@ PFROM=$B7 PTO=100 node 7_backtest.js | tee -a $LOG
 done_ "월 100만원 적립 시뮬레이션 (7/8)"; mark backtest
 node 8b_bench.js > /dev/null 2>&1 || echo "지수 비교 자료(8b_bench.js)는 건너뜀"      # → data/bench.json (코스피·S&P500·나스닥100 월봉, 매매일지 비교용)
 node 10_traits.js > /dev/null 2>&1 || echo "이긴·진 종목 공통점 분석(10_traits.js)은 건너뜀"      # → data/traits.txt (가격 지표 + 미국 재무 지표)
+node 11_site.js > $D/site_check.log 2>&1 || echo "사이트 숫자·설명 점검(11_site.js)은 실패 — $D/site_check.log 확인"      # → data/site_stats.json(페이지 숫자 자동 갱신용)·data/site_check.txt(장부·설명·비용 일치 점검)
 mv $D/steptimes.new $D/steptimes.txt      # 다음 실행의 진행률 계산에 씀
 echo "$(date '+%Y-%m-%d %H:%M') learn@$WHERE total=$(( $(date +%s)-T0 )) $(tr '\n' ' ' < $D/steptimes.txt | sed 's/ *$//; s/ \([0-9]\)/=\1/g') download=$(( ${TDL:-0} > 0 ? $(date +%s)-TDL : 0 )) limit=${LIMIT:-0}" >> "$RT"; tail -40 "$RT" > "$RT.tmp" && mv "$RT.tmp" "$RT"      # 실행 시간 기록(다음 예상에 씀)
-echo; cat $D/report.txt $D/explore.txt $D/check.txt $D/backtest.txt; cat $D/report.txt $D/explore.txt $D/check.txt $D/backtest.txt >> $LOG
+echo; cat $D/report.txt $D/explore.txt $D/check.txt $D/backtest.txt; [ -f $D/site_check.txt ] && { echo; echo "=== 사이트 숫자·설명 점검 ==="; cat $D/site_check.txt; }; cat $D/report.txt $D/explore.txt $D/check.txt $D/backtest.txt >> $LOG
 echo; say "100% 완료 · 보고서: tools/learn/data/report.txt"
 
 # 결과 올리기: 가중치·보고서만 result/에 복사해 커밋·push (사이트 코드는 안 건드림)
 if [ -n "$LIMIT" ]; then say "시험 실행(LIMIT)이라 올리지 않아요."; exit 0; fi
 if [ $YES = 0 ]; then A=n; else A=y; fi        # 묻지 않음: 기본은 올림(--no-push면 안 올림)
 if [ "$A" = "y" ] || [ "$A" = "Y" ]; then
-  mkdir -p result; [ -f $D/runtimes.txt ] && cp $D/runtimes.txt result/; cp $D/weights.json $D/report.txt $D/explore.txt $D/check.txt $D/backtest.txt result/; [ "$SCORE_MODEL" = gbm ] && [ -f $D/gbm.json ] && cp $D/gbm.json result/; for f in trades.json bars.json ledger.json divs.json traits.txt bench.json; do [ -f $D/$f ] && cp $D/$f result/ || true; done
+  mkdir -p result; [ -f $D/runtimes.txt ] && cp $D/runtimes.txt result/; cp $D/weights.json $D/report.txt $D/explore.txt $D/check.txt $D/backtest.txt result/; [ "$SCORE_MODEL" = gbm ] && [ -f $D/gbm.json ] && cp $D/gbm.json result/; for f in trades.json bars.json ledger.json divs.json traits.txt bench.json site_stats.json site_check.txt; do [ -f $D/$f ] && cp $D/$f result/ || true; done
   git -c core.safecrlf=false add result
   git commit -q -m "학습 결과: 월봉 10이평 매수 신호 가중치 ($(date '+%Y-%m-%d'))" && git pull --rebase --autostash -q && git push -q && say "■ 올림 끝 (8/8). Claude에게 '올렸어'라고 알려 주세요."
 else
