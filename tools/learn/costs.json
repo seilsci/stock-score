@@ -20,7 +20,7 @@
  },
  "us": {
   "commission": 0.0025,
-  "fx_spread": 0.001,
+  "fx_spread": 0.0005,
   "cg_tax_rate": 0.22,
   "cg_exemption_krw": 2500000
  },
