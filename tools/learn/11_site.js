@@ -69,6 +69,7 @@ if (meta.taxMay && meta.taxPresell) for (const y of years) {
   const a = M[y + '04'], b = M[y + '05']; if (!a || !b) continue;
   const tx = b.tax + (b.finTax || 0);
   if (tx > 0 && a.cash < tx * 0.98) warn.push(`${y}년 4월 말 현금 ${Math.round(a.cash / 1e4)}만원 < 5월 세금 ${Math.round(tx / 1e4)}만원(미리 확보 부족)`);
+  if (tx > 0) { const spent = b.buys.reduce((t, x) => t + x.amt, 0) + b.cash; if (spent < dep * 0.98) warn.push(`${y}년 5월: 세금을 내고 나서 구매+이월이 ${Math.round(spent / 1e4)}만원으로 새 입금 ${Math.round(dep / 1e4)}만원보다 적음(입금이 세금에 쓰였을 가능성)`); }
 }
 // 3. 비용(costs.json) ↔ 일지 설명 문구
 try {
