@@ -214,9 +214,10 @@ canvas{display:block;width:100%;height:230px}
 .mt-tabs button{border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:14px;padding:3px 10px;font-size:12px}
 .mt-tabs button.on{background:color-mix(in srgb,var(--acc) 14%,var(--card));color:var(--acc);border-color:var(--acc)}
 .mt-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.mt-tb{border-collapse:collapse;font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums;min-width:640px;width:100%}
-.mt-tb th{color:var(--mut);font-weight:500;padding:4px 3px;white-space:nowrap}
-.mt-tb td{padding:4px 3px;border-top:1px solid var(--line);white-space:nowrap}
+.mt-tb{border-collapse:collapse;font-size:clamp(8.5px,1.85vw,11.5px);text-align:right;font-variant-numeric:tabular-nums;table-layout:fixed;width:100%}      /* 가로 스크롤 없이 한 화면에: 칸 너비를 고르게 나누고 글자 크기는 화면 폭에 맞춰 줄임 */
+.mt-tb th{color:var(--mut);font-weight:500;padding:4px 1px;white-space:nowrap}
+.mt-tb td{padding:4px 1px;border-top:1px solid var(--line);white-space:nowrap}
+.mt-tb th:first-child,.mt-tb td:first-child{width:40px}.mt-tb th:last-child,.mt-tb td:last-child{width:46px}.mt-tb.mt-my th:first-child,.mt-tb.mt-my td:first-child{width:64px}
 .mt-tb th:first-child,.mt-tb td:first-child{position:sticky;left:0;background:var(--card);text-align:left;font-weight:600;padding-left:2px;z-index:1}
 .mt-tb td.y{font-weight:700}
 .mt-note{font-size:11px;color:var(--mut);margin-top:6px}
@@ -1404,7 +1405,7 @@ function renderMonthTable(){                 // 연도(세로) × 월(가로) �
   var tint=function(v){ if(v==null) return ''; var a=Math.min(Math.abs(v)/0.15,1)*0.5; return 'background:'+(v>=0?'rgba(214,64,64,':'rgba(50,100,220,')+a.toFixed(2)+')'; };
   var h='<div class="rc-h"><div class="rc-t">월별 수익률 표 (%)</div></div><div class="mt-tabs">'
     +order.map(function(k){ return '<button class="'+(k===MT_KEY?'on':'')+'" data-k="'+k+'">'+NAMES[k]+'</button>'; }).join('')+'</div>'
-    +'<div class="mt-wrap"><table class="mt-tb"><tr><th>연도</th>';
+    +'<div class="mt-wrap"><table class="mt-tb'+(MT_KEY==='my'?' mt-my':'')+'"><tr><th>연도</th>';
   for(var m=1;m<=12;m++) h+='<th>'+m+'월</th>';
   h+='<th>연간</th></tr>';
   for(var y=y0;y<=y1;y++){
@@ -1427,7 +1428,7 @@ function renderMonthTable(){                 // 연도(세로) × 월(가로) �
       });
     }
   }
-  h+='</table></div><div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+(MT_KEY==='st'?'':MT_KEY==='my'?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+' 옆으로 밀어서 보세요.</div>';
+  h+='</table></div><div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+(MT_KEY==='st'?'':MT_KEY==='my'?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+'</div>';
   card.innerHTML=h;
   Array.prototype.forEach.call(card.querySelectorAll('.mt-tabs button'),function(b){ b.onclick=function(){ MT_KEY=b.getAttribute('data-k'); MT_PICKED=true; renderMonthTable(); }; });
 }
