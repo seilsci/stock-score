@@ -277,7 +277,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
     h.pendK = k + d; h.pendReason = reason; return true;
   };
   // 구매 금액 나누기(2026-12-04 사용자 지시 "3주 3주 4주지, 남은 돈을 다시 비율에 따라 배분"): 예전에는 순위대로 사면서 '남은 현금÷남은 후보 수'로 나눠, 앞 종목이 1주 값 때문에 적게 사면 뒤 종목(점수 낮음)이 큰 몫을 가져갔음(13%·40%·45%).
-  // 지금: ① 몫(현금÷n)으로 1주 이상 살 수 있는 후보(같은 회사는 하나)를 점수 순으로 n개(최대 slots) 모을 수 있는 가장 큰 n을 고름 ② 같은 몫으로 정수 주 ③ 남은 돈은 몫에 가장 못 미친 종목부터 1주씩 더(살 수 있는 한). opt.oldAlloc=true면 예전 방식(비교용). journal.html eqAlloc과 같은 규칙.
+  // 지금: ① 몫(현금÷n)으로 1주 이상 살 수 있는 후보(같은 회사는 하나)를 점수 순으로 n개(최대 slots) 모을 수 있는 가장 큰 n을 고름 ② 같은 몫으로 정수 주 ③ 남은 돈은 몫에 가장 못 미친 종목부터 1주씩 더(살 수 있는 한). journal.html eqAlloc과 같은 규칙.
   const eqSelect = (E, cash, slots) => {
     for (let n = Math.min(slots, E.length); n >= 1; n--) {
       const per = cash / n, S = [], used = new Set();
@@ -316,7 +316,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       let slots = NN;
       const pickedCo = new Set();                           // 이번 구매에서 이미 고른 회사(opt.oneCo)
       let eqSel = null;
-      if (fill && opt.lotSize && opt.lotAll && !opt.oldAlloc && !opt.wRank && !opt.wFn && !opt.minDiv && !opt.perFixed && !opt.firstFrac) {      // 구매 금액 나누기 새 규칙(위 eqSelect 설명)
+      if (fill && opt.lotSize && opt.lotAll && !opt.wRank && !opt.wFn && !opt.minDiv && !opt.perFixed && !opt.firstFrac) {      // 구매 금액 나누기 새 규칙(위 eqSelect 설명)
         const E = [];
         for (let li = 0; li < list.length; li++) {
           const { r } = list[li];
@@ -378,7 +378,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         if (cur) { cur.buys.push({ y: r.y, us, sh, px: p, fx: us ? fxf(k) : null, amt: a, gross: a * (1 - fee), fee: a * fee, feeRate: fee, score: bScore }); cur.order.push(r.y); }
         cash -= a; slots--;
       }
-      if (eqSel && eqSel.per > 0 && opt.eqTop !== false && cash > 0) {      // 남은 돈: 몫에 가장 못 미친 종목부터 1주씩(살 수 있는 한)
+      if (eqSel && eqSel.per > 0 && cash > 0) {      // 남은 돈: 몫에 가장 못 미친 종목부터 1주씩(살 수 있는 한)
         const mine = holds.filter(h => h.buyK === k && eqSel.set.has(h.y));
         for (let g = 0; g < 500; g++) {
           let best = null, bg = -Infinity;
