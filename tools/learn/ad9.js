@@ -2073,7 +2073,7 @@ function build(c, which) {
           const last = sm.snapshots ? [...sm.snapshots.keys()].sort().pop() : null, open = last ? sm.snapshots.get(last) : [];
           const rows = tr.map(t => ({ y: t.y, b: mi(t.buyYm), s: mi(t.sellYm), r: t.ret, us: !isKR(t.y), Y: Math.floor(t.sellYm / 100) }))
             .concat((open || []).filter(h => h.buyPx > 0 && h.curPx > 0).map(h => ({ y: h.y, b: mi(h.buyYm), s: mi(+last) + 1, r: h.curPx / h.buyPx - 1, us: !isKR(h.y), Y: Math.floor(+last / 100), open: 1 })));
-          RES40.push({ nm, all, rows });
+          RES40.push({ nm, all, rows, fd: !!opt.firstDay });
           const usY = {}; rows.filter(x => x.us && !x.open).forEach(x => { usY[x.Y] = (usY[x.Y] || 0) + x.r * 1e6; });
           const fl = new Map(), k0 = Math.min(...rows.map(x => x.b)), addF = (k, v) => fl.set(k - k0, (fl.get(k - k0) || 0) + v);
           rows.forEach(x => { addF(x.b, -1e6); addF(x.s, 1e6 * (1 + x.r)); });
@@ -2113,6 +2113,29 @@ function build(c, which) {
           log('   후보 전부도 놓친 예: ' + missed.slice(0, 12).join(', ') + (missed.length > 12 ? ` 외 ${missed.length - 12}개` : ''));
           log('   ※ ②의 종목은 그 시점 시총 상위 범위 밖이었던 해도 섞여 있어(지금 목록 기준) 놓친 비율이 실제보다 크게 나올 수 있음');
         });
+        if (B41) {                                                             // 후보 개수별 성과(2026-12-06 사용자: 후보가 0~4개일 때뿐 아니라 5개 이상일 때도, 개수에 따라 수익이 다른지)
+          const BK = [[1, 1, '1개'], [2, 2, '2개'], [3, 3, '3개'], [4, 4, '4개'], [5, 6, '5~6개'], [7, 9, '7~9개'], [10, 15, '10~15개'], [16, 999, '16개 이상']];
+          const bkOf = n => BK.find(b => n >= b[0] && n <= b[1]);
+          const nOf = (R, b) => flowOK(ymOf(R.fd ? b - 1 : b)).length;
+          const stat = a => { const n = a.length; if (!n) return '거래 없음'; const sr = a.map(x => x.r).sort((x, y) => x - y); return `${String(n).padStart(5)}건  평균 ${pc(sr.reduce((x, y) => x + y, 0) / n).padStart(7)}  중앙값 ${pc(sr[Math.floor(n / 2)]).padStart(7)}  승률 ${(sr.filter(x => x > 0).length / n * 100).toFixed(0).padStart(3)}%  대박(+100%↑) ${(sr.filter(x => x >= 1).length / n * 100).toFixed(1).padStart(4)}%  손실(−20%↓) ${(sr.filter(x => x <= -0.2).length / n * 100).toFixed(1).padStart(4)}%`; };
+          const mc = {}; for (const [ym] of mBase) { const n = flowOK(ym).length; if (n > 0) { const b = bkOf(n); mc[b[2]] = (mc[b[2]] || 0) + 1; } }
+          log(''); log('## 41 후보 개수별 성과 — 그달 후보(수급 규칙 통과) 개수로 거래를 나눔. 후보가 0개인 달은 거래 없음(현금 보유)');
+          log('달 수(개수별): ' + BK.map(b => `${b[2]} ${mc[b[2]] || 0}달`).join(' · '));
+          for (const R of RES40.slice(0, 2)) {
+            log(''); log(`### ${R.nm}`);
+            for (const bk of BK) log(`  후보 ${bk[2].padEnd(7)} ${stat(R.rows.filter(x => { const n = nOf(R, x.b); return n >= bk[0] && n <= bk[1]; }))}`);
+          }
+          const allR = RES40[1];
+          if (allR) {
+            log(''); log('### 같은 후보 개수 안에서 점수 순위별(후보 전부 100만원씩 거래): 점수 상위 4 vs 5위 이하');
+            for (const bk of BK.filter(b => b[1] >= 5)) {
+              const rk = x => { const l = [...flowOK(ymOf(allR.fd ? x.b - 1 : x.b))].sort((a, b) => b.s - a.s); return l.findIndex(e => e.r.y === x.y); };
+              const g = allR.rows.filter(x => { const n = nOf(allR, x.b); return n >= bk[0] && n <= bk[1]; }).map(x => ({ ...x, rk: rk(x) })).filter(x => x.rk >= 0);
+              log(`  후보 ${bk[2].padEnd(7)} 점수 상위 4: ${stat(g.filter(x => x.rk < 4))}`); log(`  ${' '.repeat(11)} 5위 이하:   ${stat(g.filter(x => x.rk >= 4))}`);
+            }
+          }
+          log('※ 거래 수가 적은 칸(수십 건 이하)은 대박 몇 건에 평균이 크게 흔들려 우연과 구분하기 어려움. 개수 구간 사이 차이는 같은 시기 시장 상황(큰 반등기에 후보가 몰리는 등)과 섞여 있음');
+        }
         log('※ 누적 = (번 돈 합계 − 미국 양도세) ÷ 투입 합계(거래 수 × 100만원), 재투자 없음. 연평균 = 각 거래의 사고판 달 현금흐름으로 계산한 IRR. 지수 대조 = 같은 거래를 같은 달에 코스피(한국)·S&P500(미국) 가격 지수로 했을 때(비용·세금 없음, 배당 미포함).');
       }));
     }
