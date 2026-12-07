@@ -16,6 +16,8 @@ export WIDE=${WIDE-1} UNIVERSE=${UNIVERSE-cap} LIQ_KR=${LIQ_KR-0} LIQ_US=${LIQ_U
 export MIN_YM=${MIN_YM:-200301} BT_START=${BT_START:-2005} BT_START_YM=${BT_START_YM:-200502} FD_P1=${FD_P1:-1041379200} BENCH_FROM=${BENCH_FROM:-200301}
 export SCORE_MODEL=${SCORE_MODEL:-ridge}    # 점수 모델: ridge(옛 선형, 기본) 또는 gbm(트리: 보유 제외 적용 뒤 이득이 사라져 채택 보류). 매매일지·장부 점수도 이것을 씀
 export STAGE3=${STAGE3:-0}                  # 3단계(점수 모델 재학습 28가지 시험, 모두 탈락)는 건너뜀(2026-12-07). 켜려면 STAGE3=1 tools/learn/run.sh. 장부·다른 숫자는 안 바뀔 걸로 보고 첫 실행에서 시간·장부 일치를 확인 중
+for n in 4 5 6 7 8 9 10 11 12 13 14; do v=STAGE$n; [ -z "${!v+x}" ] && export $v=0; done      # 4~14단계(연구 보고만 만들고 장부·사이트는 안 씀)도 기본 끔(2026-12-07 묶음 88·89: 켬/끔 장부·거래 같음, 백테스트 287→86초). 켜려면 STAGE4=1 등 또는 exp 묶음
+EXPLORE=${EXPLORE:-0}          # 5_explore(explore.txt만 만듦, 약 3.5분)도 기본 건너뜀. 켜려면 EXPLORE=1
 # 실행한 곳 표시: PC(Windows Git Bash)와 클라우드는 속도가 달라 실행 시간 기록·예상을 따로 관리(RUN_WHERE=pc|cloud로 바꿀 수 있음)
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WHERE=${RUN_WHERE:-pc};; *) WHERE=${RUN_WHERE:-cloud};; esac
 D=${DATA:-data}; mkdir -p "$D"
@@ -53,7 +55,7 @@ done_ "매수 신호·정답·지표 (3/8)"; mark build
 PFROM=$B4 PTO=$B5 node 4_train.js | tee -a $LOG
 [ "$SCORE_MODEL" = gbm ] && { PFROM=$B4 PTO=$B5 node 4b_gbm.js | tee -a $LOG; }       # 사이트용 트리 점수 모델 → data/gbm.json (gbm 채택 때만. result/에 gbm.json이 있으면 사이트가 트리로 바뀜)
 done_ "학습·검증 (4/8)"; mark train
-PFROM=$B5 PTO=$B6 node 5_explore.js | tee -a $LOG
+if [ "$EXPLORE" = 1 ]; then PFROM=$B5 PTO=$B6 node 5_explore.js | tee -a $LOG; else echo "· 5_explore 건너뜀(EXPLORE=1로 켬)"; [ -f $D/explore.txt ] || echo "5_explore 건너뜀" > $D/explore.txt; fi
 done_ "여러 실험 (5/8)"; mark explore
 PFROM=$B6 PTO=$B7 node 6_check.js | tee -a $LOG
 done_ "타이밍·종목 점검 (6/8)"; mark check
