@@ -1,7 +1,3 @@
-2026-11-27 09:49 exp@pc total=43 b35=43
-2026-11-27 09:52 exp@pc total=39 b36=38
-2026-11-27 09:54 exp@pc total=43 b37=43
-2026-11-27 10:04 exp@pc total=151 b38=151
 2026-11-27 10:27 learn@pc total=896 build=11 train=7 explore=117 check=8 backtest=730 download=887 limit=0
 2026-11-28 14:31 learn@pc total=1111 build=148 train=8 explore=124 check=7 backtest=771 download=1098 limit=0
 2026-11-28 15:03 exp@pc total=1902 b39=39 b40=38 b41=37 b42=39 b43=50 b44=307 b45=11 b46=12 b47=12 b48=18 b49=37 b51=35 b52=35 b53=35 b54=35 b55=38 b56=53 b57=33 b58=34 b59=667 b60=49 b105=43 b106=37 b112=38 b113=45 b139=39 b144=17 b145=17 b146=18 b147=26
@@ -38,3 +34,7 @@
 2026-12-07 10:00 exp@pc total=4 b84=4
 2026-12-07 10:17 exp@pc total=832 b28=832
 2026-12-07 10:49 learn@pc total=1572 build=19 train=15 explore=207 check=14 backtest=1288 download=1564 limit=0
+2026-12-07 11:18 exp@pc total=1381 b85=1380
+2026-12-07 12:04 exp@pc total=1631 b86=1631
+2026-12-07 12:06 exp@pc total=0 b87=0
+2026-12-07 12:18 learn@pc total=618 build=10 train=14 explore=197 check=13 backtest=358 download=608 limit=0
