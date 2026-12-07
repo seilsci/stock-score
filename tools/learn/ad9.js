@@ -2191,6 +2191,63 @@ function build(c, which) {
     }));
   }
 
+  if (on(82)) {                                                                // ═════ 묶음 82: 시장이 강한 달(후보가 많은 달)에 점수 말고 지수보다 센 종목을 고르는 방법 (2026-12-07 사용자 요청)
+    // 강한 달 = 확인 달에 S&P500(미국 후보가 대부분)이 10개월 이평 위. 많은 달 = 그달 후보 10개 이상.
+    const S = n => `82-${n}`, oK = { exitMaFn: KR6 }, FEATS = ['gap', 'below', 'high24', 'c_ma60', 'upwick', 'prev_fail', 'ret12', 'idx_ret12', 'volat12', 'ret3', 'slope1'];
+    const idxMa = (key, k) => { let t = 0, n = 0; for (let q = 0; q < 10; q++) { const v = idxAt(key, k - q); if (v > 0) { t += v; n++; } } return n === 10 ? t / 10 : null; };
+    const strongAt = (y, k) => { const key = isKR(y) ? 'ks' : 'sp', v = idxAt(key, k), ma = idxMa(key, k); return v > 0 && ma ? v > ma : null; };
+    const strongM = k => strongAt('X', k) === true;                              // 월 단위 강함(S&P500 기준)
+    const xv = (r, n) => { const v = r.x[X[n]]; return v == null || !isFinite(v) ? null : v; };
+    const key = e => e.r.y + '|' + e.sym, hot = (a, ym, minN) => a.length >= minN && a.length > 0 && strongM(a[0].cj);
+    const rerank = (minN, cmp) => wrap(mBase, (a, ym) => (hot(a, ym, minN) ? [...a].sort(cmp(a)) : a));
+    const nm = (c, n) => `${c} ${n}`;
+    add(S('기준'), 'A2 지금 규칙(점수 순, 한국6·미국10)', { cand: candOf(mBase), o: oK });
+    [1, 2, 3].forEach(sd => add(S('대조'), `대조: 강한 달·후보 10개 이상이면 무작위 순(씨앗 ${sd})`, { cand: rerank(10, a => (x, y) => hash01(x.r.y + '|' + x.cj + '|' + sd) - hash01(y.r.y + '|' + y.cj + '|' + sd)), o: oK }));
+    add(S('대조'), '대조: 강한 달·후보 10개 이상이면 점수 낮은 순', { cand: rerank(10, a => (x, y) => x.s - y.s), o: oK });
+    FEATS.forEach(f => [1, -1].forEach(d => {
+      const val = e => { const v = xv(e.r, f); return v == null ? null : v * d; };
+      const byF = a => (x, y) => { const p = val(x), q = val(y); return (q == null ? -1e9 : q) - (p == null ? -1e9 : p); };
+      add(S('지표 순'), `강한 달·10개↑ · ${f} ${d > 0 ? '큰' : '작은'} 순`, { cand: rerank(10, byF), o: oK });
+      const blend = a => { const rk = (g) => { const idx = [...a].sort((x, y) => g(y) - g(x)), m = new Map(); idx.forEach((e, i) => m.set(e, i)); return m; }; const r0 = rk(e => e.s), r1 = rk(e => { const v = val(e); return v == null ? -1e9 : v; }); return (x, y) => (r0.get(x) + r1.get(x)) - (r0.get(y) + r1.get(y)); };
+      add(S('점수+지표'), `강한 달·10개↑ · 점수와 ${f} ${d > 0 ? '큰' : '작은'} 순위 평균`, { cand: rerank(10, blend), o: oK });
+    }));
+    const mapOf = m2 => { const mp = new Map(); m2.forEach(a => a.forEach(x => mp.set(x.r.y + '|' + x.r.ym, x.s))); return mp; };
+    const sigStrong = r => strongAt(r.y, mi(r.ym)) === true;
+    let MS = null, MP = null;
+    try { MS = mapOf(rescore({ trainFn: Y => trainFiltered(null)(Y).filter(sigStrong) })); } catch (e) { log('(82 강한 달 전용 학습 오류: ' + String((e && e.message) || e).slice(0, 80) + ')'); }      // 강한 달 신호만으로 학습한 점수
+    try { MP = mapOf(rescore({ splitBy: r => (sigStrong(r) ? 1 : 0) })); } catch (e) { log('(82 강한/약한 따로 학습 오류: ' + String((e && e.message) || e).slice(0, 80) + ')'); }      // 강한/약한 신호 따로 학습한 점수
+    const byMap = (mp, minN) => wrap(mBase, (a, ym) => (hot(a, ym, minN) ? [...a].sort((x, y) => (mp.get(key(y)) ?? y.s) - (mp.get(key(x)) ?? x.s)) : a));
+    if (MS) { add(S('모델'), '강한 달 신호만으로 학습한 점수 · 강한 달(후보 수 상관없이)', { cand: byMap(MS, 1), o: oK }); add(S('모델'), '강한 달 신호만으로 학습한 점수 · 강한 달·후보 10개 이상', { cand: byMap(MS, 10), o: oK }); }
+    if (MP) { add(S('모델'), '강한/약한 따로 학습한 점수 · 강한 달·후보 10개 이상', { cand: byMap(MP, 10), o: oK }); add(S('모델'), '강한/약한 따로 학습한 점수 · 모든 달', { cand: wrap(mBase, a => [...a].sort((x, y) => (MP.get(key(y)) ?? y.s) - (MP.get(key(x)) ?? x.s))), o: oK }); }
+    posts.push(() => post12('82-', '82 강한 달에 지수보다 센 종목 고르기'));
+    posts.push(() => safe('82 지표별', () => {                                  // 후보 전부 100만원씩 사서 그달 안 순위(상위 25% vs 하위 25%)별로 지수 대비 초과를 비교
+      const opt = { ...simOpt(rule10, oK), cand: candOf(mBase), log: true, perFixed: 1e6 }, fd = !!opt.firstDay;
+      const sm = simulate(ym => candOf(mBase)(ym), 100000, C1, opt, 0), tr = (sm.trades || []).filter(t => t.ret != null && t.buyYm && t.sellYm);
+      const rows = [];
+      for (const t of tr) {
+        const b = mi(t.buyYm), s0 = mi(t.sellYm), ym = ymOf(fd ? b - 1 : b), a = candOf(mBase)(ym), e = a.find(z => z.r.y === t.y); if (!e) continue;
+        const key2 = isKR(t.y) ? 'ks' : 'sp', p0 = idxAt(key2, b - 1), p1 = idxAt(key2, s0); if (!(p0 > 0 && p1 > 0)) continue;
+        rows.push({ e, a, ym, ret: t.ret, ex: t.ret - (p1 / p0 - 1), hot: a.length >= 10 && strongM(a[0].cj) });
+      }
+      const grp = (nm2, pick) => {
+        log(''); log(`## 82 지표별 — ${nm2} (후보 전부 100만원씩, 그달 후보 안 순위로 상위 25% vs 하위 25%, 지수 대비 초과 = 거래 수익 − 같은 기간 지수)`);
+        const R = rows.filter(pick); log(`거래 ${R.length}건 · 평균 수익 ${pc(R.reduce((a, r) => a + r.ret, 0) / (R.length || 1))} · 평균 초과 ${pc(R.reduce((a, r) => a + r.ex, 0) / (R.length || 1))}`);
+        log('지표               상위25% 거래  평균 수익  평균 초과   하위25% 거래  평균 수익  평균 초과   초과 차이(상위−하위)');
+        const out = [];
+        for (const f of FEATS) {
+          const top = [], bot = [];
+          const byA = new Map(); R.forEach(r => { (byA.get(r.ym) || byA.set(r.ym, []).get(r.ym)).push(r); });
+          byA.forEach(list => { const a = list[0].a.filter(e => xv(e.r, f) != null); if (a.length < 8) return; const rk = new Map(); [...a].sort((x, y) => xv(x.r, f) - xv(y.r, f)).forEach((e, i) => rk.set(e, i / (a.length - 1))); list.forEach(r => { const q = rk.get(r.e); if (q == null) return; if (q >= 0.75) top.push(r); else if (q <= 0.25) bot.push(r); }); });
+          const m = (arr, k) => arr.length ? arr.reduce((a, r) => a + r[k], 0) / arr.length : NaN;
+          out.push({ f, nt: top.length, rt: m(top, 'ret'), et: m(top, 'ex'), nb: bot.length, rb: m(bot, 'ret'), eb: m(bot, 'ex') });
+        }
+        out.sort((x, y) => Math.abs(y.et - y.eb) - Math.abs(x.et - x.eb)).forEach(o => log(`${o.f.padEnd(16)} ${String(o.nt).padStart(8)}  ${pc(o.rt).padStart(9)}  ${pc(o.et).padStart(9)}   ${String(o.nb).padStart(9)}  ${pc(o.rb).padStart(9)}  ${pc(o.eb).padStart(9)}   ${pc(o.et - o.eb).padStart(10)}`));
+      };
+      grp('강한 달 · 후보 10개 이상', r => r.hot); grp('그 밖의 달(약한 달 또는 후보 10개 미만)', r => !r.hot);
+      log('※ 상위·하위 25%는 같은 달 후보 안에서의 순위(후보 8개 미만인 달은 뺌). 초과 차이가 크고 두 구간(강한 달/그 밖)에서 방향이 같을 때만 의미가 있음. 위 시뮬레이션 표(82-)에서 앞쪽·뒤쪽 모두 기준보다 나은지도 함께 봐야 함.');
+    }));
+  }
+
   if (posts.length) AD8.ad9post = () => posts.forEach(f => f());
 
 
