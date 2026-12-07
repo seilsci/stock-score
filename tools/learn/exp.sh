@@ -52,12 +52,13 @@ run61(){          # 미국 ETF 넣기/빼기: 같은 새 규칙(AD9_REAL=1)으�
   cp data/events_keep.csv data/events.csv && rm -f data/events_keep.csv; trap - EXIT
   return $rc
 }
-run28(){
+run28(){          # 종목 범위 경계 민감도(2026-12-07 사용자 "3번"): 기본 = 각 시장 인정 개수를 ±10% 흔든 9가지. 예전 큰 폭 목록은 CFG28="코스피100:100:200:500 ..."로 직접 지정
+
   [ -f data/events_keep.csv ] && cp data/events_keep.csv data/events.csv
   cp data/events.csv data/events_keep.csv || return 1
   trap 'cp data/events_keep.csv data/events.csv 2>/dev/null' EXIT
   : > data/exp_run_28.log; : > data/bt28.txt; local rc=0 c lab kp kq us
-  for c in ${CFG28:-기본:300:200:500 코스피100:100:200:500 코스피500:500:200:500 코스닥100:300:100:500 코스닥400:300:400:500 미국200:300:200:200 미국1000:300:200:1000 전체작게:100:100:200 전체크게:500:400:1000}; do
+  for c in ${CFG28:-기본:300:200:500 코스피270:270:200:500 코스피330:330:200:500 코스닥180:300:180:500 코스닥220:300:220:500 미국450:300:200:450 미국550:300:200:550 전체-10%:270:180:450 전체+10%:330:220:550}; do
     IFS=: read lab kp kq us <<< "$c"
     echo "   · 종목 범위 $lab(코스피 $kp·코스닥 $kq·미국 $us) events 다시 만드는 중 $(date '+%H:%M')"
     if env $BUILD_ENV CAP_KOSPI=$kp CAP_KOSDAQ=$kq CAP_US=$us node 3_build.js >> data/exp_run_28.log 2>&1 && CAP_LABEL="$lab" AD9=28 node 7_backtest.js >> data/exp_run_28.log 2>&1; then
