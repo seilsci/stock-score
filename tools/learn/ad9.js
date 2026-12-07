@@ -2423,13 +2423,13 @@ function build(c, which) {
   }
 }
 
-// 그 시점 시총 상위 범위(3_build.js UNIVERSE=cap과 같은 방식: 그 달 종가 × 오늘 주식 수 근사, 코스피 300·코스닥 200·미국 500) — 10번 묶음의 단순 전략용
+// 그 시점 시총 상위 범위(3_build.js UNIVERSE=cap과 같은 방식: 그 달 종가 × 오늘 주식 수 근사, 코스피 330·코스닥 220·미국 550) — 10번 묶음의 단순 전략용
 let UNI = null;
 function universe() {
   if (UNI) return UNI;
   const ctxRaw = module.exports._ctx;
   const { fs, path, DATA, RAW, mi } = ctxRaw;
-  const list = JSON.parse(fs.readFileSync(path.join(DATA, 'lists.json'), 'utf8')), CAPN = { KOSPI: 300, KOSDAQ: 200, US: 500 };
+  const list = JSON.parse(fs.readFileSync(path.join(DATA, 'lists.json'), 'utf8')), CAPN = { KOSPI: 330, KOSDAQ: 220, US: 550 };
   const syms = [], byKey = new Map();
   for (const s of list) {
     if (!(s.cap > 0)) continue;

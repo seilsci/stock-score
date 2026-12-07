@@ -1,12 +1,12 @@
 // 1단계-1: 종목 목록 (네이버 시총 순) → data/lists.json
 const { fs, path, DATA, getJSON } = require('./common');
 const num = s => +String(s || '').replace(/[^0-9.]/g, '') || 0;
-// 학습 대상 범위 = 사이트(apps-script/Code.gs의 KOSPI_N·KOSDAQ_N·US_N)와 같게 유지: 코스피 300 + 코스닥 200 + 미국 500 (시총 순)
+// 학습 대상 범위 = 사이트(apps-script/Code.gs의 KOSPI_N·KOSDAQ_N·US_N)와 같게 유지: 코스피 330 + 코스닥 220 + 미국 550 (시총 순, 2026-12-07 변경)
 // 넓게 보려면 WIDE=1 (한국 전 종목 + 미국 3000). 개수는 KOSPI_N·KOSDAQ_N·US_N 환경변수로도 바꿀 수 있음
 const WIDE = process.env.WIDE === '1';
-const KOSPI_N = +process.env.KOSPI_N || (WIDE ? 99999 : 300);
-const KOSDAQ_N = +process.env.KOSDAQ_N || (WIDE ? 99999 : 200);
-const US_N = +process.env.US_N || (WIDE ? 3000 : 500);
+const KOSPI_N = +process.env.KOSPI_N || (WIDE ? 99999 : 330);
+const KOSDAQ_N = +process.env.KOSDAQ_N || (WIDE ? 99999 : 220);
+const US_N = +process.env.US_N || (WIDE ? 3000 : 550);
 
 // 제외 종목: 채권·금리·머니마켓 등 가격이 거의 안 움직이는 상품, 레버리지·인버스(음의 복리). apps-script/Code.gs의 EXCLUDE_RE와 같게 유지
 const EXCLUDE = /채권|국채|국고채|회사채|특수은행채|금융채|국공채|통안채|크레딧|하이일드|단기자금|금리|머니마켓|레버리지|인버스|곱버스|\b[23]X\b|1\.5X/;
