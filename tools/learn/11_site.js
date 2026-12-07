@@ -75,6 +75,30 @@ try {
   Object.assign(num, { rgSr: Math.round(S.r / mx * 100), rgSi: Math.round(S.i / mx * 100), rgWr: Math.round(W.r / mx * 100), rgWi: Math.round(W.i / mx * 100) });
   info.push(`시장 상태별: 강함 ${S.n}건 전략 ${text.rgSr} 지수 ${text.rgSi} (${text.rgSx}) · 약함 ${W.n}건 ${text.rgWr} 지수 ${text.rgWi} (${text.rgWx}) · 전체 ${text.rgAx}`);
 } catch (e) { warn.push('시장 상태별 계산 실패: ' + e.message); }
+// ── 시험 묶음 28 결과(종목 범위 ±10%): 인정 개수를 흔들면 연평균이 얼마나 달라지나 → '숫자가 흔들리는 폭' 카드. 묶음 28이 없으면 HTML 값 유지
+try {
+  const cand = [path.join(DATA, 'exp_result.txt'), path.join(__dirname, 'result', 'exp_result.txt')].filter(f => fs.existsSync(f));
+  let sec = null;
+  for (const f of cand) { const t = fs.readFileSync(f, 'utf8'), i = t.lastIndexOf('묶음 28 ·'); if (i >= 0) { const j = t.indexOf('\n================', i); sec = t.slice(i, j > 0 ? j : undefined); break; } }
+  if (sec) {
+    const get = lab => { const m = sec.match(new RegExp('^' + lab.replace(/[-+]/g, '\\$&') + ' · 한국6·미국10\\s+([+\\-−][\\d.]+)%', 'm')); return m ? parseFloat(m[1].replace('−', '-')) : null; };
+    const V = { base: get('기본'), k270: get('코스피270'), k330: get('코스피330'), q180: get('코스닥180'), q220: get('코스닥220'), u450: get('미국450'), u550: get('미국550'), aLo: get('전체-10%'), aHi: get('전체+10%') };
+    if (Object.values(V).every(v => v != null)) {
+      const all = Object.values(V), lo = Math.min(...all), hi = Math.max(...all), fm = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%', mx = Math.max(hi, 1);
+      Object.assign(text, { capBase: fm(V.base), capK270: fm(V.k270), capK330: fm(V.k330), capQ180: fm(V.q180), capQ220: fm(V.q220), capU450: fm(V.u450), capU550: fm(V.u550), capALo: fm(V.aLo), capAHi: fm(V.aHi), capLo: fm(lo), capHi: fm(hi), capKsp: ((V.k330 - V.k270)).toFixed(1) + '%p', capQd: Math.abs(V.q180 - V.q220).toFixed(1) + '%p', capUs: Math.abs(V.u550 - V.u450).toFixed(1) + '%p' });
+      Object.assign(num, { capBase: Math.round(V.base / mx * 100), capK270: Math.round(V.k270 / mx * 100), capK330: Math.round(V.k330 / mx * 100), capALo: Math.round(V.aLo / mx * 100), capAHi: Math.round(V.aHi / mx * 100) });
+      info.push(`종목 범위 ±10%(묶음 28, 한국6·미국10): 기본 ${text.capBase} · 코스피 270/330 ${text.capK270}/${text.capK330} · 코스닥 180/220 ${text.capQ180}/${text.capQ220} · 미국 450/550 ${text.capU450}/${text.capU550} · 전체 −10%/+10% ${text.capALo}/${text.capAHi} → 폭 ${text.capLo}~${text.capHi}`);
+    } else warn.push('묶음 28 결과에서 종목 범위 9가지를 다 읽지 못함(HTML 값 유지)');
+  }
+} catch (e) { warn.push('묶음 28 읽기 실패: ' + e.message); }
+// 이번 exp_result.txt에 없는 시험(예: 지난번 묶음 41의 막대·손실 배수, 28의 범위 폭)은 지난 site_stats.json 값을 그대로 이어 씀
+try {
+  const prev = JSON.parse(fs.readFileSync(path.join(__dirname, 'result', 'site_stats.json'), 'utf8'));
+  const keep = (g, re) => { Object.keys((prev[g]) || {}).filter(k => re.test(k) && text[k] === undefined && g === 'text' || (g === 'num' && re.test(k) && num[k] === undefined)).forEach(k => { (g === 'text' ? text : num)[k] = prev[g][k]; }); };
+  const RE = /^(bTop|bIx|bAll|bRand|lossX|lossXpct|bigX|bwIx|bwAll|bwRand|cap[A-Z]\w*)$/;
+  Object.keys(prev.text || {}).filter(k => RE.test(k) && text[k] === undefined).forEach(k => { text[k] = prev.text[k]; });
+  Object.keys(prev.num || {}).filter(k => RE.test(k) && num[k] === undefined).forEach(k => { num[k] = prev.num[k]; });
+} catch (e) { }
 const out = { made: new Date().toISOString(), ledgerMade: meta.made, first: ms[0], last: lastYm, text, num, oy, usedYears: used };
 fs.writeFileSync(path.join(DATA, 'site_stats.json'), JSON.stringify(out, null, 1));
 
