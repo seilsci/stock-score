@@ -67,6 +67,20 @@ if (process.env.UNIVERSE === 'cap') {
     for (let i = 0; i < b.length; i++) { const key = b[i][0] + '|' + capGroup(s); (byKey.get(key) || byKey.set(key, []).get(key)).push(capAt(s, b[i][4], cLast)); }
   }
   for (const [key, a] of byKey) { const N = CAPN[key.split('|')[1]]; if (N) { a.sort((x, y) => y - x); CAPTH.set(key, a[Math.min(N, a.length) - 1]); } }
+  if (process.env.TRACE_CAP) {                                       // 종목 범위 경계 확인(2026-12-07 신풍제약 2020-03): 그 종목의 달별 근사 시총이 상위 N위 문턱 대비 얼마나 여유가 있는지 → data/cap_trace.txt (CAP_TRACE_ONLY=1이면 events를 안 만들고 끝)
+    const T = [], from = +process.env.TRACE_FROM || 201801, to = +process.env.TRACE_TO || 202012;
+    try { T.push(`lists.json 받은 시각: ${fs.statSync(path.join(DATA, 'lists.json')).mtime.toISOString()}`); } catch (e) { }
+    for (const code of process.env.TRACE_CAP.split(',').map(x => x.trim()).filter(Boolean)) {
+      const s = list.find(x => x.y === code), b0 = s && load(s.y); if (!s || !b0) { T.push(`${code}: lists.json 또는 월봉에 없음`); continue; }
+      const b = b0.filter(x => x[4] > 0), cLast = b[b.length - 1][4], g = capGroup(s), N = CAPN[g];
+      T.push(''); T.push(`${code} ${s.name} · ${g} · 오늘 시총(네이버) ${s.cap} · 마지막 종가 ${cLast} (월봉 마지막 달 ${b[b.length - 1][0]}) · 내재 주식 수 ${(s.cap / cLast).toFixed(0)} · 상위 ${N}위까지 인정`);
+      T.push('달        근사 시총           문턱(' + N + '위) 시총   여유(문턱 대비)  순위/전체   범위 안?');
+      for (const x of b) { if (x[0] < from || x[0] > to) continue; const arr = byKey.get(x[0] + '|' + g); if (!arr) continue; const cv = capAt(s, x[4], cLast), th = CAPTH.get(x[0] + '|' + g), rank = arr.filter(v => v > cv).length + 1;
+        T.push(`${x[0]}  ${cv.toExponential(3).padStart(12)}  ${th !== undefined ? th.toExponential(3).padStart(12) : '-'.padStart(12)}  ${th ? ((cv / th - 1) * 100).toFixed(1).padStart(8) + '%' : ''}      ${String(rank).padStart(4)}/${arr.length}   ${cv >= th ? '안' : '밖'}`); }
+    }
+    fs.writeFileSync(path.join(DATA, 'cap_trace.txt'), T.join('\n') + '\n');
+    if (process.env.CAP_TRACE_ONLY === '1') { console.log(T.join('\n')); process.exit(0); }
+  }
   process.stdout.write('\n');
 }
 let nCapSkip = 0;
