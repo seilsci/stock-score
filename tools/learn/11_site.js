@@ -63,6 +63,18 @@ try {
     } else warn.push('묶음 41 결과에서 막대 값을 읽지 못함(HTML 값 유지)');
   }
 } catch (e) { warn.push('묶음 41 읽기 실패: ' + e.message); }
+// ── 시장 상태별 비교: 매도 끝난 거래를 매수 시점의 시장(지수 10개월 이평 위/아래)으로 나눠 같은 기간 지수(한국 코스피·미국 S&P500 가격 지수)와 비교. 거래 수익은 비용·세금 반영, 지수는 비용 없음
+try {
+  const B = rd('bench.json'), idxKeys = {}, ma10 = (ix, ym) => { const a = idxKeys[ix] || (idxKeys[ix] = Object.keys(B[ix]).sort()), i = a.indexOf(String(ym)); if (i < 9) return null; let t = 0; for (let j = i - 9; j <= i; j++) t += B[ix][a[j]]; return t / 10; };
+  const R = [];
+  for (const [sm, m] of Object.entries(M)) for (const s of (m.sells || [])) { const ix = s.us ? 'sp' : 'ks', b = B[ix][String(s.buyYm)], e = B[ix][sm], mm = ma10(ix, s.buyYm); if (!b || !e || mm == null || s.ret == null) continue; R.push({ us: s.us, ret: s.ret, ixr: e / b - 1, strong: b > mm }); }
+  const st = a => ({ n: a.length, r: a.reduce((x, y) => x + y.ret, 0) / a.length, i: a.reduce((x, y) => x + y.ixr, 0) / a.length });
+  const S = st(R.filter(r => r.strong)), W = st(R.filter(r => !r.strong)), A = st(R), SK = st(R.filter(r => r.strong && !r.us)), SU = st(R.filter(r => r.strong && r.us)), WK = st(R.filter(r => !r.strong && !r.us));
+  const pp = v => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + '%p', mx = Math.max(S.r, S.i, W.r, W.i);
+  Object.assign(text, { rgSr: pc(S.r), rgSi: pc(S.i), rgSx: pp(S.r - S.i), rgWr: pc(W.r), rgWi: pc(W.i), rgWx: pp(W.r - W.i), rgAx: pp(A.r - A.i), rgSn: S.n + '건', rgWn: W.n + '건', rgSKx: pp(SK.r - SK.i), rgSUx: pp(SU.r - SU.i), rgWKx: pp(WK.r - WK.i), rgN: R.length + '건' });
+  Object.assign(num, { rgSr: Math.round(S.r / mx * 100), rgSi: Math.round(S.i / mx * 100), rgWr: Math.round(W.r / mx * 100), rgWi: Math.round(W.i / mx * 100) });
+  info.push(`시장 상태별: 강함 ${S.n}건 전략 ${text.rgSr} 지수 ${text.rgSi} (${text.rgSx}) · 약함 ${W.n}건 ${text.rgWr} 지수 ${text.rgWi} (${text.rgWx}) · 전체 ${text.rgAx}`);
+} catch (e) { warn.push('시장 상태별 계산 실패: ' + e.message); }
 const out = { made: new Date().toISOString(), ledgerMade: meta.made, first: ms[0], last: lastYm, text, num, oy, usedYears: used };
 fs.writeFileSync(path.join(DATA, 'site_stats.json'), JSON.stringify(out, null, 1));
 
