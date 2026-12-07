@@ -46,6 +46,23 @@ const text = {
 };
 const num = { top2w: Math.round(top2 * 100) };
 const oy = [2005, 2006, 2007, 2008, 2009, 2010, 2011].map(y => yr[y] != null ? Math.round((yr[y] - 1) * 1000) / 10 : null);
+// ── 시험 묶음 41 결과(PC stock_exp.bat → result/exp_result.txt)에서 '수익은 어디서 나오나' 막대·손실/대박 배수를 채움. 묶음 41이 없으면 HTML에 적힌 값이 그대로 보임
+try {
+  const cand = [path.join(DATA, 'exp_result.txt'), path.join(__dirname, 'result', 'exp_result.txt')].filter(f => fs.existsSync(f));
+  let sec = null;
+  for (const f of cand) { const t = fs.readFileSync(f, 'utf8'), i = t.lastIndexOf('묶음 41 ·'); if (i >= 0) { const j = t.indexOf('\n================', i); sec = t.slice(i, j > 0 ? j : undefined); break; } }
+  if (sec) {
+    const L41 = sec.split('\n'), pn = x => parseFloat(x.replace('−', '-').replace('%', ''));
+    const row = pre => { const i = L41.findIndex(l => l.startsWith(pre)); if (i < 0) return null; const m = L41[i].slice(pre.length).match(/[+\-−]?\d+\.?\d*%/g) || [], q = (L41[i + 1] || '').match(/큰 손실\(−20% 이하\) ([\d.]+)% · 대박\(\+100% 이상\) ([\d.]+)%/); return m.length >= 7 && q ? { irr: pn(m[4]), ix: pn(m[6]), loss: +q[1], big: +q[2] } : null; };
+    const top = row('지금 규칙 · 점수 상위 4'), all = row('지금 규칙 · 후보 전부'), rs = [1, 2, 3, 4, 5].map(i => row(`대조: 매달 후보 중 무작위 4개(씨앗 ${i}`)).filter(Boolean);
+    if (top && all && rs.length) {
+      const av = k => rs.reduce((a, r) => a + r[k], 0) / rs.length, rIrr = av('irr'), fm = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%';
+      Object.assign(text, { bTop: fm(top.irr), bIx: fm(top.ix), bAll: fm(all.irr), bRand: fm(rIrr), lossX: (top.loss / av('loss')).toFixed(2) + '배', bigX: (top.big / av('big')).toFixed(1) + '배', lossXpct: Math.round(top.loss / av('loss') * 100) });
+      Object.assign(num, { bwIx: Math.round(top.ix / top.irr * 100), bwAll: Math.round(all.irr / top.irr * 100), bwRand: Math.round(rIrr / top.irr * 100), lossXpct: Math.round(top.loss / av('loss') * 100) });
+      text.lossXpct = text.lossX; info.push(`막대(묶음 41): 상위 4 ${text.bTop} · 지수 ${text.bIx} · 후보 전부 ${text.bAll} · 무작위 4(5씨앗 평균) ${text.bRand} · 큰 손실 ${text.lossX} · 대박 ${text.bigX}`);
+    } else warn.push('묶음 41 결과에서 막대 값을 읽지 못함(HTML 값 유지)');
+  }
+} catch (e) { warn.push('묶음 41 읽기 실패: ' + e.message); }
 const out = { made: new Date().toISOString(), ledgerMade: meta.made, first: ms[0], last: lastYm, text, num, oy, usedYears: used };
 fs.writeFileSync(path.join(DATA, 'site_stats.json'), JSON.stringify(out, null, 1));
 
@@ -106,7 +123,7 @@ for (const f of ['backtest.html', 'index.html']) {
   } catch (e) { info.push(f + ' 점검 못 함'); }
 }
 // 6. 손으로 갱신해야 하는 숫자
-say('손으로 갱신: backtest.html 막대(묶음 41)·"0.46배" 카드(stock_exp.bat 결과). 시험 카드의 옛 숫자는 시험 당시 값.');
+say('막대·"큰 손실 배수" 카드는 result/exp_result.txt의 묶음 41 결과에서 자동으로 채움(stock_exp.bat에서 41을 돌렸을 때만 갱신, 없으면 HTML 값 유지). 시험 카드의 옛 숫자는 시험 당시 값.');
 
 const head = [`# 사이트 숫자·설명 점검 (${new Date().toISOString().slice(0, 16)}Z, 장부 ${ms[0]}~${lastYm}, 체결 ${meta.firstDay ? '다음 달 첫날' : '같은 날'})`, '',
   `연평균 ${text.cagr21}(${used.length}년: ${used[0]}~${used[used.length - 1]}, 시작한 해 포함·올해 제외) · 누적 ${text.cum} · 최대 낙폭 ${text.mdd}(${text.mddTrough}) · IRR ${text.irrAll}`,
