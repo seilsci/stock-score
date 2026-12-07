@@ -2179,7 +2179,9 @@ if (JOURNAL_STRAT === 'confirm') {
 // 수급 규칙(2026-11-27 채택, 묶음 35~38): 확인 달에 외국인·기관이 같은 방향(둘 다 순매수 또는 둘 다 순매도)인 한국 종목은 후보에서 뺌. 자료 없음은 그대로. 끄려면 JOURNAL_FLOW=0
 const JOURNAL_FLOW = process.env.JOURNAL_FLOW !== '0', FLOW = JOURNAL_FLOW ? require('./flow').load(DATA) : null, flowOut = new Map();
 const flowSame = (y, ym) => FLOW && /\.(KS|KQ)$/.test(y) ? FLOW.same(y.slice(0, 6), ym) : null;
-if (FLOW) confirmMap.forEach((a, ym) => { const kept = a.filter(e => flowSame(e.r.y, ym) !== true); if (kept.length < a.length) flowOut.set(ym, a.length - kept.length); confirmMap.set(ym, kept); });
+const flowRem = [];      // 수급 규칙으로 빠진 후보 목록(달 · 종목 · 점수) → data/flow_out.txt (대박 종목이 왜 후보에서 빠졌는지 확인용)
+if (FLOW) confirmMap.forEach((a, ym) => { const kept = a.filter(e => { const out = flowSame(e.r.y, ym) === true; if (out) flowRem.push(`${ym} ${e.r.y} ${CO_NAME.get(e.r.y) || ''} 점수 ${(+e.s).toFixed(4)}`); return !out; }); if (kept.length < a.length) flowOut.set(ym, a.length - kept.length); confirmMap.set(ym, kept); });
+try { fs.writeFileSync(path.join(DATA, 'flow_out.txt'), flowRem.sort().join('\n') + '\n'); } catch (e) { }
 if (FLOW) { let tot = 0, nvM = 0; flowOut.forEach(v => { tot += v; }); confirmMap.forEach((a, ym) => { if (FLOW.src(ym) === 'naver') nvM++; }); console.log(`\n수급 규칙: 외국인·기관 같은 방향인 한국 후보 ${tot}건 제외(${flowOut.size}개월) · 네이버 자료로 판단한 달 ${nvM}개`); }
 // 고정 구매(pins.json, 2026-12-05 사용자 요청: "올해 11월부터 내 구매랑 맞춰줘"): 실제로 산 종목을 그 달 후보 맨 앞에 둠(나머지 달은 그대로). 후보에 없는 종목은 그 종목의 가장 최근 돌파 기록으로 넣음
 const JPINS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'pins.json'), 'utf8')); } catch (e) { return {}; } })();
