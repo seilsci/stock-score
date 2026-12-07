@@ -1,6 +1,6 @@
 // 묶음 87: 묶음 86이 저장해 둔 data/cmp86/{1,0}_*.json을 만든 시각(meta.made)만 빼고 다시 비교 (실행 시간 몇 초)
 const fs = require('fs'), path = require('path');
-const D = path.join(__dirname, 'data', 'cmp86');
+const D = path.join(__dirname, 'data', process.argv[2] || 'cmp86');
 const strip = o => { if (o && o.meta) delete o.meta.made; return o; };
 const first = (a, b, p) => {
   if (a === b) return null;
