@@ -15,6 +15,7 @@ export WIDE=${WIDE-1} UNIVERSE=${UNIVERSE-cap} LIQ_KR=${LIQ_KR-0} LIQ_US=${LIQ_U
 #   첫날 가격(FD_P1=2003-01)·지수 비교(BENCH_FROM)도 같은 시작. 수급 자료는 2011-12부터라 그 전 달은 수급 규칙 없이 계산(옛 기간 시험과 같음). 예전(2012 보고·2011-12 입금)으로: MIN_YM=200812 BT_START=2012 FD_P1=1199145600 BENCH_FROM=201101 tools/learn/run.sh
 export MIN_YM=${MIN_YM:-200301} BT_START=${BT_START:-2005} BT_START_YM=${BT_START_YM:-200502} FD_P1=${FD_P1:-1041379200} BENCH_FROM=${BENCH_FROM:-200301}
 export SCORE_MODEL=${SCORE_MODEL:-ridge}    # 점수 모델: ridge(옛 선형, 기본) 또는 gbm(트리: 보유 제외 적용 뒤 이득이 사라져 채택 보류). 매매일지·장부 점수도 이것을 씀
+export STAGE3=${STAGE3:-0}                  # 3단계(점수 모델 재학습 28가지 시험, 모두 탈락)는 건너뜀(2026-12-07). 켜려면 STAGE3=1 tools/learn/run.sh. 장부·다른 숫자는 안 바뀔 걸로 보고 첫 실행에서 시간·장부 일치를 확인 중
 # 실행한 곳 표시: PC(Windows Git Bash)와 클라우드는 속도가 달라 실행 시간 기록·예상을 따로 관리(RUN_WHERE=pc|cloud로 바꿀 수 있음)
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WHERE=${RUN_WHERE:-pc};; *) WHERE=${RUN_WHERE:-cloud};; esac
 D=${DATA:-data}; mkdir -p "$D"
