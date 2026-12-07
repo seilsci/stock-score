@@ -2248,6 +2248,27 @@ function build(c, which) {
     }));
   }
 
+  if (on(83)) {                                                                // ═════ 묶음 83: 후보 추적 — 특정 종목이 특정 달 후보에서 왜 빠졌는지 단계별로 확인(2026-12-07 신풍제약 2020-03). 환경 변수 TRACE="종목:YYYYMM,..." 로 바꿀 수 있음
+    posts.push(() => safe('83 후보 추적', () => {
+      const FL = require('./flow').load(DATA), items = (process.env.TRACE || '019170.KS:202003,019170.KS:202004').split(',').map(x => x.trim()).filter(Boolean);
+      log(''); log('## 83 후보 추적 — 이벤트(종목 범위·월봉) → 점수 → 후보 풀(확인 매수 조건) → 수급 규칙 순서로 어디서 빠지는지');
+      items.forEach(item => {
+        const [y, ymS] = item.split(':'), ym = +ymS, k = mi(ym), code = y.slice(0, 6), kr = /\.(KS|KQ)$/.test(y);
+        log(''); log(`### ${y} · 확인 달 ${ym}`);
+        const ev = ALL.filter(r => r.y === y && mi(r.ym) >= k - 24 && mi(r.ym) <= k).map(r => r.ym);
+        log(`  1. 돌파 이벤트(최근 24개월): ${ev.length ? [...new Set(ev)].join(' ') : '없음 → 종목 범위(시총 근사 상위)·월봉 단계에서 이미 빠짐'}`);
+        const sc = []; scored[kA].forEach(a => a.forEach(e => { if (e.r.y === y && mi(e.r.ym) >= k - 24 && mi(e.r.ym) <= k) sc.push(`${e.r.ym}(점수 ${(+e.s).toFixed(4)})`); }));
+        log(`  2. 점수가 있는 이벤트: ${sc.length ? sc.join(' ') : '없음 → 학습 자료 부족 등으로 점수가 안 매겨짐'}`);
+        const pool0 = candOf(mBase)(ym), me = pool0.find(e => e.r.y === y);
+        log(`  3. 후보 풀(돌파 후 +10%·정배열 처음 충족, 수급 거르기 전) ${ym}: ${me ? `있음(돌파 ${me.sym}, 점수 ${(+me.s).toFixed(4)}, 후보 ${pool0.length}개 중 ${pool0.indexOf(me) + 1}위)` : `없음(그달 후보 ${pool0.length}개 중 이 종목 없음)`}`);
+        if (kr) {
+          [k - 1, k, k + 1].forEach(q => { const m = ymOf(q), pr = FL.pair(code, m), sm = FL.same(code, m); log(`  4. 수급 ${m}: 자료 ${FL.src(m) || '없음'} · ${pr ? `외국인 ${Math.round(pr[0] / 1e6)}백만 · 기관 ${Math.round(pr[1] / 1e6)}백만` : '이 종목 값 없음'} → ${sm === true ? '같은 방향(제외됨)' : sm === false ? '엇갈림(통과)' : '판단 불가(그대로 삼)'}`); });
+        } else log('  4. 수급 규칙: 한국 종목만 적용(해당 없음)');
+      });
+      log(''); log('※ 판정: 1에서 없음 = 종목 범위 문제(시총 근사 순위·자료), 2에서 없음 = 점수 문제, 3에서 없음 = 확인 매수 조건 문제, 4가 제외됨 = 수급 규칙으로 빠짐. 장부(일지)와 같은 규칙이지만 후보 풀은 시험용 계산이라 장부와 미세하게 다를 수 있음.');
+    }));
+  }
+
   if (posts.length) AD8.ad9post = () => posts.forEach(f => f());
 
 
