@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 YES=1   # 기본: 끝나면 묻지 않고 결과를 올림(사용자 지시). 올리지 않으려면 --no-push
 for a in "$@"; do [ "$a" = "--no-push" ] && YES=0; done
 command -v node >/dev/null || { echo "node가 없어요. https://nodejs.org 에서 LTS 설치 후 다시"; exit 1; }
-# 종목 범위(2026-11-25 사용자 지시: "당시 시총 기준"): 넓은 목록(한국 전 종목 + 미국 3000)을 받고, 매달 그 시점 시총 상위(코스피 300·코스닥 200·미국 500 = 사이트와 같은 개수)만 후보로 인정.
+# 종목 범위(2026-11-25 사용자 지시: "당시 시총 기준"): 넓은 목록(한국 전 종목 + 미국 3000)을 받고, 매달 그 시점 시총 상위(코스피 330·코스닥 220·미국 550 = 사이트와 같은 개수)만 후보로 인정.
 #   그때의 시총 ≈ 그 달 종가 × 오늘 주식 수(근사, 3_build.js). 사이트 목록(Apps Script)이 "오늘 시총 상위"라 구매 기준과 일치.
 #   예전 방식: 거래대금 상위 → UNIVERSE=turnover LIQ_KR=500 LIQ_US=500 tools/learn/run.sh   /   현재 시총 목록 → WIDE=0 UNIVERSE= LIQ_KR=0 LIQ_US=0 tools/learn/run.sh
 export WIDE=${WIDE-1} UNIVERSE=${UNIVERSE-cap} LIQ_KR=${LIQ_KR-0} LIQ_US=${LIQ_US-0}
