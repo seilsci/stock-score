@@ -1399,12 +1399,13 @@ function build(c, which) {
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
   // ═════ 묶음 97: 처음 보는 시장 — 일본·영국·유럽 대형주(지금 지수 구성 종목, 현지 통화)에 지금 규칙·점수 방식을 그대로 씀. exp.sh가 DATA=data/intl로 돌림(2u_intl.js가 준비)
   //   점수 = 해외 신호만으로 해마다 다시 학습(방식이 통하나) · 옮겨 쓰기 = 한국·미국 신호로 학습한 점수(MAIN_DATA). 비용은 한국 주식 수수료·거래세로 근사, 환율·현지 세금·배당 없음
-  if (on(97)) {
-    const S = n => `97-${n}`;
+  if (on(97) || on(81)) {
+    const EMB = !on(97), PN = EMB ? '81' : '97';                                         // 81 = 신흥시장(인도·브라질·홍콩·중국 본토), 같은 코드·같은 판정 방식
+    const S = n => `${PN}-${n}`;
     let LS = [], XI = {}; try { LS = JSON.parse(fs.readFileSync(path.join(DATA, 'lists.json'), 'utf8')); } catch (e) {} try { XI = JSON.parse(fs.readFileSync(path.join(DATA, 'idx.json'), 'utf8')); } catch (e) {}
     const MK97 = new Map(LS.map(s => [s.y, s.mk])), EUR = ['UK', 'DE', 'FR', 'ES', 'NL', 'BE', 'CH', 'SE', 'FI'];
-    const GR = [['JP', '일본(닛케이225)', ['JP'], 'JP'], ['UK', '영국(FTSE100)', ['UK'], 'UK'], ['DE', '독일(DAX·MDAX)', ['DE'], 'DE'], ['FR', '프랑스(CAC40)', ['FR'], 'FR'],
-      ['EO', '유럽 나머지 6개국', ['ES', 'NL', 'BE', 'CH', 'SE', 'FI'], 'EU'], ['EU', '유럽 전체(영국 포함)', EUR, 'EU'], ['ALL', '해외 전체(일본+유럽)', null, null]]
+    const GR = (EMB ? [['IN', '인도(Nifty 200)', ['IN'], 'IN'], ['BR', '브라질(Ibovespa)', ['BR'], 'BR'], ['HK', '홍콩(항셍)', ['HK'], 'HK'], ['CN', '중국 본토(SSE·CSI)', ['CN'], 'CN'], ['ALL', '신흥 4곳 전체', null, null]] : [['JP', '일본(닛케이225)', ['JP'], 'JP'], ['UK', '영국(FTSE100)', ['UK'], 'UK'], ['DE', '독일(DAX·MDAX)', ['DE'], 'DE'], ['FR', '프랑스(CAC40)', ['FR'], 'FR'],
+      ['EO', '유럽 나머지 6개국', ['ES', 'NL', 'BE', 'CH', 'SE', 'FI'], 'EU'], ['EU', '유럽 전체(영국 포함)', EUR, 'EU'], ['ALL', '해외 전체(일본+유럽)', null, null]])
       .filter(g => !g[2] || LS.some(s => g[2].includes(s.mk)));
     if (!LS.some(s => s.mk && !['US', 'KOSPI', 'KOSDAQ'].includes(s.mk))) log('## 97 주의: 이 자료 폴더는 해외 목록이 아님(exp.sh 묶음 97로 돌려야 data/intl을 씀) — 아래 97 결과는 의미 없음');
     const inG = mks => e => !mks || mks.includes(MK97.get(e.r.y));
@@ -1423,7 +1424,8 @@ function build(c, which) {
       if (c3) add(S(nm), `${nm} · 한국·미국 점수 옮겨 쓰기`, { cand: c3, rule: rule10 });
       G97.push({ key, nm, mks, isym: ik ? XI[ik] : null, c1, c3 });
     });
-    posts.push(() => { post12('97-', '97 처음 보는 시장(일본·영국·유럽)');
+    const FIVE = EMB ? ['IN', 'BR', 'HK', 'CN'] : ['JP', 'UK', 'DE', 'FR', 'EO'], FIVE_NM = EMB ? '인도·브라질·홍콩·중국' : '일본·영국·독일·프랑스·유럽 나머지';
+    posts.push(() => { post12(PN + '-', PN + (EMB ? ' 신흥시장(인도·브라질·홍콩·중국)' : ' 처음 보는 시장(일본·영국·유럽)'));
       safe('97 시장별', () => {
         const o4 = simOpt(rule10, {}), N97 = +process.env.R97 || 60;
         const iRet = (sym, k) => { if (!sym) return null; const o = px(sym), a = o.m.get(k), b = o.m.get(k - 1); return a > 0 && b > 0 ? a / b - 1 : null; };
@@ -1448,11 +1450,11 @@ function build(c, which) {
         }); });
         log(''); log(`## 97 낙폭 비교(무작위 ${N97}번과; 낙폭은 작을수록 좋음) — 점수 순 낙폭 · 무작위 낙폭 중앙 · 점수 순이 무작위보다 낙폭이 작았던 횟수`);
         R.forEach(x => log(`${x.g.nm.padEnd(26)} ${pc(x.dd).padStart(8)} ${pc(x.ddMed).padStart(8)}  ${(x.ddBetter + '/' + x.n).padStart(8)}`));
-        { const f5 = R.filter(x => ['JP', 'UK', 'DE', 'FR', 'EO'].includes(x.g.key)), nb = f5.filter(x => x.dd > x.ddMed).length;
+        { const f5 = R.filter(x => FIVE.includes(x.g.key)), nb = f5.filter(x => x.dd > x.ddMed).length;
           log(`낙폭 판정(미리 정함): 나라 묶음 ${f5.length}개 중 점수 순 낙폭이 무작위 중앙보다 작은 나라 ${nb}개 → ` + (nb >= Math.ceil(f5.length * 0.8) ? '해외에서도 낙폭을 줄임' : nb <= Math.floor(f5.length * 0.4) ? '해외에서는 낙폭도 못 줄임' : '섞임')); }
-        const five = R.filter(x => ['JP', 'UK', 'DE', 'FR', 'EO'].includes(x.g.key)), n5 = five.length;
+        const five = R.filter(x => FIVE.includes(x.g.key)), n5 = five.length;
         const a1 = five.filter(x => x.st > x.med).length, a2 = five.filter(x => x.ic != null && x.st > x.ic).length, a3 = five.filter(x => x.ec != null && x.st > x.ec).length, a4 = five.filter(x => x.tr != null && x.tr > x.med).length;
-        log(''); log(`## 97 판정(미리 정한 기준, 나라 묶음 ${n5}개 = 일본·영국·독일·프랑스·유럽 나머지): ① 점수 상위 4 > 무작위 중앙 ${a1}/${n5} · ② > 지수 보유 ${a2}/${n5} · ③ > 목록 균등(같은 생존 편향) ${a3}/${n5} · ④ 옮겨 쓰기 점수 > 무작위 중앙 ${a4}/${n5}`);
+        log(''); log(`## 97 판정(미리 정한 기준, 나라 묶음 ${n5}개 = ${FIVE_NM}): ① 점수 상위 4 > 무작위 중앙 ${a1}/${n5} · ② > 지수 보유 ${a2}/${n5} · ③ > 목록 균등(같은 생존 편향) ${a3}/${n5} · ④ 옮겨 쓰기 점수 > 무작위 중앙 ${a4}/${n5}`);
         const hi = Math.ceil(n5 * 0.8), lo = Math.floor(n5 * 0.4);
         const v = n5 < 3 ? '나라 묶음이 3개 미만이라 판단 못 함' : (a1 >= hi && a3 >= hi) ? '처음 보는 시장에서도 통함(점수 고르기·규칙 모두)' : (a1 <= lo && a3 <= lo) ? '한국·미국에 맞춘 결과일 가능성이 큼' : '섞임(시장마다 다름)';
         log(`→ ${v}. ①·③이 ${hi}개 이상이면 통함, ${lo}개 이하면 맞춘 결과, 그 사이는 섞임. 지수 보유는 생존 편향 없는 비교라 참고(목록 균등이 지수보다 높은 만큼이 대략 생존 편향).`);
