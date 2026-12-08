@@ -1397,7 +1397,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -2164,6 +2164,61 @@ function build(c, which) {
           log('방식                                                    거래 수  큰 손실(−20%↓)  대박(+100%↑)  평균     중앙값   상위 10거래 뺀 평균');
           for (const v of V43) { const sm = simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(rule10, { exitMaFn: KR6 }), cand: v.cand, log: true }, DEP), r = (sm.trades || []).filter(t => t.ret != null).map(t => t.ret).sort((a, b) => b - a), n = r.length;
             log(`${v.name.slice(0, 54).padEnd(54)} ${String(n).padStart(6)}  ${(r.filter(x => x <= -0.2).length / n * 100).toFixed(1).padStart(10)}%  ${(r.filter(x => x >= 1).length / n * 100).toFixed(1).padStart(9)}%  ${pc(mean(r)).padStart(7)}  ${pc(r[Math.floor(n / 2)]).padStart(7)}  ${pc(mean(r.slice(10))).padStart(10)}`); }
+        });
+      });
+    }
+    if (on(95)) {                                                              // ═════ 묶음 95: 점수 고정 — 어느 해 말까지 자료로 한 번만 학습하고 그 뒤로는 다시 학습하지 않으면?(지금은 해마다 그 전까지 자료로 다시 학습) · 규칙은 지금 그대로(한국6·미국10 + 수급 거르기)
+      PFX = '95';
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const TF = trainFiltered(null), V95 = [], M95 = [], W95 = {}, FZS = [2012, 2015, 2018, 2021];
+      const alt = (sec, name, m2, ck) => {
+        let pm; if (m2) { const old = scored[kA]; scored[kA] = m2; try { pm = mk({ ck: 'q95' + ck }); } finally { scored[kA] = old; } } else pm = mBase;
+        const cand = drop(isSame)(pm); add(S(sec), name, { cand, rule: rule10, o: { exitMaFn: KR6 } }); V95.push({ name, cand }); return cand;
+      };
+      const mW = rescore({ keep: W95 });
+      const cBase = alt('기준', '지금: 해마다 그 전까지 자료로 다시 학습', null, 'b0');
+      alt('기준', '지금 방식 다시 계산(확인용 — 기준과 같아야 함)', mW, 'b1');
+      M95.push({ name: '해마다 학습(지금)', m: mW, FZ: 0 });
+      FZS.forEach(FZ => {
+        const m2 = rescore({ trainFn: Y => TF(Math.min(Y, FZ)) });                // FZ년 1월 1일에 알던 정답으로 학습한 모델을 그 뒤 해에도 그대로 씀(그 전 해는 지금과 같음)
+        alt('A 고정', `${FZ - 1}년 말까지 자료로 한 번 학습 → 그 뒤 고정`, m2, 'fz' + FZ); M95.push({ name: `${FZ - 1}년 말 고정`, m: m2, FZ });
+      });
+      [1, 2, 3].forEach(sd => add(S('대조'), `대조: 후보 순위 무작위(씨앗 ${sd})`, { cand: ym => [...cBase(ym)].sort((x, y) => hash01('rk95|' + sd + '|' + x.r.y + x.r.ym) - hash01('rk95|' + sd + '|' + y.r.y + y.r.ym)), rule: rule10, o: { exitMaFn: KR6 } }));
+      posts.push(() => { post12('95-', '95 점수 고정');
+        const rk = a => { const idx = a.map((v, i) => [v, i]).sort((p, q) => p[0] - q[0]), r = new Array(a.length); for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++; for (let q = i; q <= j; q++) r[idx[q][1]] = (i + j) / 2; i = j + 1; } return r; };
+        const corr = (a, b) => { const ma = mean(a), mb = mean(b); let s = 0, sa = 0, sb = 0; for (let i = 0; i < a.length; i++) { s += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return sa > 0 && sb > 0 ? s / Math.sqrt(sa * sb) : null; };
+        safe('95 IC', () => {
+          M95.forEach(o => { o.by = {}; o.m.forEach((a, ym) => { const v = a.filter(e => Number.isFinite(e.r.t)); if (v.length < 10) return; const c = corr(rk(v.map(e => e.s)), rk(v.map(e => e.r.t))); if (c == null) return; const Y = Math.floor(ym / 100); (o.by[Y] = o.by[Y] || []).push(c); }); });
+          const yrs = [...new Set(M95.flatMap(o => Object.keys(o.by).map(Number)))].filter(Y => Y >= 2012).sort((a, b) => a - b);
+          log(''); log('## 95 점수 고정 — 해마다 월별 순위상관(IC: 그달 모든 돌파 신호의 점수 순위 vs 실제 정답 순위, 그해 평균; 0 = 점수가 쓸모없음, 2026은 아직 안 끝난 거래가 많아 참고만)');
+          log('연도    ' + M95.map(o => o.name.padStart(14)).join(''));
+          yrs.forEach(Y => log(String(Y).padEnd(7) + ' ' + M95.map(o => (o.by[Y] ? mean(o.by[Y]).toFixed(3) : '-').padStart(14)).join('')));
+          [[2012, 2016], [2017, 2021], [2022, 2026]].forEach(([a, b]) => log(`${a}~${String(b).slice(2)} ` + M95.map(o => { const v = yrs.filter(Y => Y >= a && Y <= b && o.by[Y]).flatMap(Y => o.by[Y]); return (v.length ? mean(v).toFixed(3) : '-').padStart(14); }).join('')));
+        });
+        safe('95 가중치', () => {
+          const vec = Y => { const o = W95[Y]; if (!o) return null; const v = new Map(); o.P.forEach((p, i) => v.set(p.j, o.w[i + 1])); return v; };
+          const cos = (a, b) => { let s = 0, sa = 0, sb = 0; new Set([...a.keys(), ...b.keys()]).forEach(k => { const x = a.get(k) || 0, y = b.get(k) || 0; s += x * y; sa += x * x; sb += y * y; }); return sa > 0 && sb > 0 ? s / Math.sqrt(sa * sb) : null; };
+          const ys = Object.keys(W95).map(Number).sort((a, b) => a - b), v0 = vec(2012);
+          log(''); log('## 95 해마다 다시 학습한 가중치가 2011년 말 모델과 얼마나 비슷한가(코사인 유사도: 1 = 같음, 0 = 무관) · 바로 앞 해와 비교');
+          ys.forEach((Y, i) => { const v = vec(Y), c0 = v0 ? cos(v, v0) : null, c1 = i ? cos(v, vec(ys[i - 1])) : null; log(`${Y}  2011년 말 모델과 ${c0 == null ? '-' : c0.toFixed(2)} · 앞 해와 ${c1 == null ? '-' : c1.toFixed(2)}`); });
+          const top = Y => { const v = vec(Y); return v ? [...v.entries()].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6).map(([j, w]) => `${F[j] || j}${w > 0 ? '+' : '−'}`).join(' ') : '-'; };
+          [ys[0], 2012, 2018, ys[ys.length - 1]].filter((Y, i, a) => Y != null && a.indexOf(Y) === i).forEach(Y => log(`${Y} 모델에서 가중치가 큰 지표 6개(+ 클수록 높은 점수, − 작을수록): ${top(Y)}`));
+        });
+        safe('95 판정', () => {
+          const mine = V.filter(v => String(v.sec).startsWith('95-') && v.full), b = mine.find(v => v.name.startsWith('지금: 해마다')), rnd = mine.filter(v => v.name.startsWith('대조:'));
+          if (!b) return;
+          const seg = (v, a) => cagrOver(v.full.yearly, YEARS_ALL.filter(y => y >= a));
+          const runSet = v => new Set((simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(rule10, { exitMaFn: KR6 }), cand: v.cand, log: true }, DEP).trades || []).map(t => t.y + '|' + t.buyYm));
+          const sb = runSet(b), rAvg = mean(rnd.map(v => v.full.cagr));
+          log(''); log('## 95 판정(미리 정한 기준): 고정 모델이 ① 고정하고 5년 넘게 지난 해에도 IC 양수 ② 연평균이 무작위 순위 3개 평균보다 높음 ③ 해마다 학습(지금)보다 3%p 넘게 낮지 않음 → 셋 다 맞으면 "점수 효과가 오래 감(다시 학습 없이도 비슷)", ③만 틀리면 "다시 학습이 도움", ①·② 틀리면 "점수 효과가 시간이 지나면 사라짐"');
+          log(`무작위 순위 3개 평균 ${pc(rAvg)} · 해마다 학습(지금) ${pc(b.full.cagr)}(2017~ ${pc(seg(b, 2017))})`);
+          FZS.forEach(FZ => {
+            const v = mine.find(x => x.name.startsWith(`${FZ - 1}년 말까지`)), o = M95.find(x => x.FZ === FZ); if (!v || !o) return;
+            const lateY = Object.keys(o.by || {}).map(Number).filter(Y => Y >= FZ + 5 && Y < 2026), ic = lateY.length >= 2 ? mean(lateY.flatMap(Y => o.by[Y])) : null;      // 2026은 아직 안 끝난 거래가 많아 뺌, 2년 이상 있을 때만
+            const c1 = ic == null ? null : ic > 0, c2 = v.full.cagr > rAvg, c3 = v.full.cagr - b.full.cagr > -0.03, sv = runSet(v), same = [...sv].filter(k => sb.has(k)).length;
+            const verdict = !(b.full.cagr > rAvg) ? '지금 점수도 무작위보다 낫지 않아 판단 못 함' : c1 === false || !c2 ? '점수 효과가 시간이 지나면 사라짐' : !c3 ? '다시 학습이 도움' : c1 == null ? '(5년 넘은 해가 2년 미만이라 ① 판단 못 함)' : '점수 효과가 오래 감';
+            log(`${v.name.padEnd(30)} 연평균 ${pc(v.full.cagr)}(지금 대비 ${(v.full.cagr - b.full.cagr >= 0 ? '+' : '') + ((v.full.cagr - b.full.cagr) * 100).toFixed(1)}%p, 고정 뒤 ${pc(seg(v, FZ))} vs 지금 ${pc(seg(b, FZ))}) · ① IC(${FZ + 5}~2025) ${ic == null ? '-' : ic.toFixed(3)} ${c1 == null ? '-' : c1 ? 'O' : 'X'} · ② ${c2 ? 'O' : 'X'} · ③ ${c3 ? 'O' : 'X'} · 지금과 같은 거래 ${same}/${sv.size} → ${verdict}`);
+          });
         });
       });
     }
