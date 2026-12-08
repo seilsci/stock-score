@@ -1404,7 +1404,9 @@ function build(c, which) {
     const S = n => `${PN}-${n}`;
     let LS = [], XI = {}; try { LS = JSON.parse(fs.readFileSync(path.join(DATA, 'lists.json'), 'utf8')); } catch (e) {} try { XI = JSON.parse(fs.readFileSync(path.join(DATA, 'idx.json'), 'utf8')); } catch (e) {}
     const MK97 = new Map(LS.map(s => [s.y, s.mk])), EUR = ['UK', 'DE', 'FR', 'ES', 'NL', 'BE', 'CH', 'SE', 'FI'];
-    const GR = (EMB ? [['IN', '인도(Nifty 200)', ['IN'], 'IN'], ['BR', '브라질(Ibovespa)', ['BR'], 'BR'], ['HK', '홍콩(항셍)', ['HK'], 'HK'], ['CN', '중국 본토(SSE·CSI)', ['CN'], 'CN'], ['ALL', '신흥 4곳 전체', null, null]] : [['JP', '일본(닛케이225)', ['JP'], 'JP'], ['UK', '영국(FTSE100)', ['UK'], 'UK'], ['DE', '독일(DAX·MDAX)', ['DE'], 'DE'], ['FR', '프랑스(CAC40)', ['FR'], 'FR'],
+    const EMK = [...new Set(LS.map(s => s.mk).filter(k => k && !['US', 'KOSPI', 'KOSDAQ'].includes(k)))], EMN = {}; LS.forEach(s => { if (s.mk && s.cn) EMN[s.mk] = s.cn; });
+    const EMD = { IN: '인도(Nifty 200)', BR: '브라질(Ibovespa)', HK: '홍콩(항셍)', CN: '중국 본토(SSE·CSI)' };
+    const GR = (EMB ? EMK.map(k => [k, EMN[k] || EMD[k] || k, [k], k]).concat(EMK.length > 1 ? [['ALL', `${EMK.length}곳 전체`, null, null]] : []) : [['JP', '일본(닛케이225)', ['JP'], 'JP'], ['UK', '영국(FTSE100)', ['UK'], 'UK'], ['DE', '독일(DAX·MDAX)', ['DE'], 'DE'], ['FR', '프랑스(CAC40)', ['FR'], 'FR'],
       ['EO', '유럽 나머지 6개국', ['ES', 'NL', 'BE', 'CH', 'SE', 'FI'], 'EU'], ['EU', '유럽 전체(영국 포함)', EUR, 'EU'], ['ALL', '해외 전체(일본+유럽)', null, null]])
       .filter(g => !g[2] || LS.some(s => g[2].includes(s.mk)));
     if (!LS.some(s => s.mk && !['US', 'KOSPI', 'KOSDAQ'].includes(s.mk))) log('## 97 주의: 이 자료 폴더는 해외 목록이 아님(exp.sh 묶음 97로 돌려야 data/intl을 씀) — 아래 97 결과는 의미 없음');
@@ -1424,11 +1426,11 @@ function build(c, which) {
       if (c3) add(S(nm), `${nm} · 한국·미국 점수 옮겨 쓰기`, { cand: c3, rule: rule10 });
       G97.push({ key, nm, mks, isym: ik ? XI[ik] : null, c1, c3 });
     });
-    const FIVE = EMB ? ['IN', 'BR', 'HK', 'CN'] : ['JP', 'UK', 'DE', 'FR', 'EO'], FIVE_NM = EMB ? '인도·브라질·홍콩·중국' : '일본·영국·독일·프랑스·유럽 나머지';
-    posts.push(() => { post12(PN + '-', PN + (EMB ? ' 신흥시장(인도·브라질·홍콩·중국)' : ' 처음 보는 시장(일본·영국·유럽)'));
+    const FIVE = EMB ? EMK : ['JP', 'UK', 'DE', 'FR', 'EO'], FIVE_NM = EMB ? EMK.map(k => EMN[k] || EMD[k] || k).join('·') : '일본·영국·독일·프랑스·유럽 나머지';
+    posts.push(() => { post12(PN + '-', PN + (EMB ? (EMK.length > 4 ? ' 추가 나라 ' + EMK.length + '곳' : ' 신흥시장(인도·브라질·홍콩·중국)') : ' 처음 보는 시장(일본·영국·유럽)'));
       safe('97 시장별', () => {
         const o4 = simOpt(rule10, {}), N97 = +process.env.R97 || 60;
-        const iRet = (sym, k) => { if (!sym) return null; const o = px(sym), a = o.m.get(k), b = o.m.get(k - 1); return a > 0 && b > 0 ? a / b - 1 : null; };
+        const iRet = (sym, k) => { if (!sym) return null; let o; try { o = px(sym); } catch (e) { return null; } if (!o || !o.m) return null; const a = o.m.get(k), b = o.m.get(k - 1); return a > 0 && b > 0 ? a / b - 1 : null; };
         const ewRet = (mks, k) => { const v = []; LS.forEach(s => { if (mks && !mks.includes(s.mk)) return; const o = px(s.y), a = o.m.get(k), b = o.m.get(k - 1); if (a > 0 && b > 0) v.push(a / b - 1); }); return v.length ? mean(v) : null; };
         const cg = a => { const b = a.filter(v => v != null); return b.length >= a.length * 0.9 && b.length >= 24 ? cagrOf(b) : null; };
         log(''); log(`## 97 처음 보는 시장 — 시장별 비교(같은 달 구간, 월 수익률 복리 연평균 · 현지 통화 · 배당 없음; 무작위 = 같은 후보에서 순위만 무작위 ${N97}번)`);

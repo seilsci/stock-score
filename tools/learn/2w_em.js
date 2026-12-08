@@ -37,7 +37,7 @@ function parseCn(w) {                                            // SSE|600519, 
   while ((m = re.exec(w))) { const c = m[2], sh = /^(SSE|SHA|SHSE|SH)$/i.test(m[1]); if (sh ? /^(60|68|90)/.test(c) : /^(00|30|20)/.test(c)) out.set(c, c + (sh ? '.SS' : '.SZ')); }
   return [...out].map(([c, y]) => ({ y, name: 'CN ' + c }));
 }
-module.exports = { parseNse, parseB3, parseHk, parseCn };
+module.exports = { parseNse, parseB3, parseHk, parseCn, get, wiki };
 if (require.main === module) (async () => {
   const only = (process.env.EM_MK || '').split(',').map(s => s.trim()).filter(Boolean), want = k => !only.length || only.includes(k);
   const L = [], IDX = {}, cnt = {};
