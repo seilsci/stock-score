@@ -57,6 +57,7 @@ if (LIQ.KR || LIQ.US) {
 //   매달 코스피 CAP_KOSPI·코스닥 CAP_KOSDAQ·미국 CAP_US개(기본 330·220·550, 사이트와 같은 개수; 2026-12-07 전체 +10%로 변경, 이전 300·200·500)의 상위만 인정.
 //   한계: 증자·감자·자사주 소각으로 주식 수가 달라진 건 반영 못 함(유상증자를 많이 한 종목은 과거 시총이 과대 계산됨). 오늘 상장 종목만 있는 생존 편향도 그대로.
 const CAPN = { KOSPI: +process.env.CAP_KOSPI || 330, KOSDAQ: +process.env.CAP_KOSDAQ || 220, US: +process.env.CAP_US || 550 };
+const FORCE = new Set((process.env.FORCE_SYMS || '').split(',').filter(Boolean));      // 시총 순위 문턱을 건너뛰고 넣을 종목(묶음 71: 인도 ETF 강제 포함)
 const capGroup = s => s.mk === 'US' ? 'US' : s.mk;
 const capAt = (s, c, cLast) => s.cap > 0 && cLast > 0 ? s.cap * c / cLast : 0;
 const CAPTH = new Map();
@@ -161,7 +162,7 @@ for (const s of list) {
     const vv = b.map(x => x[5]);
     f.turn = Math.log10(avg(vv, i - 12, i - 1) * c[i] + 1);                  // 거래대금 크기(종목 규모 대신)
     { const th = TH.get(ym + '|' + (s.mk === 'US' ? 'US' : 'KR')); if (th !== undefined && f.turn < th) { nLiqSkip++; continue; } }   // 그달 거래대금 순위 밖
-    if (process.env.UNIVERSE === 'cap') { const th = CAPTH.get(ym + '|' + capGroup(s)), cv = capAt(s, c[i], c[n - 1]); if (th === undefined || !(cv >= th)) { nCapSkip++; continue; } }   // 그달 시총 순위 밖(또는 시총 정보 없음)
+    if (process.env.UNIVERSE === 'cap' && !FORCE.has(s.y)) { const th = CAPTH.get(ym + '|' + capGroup(s)), cv = capAt(s, c[i], c[n - 1]); if (th === undefined || !(cv >= th)) { nCapSkip++; continue; } }   // 그달 시총 순위 밖(또는 시총 정보 없음)
     let up = 0; for (let k = i - 5; k <= i; k++) if (c[k] > c[k - 1]) up++; f.up6 = up;
     f.slope6 = ma[i] / ma[i - 6] - 1;
     f.c_ma60 = i >= 59 ? c[i] / avg(c, i - 59, i) - 1 : '';
