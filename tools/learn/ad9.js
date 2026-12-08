@@ -1397,7 +1397,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -1541,7 +1541,7 @@ function build(c, which) {
       }));
       posts.push(() => post12('49-', '49 양도세 몫 미리 확보'));
     }
-    if (on(64) || on(65)) {                                                    // ═════ 묶음 64(한국 재무: DART)·65(한국 공매도: KRX) — 둘 다 한국 종목 후보에만 적용, 미국·자료 없음은 중립. 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
+    if (on(64) || on(65) || on(94)) {                                                    // ═════ 묶음 64(한국 재무: DART)·65(한국 공매도: KRX) — 둘 다 한국 종목 후보에만 적용, 미국·자료 없음은 중립. 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
       const flowOK = drop(isSame)(mBase);
       const F = (sec, name, cand) => add(S(sec), name, { cand, rule: rule10, o: { exitMaFn: KR6 } });
@@ -1616,6 +1616,38 @@ function build(c, which) {
           const byY = {}; mBase.forEach(arr => arr.forEach(e => { if (!isKR(e.r.y)) return; const Y = Math.floor(e.r.ym / 100), o = byY[Y] || (byY[Y] = { n: 0, h: 0 }); o.n++; if (ksPct(e.r.y, e.cj) != null) o.h++; }));
           log(''); log('## 65 연결 진단 — 한국 후보 중 공매도 값이 연결된 비율: ' + Object.keys(byY).sort().map(Y => `${Y} ${byY[Y].h}/${byY[Y].n}`).join(' · '));
           log(`## 65 한국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%)` + (have === 0 ? ' → 자료 없음: KRX_COOKIE를 넣고 node 2o_krx_short.js 먼저 실행' : ''));
+        }); });
+      }
+      if (on(94)) {                                                          // ═════ 묶음 94: 한국 유상증자·CB·BW·EB 발행 결정 공시(DART 주요사항보고서, 공시일 ≤ 확인 달 말) — 한국 후보에만 적용, 미국·2016년 이전·자료 없음은 중립
+        PFX = '94';
+        const IS = new Map();
+        const issRec = y => { const c = String(y).slice(0, 6); if (IS.has(c)) return IS.get(c); let v = null; try { v = JSON.parse(fs.readFileSync(path.join(DATA, 'dart_iss', c + '.json'), 'utf8')).e; } catch (e) {} IS.set(c, v); return v; };
+        const issN = (y, k, kinds, n, pred) => {                                // 확인 달 k까지 최근 n개월 안 공시 건수. 자료 없음(파일 없음·2016년 이전)이면 null
+          if (!isKR(y) || ymOf(k) < 201601) return null; const a = issRec(y); if (!a) return null; const hi = ymOf(k) * 100 + 31, lo = ymOf(k - n + 1) * 100 + 1;
+          return a.filter(x => kinds.includes(x.k) && x.filed >= lo && x.filed <= hi && (!pred || pred(x))).length;
+        };
+        const none = (kinds, n, pred) => (y, k) => { const c = issN(y, k, kinds, n, pred); return c == null ? null : c === 0; };     // 통과(=공시 없음)면 true
+        const third = x => /제3자/.test(x.m || '');
+        let have = 0, total = 0, withR = 0, withC = 0; mBase.forEach(a => a.forEach(e => { if (isKR(e.r.y)) { total++; if (issN(e.r.y, e.cj, ['R', 'C', 'B', 'X'], 12) != null) { have++; if (issN(e.r.y, e.cj, ['R'], 12)) withR++; if (issN(e.r.y, e.cj, ['C', 'B', 'X'], 12)) withC++; } } }));
+        F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+        [6, 12, 24].forEach(n => F('A 유상증자', `최근 ${n}개월 유상증자 결정 공시가 있는 한국 종목 제외`, filt(none(['R'], n))));
+        F('B 제3자배정', '최근 12개월 제3자배정 유상증자가 있는 한국 종목 제외', filt(none(['R'], 12, third)));
+        [6, 12, 24].forEach(n => F('C 사채', `최근 ${n}개월 CB·BW·EB 발행 결정 공시가 있는 한국 종목 제외`, filt(none(['C', 'B', 'X'], n))));
+        [12, 24].forEach(n => F('D 둘 다', `최근 ${n}개월 유상증자·CB·BW·EB 중 하나라도 있는 한국 종목 제외`, filt(none(['R', 'C', 'B', 'X'], n))));
+        F('E 자주', '최근 24개월 증자·사채 공시 2건 이상인 한국 종목 제외', filt((y, k) => { const c = issN(y, k, ['R', 'C', 'B', 'X'], 24); return c == null ? null : c < 2; }));
+        F('F 순위', '점수 순위와 증자·사채 건수(적을수록 좋게, 12개월) 순위의 평균', mixOwn((y, k) => { const c = issN(y, k, ['R', 'C', 'B', 'X'], 12); return c == null ? null : 1 / (1 + c); }));
+        F('G 반대 대조', '최근 12개월 증자·사채 공시가 있는 한국 종목만(없는 한국 종목은 제외) — 대조', filt((y, k) => { const r = none(['R', 'C', 'B', 'X'], 12)(y, k); return r == null ? null : !r; }));
+        for (const sd of ['a', 'b', 'c']) F('H 무작위 제외 대조', `12개월 증자·사채 제외와 같은 비율을 무작위로 제외(씨앗 ${sd})`, randDrop(none(['R', 'C', 'B', 'X'], 12), 'i' + sd));
+        posts.push(() => { log(''); log('## 94 채택 기준(미리 정함): 연평균·해마다 이긴 해(≥10/14)·낙폭·3·5년 최악 창·상위 10거래 뺀 평균이 모두 좋아지고, 같은 비율 무작위 제외 대조(H)와 반대 방향 대조(G)보다 뚜렷이 좋을 때만 채택. 하나라도 어긋나면 채택 안 함(결과를 보고 기준을 바꾸지 않음). 증자 공시는 2015년부터라 2016년 신호부터 적용.'); });
+        posts.push(() => { post12('94-', '94 한국 유상증자·CB(DART)'); safe('94 진단', () => {
+          const byY = {}; mBase.forEach(arr => arr.forEach(e => { if (!isKR(e.r.y)) return; const Y = Math.floor(e.r.ym / 100), o = byY[Y] || (byY[Y] = { n: 0, h: 0, x: 0 }); o.n++; const c = issN(e.r.y, e.cj, ['R', 'C', 'B', 'X'], 12); if (c != null) { o.h++; if (c) o.x++; } }));
+          log(''); log('## 94 연결 진단 — 한국 후보 중 공시 자료가 연결된 비율(공시 있음): ' + Object.keys(byY).sort().map(Y => `${Y} ${byY[Y].h}/${byY[Y].n}(있음 ${byY[Y].x})`).join(' · '));
+          log(`## 94 한국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%), 최근 12개월 유상증자 ${withR}건·CB/BW/EB ${withC}건` + (have === 0 ? ' → 자료 없음: DART_KEY를 넣고 node 2q_dart_issue.js 먼저 실행' : ''));
+          const base = V.find(v => String(v.sec).startsWith('94-기준')); if (!base) return;
+          const sm = simulate(ym => base.cand(ym).slice(0, 4), 4, C1, { ...simOpt(base.rule, base.o || {}), cand: base.cand, log: true }, DEP), by = { '자료 없음(미국·2016년 전)': [], '공시 없음': [], '유상증자만': [], 'CB·BW·EB만': [], '둘 다': [] };
+          (sm.trades || []).filter(t => t.ret != null && t.buyYm).forEach(t => { const k0 = mi(t.buyYm) - 1, r = issN(t.y, k0, ['R'], 12), c = issN(t.y, k0, ['C', 'B', 'X'], 12); const key = r == null ? '자료 없음(미국·2016년 전)' : r && c ? '둘 다' : r ? '유상증자만' : c ? 'CB·BW·EB만' : '공시 없음'; by[key].push(t.ret); });
+          log(''); log('## 94 실제 거래(지금 규칙)를 구매 전달 말까지 12개월 증자·사채 공시 유무로 나눈 성과(전체 기간)'); log('구간                      거래 수   이긴 거래   평균 수익   중앙값');
+          Object.entries(by).forEach(([k2, a]) => { if (!a.length) { log(k2.padEnd(24) + '      0'); return; } const sd = [...a].sort((x, y) => x - y); log(k2.padEnd(24) + String(a.length).padStart(6) + `   ${(a.filter(x => x > 0).length / a.length * 100).toFixed(0).padStart(5)}%   ${pc(a.reduce((t, x) => t + x, 0) / a.length).padStart(8)}   ${pc(sd[sd.length >> 1]).padStart(8)}`); });
         }); });
       }
     }
