@@ -1525,7 +1525,7 @@ function build(c, which) {
     }); });
   }
 
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -2356,6 +2356,57 @@ function build(c, which) {
             log(`${v.name.slice(0, 54).padEnd(54)} ${String(n).padStart(6)}  ${(r.filter(x => x <= -0.2).length / n * 100).toFixed(1).padStart(10)}%  ${(r.filter(x => x >= 1).length / n * 100).toFixed(1).padStart(9)}%  ${pc(mean(r)).padStart(7)}  ${pc(r[Math.floor(n / 2)]).padStart(7)}  ${pc(mean(r.slice(10))).padStart(10)}`); }
         });
       });
+    }
+    if (on(202) || on(203) || on(204) || on(211)) {                              // ═════ 옛 환경 변수 시험 4개를 지금 규칙(한국6·미국10 + 수급 거르기, 새 규칙: 배당·양도세 5월 납부, exp.sh가 AD9_REAL=1로 돌림)으로 다시: 202 지수 필터·보유 상한(옛 2번), 203 익절 기준(옛 3번), 204 손실 종목 미리 팔기(옛 4번), 211 배당 반영(옛 11번)
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const cB = drop(isSame)(mBase), oB = { exitMaFn: KR6 };
+      const A = (sec, name, extra = {}, rule = rule10) => add(S(sec), name, { cand: cB, rule, o: { ...oB, ...(extra.o || {}) }, ...(extra.cand ? { cand: extra.cand } : {}) });
+      if (on(202)) {
+        PFX = '202';
+        const pk = key => (BENCH[key + 'P'] ? key + 'P' : key);
+        const up = (key, ym, L) => { const k = mi(ym); const a = (BENCH[pk(key)] || {})[ymOf(k)]; let t = 0; for (let j = k; j > k - L; j--) { const v = (BENCH[pk(key)] || {})[ymOf(j)]; if (!(v > 0)) return true; t += v; } return !(a > 0) || a > t / L; };   // 자료가 없으면 쉬지 않음
+        const keyOf = y => (isKR(y) ? 'ks' : 'sp');
+        const filt = (mode, L) => ym => cB(ym).filter(e => mode === 'mkt' ? up(keyOf(e.r.y), ym, L) : mode === 'ks' ? up('ks', ym, L) : mode === 'sp' ? up('sp', ym, L) : (up('ks', ym, L) || up('sp', ym, L)));
+        A('기준', '지금: 필터·상한 없음');
+        [6, 10, 12].forEach(L => A('지수 필터(신규 매수만 쉼)', `종목 시장 지수(한국=코스피, 미국=S&P500)가 ${L}개월 이평 아래면 쉼`, { cand: filt('mkt', L) }));
+        A('지수 필터(신규 매수만 쉼)', 'S&P500이 10개월 이평 아래면 전부 쉼', { cand: filt('sp', 10) });
+        A('지수 필터(신규 매수만 쉼)', '코스피가 10개월 이평 아래면 전부 쉼', { cand: filt('ks', 10) });
+        A('지수 필터(신규 매수만 쉼)', '코스피·S&P500 둘 다 10개월 이평 아래일 때만 쉼', { cand: filt('both', 10) });
+        [6, 8, 10, 12, 16, 20].forEach(h => A('총 보유 종목 상한', `보유 ${h}종목까지만`, { o: { maxHold: h } }));
+        posts.push(() => post12('202-', '202 지수 필터·총 보유 상한(옛 시험 2)'));
+      }
+      if (on(203)) {
+        PFX = '203';
+        [[2, '지금: 익절 2배 트레일'], [1.5, '익절 1.5배 트레일'], [2.5, '익절 2.5배 트레일'], [3, '익절 3배 트레일'], [4, '익절 4배 트레일'], [0, '익절 없음(10이평 이탈·금리만)']].forEach(([tp, nm]) => {
+          const rule = { ...rule10, tp }; const m = mk({}, rule); A('익절 기준', nm, { cand: drop(isSame)(m) }, rule);
+        });
+        posts.push(() => post12('203-', '203 익절 기준(옛 시험 3)'));
+      }
+      if (on(204)) {
+        PFX = '204';
+        A('기준', '지금: 손실 종목 미리 팔지 않음');
+        A('세금 줄이기(이익이 공제 넘을 때만)', '11월 말: 손실 난 미국 종목을 세금이 0이 될 때까지 판매', { o: { tlh: { months: [11] } } });
+        A('세금 줄이기(이익이 공제 넘을 때만)', '12월 말(세금 계산 직전)', { o: { tlh: { months: [12] } } });
+        A('세금 줄이기(이익이 공제 넘을 때만)', '11월 말 + 12월 말', { o: { tlh: { months: [11, 12] } } });
+        A('세금 줄이기(이익이 공제 넘을 때만)', '10월 말', { o: { tlh: { months: [10] } } });
+        A('대조(이익과 상관없이 손실 종목 전부)', '11월 말 손실 난 미국 종목 모두 판매', { o: { tlh: { months: [11], always: true } } });
+        A('대조(이익과 상관없이 손실 종목 전부)', '12월 말 손실 난 미국 종목 모두 판매', { o: { tlh: { months: [12], always: true } } });
+        A('손실 20%·30% 이상만 매달 정리', '미국만 손실 20% 이상(이익 상관없이)', { o: { tlh: { months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], always: true, minLoss: 0.2 } } });
+        A('손실 20%·30% 이상만 매달 정리', '한국+미국 손실 20% 이상(이익 상관없이)', { o: { tlh: { months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], always: true, minLoss: 0.2, all: true } } });
+        posts.push(() => {
+          post12('204-', '204 손실 종목 미리 팔기(옛 시험 4)');
+          safe('204 세금', () => { log(''); log('## 204 변형별 낸 양도세 합계 · 손실 종목 미리 판 건수 (전체 기간, 월 100만원)');
+            V.filter(v => String(v.sec).startsWith('204-')).forEach(v => { const sm = simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(v.rule, v.o || {}), cand: v.cand }, DEP); log(`${v.name.slice(0, 44).padEnd(44)} | 양도세 합계 ${Math.round(sm.taxTotal).toLocaleString().padStart(12)}원 | 손실 종목 판매 ${String(sm.tlhN).padStart(3)}건`); }); });
+        });
+      }
+      if (on(211)) {
+        PFX = '211';
+        A('배당 반영', '배당 없음(가격만)', { o: { divFn: null } });
+        A('배당 반영', '배당 세후(미국 15%·한국 15.4%), 구매 달 제외', { o: { divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154, divSkipBuy: true } });
+        A('배당 반영', '배당 세후, 구매 달 포함(지금 새 규칙)', { o: { divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154 } });
+        A('배당 반영', '배당 세전(위쪽 한계), 구매 달 포함', { o: { divFn: divOf } });
+        posts.push(() => post12('211-', '211 배당 반영(옛 시험 11)'));
+      }
     }
     if (on(99)) {                                                              // ═════ 묶음 99: 무작위 순위 대조 — 같은 후보에서 순위만 무작위로 섞은 N번(기본 60)과 점수 순을 견줌(묶음 95의 3씨앗은 ±5%p 흔들려 판정 못 함) · 규칙은 지금 그대로(한국6·미국10 + 수급)
       PFX = '99';
