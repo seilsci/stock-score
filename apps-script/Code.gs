@@ -22,7 +22,10 @@ var CFG = {
   US_N: 550,
   LIQ_N: 0,            // 0이면 시총 순 그대로(기본). 양수면 그 달 거래대금 상위 LIQ_N개(한국 전체·미국 각각)만 인정
   MONTHS: 10,          // 이동평균 개월 수
-  CHART_N: 45,         // 차트용으로 저장하는 개월 수(화면 36개월 + 10이평 계산용 9개월)
+  CALC_N: 47,          // 신호·점수 계산에 쓰는 최근 개월 수(예전 CHART_N+2와 같음 → 계산 결과 그대로)
+  CHART_FROM: 200301,  // 홈페이지 차트에 보내는 월봉 시작(2003-01부터 전부)
+  CHART_P1: 1041379200, // 위 시작의 UNIX 초(야후 period1)
+  CHART_N: 310,        // 네이버 월봉 요청 개수(2003-01부터 충분히)
   BATCH: 40,           // 한 번에 동시에 받는 개수(100으로 올렸더니 야후 31.6→37.0초, 네이버 31.8→47.5초로 오히려 느려져 40으로 되돌림)
   UA: { 'User-Agent': 'Mozilla/5.0' }
 };
@@ -77,7 +80,7 @@ function updateKR() {
   t = new Date();
   var bodies = fetchAll_(list.map(function (s) {
     return 'https://query1.finance.yahoo.com/v8/finance/chart/' + s.code + (s.market === 'KOSPI' ? '.KS' : '.KQ') +
-           '?range=' + (CFG.CHART_N + 2) + 'mo&interval=1mo';
+           '?period1=' + CFG.CHART_P1 + '&period2=' + (Math.floor(Date.now() / 86400000) * 86400 + 172800) + '&interval=1mo';
   }));
   T.lap('야후받기', t);
   t = new Date();
@@ -158,7 +161,7 @@ function updateUS() {
   var list = naverUSTop_(CFG.US_N);                                      // 후보(시총 순)
   T.lap('목록', t);
   var now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
-  var start = (y - 4) + pad_(m) + '010000', end = (y + 1) + '01010000';
+  var start = CFG.CHART_FROM + '010000', end = (y + 1) + '01010000';
   t = new Date();
   var bodies = fetchAll_(list.map(function (s) {
     return 'https://api.stock.naver.com/chart/foreign/item/' + encodeURIComponent(s.reuters) +
@@ -175,7 +178,7 @@ function updateUS() {
   if (retry.length) {
     var b2 = fetchAll_(retry.map(function (i) {
       return 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(list[i].yahoo) +
-             '?range=' + (CFG.CHART_N + 2) + 'mo&interval=1mo';
+             '?period1=' + CFG.CHART_P1 + '&period2=' + (Math.floor(Date.now() / 86400000) * 86400 + 172800) + '&interval=1mo';
     }));
     retry.forEach(function (i, k) { var mon = parseYahooMonthly_(b2[k]); if (mon) mons[i] = mon; else fail++; });
     T.lap('야후대체(' + retry.length + '개)', t);
@@ -501,8 +504,9 @@ function tpInfo_(mon) {
   return '';
 }
 
-function makeRow_(s, mon, liq) {
-  if (liq && !liq.has(mon, mon.length - 1)) return null;                    // 이번 달 거래대금 상위가 아니면 목록에서 뺌
+function makeRow_(s, monFull, liq) {
+  if (liq && !liq.has(monFull, monFull.length - 1)) return null;
+  var mon = monFull.length > CFG.CALC_N ? monFull.slice(-CFG.CALC_N) : monFull;   // 계산은 최근 CALC_N개월만(예전과 같음), 차트는 monFull 전체
   var n = mon.length, M = CFG.MONTHS, c = mon.map(function (x) { return x.close; });
   var cur = c[n - 1], prev = c[n - 2];
   var ma = n >= M ? avg_(c.slice(n - M)) : '';
@@ -529,7 +533,7 @@ function makeRow_(s, mon, liq) {
   var conf = ci.c || (ci.nr ? '~' + ci.nr : '');                                    // 확인 매수 후보('돌파월|점수') — 다음 달 첫날 사는 후보. 근접 후보는 앞에 '~'(마감 직전 확인 화면 전용, 일반 목록에는 안 나감)
   var chart = '';
   if (sig === '매수' || sig === '매도' || sig === '유예' || conf || tp) {
-    chart = JSON.stringify(mon.map(function (x) {
+    chart = JSON.stringify(monFull.filter(function (x) { return +x.ym >= CFG.CHART_FROM; }).map(function (x) {
       return [+x.ym, round_(x.open), round_(x.high), round_(x.low), round_(x.close), Math.round(x.vol || 0)];
     }));
   }
@@ -574,7 +578,7 @@ function holdRows_(param) {
   var ys = String(param || '').split(',').map(function (x) { return x.trim(); })
     .filter(function (x) { return /^[A-Za-z0-9.\-]{1,14}$/.test(x); }).slice(0, 40);
   var bodies = fetchAll_(ys.map(function (y) {
-    return 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(y) + '?range=' + (CFG.CHART_N + 2) + 'mo&interval=1mo';
+    return 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(y) + '?period1=' + CFG.CHART_P1 + '&period2=' + (Math.floor(Date.now() / 86400000) * 86400 + 172800) + '&interval=1mo';
   }));
   var rows = [];
   ys.forEach(function (y, i) {
@@ -582,7 +586,7 @@ function holdRows_(param) {
     var kr = /\.(KS|KQ)$/.test(y), mk = kr ? (/\.KS$/.test(y) ? 'KOSPI' : 'KOSDAQ') : 'US';
     var r = makeRow_({ market: mk, code: kr ? y.slice(0, -3) : y, name: '', type: '', cap: '', capUnit: '' }, mon);   // liq 없이: 순위와 무관하게 계산
     rows.push({ '시장': mk, '코드': r[1], '키': y, '최근종가': r[6], '10이평': r[7], '전달종가': r[8], '전달10이평': r[9], '신호': r[10], '기준일': r[11], '판매이평': r[17],
-      '차트': mon.map(function (x) { return [+x.ym, round_(x.open), round_(x.high), round_(x.low), round_(x.close), Math.round(x.vol || 0)]; }) });
+      '차트': mon.filter(function (x) { return +x.ym >= CFG.CHART_FROM; }).map(function (x) { return [+x.ym, round_(x.open), round_(x.high), round_(x.low), round_(x.close), Math.round(x.vol || 0)]; }) });
   });
   return { rows: rows };
 }
