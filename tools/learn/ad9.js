@@ -1397,7 +1397,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -1667,7 +1667,7 @@ function build(c, which) {
         log(`## 72 미국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%)` + (have === 0 ? ' → 자료 없음: node 2r_insider.js 먼저 실행' : ''));
       }); });
     }
-    if (on(90) || on(91) || on(92)) {                                                    // ═════ 묶음 90(신호 바꾸기: exp.sh가 SIG_MODE마다 events를 다시 만들어 돌림)·91(미국 재무 가치·자산 증가·분기 실적·주식 수)·92(본전 보호·가격 상관 분산). 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
+    if (on(90) || on(91) || on(92) || on(93)) {                                                    // ═════ 묶음 90(신호 바꾸기: exp.sh가 SIG_MODE마다 events를 다시 만들어 돌림)·91(미국 재무 가치·자산 증가·분기 실적·주식 수)·92(본전 보호·가격 상관 분산). 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
       const flowOK = drop(isSame)(mBase);
       const flowPass = e => { const v = isSame(e.r.y, e.cj); return v == null || !v; };
@@ -1678,7 +1678,7 @@ function build(c, which) {
         F(`신호 ${MODE}`, `신호 ${MODE} · 지금 규칙(한국6·미국10 + 수급)`, flowOK);
         posts.push(() => { let nc = 0; mBase.forEach(a => { nc += a.length; }); log(''); log(`## 90 신호 ${MODE}: 돌파 이벤트 ${ALL.length}건 → 확인 매수 후보 ${nc}건(수급 거르기 전)`); post12('90-', '90 신호 바꾸기'); });
       }
-      if (on(91) || on(92)) {
+      if (on(91) || on(92) || on(93)) {
         // 후보(확인 달 cj)의 월별 백분위: valFn(y,k)이 준 값을 그 달 미국 후보끼리 비교한 위치(0=가장 낮음, 1=가장 높음). 값 없는 종목·한국은 null(중립). 후보가 8개 미만인 달은 null
         const PCTM = new Map();
         const pctOf = (name, valFn) => (y, k) => {
@@ -1692,8 +1692,8 @@ function build(c, which) {
         const first = pred => wrap(mBase, a0 => { const a = a0.filter(flowPass), hit = a.filter(e => pred(e.r.y, e.cj) === true), rest = a.filter(e => pred(e.r.y, e.cj) !== true); return hit.concat(rest); });
         const share = g => { let t = 0, d = 0; mBase.forEach(a => a.forEach(e => { if (isKR(e.r.y) || !flowPass(e)) return; const v = g(e.r.y, e.cj); if (v == null) return; t++; if (!v) d++; })); return t ? d / t : 0; };
         const randDrop = (g, seed) => { const p = share(g); return wrap(mBase, arr => arr.filter(e => { if (!flowPass(e)) return false; if (isKR(e.r.y) || g(e.r.y, e.cj) == null) return true; return hash01(seed + '|' + e.r.y + '|' + e.cj) >= p; })); };
-        if (on(91)) {
-          PFX = '91'; const FD = require('./fund'), DAY = 86400000, Dt = x => Date.parse(x + 'T00:00:00Z'), clip = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        if (on(91) || on(93)) {
+          PFX = on(91) ? '91' : '93'; const FD = require('./fund'), DAY = 86400000, Dt = x => Date.parse(x + 'T00:00:00Z'), clip = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
           const FC = new Map();
           const quarters = (item, cut) => {                                           // 분기 값(기간 80~100일): 그 시점에 공시된 것, 같은 기간은 그때 알던 최신 공시
             for (const tag of Object.keys(item || {})) {
@@ -1729,8 +1729,8 @@ function build(c, which) {
                        ['ag', '자산 증가율(낮을수록 좋다고 봄)', (y, k) => { const f = fundAt(y, k); return f && f.ag != null ? -f.ag : null; }],
                        ['sur', '분기 순이익이 1년 전 같은 분기보다 늘어난 정도(높을수록 좋음)', (y, k) => { const f = fundAt(y, k); return f && f.sur != null ? f.sur : null; }],
                        ['shr', '주식 수 증가율(낮을수록=자사주 매입 쪽이 좋다고 봄)', (y, k) => { const f = fundAt(y, k); return f && f.shr != null ? -f.shr : null; }]];
-          F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
-          IND.forEach(([nm, tx, vf]) => {
+          if (on(91)) F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+          if (on(91)) IND.forEach(([nm, tx, vf]) => {
             const pc2 = pctOf(nm, vf);
             F(`${nm} ${tx}`, `${nm} 하위 20% 제외`, filt((y, k) => { const p = pc2(y, k); return p == null ? null : p >= 0.2; }));
             F(`${nm} ${tx}`, `${nm} 상위 30%를 앞에(점수 순 그대로)`, first((y, k) => { const p = pc2(y, k); return p == null ? null : p >= 0.7; }));
@@ -1738,18 +1738,30 @@ function build(c, which) {
             F(`${nm} ${tx}`, `${nm} 상위 20% 제외(반대 방향, 대조)`, filt((y, k) => { const p = pc2(y, k); return p == null ? null : p < 0.8; }));
             for (const sd of ['a', 'b']) F(`${nm} ${tx}`, `${nm} 하위 20% 제외와 같은 비율을 무작위 제외(대조, 씨앗 ${sd})`, randDrop((y, k) => { const p = pc2(y, k); return p == null ? null : p >= 0.2; }, 'f' + nm + sd));
           });
-          posts.push(() => { post12('91-', '91 미국 재무 가치·자산 증가·분기 실적·주식 수'); safe('91 연결', () => {
+          if (on(93)) {                                                                 // 묶음 93: 묶음 91에서 좋아 보인 '상위 30%를 앞에'가 지표 때문인지(미국·자료 있는 종목을 앞에 두는 효과인지) 가르는 대조
+            F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+            IND.forEach(([nm, tx, vf]) => {
+              const pc2 = pctOf(nm, vf);
+              F(`${nm} 대조`, `${nm} 상위 30%를 앞에(재확인)`, first((y, k) => { const p = pc2(y, k); return p == null ? null : p >= 0.7; }));
+              F(`${nm} 대조`, `${nm} 하위 30%를 앞에(반대 방향)`, first((y, k) => { const p = pc2(y, k); return p == null ? null : p < 0.3; }));
+              for (const sd of ['a', 'b', 'c']) F(`${nm} 대조`, `${nm} 값 있는 미국 후보 중 무작위 30%를 앞에(씨앗 ${sd})`, first((y, k) => { const p = pc2(y, k); return p == null ? null : hash01(sd + nm + '|' + y + '|' + k) < 0.3; }));
+            });
+            F('시장 대조', '미국 후보 전부를 앞에(점수 순 그대로)', first(y => !isKR(y)));
+            F('시장 대조', '한국 후보 전부를 앞에(점수 순 그대로)', first(y => isKR(y)));
+            F('시장 대조', 'SEC 재무 자료가 하나라도 있는 미국 후보를 앞에', first((y, k) => { const f = fundAt(y, k); return !!f && Object.keys(f).length > 0; }));
+          }
+          if (on(91)) posts.push(() => { post12('91-', '91 미국 재무 가치·자산 증가·분기 실적·주식 수'); safe('91 연결', () => {
             let total = 0; const have = { ey: 0, bm: 0, ag: 0, sur: 0, shr: 0 };
             mBase.forEach(a => a.forEach(e => { if (isKR(e.r.y) || !flowPass(e)) return; total++; const f = fundAt(e.r.y, e.cj); if (f) Object.keys(have).forEach(k2 => { if (f[k2] != null) have[k2]++; }); }));
             log(''); log(`## 91 미국 후보 ${total}건 중 지표가 있는 건수: ` + IND.map(([nm]) => `${nm} ${have[nm]}(${total ? (have[nm] / total * 100).toFixed(0) : 0}%)`).join(' · ') + (have.shr === 0 && total ? ' → 주식 수 자료 없음: node 2d_sec.js로 다시 받기(exp.sh가 자동으로 함)' : ''));
             log('## 91 채택 기준(미리 정함): 연평균·해마다 이긴 해(≥10/14)·낙폭·3·5년 최악 창이 모두 좋아지고, 같은 비율을 무작위로 제외한 대조(씨앗 a·b)보다 뚜렷이 좋을 때만 채택. 결과를 보고 기준을 바꾸지 않음. 미국 후보에만 적용(한국·자료 없음은 중립), 지표는 확인 달 말까지 공시된 값만.');
           }); });
         }
-        if (on(92)) {
-          PFX = '92';
-          F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+        if (on(92) || on(93)) {
+          PFX = on(92) ? '92' : '93';
+          if (on(92)) F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
           // A 본전 보호: 매수 뒤 고점(월말 종가)이 매수가의 +X 이상까지 갔다가 다시 매수가의 +Y 이하로 내려오면 월말에 판매
-          [[0.3, 0], [0.5, 0], [1, 0], [0.5, 0.1], [1, 0.2]].forEach(([X0, Y0]) => F('A 본전 보호', `+${X0 * 100}%까지 올랐다가 매수가 ${Y0 ? '+' + Y0 * 100 + '%' : '본전'} 아래로 내려오면 판매`, flowOK, { exitFn: h => (h.peak > 0 && h.buyPx > 0 && h.peak >= h.buyPx * (1 + X0) && h.last <= h.buyPx * (1 + Y0) ? 'breakeven' : null) }));
+          if (on(92)) [[0.3, 0], [0.5, 0], [1, 0], [0.5, 0.1], [1, 0.2]].forEach(([X0, Y0]) => F('A 본전 보호', `+${X0 * 100}%까지 올랐다가 매수가 ${Y0 ? '+' + Y0 * 100 + '%' : '본전'} 아래로 내려오면 판매`, flowOK, { exitFn: h => (h.peak > 0 && h.buyPx > 0 && h.peak >= h.buyPx * (1 + X0) && h.last <= h.buyPx * (1 + Y0) ? 'breakeven' : null) }));
           // B 가격 상관 분산: 살 때 보유 종목(이번 달에 먼저 산 것 포함)과 최근 36개월 월 수익률 상관이 임계값보다 높은 후보는 건너뛰고 다음 순위를 삼
           const corrOf = (o1, o2, k) => {
             const a = [], b = []; for (let j = k - 36; j <= k - 1; j++) { const x1 = o1.m.get(j), x0 = o1.m.get(j - 1), y1 = o2.m.get(j), y0 = o2.m.get(j - 1); if (x1 > 0 && x0 > 0 && y1 > 0 && y0 > 0) { a.push(Math.log(x1 / x0)); b.push(Math.log(y1 / y0)); } }
@@ -1759,9 +1771,17 @@ function build(c, which) {
           };
           const CC = new Map();
           const maxCorr = (r, o, k, holds) => { let mx = -1; for (const h of holds || []) { const key = r.y + '|' + h.y + '|' + k; let c = CC.get(key); if (c === undefined) { c = corrOf(o, h.px, k); CC.set(key, c); } if (c != null && c > mx) mx = c; } return mx; };
-          [0.8, 0.7, 0.6, 0.5].forEach(th => F('B 가격 상관 분산', `보유 종목과 36개월 월 수익률 상관이 ${th} 넘는 후보는 건너뜀`, flowOK, { skipFn: (r, o, p, k, holds) => maxCorr(r, o, k, holds) > th }));
-          [0.6, 0.4].forEach(th => F('B 가격 상관 분산', `(대조) 보유 종목과 상관이 ${th} 아래인 후보는 건너뜀 — 반대로 닮은 종목만`, flowOK, { skipFn: (r, o, p, k, holds) => { const c = maxCorr(r, o, k, holds); return holds.length > 0 && c > -1 && c < th; } }));
-          posts.push(() => post12('92-', '92 본전 보호·가격 상관 분산'));
+          if (on(92)) [0.8, 0.7, 0.6, 0.5].forEach(th => F('B 가격 상관 분산', `보유 종목과 36개월 월 수익률 상관이 ${th} 넘는 후보는 건너뜀`, flowOK, { skipFn: (r, o, p, k, holds) => maxCorr(r, o, k, holds) > th }));
+          if (on(92)) [0.6, 0.4].forEach(th => F('B 가격 상관 분산', `(대조) 보유 종목과 상관이 ${th} 아래인 후보는 건너뜀 — 반대로 닮은 종목만`, flowOK, { skipFn: (r, o, p, k, holds) => { const c = maxCorr(r, o, k, holds); return holds.length > 0 && c > -1 && c < th; } }));
+          if (on(92)) posts.push(() => post12('92-', '92 본전 보호·가격 상관 분산'));
+          if (on(93)) {                                                                 // 묶음 93: 묶음 92에서 좋아 보인 '보유 종목과 가격 상관이 높은 후보 건너뛰기'가 상관 때문인지(후보가 줄어 몰아 사는 효과·시장 쏠림인지) 가르는 대조
+            [0.7, 0.6, 0.5].forEach(th => F('A 상관 건너뛰기 재확인', `보유 종목과 상관이 ${th} 넘는 후보는 건너뜀(재확인)`, flowOK, { skipFn: (r, o, p, k, holds) => maxCorr(r, o, k, holds) > th }));
+            [0.2, 0.4, 0.6].forEach(q => ['a', 'b', 'c'].forEach(sd => F('B 무작위 건너뛰기 대조', `후보를 ${q * 100}% 확률로 무작위로 건너뜀(씨앗 ${sd}, 상관 규칙의 건너뛰기 비율에 맞춘 대조)`, flowOK, { skipFn: (r, o, p, k) => hash01(sd + '|' + r.y + '|' + k) < q })));
+            const maxCorrM = (r, o, k, holds, same) => maxCorr(r, o, k, (holds || []).filter(h => (isKR(h.y) === isKR(r.y)) === same));
+            [0.6, 0.5].forEach(th => { F('C 같은 시장 vs 다른 시장', `같은 시장 보유 종목과만 상관이 ${th} 넘으면 건너뜀`, flowOK, { skipFn: (r, o, p, k, holds) => maxCorrM(r, o, k, holds, true) > th }); F('C 같은 시장 vs 다른 시장', `다른 시장 보유 종목과만 상관이 ${th} 넘으면 건너뜀`, flowOK, { skipFn: (r, o, p, k, holds) => maxCorrM(r, o, k, holds, false) > th }); });
+            [0.6, 0.5].forEach(th => F('D 몰아 사기 효과 분리', `상관 ${th} 넘는 후보 건너뜀 + 남은 후보가 적어도 4개 몫으로 나눔(나머지는 현금)`, flowOK, { minDiv: 4, skipFn: (r, o, p, k, holds) => maxCorr(r, o, k, holds) > th }));
+            posts.push(() => { post12('93-', '93 상관 분산·재무 앞에 대조'); log(''); log('## 93 판정 기준(미리 정함): 상관 건너뛰기는 같은 비율을 무작위로 건너뛴 대조(B)·몰아 사기를 막은 변형(D)보다 뚜렷이 좋고, 3·5년 최악 구간과 해마다 이긴 해가 기준보다 나빠지지 않을 때만 후보. 재무 지표 앞에 두기는 무작위 30%·반대 방향(하위 30%)·시장 전체 앞에 두기보다 뚜렷이 좋을 때만 후보. 결과를 보고 기준을 바꾸지 않음. 한 번 좋게 나와도 바로 채택하지 않음.'); });
+          }
         }
       }
     }
