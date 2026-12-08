@@ -213,6 +213,12 @@ prev_b(){ node eta.js exp "$WHERE" "${1#R}"; }      # 같은 곳 최근 3번 중
 NB=0; EXP_TOT=0; for B in $BATCHES; do NB=$((NB+1)); EXP_TOT=$((EXP_TOT + $(prev_b $B))); done
 T0=$(date +%s); DONE_N=0; DONE_EXP=0; DONE_REAL=0; REC=""
 hm(){ date -d @"$1" '+%H:%M'; }
+# 자료 지문(2026-12-08): 이 실행이 어떤 자료·코드로 돌았는지 결과 맨 위에 남김 → 나중에 "기준이 달라서 숫자가 다른가"를 지문으로 확인(baseline_check.js). 같은 지문 = 같은 기준.
+if [ "$RESUME" != 1 ]; then
+  FP_E=$(sha1sum data/events.csv 2>/dev/null | cut -c1-8); FP_N=$(wc -l < data/events.csv 2>/dev/null); FP_L=$(tail -1 data/events.csv 2>/dev/null | cut -c1-24)
+  FP_B=$(ls data/bars* 2>/dev/null | head -1); FP_BS=$( [ -n "$FP_B" ] && sha1sum "$FP_B" 2>/dev/null | cut -c1-8 )
+  echo "################ 자료 지문 · events $FP_E ($FP_N줄) · 끝 $FP_L · 월봉 ${FP_BS:-없음} · 코드 $(git rev-parse --short HEAD 2>/dev/null) · $(date '+%Y-%m-%d %H:%M')" >> "$OUT"
+fi
 echo "시험 시작: $(date '+%H:%M') — 묶음 ${BATCHES} · 지난 $WHERE 실측 기준 전체 약 $((EXP_TOT/60))분 → 100% 예상 $(hm $((T0+EXP_TOT)))"
 for B in $BATCHES; do
   if [ "$RESUME" = 1 ] && grep -qx "DONE $B" "$ST"; then echo "── 묶음 $B 이미 끝남(건너뜀)"; DONE_N=$((DONE_N+1)); DONE_EXP=$((DONE_EXP + $(prev_b $B))); DONE_REAL=$((DONE_REAL + $(prev_b $B))); continue; fi
