@@ -1397,7 +1397,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -1541,7 +1541,7 @@ function build(c, which) {
       }));
       posts.push(() => post12('49-', '49 양도세 몫 미리 확보'));
     }
-    if (on(64) || on(65) || on(94)) {                                                    // ═════ 묶음 64(한국 재무: DART)·65(한국 공매도: KRX) — 둘 다 한국 종목 후보에만 적용, 미국·자료 없음은 중립. 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
+    if (on(64) || on(65) || on(94) || on(96)) {                                                    // ═════ 묶음 64(한국 재무: DART)·65(한국 공매도: KRX) — 둘 다 한국 종목 후보에만 적용, 미국·자료 없음은 중립. 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
       const flowOK = drop(isSame)(mBase);
       const F = (sec, name, cand) => add(S(sec), name, { cand, rule: rule10, o: { exitMaFn: KR6 } });
@@ -1648,6 +1648,68 @@ function build(c, which) {
           (sm.trades || []).filter(t => t.ret != null && t.buyYm).forEach(t => { const k0 = mi(t.buyYm) - 1, r = issN(t.y, k0, ['R'], 12), c = issN(t.y, k0, ['C', 'B', 'X'], 12); const key = r == null ? '자료 없음(미국·2016년 전)' : r && c ? '둘 다' : r ? '유상증자만' : c ? 'CB·BW·EB만' : '공시 없음'; by[key].push(t.ret); });
           log(''); log('## 94 실제 거래(지금 규칙)를 구매 전달 말까지 12개월 증자·사채 공시 유무로 나눈 성과(전체 기간)'); log('구간                      거래 수   이긴 거래   평균 수익   중앙값');
           Object.entries(by).forEach(([k2, a]) => { if (!a.length) { log(k2.padEnd(24) + '      0'); return; } const sd = [...a].sort((x, y) => x - y); log(k2.padEnd(24) + String(a.length).padStart(6) + `   ${(a.filter(x => x > 0).length / a.length * 100).toFixed(0).padStart(5)}%   ${pc(a.reduce((t, x) => t + x, 0) / a.length).padStart(8)}   ${pc(sd[sd.length >> 1]).padStart(8)}`); });
+        }); });
+      }
+      if (on(96)) {                                                          // ═════ 묶음 96: 한국 지분 변동·자사주·무상증자·감자 공시(DART, 공시일 ≤ 확인 달 말) — 한국 후보에만 적용, 미국·2016년 이전·자료 없음은 중립
+        PFX = '96';
+        const EV = new Map(), MEMO = new Map();
+        const evRec = y => { const c = String(y).slice(0, 6); if (EV.has(c)) return EV.get(c); let v = null; try { v = JSON.parse(fs.readFileSync(path.join(DATA, 'dart_ev', c + '.json'), 'utf8')).e; } catch (e) {} EV.set(c, v); return v; };
+        const evIn = (y, k, kinds, n) => {                                      // 확인 달 k까지 최근 n개월 안 공시(공시일 ≤ k달 말). 자료 없음(미국·파일 없음·2016년 이전)이면 null
+          if (!isKR(y) || ymOf(k) < 201601) return null; const key = y + '|' + k + '|' + kinds + '|' + n; if (MEMO.has(key)) return MEMO.get(key);
+          const a = evRec(y); let v = null;
+          if (a) { const hi = ymOf(k) * 100 + 31, lo = ymOf(k - n + 1) * 100 + 1; v = a.filter(x => kinds.includes(x.k) && x.f >= lo && x.f <= hi); }
+          MEMO.set(key, v); return v;
+        };
+        const cnt = (kinds, n, pred) => (y, k) => { const a = evIn(y, k, kinds, n); return a == null ? null : a.filter(x => !pred || pred(x)).length; };
+        const none = (kinds, n, pred) => (y, k) => { const c = cnt(kinds, n, pred)(y, k); return c == null ? null : c === 0; };      // 통과(=공시 없음)면 true
+        const some = (kinds, n, pred) => (y, k) => { const c = cnt(kinds, n, pred)(y, k); return c == null ? null : c > 0; };
+        const up = x => x.d > 0, dn = x => x.d < 0;
+        const insNet = n => (y, k) => { const a = evIn(y, k, ['E'], n); return a == null ? null : a.filter(up).length - a.filter(dn).length; };      // 임원·주요주주: 증가 보고 수 − 감소 보고 수
+        const first = pred => wrap(mBase, a0 => { const a = a0.filter(flowPass), hit = a.filter(e => pred(e.r.y, e.cj) === true), rest = a.filter(e => pred(e.r.y, e.cj) !== true); return hit.concat(rest); });   // 조건에 맞는 후보를 점수 순 그대로 앞에
+        const badOK = (y, k) => {                                                // 나쁜 신호가 하나도 없으면 true(통과)
+          if (evIn(y, k, ['E'], 12) == null) return null;
+          return !(insNet(3)(y, k) < 0 || cnt(['M'], 3, dn)(y, k) > 0 || cnt(['D'], 12)(y, k) > 0 || cnt(['F'], 3)(y, k) > 0 || cnt(['C'], 12)(y, k) > 0);
+        };
+        const goodBad = (y, k) => {                                              // 좋은 신호 − 나쁜 신호(0~1로 바꿈, 자료 없음은 null → 순위 가운데)
+          if (evIn(y, k, ['E'], 12) == null) return null; const i3 = insNet(3)(y, k);
+          const s = (i3 > 0) + (cnt(['M'], 3, up)(y, k) > 0) + (cnt(['A', 'T'], 6)(y, k) > 0) - (i3 < 0) - (cnt(['M'], 3, dn)(y, k) > 0) - (cnt(['D'], 12)(y, k) > 0) - (cnt(['F'], 3)(y, k) > 0) - (cnt(['C'], 12)(y, k) > 0);
+          return (s + 5) / 10;
+        };
+        let have = 0, total = 0; const kc = {}; mBase.forEach(a => a.forEach(e => { if (!isKR(e.r.y)) return; total++; const v = evIn(e.r.y, e.cj, ['E', 'M', 'A', 'T', 'D', 'F', 'C'], 12); if (v == null) return; have++; new Set(v.map(x => x.k)).forEach(q => { kc[q] = (kc[q] || 0) + 1; }); }));
+        F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+        F('A 임원·주요주주', '최근 3개월 임원·주요주주 지분 감소 보고가 증가 보고보다 많은 한국 종목 제외', filt((y, k) => { const v = insNet(3)(y, k); return v == null ? null : v >= 0; }));
+        F('A 임원·주요주주', '최근 6개월 임원·주요주주 지분 감소 보고가 증가 보고보다 많은 한국 종목 제외', filt((y, k) => { const v = insNet(6)(y, k); return v == null ? null : v >= 0; }));
+        F('A 임원·주요주주', '최근 3개월 임원·주요주주 증가 보고가 더 많은 후보를 앞에', first((y, k) => { const v = insNet(3)(y, k); return v == null ? null : v > 0; }));
+        F('A 임원·주요주주', '최근 3개월 임원·주요주주 증가 보고가 더 많은 한국 종목 제외(반대 대조)', filt((y, k) => { const v = insNet(3)(y, k); return v == null ? null : v <= 0; }));
+        F('B 5% 대량보유', '최근 3개월 5% 이상 주주의 지분 감소 보고가 있는 한국 종목 제외', filt(none(['M'], 3, dn)));
+        F('B 5% 대량보유', '최근 3개월 5% 이상 주주의 지분 증가 보고가 있는 후보를 앞에', first(some(['M'], 3, up)));
+        F('B 5% 대량보유', '최근 3개월 5% 이상 주주의 지분 증가 보고가 있는 한국 종목 제외(반대 대조)', filt(none(['M'], 3, up)));
+        F('C 자사주', '최근 3개월 자사주 취득 결정·신탁 계약이 있는 후보를 앞에', first(some(['A', 'T'], 3)));
+        F('C 자사주', '최근 6개월 자사주 취득 결정·신탁 계약이 있는 후보를 앞에', first(some(['A', 'T'], 6)));
+        F('C 자사주', '최근 12개월 자사주 처분 결정이 있는 한국 종목 제외', filt(none(['D'], 12)));
+        F('C 자사주', '최근 6개월 자사주 취득 결정·신탁 계약이 있는 한국 종목 제외(반대 대조)', filt(none(['A', 'T'], 6)));
+        F('D 무상증자', '최근 3개월 무상증자 결정이 있는 한국 종목 제외', filt(none(['F'], 3)));
+        F('D 무상증자', '최근 12개월 무상증자 결정이 있는 한국 종목 제외', filt(none(['F'], 12)));
+        F('D 무상증자', '최근 3개월 무상증자 결정이 있는 후보를 앞에(반대 대조)', first(some(['F'], 3)));
+        F('E 감자', '최근 12개월 감자 결정이 있는 한국 종목 제외', filt(none(['C'], 12)));
+        F('E 감자', '최근 24개월 감자 결정이 있는 한국 종목 제외', filt(none(['C'], 24)));
+        F('F 합침', '나쁜 신호(임원 순감소 3개월·5% 감소 3개월·처분 12개월·무상증자 3개월·감자 12개월) 하나라도 있으면 제외', filt(badOK));
+        F('F 합침', '점수 순위와 (좋은 신호 − 나쁜 신호) 순위의 평균', mixOwn(goodBad));
+        for (const sd of ['a', 'b', 'c']) F('G 무작위 제외 대조', `나쁜 신호 제외(F)와 같은 비율을 무작위로 제외(씨앗 ${sd})`, randDrop(badOK, 'e' + sd));
+        posts.push(() => { log(''); log('## 96 채택 기준(미리 정함): 연평균·해마다 이긴 해(≥10/14)·낙폭·3·5년 최악 창·상위 10거래 뺀 평균이 모두 좋아지고, 같은 비율 무작위 제외 대조(G)와 반대 방향 대조보다 뚜렷이 좋을 때만 채택. 하나라도 어긋나면 탈락. 결과를 보고 기준을 바꾸지 않음.'); });
+        posts.push(() => { post12('96-', '96 한국 지분·자사주·무상증자·감자(DART)'); safe('96 진단', () => {
+          const byY = {}; mBase.forEach(arr => arr.forEach(e => { if (!isKR(e.r.y)) return; const Y = Math.floor(e.r.ym / 100), o = byY[Y] || (byY[Y] = { n: 0, h: 0 }); o.n++; if (evIn(e.r.y, e.cj, ['E'], 12) != null) o.h++; }));
+          const KN = { E: '임원·주요주주', M: '5% 대량보유', A: '자사주 취득', T: '자사주 신탁', D: '자사주 처분', F: '무상증자', C: '감자' };
+          log(''); log('## 96 연결 진단 — 한국 후보 중 공시 자료가 연결된 비율: ' + Object.keys(byY).sort().map(Y => `${Y} ${byY[Y].h}/${byY[Y].n}`).join(' · '));
+          log(`## 96 한국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%), 최근 12개월 공시가 있는 후보 수: ` + Object.keys(KN).map(q => `${KN[q]} ${kc[q] || 0}`).join(' · ') + (have === 0 ? ' → 자료 없음: DART_KEY를 넣고 node 2t_dart_event.js 먼저 실행' : ''));
+          const base = V.find(v => String(v.sec).startsWith('96-기준')); if (!base) return;
+          const sm = simulate(ym => base.cand(ym).slice(0, 4), 4, C1, { ...simOpt(base.rule, base.o || {}), cand: base.cand, log: true }, DEP), tr = (sm.trades || []).filter(t => t.ret != null && t.buyYm);
+          const rows = [['자료 없음(미국·2016년 전)', (y, k) => evIn(y, k, ['E'], 12) == null], ['7종 공시 모두 없음(12개월)', (y, k) => { const a = evIn(y, k, ['E', 'M', 'A', 'T', 'D', 'F', 'C'], 12); return a != null && !a.length; }],
+            ['임원·주요주주 순감소(3개월)', (y, k) => insNet(3)(y, k) < 0], ['임원·주요주주 순증가(3개월)', (y, k) => insNet(3)(y, k) > 0], ['5% 주주 감소(3개월)', (y, k) => cnt(['M'], 3, dn)(y, k) > 0], ['5% 주주 증가(3개월)', (y, k) => cnt(['M'], 3, up)(y, k) > 0],
+            ['자사주 취득·신탁(6개월)', (y, k) => cnt(['A', 'T'], 6)(y, k) > 0], ['자사주 처분(12개월)', (y, k) => cnt(['D'], 12)(y, k) > 0], ['무상증자(3개월)', (y, k) => cnt(['F'], 3)(y, k) > 0], ['감자(12개월)', (y, k) => cnt(['C'], 12)(y, k) > 0], ['나쁜 신호 하나라도', (y, k) => badOK(y, k) === false]];
+          log(''); log('## 96 실제 거래(지금 규칙)를 구매 전달 말까지의 공시로 나눈 성과(전체 기간, 한 거래가 여러 줄에 들어갈 수 있음)'); log('구간                          거래 수   이긴 거래   평균 수익   중앙값');
+          rows.forEach(([nm, f]) => { const a = tr.filter(t => f(t.y, mi(t.buyYm) - 1)).map(t => t.ret); if (!a.length) { log(nm.padEnd(28) + '      0'); return; } const sd = [...a].sort((x, y) => x - y);
+            log(nm.padEnd(28) + String(a.length).padStart(6) + `   ${(a.filter(x => x > 0).length / a.length * 100).toFixed(0).padStart(5)}%   ${pc(mean(a)).padStart(8)}   ${pc(sd[Math.floor(sd.length / 2)]).padStart(7)}`); });
         }); });
       }
     }
