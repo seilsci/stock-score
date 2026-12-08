@@ -1497,7 +1497,7 @@ function build(c, which) {
     }); });
   }
 
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -2326,6 +2326,34 @@ function build(c, which) {
           log('방식                                                    거래 수  큰 손실(−20%↓)  대박(+100%↑)  평균     중앙값   상위 10거래 뺀 평균');
           for (const v of V43) { const sm = simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(rule10, { exitMaFn: KR6 }), cand: v.cand, log: true }, DEP), r = (sm.trades || []).filter(t => t.ret != null).map(t => t.ret).sort((a, b) => b - a), n = r.length;
             log(`${v.name.slice(0, 54).padEnd(54)} ${String(n).padStart(6)}  ${(r.filter(x => x <= -0.2).length / n * 100).toFixed(1).padStart(10)}%  ${(r.filter(x => x >= 1).length / n * 100).toFixed(1).padStart(9)}%  ${pc(mean(r)).padStart(7)}  ${pc(r[Math.floor(n / 2)]).padStart(7)}  ${pc(mean(r.slice(10))).padStart(10)}`); }
+        });
+      });
+    }
+    if (on(99)) {                                                              // ═════ 묶음 99: 무작위 순위 대조 — 같은 후보에서 순위만 무작위로 섞은 N번(기본 60)과 점수 순을 견줌(묶음 95의 3씨앗은 ±5%p 흔들려 판정 못 함) · 규칙은 지금 그대로(한국6·미국10 + 수급)
+      PFX = '99';
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const cB = drop(isSame)(mBase), N99 = +process.env.R99 || 60, o99 = simOpt(rule10, { exitMaFn: KR6 });
+      add(S('기준'), '지금 규칙(점수 순)', { cand: cB, rule: rule10, o: { exitMaFn: KR6 } });
+      add(S('대조'), '점수 거꾸로(낮은 순)', { cand: ym => [...cB(ym)].reverse(), rule: rule10, o: { exitMaFn: KR6 } });
+      posts.push(() => {
+        post12('99-', '99 무작위 순위 대조(점수 순 vs 순위만 무작위)');
+        safe('99 분포', () => {
+          const run = cd => summ(simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...o99, cand: cd })), base = run(cB), R = [];
+          for (let sd = 1; sd <= N99; sd++) { const cd = ym => [...cB(ym)].map(e => [e, hash01('rk99|' + sd + '|' + e.r.y + '|' + e.r.ym)]).sort((x, y) => x[1] - y[1]).map(x => x[0]); R.push(run(cd)); }
+          const segs = [['전체', YEARS_ALL], ['2012~16', YEARS_ALL.filter(y => y <= 2016)], ['2017~21', YEARS_ALL.filter(y => y >= 2017 && y <= 2021)], ['2022~25', YEARS_ALL.filter(y => y >= 2022 && y <= 2025)]];
+          log(''); log(`## 99 무작위 순위 ${N99}번 vs 점수 순(같은 후보·같은 규칙·월 수익률 복리 연평균; 무작위 = 후보 순위만 섞음)`);
+          log('구간        점수 순   무작위 최소  10%   중앙   90%  최대   무작위 중 점수 순 이상   점수 순 − 중앙');
+          const res = segs.map(([nm, ys]) => {
+            const b = cagrOver(base.yearly, ys), a = R.map(r => cagrOver(r.yearly, ys)), ge = a.filter(x => x >= b).length, med = pctl(a, 0.5);
+            log(`${nm.padEnd(9)} ${pc(b).padStart(7)}   ${pc(Math.min(...a)).padStart(7)} ${pc(pctl(a, 0.1)).padStart(7)} ${pc(med).padStart(7)} ${pc(pctl(a, 0.9)).padStart(7)} ${pc(Math.max(...a)).padStart(7)}   ${String(ge).padStart(3)}/${N99}번            ${((b - med) * 100 >= 0 ? '+' : '') + ((b - med) * 100).toFixed(1)}%p`);
+            return { nm, b, med, ge };
+          });
+          const dd = R.map(r => r.mdd); log(`낙폭: 점수 순 ${pc(base.mdd)} · 무작위 중앙 ${pc(pctl(dd, 0.5))} (10% ${pc(pctl(dd, 0.1))} · 90% ${pc(pctl(dd, 0.9))})`);
+          const wy = YEARS_ALL.filter(y => y <= 2025).filter(y => (base.yearly[y] ?? 0) > pctl(R.map(r => r.yearly[y] ?? 0), 0.5)).length;
+          log(`해마다 점수 순이 무작위 중앙보다 높았던 해: ${wy}/${YEARS_ALL.filter(y => y <= 2025).length}년`);
+          const all = res[0], up = res.slice(1).filter(x => x.b > x.med).length, fr = all.ge / N99;
+          log(''); log(`## 99 판정(미리 정한 기준): 전체에서 무작위 중 점수 순 이상이 10% 이하 + 세 구간 중 2구간 이상에서 점수 순 > 무작위 중앙 → "점수 순위가 무작위보다 낫다", 전체 10~30% 이하이거나 구간 1개만이면 "약함", 30% 초과면 "무작위와 구분 안 됨"`);
+          log(`전체 ${all.ge}/${N99}번(${(fr * 100).toFixed(0)}%) · 구간 ${up}/3 → ` + (fr <= 0.1 && up >= 2 ? '점수 순위가 무작위보다 낫다' : fr <= 0.3 ? '약함(무작위보다 낫다고 단정 못 함)' : '무작위와 구분 안 됨'));
         });
       });
     }
