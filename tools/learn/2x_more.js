@@ -27,6 +27,9 @@ const C = [
   ['AR', '아르헨티나(MERVAL)', ['MERVAL', 'S&P MERVAL', 'S&P Merval', 'Merval', 'List of Argentine companies'], '.BA', '^MERV', /^[A-Z]{3,6}$/],
   ['PT', '포르투갈(PSI)', ['PSI-20', 'PSI (stock market index)', 'PSI 20', 'PSI-20 Index'], '.LS', 'PSI20.LS', /^[A-Z]{3,5}$/],
 ];
+// 위키백과 표가 불안정한 나라(싱가포르·아르헨티나·튀르키예·멕시코·오스트리아·대만)는 야후에서 월봉이 150개월 넘게 있는 것만 확인해 둔 목록(em2_static.json)을 씀. 아르헨티나 지수는 야후에 5개월치뿐이라 비교 지수 없음.
+let STATIC = {}; try { STATIC = JSON.parse(fs.readFileSync(path.join(__dirname, 'em2_static.json'), 'utf8')); } catch (e) {}
+const NOIDX = new Set(['AR']);
 const clean = c => { let s = String(c || '').replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '').replace(/<ref[^>]*\/>/gi, '').replace(/<[^>]+>/g, '');
   for (let k = 0; k < 4; k++) s = s.replace(/\{\{([^{}]*)\}\}/g, (m, a) => { const p = a.split('|').map(x => x.trim()).filter(x => x && !x.includes('=')); return p.length > 1 ? p[p.length - 1] : (p[0] || ''); });
   s = s.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'''?/g, '').replace(/&nbsp;/g, ' ').trim();
@@ -92,10 +95,11 @@ if (require.main === module) (async () => {
       diag.push(`${p}: 문서 ${h.length}자·표 ${Ts.length}개·코드 ${r.list.length}${r.via ? '(' + r.via + ')' : ''}`); take(r.list, suf); };
     for (const p of pages) await tryPage(p);
     if (m.size < 12) { for (const p of (await search(pages[0] + ' index constituents')).slice(0, 3).concat(await search(cn.replace(/\(.*/, '') + ' stock market index')).slice(0, 3)) { if (pages.includes(p)) continue; await tryPage(p); if (m.size >= 12) break; } }
+    if (STATIC[mk] && STATIC[mk].length >= 15) { m.clear(); STATIC[mk].forEach(y => { if (!m.has(y)) m.set(y, y); }); diag.push(`확인해 둔 목록 ${STATIC[mk].length}개 추가`); }
     if (m.size < 12 && names.length >= 15) { let ok = 0; for (const n of names) { const y = await yahooSym(n, suf); if (y && !m.has(y)) { m.set(y, n); ok++; } } diag.push(`이름 ${names.length}개 야후 검색 → ${ok}개`); }
     if (m.size < 12) console.log('※ 진단 ' + cn + ' — ' + diag.join(' / '));
     if (m.size < 12) { miss.push(`${cn} ${m.size}개`); continue; }
-    m.forEach((name, y) => L.push({ y, name, mk, cn, type: 'stock', cap: 0, ix: mk })); IDX[mk] = idx; cnt[mk] = m.size;
+    m.forEach((name, y) => L.push({ y, name, mk, cn, type: 'stock', cap: 0, ix: mk })); if (!NOIDX.has(mk)) IDX[mk] = idx; cnt[mk] = m.size;
   }
   if (miss.length) console.log('※ 받지 못한 나라(코드 12개 미만): ' + miss.join(' · '));
   if (!L.length) { console.log('받은 목록이 없어 멈춤'); process.exit(1); }
