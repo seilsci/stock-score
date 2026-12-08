@@ -213,6 +213,8 @@ prev_b(){ node eta.js exp "$WHERE" "${1#R}"; }      # 같은 곳 최근 3번 중
 NB=0; EXP_TOT=0; for B in $BATCHES; do NB=$((NB+1)); EXP_TOT=$((EXP_TOT + $(prev_b $B))); done
 T0=$(date +%s); DONE_N=0; DONE_EXP=0; DONE_REAL=0; REC=""
 hm(){ date -d @"$1" '+%H:%M'; }
+# 여건 점검(2026-12-08): 시험 1~103이 돌 수 있는지(코드·실행 함수·자료·키)를 결과 맨 위에 남김. 자료·키 '주의'는 그 시험이 건너뛰어질 수 있다는 뜻
+if [ "$RESUME" != 1 ]; then { echo "################ 여건 점검(preflight.js)"; node preflight.js 2>&1 | grep -v '| ✓ |  *[^(]' | grep -v '^[ 0-9]* | [0-9]* *| ✓ | '; } >> "$OUT"; fi
 # 자료 지문(2026-12-08): 이 실행이 어떤 자료·코드로 돌았는지 결과 맨 위에 남김 → 나중에 "기준이 달라서 숫자가 다른가"를 지문으로 확인(baseline_check.js). 같은 지문 = 같은 기준.
 if [ "$RESUME" != 1 ]; then
   FP_E=$(sha1sum data/events.csv 2>/dev/null | cut -c1-8); FP_N=$(wc -l < data/events.csv 2>/dev/null); FP_L=$(tail -1 data/events.csv 2>/dev/null | cut -c1-24)
