@@ -11,7 +11,7 @@ const D=path.join(__dirname,'data');const has=f=>fs.existsSync(path.join(__dirna
 const needs={ // 코드 → [필요 자료(파일/폴더), 키 환경변수, 설명]
  '35':[['data/krx_flow'],[], '한국 수급'],'36':[['data/krx_flow'],[],''],'37':[['data/krx_flow'],[],''],
  '64':[['data/dart'],['DART_KEY'],'DART 재무'],'94':[['data/dart_iss'],['DART_KEY'],'DART 증자·사채'],'96':[['data/dart_ev'],['DART_KEY'],'DART 지분 공시'],
- '65':[['data/short_kr'],['KIWOOM_APPKEY|KRX_COOKIE'],'한국 공매도'],'66':[[],['KIWOOM_APPKEY'],'대차잔고'],'67':[[],['KIWOOM_APPKEY'],'신용잔고'],'68':[[],['KIWOOM_APPKEY'],'프로그램매매'],
+ '65':[['data/krx_short'],['KIWOOM_APPKEY|KRX_COOKIE'],'한국 공매도'],'66':[[],['KIWOOM_APPKEY'],'대차잔고'],'67':[[],['KIWOOM_APPKEY'],'신용잔고'],'68':[[],['KIWOOM_APPKEY'],'프로그램매매'],
  '44':[['data_2003'],[],'옛 기간 자료'],'45':[['data_2003'],[],''],'46':[['data_2003'],[],''],'47':[['data_2003'],[],''],'62':[['data_2003'],[],''],'75':[['data_2003'],[],''],'76':[['data_2003'],[],''],'77':[['data_2003'],[],''],'78':[['data_2003'],[],''],'79':[['data_2003'],[],''],'80':[['data_2003'],[],''],
  '16':[['data/daily'],[],'일봉(없으면 받음)'],'17':[['data/short'],[],'FINRA 공매도(없으면 받음)'],'72':[['data/insider'],[],'내부자 거래(없으면 받음)'],
  '82':[[],[],''],'83':[[],[],''],'84':[[],[],'']};
