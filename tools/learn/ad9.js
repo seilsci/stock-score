@@ -1397,6 +1397,106 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
+  // ═════ 묶음 97: 처음 보는 시장 — 일본·영국·유럽 대형주(지금 지수 구성 종목, 현지 통화)에 지금 규칙·점수 방식을 그대로 씀. exp.sh가 DATA=data/intl로 돌림(2u_intl.js가 준비)
+  //   점수 = 해외 신호만으로 해마다 다시 학습(방식이 통하나) · 옮겨 쓰기 = 한국·미국 신호로 학습한 점수(MAIN_DATA). 비용은 한국 주식 수수료·거래세로 근사, 환율·현지 세금·배당 없음
+  if (on(97)) {
+    const S = n => `97-${n}`;
+    let LS = [], XI = {}; try { LS = JSON.parse(fs.readFileSync(path.join(DATA, 'lists.json'), 'utf8')); } catch (e) {} try { XI = JSON.parse(fs.readFileSync(path.join(DATA, 'idx.json'), 'utf8')); } catch (e) {}
+    const MK97 = new Map(LS.map(s => [s.y, s.mk])), EUR = ['UK', 'DE', 'FR', 'ES', 'NL', 'BE', 'CH', 'SE', 'FI'];
+    const GR = [['JP', '일본(닛케이225)', ['JP'], 'JP'], ['UK', '영국(FTSE100)', ['UK'], 'UK'], ['DE', '독일(DAX·MDAX)', ['DE'], 'DE'], ['FR', '프랑스(CAC40)', ['FR'], 'FR'],
+      ['EO', '유럽 나머지 6개국', ['ES', 'NL', 'BE', 'CH', 'SE', 'FI'], 'EU'], ['EU', '유럽 전체(영국 포함)', EUR, 'EU'], ['ALL', '해외 전체(일본+유럽)', null, null]]
+      .filter(g => !g[2] || LS.some(s => g[2].includes(s.mk)));
+    if (!LS.some(s => s.mk && !['US', 'KOSPI', 'KOSDAQ'].includes(s.mk))) log('## 97 주의: 이 자료 폴더는 해외 목록이 아님(exp.sh 묶음 97로 돌려야 data/intl을 씀) — 아래 97 결과는 의미 없음');
+    const inG = mks => e => !mks || mks.includes(MK97.get(e.r.y));
+    const ruleNR = { tp: 2, grace: 2, rate: false }, mNR = mk({ ck: 'q97nr' }, ruleNR);
+    let mTR = null;
+    if (process.env.MAIN_DATA) { try {
+      const D = require('./data'), ld = D.load(process.env.MAIN_DATA), jm = F.map(n => ld.F.indexOf(n)), L2 = ld.L.map(r => ({ ...r, x: jm.map(j => (j < 0 ? NaN : r.x[j])) }));
+      const m2 = rescore({ trainFn: Y => D.trainSet(L2, Y) }), old = scored[kA]; scored[kA] = m2; try { mTR = mk({ ck: 'q97tr' }); } finally { scored[kA] = old; }
+      log(`(97 옮겨 쓰기: 한국·미국 신호 ${ld.L.length}건으로 해마다 학습한 점수를 해외 신호에 씀, 지표 ${jm.filter(j => j >= 0).length}/${F.length}개 이름 일치)`);
+    } catch (e) { log('(97 옮겨 쓰기 오류: ' + String((e && e.message) || e).slice(0, 80) + ')'); } }
+    const G97 = [];
+    GR.forEach(([key, nm, mks, ik]) => {
+      const f = inG(mks), c1 = wrap(mBase, a => a.filter(f)), c2 = wrap(mNR, a => a.filter(f)), c3 = mTR ? wrap(mTR, a => a.filter(f)) : null;
+      add(S(nm), `${nm} · 지금 규칙(점수 상위 4)`, { cand: c1, rule: rule10 });
+      add(S(nm), `${nm} · 금리 판단 없이`, { cand: c2, rule: ruleNR });
+      if (c3) add(S(nm), `${nm} · 한국·미국 점수 옮겨 쓰기`, { cand: c3, rule: rule10 });
+      G97.push({ key, nm, mks, isym: ik ? XI[ik] : null, c1, c3 });
+    });
+    posts.push(() => { post12('97-', '97 처음 보는 시장(일본·영국·유럽)');
+      safe('97 시장별', () => {
+        const o4 = simOpt(rule10, {}), N97 = +process.env.R97 || 20;
+        const iRet = (sym, k) => { if (!sym) return null; const o = px(sym), a = o.m.get(k), b = o.m.get(k - 1); return a > 0 && b > 0 ? a / b - 1 : null; };
+        const ewRet = (mks, k) => { const v = []; LS.forEach(s => { if (mks && !mks.includes(s.mk)) return; const o = px(s.y), a = o.m.get(k), b = o.m.get(k - 1); if (a > 0 && b > 0) v.push(a / b - 1); }); return v.length ? mean(v) : null; };
+        const cg = a => { const b = a.filter(v => v != null); return b.length >= a.length * 0.9 && b.length >= 24 ? cagrOf(b) : null; };
+        log(''); log(`## 97 처음 보는 시장 — 시장별 비교(같은 달 구간, 월 수익률 복리 연평균 · 현지 통화 · 배당 없음; 무작위 = 같은 후보에서 순위만 무작위 ${N97}번)`);
+        log('시장                       후보 있는 달  거래 수  점수 상위 4    낙폭   무작위 중앙  무작위 90%  점수≥무작위  옮겨 쓰기  지수 보유  목록 균등');
+        const R = [];
+        G97.forEach(g => { safe('97 ' + g.key, () => {
+          const sm = simulate(ym => g.c1(ym).slice(0, 4), 4, C1, { ...o4, cand: g.c1, log: true }), rets = sm.rets.filter(x => !x.partial), arr = rets.map(x => x.r), ks = rets.map(x => x.k);
+          if (arr.length < 24) { log(`${g.nm.padEnd(26)} (자료 부족: ${arr.length}개월)`); return; }
+          const st = cagrOf(arr), rnd = [];
+          for (let sd = 1; sd <= N97; sd++) {
+            const cd = ym => g.c1(ym).map(e => [e, hash01('r97|' + sd + '|' + e.r.y + '|' + ym)]).sort((x, y) => x[1] - y[1]).map(x => x[0]);
+            rnd.push(cagrOf(simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...o4, cand: cd }).rets.filter(x => !x.partial).map(x => x.r)));
+          }
+          const tr = g.c3 ? cagrOf(simulate(ym => g.c3(ym).slice(0, 4), 4, C1, { ...o4, cand: g.c3 }).rets.filter(x => !x.partial).map(x => x.r)) : null;
+          const ic = cg(ks.map(k => iRet(g.isym, k))), ec = cg(ks.map(k => ewRet(g.mks, k))), cm = ks.filter(k => g.c1(ymOf(k - 1)).length > 0).length, nt = (sm.trades || []).filter(t => t.buyYm).length;
+          const med = pctl(rnd, 0.5), beat = rnd.filter(v => st >= v).length;
+          R.push({ g, st, med, ic, ec, tr });
+          log(`${g.nm.padEnd(26)} ${(cm + '/' + ks.length).padStart(10)}  ${String(nt).padStart(6)}  ${pc(st).padStart(10)}  ${pc(mddOf(arr)).padStart(7)}  ${pc(med).padStart(9)}  ${pc(pctl(rnd, 0.9)).padStart(9)}  ${(beat + '/' + N97).padStart(9)}  ${(tr == null ? '-' : pc(tr)).padStart(8)}  ${(ic == null ? '-' : pc(ic)).padStart(8)}  ${(ec == null ? '-' : pc(ec)).padStart(8)}`);
+        }); });
+        const five = R.filter(x => ['JP', 'UK', 'DE', 'FR', 'EO'].includes(x.g.key)), n5 = five.length;
+        const a1 = five.filter(x => x.st > x.med).length, a2 = five.filter(x => x.ic != null && x.st > x.ic).length, a3 = five.filter(x => x.ec != null && x.st > x.ec).length, a4 = five.filter(x => x.tr != null && x.tr > x.med).length;
+        log(''); log(`## 97 판정(미리 정한 기준, 나라 묶음 ${n5}개 = 일본·영국·독일·프랑스·유럽 나머지): ① 점수 상위 4 > 무작위 중앙 ${a1}/${n5} · ② > 지수 보유 ${a2}/${n5} · ③ > 목록 균등(같은 생존 편향) ${a3}/${n5} · ④ 옮겨 쓰기 점수 > 무작위 중앙 ${a4}/${n5}`);
+        const hi = Math.ceil(n5 * 0.8), lo = Math.floor(n5 * 0.4);
+        const v = n5 < 3 ? '나라 묶음이 3개 미만이라 판단 못 함' : (a1 >= hi && a3 >= hi) ? '처음 보는 시장에서도 통함(점수 고르기·규칙 모두)' : (a1 <= lo && a3 <= lo) ? '한국·미국에 맞춘 결과일 가능성이 큼' : '섞임(시장마다 다름)';
+        log(`→ ${v}. ①·③이 ${hi}개 이상이면 통함, ${lo}개 이하면 맞춘 결과, 그 사이는 섞임. 지수 보유는 생존 편향 없는 비교라 참고(목록 균등이 지수보다 높은 만큼이 대략 생존 편향).`);
+      });
+    });
+  }
+
+  // ═════ 묶음 98: 미국 1995~2004(닷컴 거품·붕괴) — 지금 규칙·점수 방식을 옛 기간에. exp.sh가 DATA=data_1990(mk_data1990.sh), BT_START=1995로 돌림
+  //   미국 종목만, 매달 그 시점 시총 근사 상위 550(오늘 주식 수 × 그때 종가) — 지금 상장 종목만 있어 생존 편향이 매우 큼(망한 종목 없음). 달러 기준(환율 없음), 첫날 체결가는 월봉 시가로 근사
+  if (on(98)) {
+    const S = n => `98-${n}`;
+    const ruleNR = { tp: 2, grace: 2, rate: false }, mNR = mk({ ck: 'q98nr' }, ruleNR), c0 = candOf(mBase);
+    const shuf = (cd, tag, sd) => ym => cd(ym).map(e => [e, hash01(tag + '|' + sd + '|' + e.r.y + '|' + ym)]).sort((x, y) => x[1] - y[1]).map(x => x[0]);
+    if (ALL.some(r => r.x[US] === 0)) log('## 98 주의: 이 자료 폴더에 미국 아닌 종목이 있음(exp.sh 묶음 98로 돌려야 data_1990을 씀)');
+    add(S('기준'), '지금 규칙(점수 상위 4)', { cand: c0, rule: rule10 });
+    add(S('기준'), '금리 판단 없이', { cand: candOf(mNR), rule: ruleNR });
+    [1, 2, 3].forEach(sd => add(S('대조'), `대조: 후보 순위 무작위(씨앗 ${sd})`, { cand: shuf(c0, 'r98', sd), rule: rule10 }));
+    posts.push(() => { safe('98 기간별', () => {
+      const o4 = simOpt(rule10, {}), N98 = +process.env.R98 || 20;
+      const run = cd => simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...o4, cand: cd, log: true });
+      const sm = run(c0), base = sm.rets.filter(x => !x.partial), RS = [];
+      for (let sd = 1; sd <= N98; sd++) RS.push(run(shuf(c0, 'r98b', sd)).rets.filter(x => !x.partial));
+      const U = universe(), yOf = k => Math.floor(ymOf(k) / 100);
+      const iR = (sym, k) => { const o = px(sym), a = o.m.get(k), b = o.m.get(k - 1); return a > 0 && b > 0 ? a / b - 1 : null; };
+      const ewR = k => { const v = []; U.members(k - 1).forEach(s => { const a = s.cl.get(k), b = s.cl.get(k - 1); if (a > 0 && b > 0) v.push(a / b - 1); }); return v.length ? mean(v) : null; };
+      const segs = [[1995, 1999, '1995~99 거품'], [2000, 2002, '2000~02 붕괴'], [2003, 2004, '2003~04 회복'], [1995, 2004, '1995~2004 전체'], [2005, 2011, '2005~11'], [2012, 2026, '2012~26']];
+      log(''); log(`## 98 미국 옛 기간 — 구간별 연평균(월 수익률 복리, 달러 기준·배당 없음; 무작위 = 같은 후보에서 순위만 무작위 ${N98}번; 균등 = 그 달 시총 근사 상위 550 같은 비중)`);
+      log('구간             점수 상위 4    낙폭   무작위 중앙  무작위 90%  점수≥무작위  S&P500    낙폭   나스닥   종목 균등   거래(산 해 기준): 건수 · 이긴 비율 · 평균');
+      const out = {};
+      segs.forEach(([a, b, nm]) => {
+        const pick = rs => rs.filter(x => yOf(x.k) >= a && yOf(x.k) <= b), mine = pick(base);
+        if (mine.length < 12) { log(`${nm.padEnd(15)} (자료 없음: ${mine.length}개월)`); return; }
+        const arr = mine.map(x => x.r), ks = mine.map(x => x.k), st = cagrOf(arr), rd = RS.map(rs => cagrOf(pick(rs).map(x => x.r))), med = pctl(rd, 0.5);
+        const sp = ks.map(k => iR('^GSPC', k)), nq = ks.map(k => iR('^IXIC', k)), ew = ks.map(ewR), ok = q => q.every(v => v != null);
+        const spc = ok(sp) ? cagrOf(sp) : null, nqc = ok(nq) ? cagrOf(nq) : null, ewc = ok(ew) ? cagrOf(ew) : null, spm = ok(sp) ? mddOf(sp) : null;
+        const tr = (sm.trades || []).filter(t => t.ret != null && t.buyYm && Math.floor(t.buyYm / 100) >= a && Math.floor(t.buyYm / 100) <= b).map(t => t.ret);
+        out[nm] = { st, med, spc, ewc, mdd: mddOf(arr), spm };
+        log(`${nm.padEnd(15)} ${pc(st).padStart(9)}  ${pc(mddOf(arr)).padStart(7)}  ${pc(med).padStart(9)}  ${pc(pctl(rd, 0.9)).padStart(9)}  ${(rd.filter(v => st >= v).length + '/' + N98).padStart(8)}  ${(spc == null ? '-' : pc(spc)).padStart(7)}  ${(spm == null ? '-' : pc(spm)).padStart(7)}  ${(nqc == null ? '-' : pc(nqc)).padStart(7)}  ${(ewc == null ? '-' : pc(ewc)).padStart(8)}   ${tr.length}건${tr.length ? ' · ' + (tr.filter(x => x > 0).length / tr.length * 100).toFixed(0) + '% · ' + pc(mean(tr)) : ''}`);
+      });
+      const T = out['1995~2004 전체'], C = out['2000~02 붕괴'];
+      if (T) {
+        const c1 = T.st > T.med, c2 = T.spc != null && T.st > T.spc, c3 = T.ewc != null && T.st > T.ewc, c4 = C && C.spm != null ? C.mdd > C.spm : null;
+        log(''); log(`## 98 판정(미리 정한 기준, 1995~2004): ① 점수 상위 4 > 무작위 중앙 ${c1 ? 'O' : 'X'} · ② > S&P500 ${c2 ? 'O' : 'X'} · ③ > 종목 균등(같은 생존 편향) ${c3 ? 'O' : 'X'} · ④ 2000~02 낙폭이 S&P500보다 작음 ${c4 == null ? '-' : c4 ? 'O' : 'X'}`);
+        log(`→ ${c1 && c3 ? '옛 기간에도 통함(점수 고르기·규칙 모두)' : !c1 && !c3 ? '최근 기간에 맞춘 결과일 수 있음' : '섞임'}. ①·③ 둘 다면 통함, 둘 다 아니면 맞춘 결과, 하나만이면 섞임. 생존 편향(지금 상장 종목만)이 커서 절대 수익률은 부풀려짐 — 무작위·균등과의 차이만 볼 것.`);
+      }
+    }); });
+  }
+
   if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();

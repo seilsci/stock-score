@@ -1,8 +1,8 @@
 // 학습 자료 읽기 + 시험 연도별 "그때 알 수 있던 정답"만 쓰는 학습 세트 (미래 정보 새는 것 막기)
 const { fs, path, DATA } = require('./common');
 const MK = [3, 6, 9, 12, 18, 24, 36, 48, 60, 72, 96, 120];
-function load() {
-  const lines = fs.readFileSync(path.join(DATA, 'events.csv'), 'utf8').trim().split('\n');
+function load(dir) {                                     // dir: 다른 자료 폴더의 events.csv(묶음 97 옮겨 쓰기), 없으면 DATA
+  const lines = fs.readFileSync(path.join(dir || DATA, 'events.csv'), 'utf8').trim().split('\n');
   const head = lines[0].split(','), NH = head.indexOf('mk120') + 1, F = head.slice(NH);
   const L = lines.slice(1).map(l => {
     const p = l.split(',');

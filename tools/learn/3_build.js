@@ -23,6 +23,7 @@ function indexInfo(y) {
 }
 function avg(a, s, e) { let t = 0; for (let k = s; k <= e; k++) t += a[k]; return t / (e - s + 1); }
 const IDX = { KOSPI: indexInfo('^KS11'), KOSDAQ: indexInfo('^KQ11'), US: indexInfo('^GSPC') };
+try { const xi = JSON.parse(fs.readFileSync(path.join(DATA, 'idx.json'))); for (const [k, y] of Object.entries(xi)) if (!IDX[k]) IDX[k] = indexInfo(y); } catch (e) {}      // 해외 시장(묶음 97, data/intl/idx.json): 시장 → 지수 기호
 
 // 거시 지표(2b_macro.js가 만든 data/macro.json, 없으면 빈 값)
 let MACRO = {}; try { MACRO = JSON.parse(fs.readFileSync(path.join(DATA, 'macro.json'))); } catch (e) {}
@@ -144,7 +145,7 @@ for (const s of list) {
     const lr = []; for (let k = i - 11; k <= i; k++) lr.push(Math.log(c[k] / c[k - 1]));
     const m = avg(lr, 0, 11), volat = Math.sqrt(lr.reduce((t, x) => t + (x - m) ** 2, 0) / 12);
     const ma12 = avg(c, i - 11, i), ma24 = avg(c, i - 23, i);
-    const ix = IDX[s.mk === 'US' ? 'US' : s.mk].get(ym) || { above: '', slope: '', ret12: '' };
+    const ix = (IDX[s.mk === 'US' ? 'US' : s.mk] || new Map()).get(ym) || { above: '', slope: '', ret12: '' };
     const hl = h - l || 1;
     const f = {
       gap: c[i] / ma[i] - 1, slope1: ma[i] / ma[i - 1] - 1, slope3: ma[i] / ma[i - 3] - 1,
