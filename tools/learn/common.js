@@ -70,10 +70,10 @@ function yahooMonthly(j) {
   });
 }
 
-// 월 간격이 1개월인지 검사(2008년 이후 구간): 1개월이 아닌 간격 비율
+// 월 간격이 1개월인지 검사(2003년 이후 구간): 1개월이 아닌 간격 비율
 function gapBad(m) {
   const mi = ym => Math.floor(ym / 100) * 12 + ym % 100; let n = 0, bad = 0;
-  for (let i = 1; i < m.length; i++) if (m[i][0] >= 200801) { n++; if (mi(m[i][0]) - mi(m[i - 1][0]) !== 1) bad++; }
+  for (let i = 1; i < m.length; i++) if (m[i][0] >= 200301) { n++; if (mi(m[i][0]) - mi(m[i - 1][0]) !== 1) bad++; }
   return n ? bad / n : 0;
 }
 module.exports = { gapBad, fs, path, DATA, RAW, getJSON, pool, sleep, yahooMonthly, progress };

@@ -11,7 +11,7 @@ try { Object.values(JSON.parse(fs.readFileSync(path.join(DATA, 'ledger.json'))).
 const out = { _s: 6 };
 let local = 0, net = 0, miss = 0;
 const sig = v => +(+v).toPrecision(9);
-// 2004년 이전 월봉은 쓰지 않음(장부가 2005-02부터라 10이평·차트에 2004-01부터면 충분, 파일 크기). 예전에는 2006-01부터였으나(신호가 2008-12 이후이던 때) 2005~2006-01 거래의 차트가 비어서 2004-01로 넓힘(2026-12-07)
+// 2003년 이전 월봉은 쓰지 않음(장부가 2005-02부터라 10이평·차트에 2004-01부터면 충분, 파일 크기). 예전에는 2006-01부터였으나(신호가 2008-12 이후이던 때) 2005~2006-01 거래의 차트가 비어서 2004-01로 넓힘(2026-12-07)
 const sig5 = v => +(+v).toPrecision(5);        // 시가·고가·저가는 차트에 그리기만 해서 5자리면 충분(파일 크기)        // 9자리: 매매일지 "시작 시점 바꾸기"가 가격으로 현금·수량을 다시 계산하므로 반올림 오차가 거의 없게
 
 (async () => {
@@ -27,7 +27,7 @@ const sig5 = v => +(+v).toPrecision(5);        // 시가·고가·저가는 차�
       } catch (e) { m = null; }
     }
     if (!m || !m.length) { miss++; return; }
-    out[y] = m.filter(x => x[0] >= 200401).flatMap(x => [x[0], sig5(x[1] || x[4]), sig5(Math.max(x[2] || 0, x[1] || 0, x[4])), sig5(Math.min(x[3] || Infinity, x[1] || Infinity, x[4])), sig(x[4]), Math.round(+(+x[5] || 0).toPrecision(3))]);
+    out[y] = m.filter(x => x[0] >= 200301).flatMap(x => [x[0], sig5(x[1] || x[4]), sig5(Math.max(x[2] || 0, x[1] || 0, x[4])), sig5(Math.min(x[3] || Infinity, x[1] || Infinity, x[4])), sig(x[4]), Math.round(+(+x[5] || 0).toPrecision(3))]);
   }, '차트 월봉');
   fs.writeFileSync(path.join(DATA, 'bars.json'), JSON.stringify(out));
   console.log(`\n차트 월봉: 종목 ${keys.size}개 중 저장 ${Object.keys(out).length - 1} (raw2 ${local}, 새로 받음 ${net}, 없음 ${miss}) → ${path.join(DATA, 'bars.json')}`);
