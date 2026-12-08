@@ -64,7 +64,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 @keyframes tkup{from{background:color-mix(in srgb,var(--buy) 40%,transparent)}to{background:transparent}}@keyframes tkdn{from{background:color-mix(in srgb,var(--sell) 40%,transparent)}to{background:transparent}}.my-lv.p{color:var(--buy)}.my-lv.n{color:var(--sell)}
 .xrec .my-card>*:not(#my-rec){display:none !important}.xrec #subtabs{display:none !important}.xmode:not(.xrec) #my-rec{display:none}.xrec #my-rec .my-h{margin-top:0 !important}
 .xmode #start-card,.xmode #amt-card,.xmode .nav,.xmode #sum-card,.xmode #led-label,.xmode #led,.xmode #hold-sec,.xmode #chart-box,.xmode #hold-panel,.xmode .sub{display:none !important}
-.mt-tb tr.mt-cmp td{font-size:11px;opacity:.9}.mt-tb tr.mt-cmp td:first-child{color:var(--mut);font-weight:600;padding-left:8px;white-space:nowrap}
+.mt-tb tr.mt-cmp td{opacity:.9}.mt-tb tr.mt-cmp td:first-child{color:var(--mut);font-weight:600;padding-left:8px;white-space:nowrap}
 .pchips{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:2px 0 4px}.pchips .tgb,.pchips .prb{display:flex;gap:5px}.pchips .prb{margin-left:auto}.pchips .tgb button{min-width:28px;padding:3px 0;text-align:center;opacity:.55;text-decoration:line-through}.pchips .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.pchips .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.pchips .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}.pchips button{padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.pchips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-rec{border-top:1px solid var(--line);margin-top:6px;padding-top:2px}
 .my-pre{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 2px}.my-pre button{padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:13px;font-weight:700;cursor:pointer}.my-pre button.on{background:color-mix(in srgb,var(--buy) 16%,var(--card));border-color:var(--buy);color:var(--buy)}
@@ -214,10 +214,10 @@ canvas{display:block;width:100%;height:230px}
 .mt-tabs button{border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:14px;padding:3px 10px;font-size:12px}
 .mt-tabs button.on{background:color-mix(in srgb,var(--acc) 14%,var(--card));color:var(--acc);border-color:var(--acc)}
 .mt-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.mt-tb{border-collapse:collapse;font-size:clamp(8.5px,1.85vw,11.5px);text-align:right;font-variant-numeric:tabular-nums;table-layout:fixed;width:100%}      /* 가로 스크롤 없이 한 화면에: 칸 너비를 고르게 나누고 글자 크기는 화면 폭에 맞춰 줄임 */
+.mt-tb{border-collapse:collapse;font-size:10.5px;text-align:right;font-variant-numeric:tabular-nums;table-layout:fixed;width:100%;min-width:560px}      /* 모든 칸 같은 크기(10.5px)로 읽히게: 좁은 화면은 표를 가로로 밀어 보기(연도 열은 고정) */      /* 가로 스크롤 없이 한 화면에: 칸 너비를 고르게 나누고 글자 크기는 화면 폭에 맞춰 줄임 */
 .mt-tb th{color:var(--mut);font-weight:500;padding:4px 1px;white-space:nowrap}
 .mt-tb td{padding:4px 1px;border-top:1px solid var(--line);white-space:nowrap}
-.mt-tb th:first-child,.mt-tb td:first-child{width:40px}.mt-tb th:last-child,.mt-tb td:last-child{width:46px}.mt-tb.mt-my th:first-child,.mt-tb.mt-my td:first-child{width:64px}
+.mt-tb th:first-child,.mt-tb td:first-child{width:40px}.mt-tb th:last-child,.mt-tb td:last-child{width:46px}.mt-tb.mt-my th:first-child,.mt-tb.mt-my td:first-child{width:84px}
 .mt-tb th:first-child,.mt-tb td:first-child{position:sticky;left:0;background:var(--card);text-align:left;font-weight:600;padding-left:2px;z-index:1}
 .mt-tb td.y{font-weight:700}
 .mt-note{font-size:11px;color:var(--mut);margin-top:6px}
