@@ -252,45 +252,51 @@ h1{font-size:18px;margin:0 0 2px;text-align:center}
     <div class="bt-x same" data-k="x26"><strong>ETF 빼기 · 같은 지수 ETF 하나만</strong><span>영향 미미</span><b>−0.5%p</b></div>
   </div></div>
 
-  <div class="bt-h"><span class="dot" style="background:var(--no)"></span>묶음 번호별 탈락 기록<em>번호 순 · 다시 하지 않음</em></div>
-  <div class="bt-grp"><div class="bt-grid">
+  <div class="bt-h"><span class="dot" style="background:var(--no)"></span>묶음 번호별 탈락 기록<em>분류별 · 번호 순 · 다시 하지 않음</em></div>
+  <div class="bt-grp"><h3>매수 쪽</h3><div class="bt-grid">
     <div class="bt-x"><strong><i class="bt-n">2</i>후보 순위 바꾸기</strong><span>순위 · 모멘텀·변동성·거래대금 증가·정배열 간격 순은 점수 순보다 크게 낮음</span><b>−10~18%p</b></div>
     <div class="bt-x"><strong><i class="bt-n">3</i>점수 모델·학습 바꾸기</strong><span>점수 모델 · 최근 가중·정답 기간·지표 수를 바꿔도 차이 없음</span><b>−3~+0.5%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">4</i>비중·구성</strong><span>구성 · 한 종목 비중 한도·리밸런싱·분할 매수·종목 수 가변·1/변동성 비중</span><b>같거나 −</b></div>
     <div class="bt-x"><strong><i class="bt-n">14</i>점수 학습 바꾸기(27가지)</strong><span>점수 모델 · 그달 평균 빼기·순위·상위 25%·지표 12개·절반 추출 모두 못 넘음</span><b>±3.5%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">16</i>일봉 판단</strong><span>판매 · 고점·저가·매수가 손절, 익절 뒤 하락, 일봉 이평 이탈</span><b>최대 −18%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">17</i>미국 공매도(FINRA)</strong><span>자료 · 규칙마다 방향이 갈림</span><b>−5~+4%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">19</i>점수 오답 분석·손실 걸러내기</strong><span>점수 모델 · 연평균↑처럼 보여도 대박 몇 건 덕, 낙폭만 커짐</span><b>낙폭 −40%</b></div>
-    <div class="bt-x"><strong><i class="bt-n">20</i>지친 말 점수로 미리 팔기</strong><span>판매 · 지친 말과 대박 말이 같이 걸림</span><b>−6~13%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">21</i>바벨 구성(대박 예측 칸)</strong><span>구성 · 무작위 칸보다도 나쁨</span><b>−7%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">19</i>점수 오답 분석·손실 걸러내기</strong><span>오답 분석 · 연평균↑처럼 보여도 대박 몇 건 덕, 낙폭만 커짐</span><b>낙폭 −40%</b></div>
+    <div class="bt-x"><strong><i class="bt-n">20</i>지친 말 점수로 미리 팔기</strong><span>오답 분석 · 지친 말과 대박 말이 같이 걸림</span><b>−6~13%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">21</i>바벨 구성(대박 예측 칸)</strong><span>바벨 구성 · 무작위 칸보다도 나쁨</span><b>−7%p</b></div>
     <div class="bt-x"><strong><i class="bt-n">24</i>점수 모델 2(GBM·kNN·분위·새 지표)</strong><span>점수 모델 · 기준 점수 모델을 못 넘음</span><b>±0</b></div>
-    <div class="bt-x"><strong><i class="bt-n">25</i>비중·포트폴리오 2</strong><span>구성 · 불타기·물타기·VIX 현금·변동성 목표·낙폭 회로 차단·코어 위성</span><b>같거나 −</b></div>
-    <div class="bt-x"><strong><i class="bt-n">29</i>위험 회피 판매·불타기 확인</strong><span>판매 · 불타기는 수익 상위 종목을 빼면 이득이 사라짐</span><b>±0</b></div>
-    <div class="bt-x"><strong><i class="bt-n">30</i>매수 쉼 민감도·불타기 곡선</strong><span>판매 · 곡선은 매끄럽지만 대박 몇 건 덕, 낙폭 +2%p</span><b>보류→미채택</b></div>
-    <div class="bt-x"><strong><i class="bt-n">32</i>양봉일 때만 사기</strong><span>매수 · 낙폭만 줄고 수익은 일관되지 않음</span><b>±1%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">33</i>꼬리 없는 짧은 양봉</strong><span>매수 · 큰 수익 종목은 대개 긴 봉이라 놓침</span><b>−10~20%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">39</i>매도 대금 2~12달 나눠 넣기</strong><span>돈 · 현금이 놀아서 꾸준히 낮아짐</span><b>−5~11%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">40</i>후보 전 종목 100만원씩</strong><span>구성 · 후보 전부 +11.3% vs 상위 4 +15.0%</span><b>−3.7%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">41</i>점수 하위 빼고 전부 사기</strong><span>구성 · 손실과 대박이 같이 빠짐</span><b>지수 −1%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">32</i>양봉일 때만 사기</strong><span>양봉 조건 · 낙폭만 줄고 수익은 일관되지 않음</span><b>±1%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">33</i>꼬리 없는 짧은 양봉</strong><span>양봉 조건 · 큰 수익 종목은 대개 긴 봉이라 놓침</span><b>−10~20%p</b></div>
     <div class="bt-x"><strong><i class="bt-n">43</i>점수 강화(수급 지표·손실 피하기 정답)</strong><span>점수 모델 · 기준을 못 넘음</span><b>±1%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">51</i>한·미 비율 고정</strong><span>구성 · 점수 순으로 두는 게 최선</span><b>−1~11%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">52</i>역배열이면 바로 팔기</strong><span>판매 · 거의 일어나지 않거나 나빠짐</span><b>−0.1~2.3%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">53</i>후보 묶기: 돌파만 한 종목도</strong><span>구성 · 점수순으로 섞으면 오히려 나빠짐</span><b>−5%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">54</i>합치기(금리·확인 기한·앞순위 비중)</strong><span>구성 · 합칠수록 나빠짐</span><b>−</b></div>
-    <div class="bt-x"><strong><i class="bt-n">55</i>재투자 비중 바꾸기</strong><span>돈 · 신규 100% 유지가 최선</span><b>−</b></div>
-    <div class="bt-x"><strong><i class="bt-n">57</i>산 달 말 판매 건너뛰기</strong><span>판매 · 금리 상승 즉시 판매 규칙을 흔들어도 이득 없음</span><b>−0.8%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">64</i>한국 재무(DART: 영업이익·부채비율)</strong><span>자료 · 영업이익 적자 제외는 같음, 나머지 필터는 대박을 놓침</span><b>−6~8%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">65</i>한국 공매도</strong><span>자료 · 상위 30% 제외 +0.5%p지만 무작위 제외 대조와 구분 안 됨</span><b>±0.5%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">66</i>한국 대차잔고</strong><span>자료 · 전부 기준 이하</span><b>≤ 0</b></div>
-    <div class="bt-x"><strong><i class="bt-n">67</i>한국 신용잔고율</strong><span>자료 · 순위 섞기는 무작위 대조 범위, 3% 초과 제외는 나쁨</span><b>−5.5%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">68</i>한국 프로그램매매</strong><span>자료 · 전부 기준 안팎, +3% 초과 제외는 나쁨</span><b>±1%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">72</i>미국 내부자 거래(SEC Form 4)</strong><span>자료 · 가설 방향과 반대 방향 대조가 같거나 더 좋음</span><b>±0.6%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">73</i>이미 많이 오른 종목 제외</strong><span>매수 · 10이평의 2배 이상 제외는 성적 변화 없음, 더 낮은 문턱은 나쁨</span><b>±0</b></div>
-    <div class="bt-x"><strong><i class="bt-n">82</i>강한 시장에서 지수보다 센 종목 고르기</strong><span>매수 · 순위 변형 약 50가지가 앞·뒤 모두 낫지 않음</span><b>채택 기준 미달</b></div>
-    <div class="bt-x"><strong><i class="bt-n">90</i>신호 바꾸기</strong><span>매수 · 이평 앙상블·12개월 신고가 돌파·EMA10 모두 10이평 돌파보다 낮음</span><b>−5~14%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">91</i>미국 재무(가치·자산 증가·분기 실적·주식 수)</strong><span>자료 · 제외는 같음, 앞에 두기는 반대 방향도 같아 운으로 판명(묶음 93)</span><b>±3%p 운</b></div>
-    <div class="bt-x"><strong><i class="bt-n">92</i>본전 보호·가격 상관 분산</strong><span>판매 · 본전 보호는 발동 안 함, 상관 건너뛰기는 몰아 사기 효과(묶음 93)</span><b>−4%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">94</i>한국 유상증자·CB·BW·EB 공시(DART)</strong><span>자료 · 제외해도 무작위 제외 대조와 구분 안 됨</span><b>±0.5%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">73</i>이미 많이 오른 종목 제외</strong><span>이미 오른 종목 · 10이평의 2배 이상 제외는 성적 변화 없음, 더 낮은 문턱은 나쁨</span><b>±0</b></div>
+    <div class="bt-x"><strong><i class="bt-n">82</i>강한 시장에서 지수보다 센 종목 고르기</strong><span>강한 시장 · 순위 변형 약 50가지가 앞·뒤 모두 낫지 않음</span><b>채택 기준 미달</b></div>
+  </div></div>
+  <div class="bt-grp"><h3>판매 쪽</h3><div class="bt-grid">
+    <div class="bt-x"><strong><i class="bt-n">16</i>일봉 판단</strong><span>일봉 판단 · 고점·저가·매수가 손절, 익절 뒤 하락, 일봉 이평 이탈</span><b>최대 −18%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">29</i>위험 회피 판매·불타기 확인</strong><span>불타기 · 불타기는 수익 상위 종목을 빼면 이득이 사라짐</span><b>±0</b></div>
+    <div class="bt-x"><strong><i class="bt-n">30</i>매수 쉼 민감도·불타기 곡선</strong><span>불타기 · 곡선은 매끄럽지만 대박 몇 건 덕, 낙폭 +2%p</span><b>보류→미채택</b></div>
+    <div class="bt-x"><strong><i class="bt-n">39</i>매도 대금 2~12달 나눠 넣기</strong><span>대금 나눠 넣기 · 현금이 놀아서 꾸준히 낮아짐</span><b>−5~11%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">52</i>역배열이면 바로 팔기</strong><span>역배열 즉시 판매 · 거의 일어나지 않거나 나빠짐</span><b>−0.1~2.3%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">57</i>산 달 말 판매 건너뛰기</strong><span>산 달 말 판매 · 금리 상승 즉시 판매 규칙을 흔들어도 이득 없음</span><b>−0.8%p</b></div>
+  </div></div>
+  <div class="bt-grp"><h3>구성·운용</h3><div class="bt-grid">
+    <div class="bt-x"><strong><i class="bt-n">4</i>비중·구성</strong><span>비중·구성 · 한 종목 비중 한도·리밸런싱·분할 매수·종목 수 가변·1/변동성 비중</span><b>같거나 −</b></div>
+    <div class="bt-x"><strong><i class="bt-n">25</i>비중·포트폴리오 2</strong><span>비중·구성 · 불타기·물타기·VIX 현금·변동성 목표·낙폭 회로 차단·코어 위성</span><b>같거나 −</b></div>
+    <div class="bt-x"><strong><i class="bt-n">40</i>후보 전 종목 100만원씩</strong><span>전 종목 100만원씩 · 후보 전부 +11.3% vs 상위 4 +15.0%</span><b>−3.7%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">41</i>점수 하위 빼고 전부 사기</strong><span>전 종목 100만원씩 · 손실과 대박이 같이 빠짐</span><b>지수 −1%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">51</i>한·미 비율 고정</strong><span>한·미 비율 고정 · 점수 순으로 두는 게 최선</span><b>−1~11%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">53</i>후보 묶기: 돌파만 한 종목도</strong><span>후보 묶기 · 점수순으로 섞으면 오히려 나빠짐</span><b>−5%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">54</i>합치기(금리·확인 기한·앞순위 비중)</strong><span>합치기 · 합칠수록 나빠짐</span><b>−</b></div>
+    <div class="bt-x"><strong><i class="bt-n">55</i>재투자 비중 바꾸기</strong><span>재투자 비중 · 신규 100% 유지가 최선</span><b>−</b></div>
+  </div></div>
+  <div class="bt-grp"><h3>자료 시험</h3><div class="bt-grid">
+    <div class="bt-x"><strong><i class="bt-n">17</i>미국 공매도(FINRA)</strong><span>미국 공매도 · 규칙마다 방향이 갈림</span><b>−5~+4%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">64</i>한국 재무(DART: 영업이익·부채비율)</strong><span>한국 재무 · 영업이익 적자 제외는 같음, 나머지 필터는 대박을 놓침</span><b>−6~8%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">65</i>한국 공매도</strong><span>한국 공매도 · 상위 30% 제외 +0.5%p지만 무작위 제외 대조와 구분 안 됨</span><b>±0.5%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">66</i>한국 대차잔고</strong><span>한국 대차 · 전부 기준 이하</span><b>≤ 0</b></div>
+    <div class="bt-x"><strong><i class="bt-n">67</i>한국 신용잔고율</strong><span>한국 신용 · 순위 섞기는 무작위 대조 범위, 3% 초과 제외는 나쁨</span><b>−5.5%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">68</i>한국 프로그램매매</strong><span>한국 프로그램매매 · 전부 기준 안팎, +3% 초과 제외는 나쁨</span><b>±1%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">72</i>미국 내부자 거래(SEC Form 4)</strong><span>미국 내부자 · 가설 방향과 반대 방향 대조가 같거나 더 좋음</span><b>±0.6%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">90</i>신호 바꾸기</strong><span>신호 · 이평 앙상블·12개월 신고가 돌파·EMA10 모두 10이평 돌파보다 낮음</span><b>−5~14%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">91</i>미국 재무(가치·자산 증가·분기 실적·주식 수)</strong><span>미국 재무 · 제외는 같음, 앞에 두기는 반대 방향도 같아 운으로 판명(묶음 93)</span><b>±3%p 운</b></div>
+    <div class="bt-x"><strong><i class="bt-n">92</i>본전 보호·가격 상관 분산</strong><span>본전 보호·상관 · 본전 보호는 발동 안 함, 상관 건너뛰기는 몰아 사기 효과(묶음 93)</span><b>−4%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">94</i>한국 유상증자·CB·BW·EB 공시(DART)</strong><span>한국 증자 · 제외해도 무작위 제외 대조와 구분 안 됨</span><b>±0.5%p</b></div>
   </div></div>
 
   <div class="bt-h"><span class="dot" style="background:var(--sell)"></span>처음 보는 기간 시험<em>규칙을 고를 때 쓴 적 없는 2005~2011</em></div>
