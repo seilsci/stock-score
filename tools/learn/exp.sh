@@ -13,6 +13,8 @@ export AD8_HALVES="${AD8_HALVES:-6}"
 PUSH=1; ARGS=(); for a in "$@"; do if [ "$a" = "--no-push" ]; then PUSH=0; else ARGS+=("$a"); fi; done; set -- "${ARGS[@]}"
 # 돌릴 묶음: 인자가 있으면 그것, 없으면 exp_batches.txt(Claude가 그때그때 바꿔 올림 → 사용자는 stock_exp.bat만 켜면 됨), 그것도 없으면 전부
 BATCHES="${*:-$(tr '\r\n' '  ' < exp_batches.txt 2>/dev/null)}"
+# 점검 전용 모드(2026-12-08): 묶음 목록에 prep 라고 적으면(exp_batches.txt 또는 인자) 준비물 받기·여건 점검·자료 지문만 하고 시험은 안 돌림 → 전체 시험(1~103)이 돌 수 있는지 먼저 확인
+PREP_ONLY=0; case " $BATCHES " in *" prep "*) PREP_ONLY=1; BATCHES="$(awk '$2 ~ /^[0-9]+$/{printf "%s ", $1}' exp_order.txt)";; esac
 # 묶음 번호 = 시험 번호(시간순, docs/EXP-ORDER.md). 옛 코드 번호와 다르므로 exp_order.txt로 코드로 바꿔 실행(r105처럼 r를 붙이면 '새 규칙 다시' 105번 묶음)
 if [ -n "${BATCHES// /}" ]; then IN="$BATCHES"; BATCHES=""; for x in $IN; do
   case "$x" in r*) c="R${x#r}";; *) c=$(awk -v s="$x" '$1==s{print $2}' exp_order.txt 2>/dev/null | head -1); c=${c:-$x}; case "$c" in *[!0-9]*) echo "── 묶음 $x 는 옛 환경 변수 시험이라 여기서 못 돌림(건너뜀)"; c="";; esac;; esac
@@ -223,7 +225,8 @@ if [ "$RESUME" != 1 ]; then
   FP_B=$(ls data/bars* 2>/dev/null | head -1); FP_BS=$( [ -n "$FP_B" ] && sha1sum "$FP_B" 2>/dev/null | cut -c1-8 )
   echo "################ 자료 지문 · events $FP_E ($FP_N줄) · 끝 $FP_L · 월봉 ${FP_BS:-없음} · 코드 $(git rev-parse --short HEAD 2>/dev/null) · $(date '+%Y-%m-%d %H:%M')" >> "$OUT"
 fi
-echo "시험 시작: $(date '+%H:%M') — 묶음 ${BATCHES} · 지난 $WHERE 실측 기준 전체 약 $((EXP_TOT/60))분 → 100% 예상 $(hm $((T0+EXP_TOT)))"
+if [ "$PREP_ONLY" = 1 ]; then echo "################ 점검 전용 모드: 준비물 받기·여건 점검만 하고 시험은 돌리지 않음(돌릴 시험 ${BATCHES// /,})" >> "$OUT"; echo "── 점검 전용 모드: 시험은 건너뜁니다"; BATCHES=""; fi
+[ "$PREP_ONLY" = 1 ] || echo "시험 시작: $(date '+%H:%M') — 묶음 ${BATCHES} · 지난 $WHERE 실측 기준 전체 약 $((EXP_TOT/60))분 → 100% 예상 $(hm $((T0+EXP_TOT)))"
 for B in $BATCHES; do
   if [ "$RESUME" = 1 ] && grep -qx "DONE $B" "$ST"; then echo "── 묶음 $B 이미 끝남(건너뜀)"; DONE_N=$((DONE_N+1)); DONE_EXP=$((DONE_EXP + $(prev_b $B))); DONE_REAL=$((DONE_REAL + $(prev_b $B))); continue; fi
   RPFX=0; case "$B" in R*) RPFX=1; B=${B#R};; esac

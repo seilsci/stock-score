@@ -2,7 +2,7 @@
 const fs=require('fs'),path=require('path');
 const R=f=>{try{return fs.readFileSync(path.join(__dirname,f),'utf8')}catch(e){return ''}};
 const ex=R('exp.sh'),ad=R('ad9.js'),ord=R('exp_order.txt').split('\n').filter(l=>/^\d+ /.test(l)).map(l=>l.split(/\s+/));
-const bt=R('exp_batches.txt').trim().split(/\s+/).filter(Boolean);
+let bt=R('exp_batches.txt').trim().split(/\s+/).filter(Boolean);if(bt[0]==='prep')bt=ord.map(r=>r[0]);   // prep = 점검 전용 모드(전체 시험 대상)
 const onSet=new Set([...ad.matchAll(/on\((\d+)\)/g)].map(m=>m[1]));
 const nameSet=new Set([...ex.matchAll(/\[(\d+)\]="/g)].map(m=>m[1]));
 const special=new Set(['71','50','69','97','81','98','90','84','15','28','85','61','38','89','88','87','86']);
