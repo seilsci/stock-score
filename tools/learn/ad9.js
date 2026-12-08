@@ -2362,7 +2362,7 @@ function build(c, which) {
       const cB = drop(isSame)(mBase), oB = { exitMaFn: KR6 };
       const A = (sec, name, extra = {}, rule = rule10) => add(S(sec), name, { cand: cB, rule, o: { ...oB, ...(extra.o || {}) }, ...(extra.cand ? { cand: extra.cand } : {}) });
       if (on(202)) {
-        PFX = '202';
+        PFX = '시험2';
         const pk = key => (BENCH[key + 'P'] ? key + 'P' : key);
         const up = (key, ym, L) => { const k = mi(ym); const a = (BENCH[pk(key)] || {})[ymOf(k)]; let t = 0; for (let j = k; j > k - L; j--) { const v = (BENCH[pk(key)] || {})[ymOf(j)]; if (!(v > 0)) return true; t += v; } return !(a > 0) || a > t / L; };   // 자료가 없으면 쉬지 않음
         const keyOf = y => (isKR(y) ? 'ks' : 'sp');
@@ -2373,17 +2373,17 @@ function build(c, which) {
         A('지수 필터(신규 매수만 쉼)', '코스피가 10개월 이평 아래면 전부 쉼', { cand: filt('ks', 10) });
         A('지수 필터(신규 매수만 쉼)', '코스피·S&P500 둘 다 10개월 이평 아래일 때만 쉼', { cand: filt('both', 10) });
         [6, 8, 10, 12, 16, 20].forEach(h => A('총 보유 종목 상한', `보유 ${h}종목까지만`, { o: { maxHold: h } }));
-        posts.push(() => post12('202-', '202 지수 필터·총 보유 상한(옛 시험 2)'));
+        posts.push(() => post12('시험2-', '시험 2 지수 필터·총 보유 상한'));
       }
       if (on(203)) {
-        PFX = '203';
+        PFX = '시험3';
         [[2, '지금: 익절 2배 트레일'], [1.5, '익절 1.5배 트레일'], [2.5, '익절 2.5배 트레일'], [3, '익절 3배 트레일'], [4, '익절 4배 트레일'], [0, '익절 없음(10이평 이탈·금리만)']].forEach(([tp, nm]) => {
           const rule = { ...rule10, tp }; const m = mk({}, rule); A('익절 기준', nm, { cand: drop(isSame)(m) }, rule);
         });
-        posts.push(() => post12('203-', '203 익절 기준(옛 시험 3)'));
+        posts.push(() => post12('시험3-', '시험 3 익절 기준'));
       }
       if (on(204)) {
-        PFX = '204';
+        PFX = '시험4';
         A('기준', '지금: 손실 종목 미리 팔지 않음');
         A('세금 줄이기(이익이 공제 넘을 때만)', '11월 말: 손실 난 미국 종목을 세금이 0이 될 때까지 판매', { o: { tlh: { months: [11] } } });
         A('세금 줄이기(이익이 공제 넘을 때만)', '12월 말(세금 계산 직전)', { o: { tlh: { months: [12] } } });
@@ -2394,18 +2394,18 @@ function build(c, which) {
         A('손실 20%·30% 이상만 매달 정리', '미국만 손실 20% 이상(이익 상관없이)', { o: { tlh: { months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], always: true, minLoss: 0.2 } } });
         A('손실 20%·30% 이상만 매달 정리', '한국+미국 손실 20% 이상(이익 상관없이)', { o: { tlh: { months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], always: true, minLoss: 0.2, all: true } } });
         posts.push(() => {
-          post12('204-', '204 손실 종목 미리 팔기(옛 시험 4)');
-          safe('204 세금', () => { log(''); log('## 204 변형별 낸 양도세 합계 · 손실 종목 미리 판 건수 (전체 기간, 월 100만원)');
-            V.filter(v => String(v.sec).startsWith('204-')).forEach(v => { const sm = simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(v.rule, v.o || {}), cand: v.cand }, DEP); log(`${v.name.slice(0, 44).padEnd(44)} | 양도세 합계 ${Math.round(sm.taxTotal).toLocaleString().padStart(12)}원 | 손실 종목 판매 ${String(sm.tlhN).padStart(3)}건`); }); });
+          post12('시험4-', '시험 4 손실 종목 미리 팔기');
+          safe('204 세금', () => { log(''); log('## 시험 4 변형별 낸 양도세 합계 · 손실 종목 미리 판 건수 (전체 기간, 월 100만원)');
+            V.filter(v => String(v.sec).startsWith('시험4-')).forEach(v => { const sm = simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(v.rule, v.o || {}), cand: v.cand }, DEP); log(`${v.name.slice(0, 44).padEnd(44)} | 양도세 합계 ${Math.round(sm.taxTotal).toLocaleString().padStart(12)}원 | 손실 종목 판매 ${String(sm.tlhN).padStart(3)}건`); }); });
         });
       }
       if (on(211)) {
-        PFX = '211';
+        PFX = '시험11';
         A('배당 반영', '배당 없음(가격만)', { o: { divFn: null } });
         A('배당 반영', '배당 세후(미국 15%·한국 15.4%), 구매 달 제외', { o: { divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154, divSkipBuy: true } });
         A('배당 반영', '배당 세후, 구매 달 포함(지금 새 규칙)', { o: { divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154 } });
         A('배당 반영', '배당 세전(위쪽 한계), 구매 달 포함', { o: { divFn: divOf } });
-        posts.push(() => post12('211-', '211 배당 반영(옛 시험 11)'));
+        posts.push(() => post12('시험11-', '시험 11 배당 반영'));
       }
     }
     if (on(99)) {                                                              // ═════ 묶음 99: 무작위 순위 대조 — 같은 후보에서 순위만 무작위로 섞은 N번(기본 60)과 점수 순을 견줌(묶음 95의 3씨앗은 ±5%p 흔들려 판정 못 함) · 규칙은 지금 그대로(한국6·미국10 + 수급)
