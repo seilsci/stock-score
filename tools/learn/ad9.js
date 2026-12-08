@@ -1397,7 +1397,7 @@ function build(c, which) {
   // ═════ 묶음 35: 한국 수급(외국인·기관 순매수) — KRX [12010] 투자자별 순매수(2k_flow.js로 받음, data/krx_flow/<YYYYMM>.json)로 한국 후보를 거르거나 순서를 바꿈 (10이평 · 한국6·미국10 각각)
   //   확인(구매 결정) 달 말까지의 값만 씀(그달 수급은 마지막 거래일 장 마감 뒤 공개, 구매는 다음 달 첫날 종가). 미국 종목·자료 없는 한국 종목은 '중립'(거르지 않음, 순위 가운데).
   //   매수 우위 비율 = 순매수대금 ÷ (매수대금 + 매도대금) — 그 투자자의 거래 중 사는 쪽이 얼마나 많았나(−1~+1). 백분위는 그달 KRX 전 종목 중 순위.
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -1666,6 +1666,104 @@ function build(c, which) {
         log(''); log('## 72 연결 진단 — 미국 후보 중 내부자 자료가 연결된 비율(그중 최근 3개월 공개시장 매수가 있는 종목 수): ' + Object.keys(byY).sort().map(Y => `${Y} ${byY[Y].h}/${byY[Y].n}(매수 ${byY[Y].b})`).join(' · '));
         log(`## 72 미국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%)` + (have === 0 ? ' → 자료 없음: node 2r_insider.js 먼저 실행' : ''));
       }); });
+    }
+    if (on(90) || on(91) || on(92)) {                                                    // ═════ 묶음 90(신호 바꾸기: exp.sh가 SIG_MODE마다 events를 다시 만들어 돌림)·91(미국 재무 가치·자산 증가·분기 실적·주식 수)·92(본전 보호·가격 상관 분산). 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const flowOK = drop(isSame)(mBase);
+      const flowPass = e => { const v = isSame(e.r.y, e.cj); return v == null || !v; };
+      const F = (sec, name, cand, o) => add(S(sec), name, { cand, rule: rule10, o: { exitMaFn: KR6, ...(o || {}) } });
+      if (on(90)) {                                                                       // 신호 방식: SIG_MODE = base · ens2 · ensany · hi12 · ema10 (3_build.js가 events를 그 방식으로 만든 상태에서 돌아감)
+        PFX = '90'; const MODE = process.env.SIG_MODE || 'base';
+        V[0].name = `A 신호 ${MODE} · 10이평 판매(기준 재계산)`;
+        F(`신호 ${MODE}`, `신호 ${MODE} · 지금 규칙(한국6·미국10 + 수급)`, flowOK);
+        posts.push(() => { let nc = 0; mBase.forEach(a => { nc += a.length; }); log(''); log(`## 90 신호 ${MODE}: 돌파 이벤트 ${ALL.length}건 → 확인 매수 후보 ${nc}건(수급 거르기 전)`); post12('90-', '90 신호 바꾸기'); });
+      }
+      if (on(91) || on(92)) {
+        // 후보(확인 달 cj)의 월별 백분위: valFn(y,k)이 준 값을 그 달 미국 후보끼리 비교한 위치(0=가장 낮음, 1=가장 높음). 값 없는 종목·한국은 null(중립). 후보가 8개 미만인 달은 null
+        const PCTM = new Map();
+        const pctOf = (name, valFn) => (y, k) => {
+          if (isKR(y)) return null; const v = valFn(y, k); if (v == null || !Number.isFinite(v)) return null;
+          const key = name + '|' + k; if (!PCTM.has(key)) { const arr = []; mBase.forEach(list => list.forEach(e => { if (e.cj !== k || isKR(e.r.y)) return; const z = valFn(e.r.y, k); if (z != null && Number.isFinite(z)) arr.push(z); })); arr.sort((p, q) => p - q); PCTM.set(key, arr); }
+          const arr = PCTM.get(key); if (arr.length < 8) return null; let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < v) lo = mid + 1; else hi = mid; } return lo / arr.length;
+        };
+        const hash01 = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
+        const filt = g => wrap(mBase, arr => arr.filter(e => { if (!flowPass(e)) return false; const v = g(e.r.y, e.cj); return v == null || v; }));
+        const mixOwn = g => wrap(mBase, a0 => { const a = a0.filter(flowPass), rk = f => { const r = new Map(); [...a].sort((x, y) => f(y) - f(x)).forEach((e, i) => r.set(e, i)); return r; }; const r1 = rk(e => e.s), r2 = rk(e => g(e.r.y, e.cj) ?? 0.5); return [...a].sort((x, y) => (r1.get(x) + r2.get(x)) - (r1.get(y) + r2.get(y))); });
+        const first = pred => wrap(mBase, a0 => { const a = a0.filter(flowPass), hit = a.filter(e => pred(e.r.y, e.cj) === true), rest = a.filter(e => pred(e.r.y, e.cj) !== true); return hit.concat(rest); });
+        const share = g => { let t = 0, d = 0; mBase.forEach(a => a.forEach(e => { if (isKR(e.r.y) || !flowPass(e)) return; const v = g(e.r.y, e.cj); if (v == null) return; t++; if (!v) d++; })); return t ? d / t : 0; };
+        const randDrop = (g, seed) => { const p = share(g); return wrap(mBase, arr => arr.filter(e => { if (!flowPass(e)) return false; if (isKR(e.r.y) || g(e.r.y, e.cj) == null) return true; return hash01(seed + '|' + e.r.y + '|' + e.cj) >= p; })); };
+        if (on(91)) {
+          PFX = '91'; const FD = require('./fund'), DAY = 86400000, Dt = x => Date.parse(x + 'T00:00:00Z'), clip = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+          const FC = new Map();
+          const quarters = (item, cut) => {                                           // 분기 값(기간 80~100일): 그 시점에 공시된 것, 같은 기간은 그때 알던 최신 공시
+            for (const tag of Object.keys(item || {})) {
+              const by = new Map();
+              for (const [end, val, start, filed] of item[tag] || []) { if (filed > cut || !start) continue; const d = (Dt(end) - Dt(start)) / DAY; if (d < 80 || d > 100) continue; const k2 = start + '|' + end, p = by.get(k2); if (!p || filed > p.filed) by.set(k2, { start, end, val, filed }); }
+              const arr = [...by.values()].sort((a, b) => (a.end < b.end ? -1 : 1)); if (arr.length) return arr;
+            }
+            return [];
+          };
+          const nearEnd = (arr, end, days) => arr.find(x => Math.abs(Dt(x.end) - (Dt(end) - days * DAY)) <= 25 * DAY);
+          const fundAt = (y, k) => {                                                  // 확인 달 k 말까지 공시된 값으로: ey 순이익/시총 · bm 순자산/시총 · ag 자산 증가율 · sur 분기 순이익 전년 대비 변화 · shr 주식 수 증가율
+            const key = y + '|' + k; if (FC.has(key)) return FC.get(key);
+            let r = null;
+            try {
+              const co = isKR(y) ? null : FD.loadCo(y);
+              if (co) {
+                const cut = FD.lastDay(ymOf(k)), ni = FD.asKnown(co.NI, cut, true), as = FD.asKnown(co.ASSETS, cut, false), li = FD.asKnown(co.LIAB, cut, false), sh = FD.asKnown(co.SHR, cut, true), qn = quarters(co.NI, cut);
+                const o = px(y), cap = CAP.get(y), cl = o.m.get(k), capK = cap > 0 && cl > 0 && o.lastC > 0 ? cap * cl / o.lastC : null;
+                const age = x => (Dt(cut) - Dt(x.end)) / DAY / 30.44;
+                r = {};
+                const N = ni[ni.length - 1]; if (N && age(N) <= 18 && capK) r.ey = N.val / capK;
+                const A = as[as.length - 1], L = li[li.length - 1]; if (A && L && age(A) <= 9 && capK && Math.abs(Dt(A.end) - Dt(L.end)) <= 20 * DAY) r.bm = (A.val - L.val) / capK;
+                if (A && age(A) <= 9) { const A0 = nearEnd(as, A.end, 365.25); if (A0 && A0.val > 0) r.ag = clip(A.val / A0.val - 1, -0.5, 3); }
+                const Q = qn[qn.length - 1]; if (Q && age(Q) <= 6) { const Q0 = nearEnd(qn, Q.end, 365.25); if (Q0 && Math.abs(Q0.val) > 0) r.sur = clip((Q.val - Q0.val) / Math.abs(Q0.val), -3, 3); }
+                const S1 = sh[sh.length - 1]; if (S1 && age(S1) <= 18) { const S0 = nearEnd(sh, S1.end, 365.25); if (S0 && S0.val > 0) r.shr = clip(S1.val / S0.val - 1, -0.5, 1); }
+              }
+            } catch (e) { r = null; }
+            FC.set(key, r); return r;
+          };
+          // 값이 클수록 좋을 것 같은 방향으로 맞춤(자산 증가·주식 수 증가는 부호를 뒤집음)
+          const IND = [['ey', '가치: 순이익÷시총(높을수록 싼 종목)', (y, k) => { const f = fundAt(y, k); return f && f.ey != null ? f.ey : null; }],
+                       ['bm', '가치: 순자산÷시총(높을수록 싼 종목)', (y, k) => { const f = fundAt(y, k); return f && f.bm != null ? f.bm : null; }],
+                       ['ag', '자산 증가율(낮을수록 좋다고 봄)', (y, k) => { const f = fundAt(y, k); return f && f.ag != null ? -f.ag : null; }],
+                       ['sur', '분기 순이익이 1년 전 같은 분기보다 늘어난 정도(높을수록 좋음)', (y, k) => { const f = fundAt(y, k); return f && f.sur != null ? f.sur : null; }],
+                       ['shr', '주식 수 증가율(낮을수록=자사주 매입 쪽이 좋다고 봄)', (y, k) => { const f = fundAt(y, k); return f && f.shr != null ? -f.shr : null; }]];
+          F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+          IND.forEach(([nm, tx, vf]) => {
+            const pc2 = pctOf(nm, vf);
+            F(`${nm} ${tx}`, `${nm} 하위 20% 제외`, filt((y, k) => { const p = pc2(y, k); return p == null ? null : p >= 0.2; }));
+            F(`${nm} ${tx}`, `${nm} 상위 30%를 앞에(점수 순 그대로)`, first((y, k) => { const p = pc2(y, k); return p == null ? null : p >= 0.7; }));
+            F(`${nm} ${tx}`, `${nm} 점수 순위와 지표 순위의 평균`, mixOwn((y, k) => { const p = pc2(y, k); return p == null ? null : p; }));
+            F(`${nm} ${tx}`, `${nm} 상위 20% 제외(반대 방향, 대조)`, filt((y, k) => { const p = pc2(y, k); return p == null ? null : p < 0.8; }));
+            for (const sd of ['a', 'b']) F(`${nm} ${tx}`, `${nm} 하위 20% 제외와 같은 비율을 무작위 제외(대조, 씨앗 ${sd})`, randDrop((y, k) => { const p = pc2(y, k); return p == null ? null : p >= 0.2; }, 'f' + nm + sd));
+          });
+          posts.push(() => { post12('91-', '91 미국 재무 가치·자산 증가·분기 실적·주식 수'); safe('91 연결', () => {
+            let total = 0; const have = { ey: 0, bm: 0, ag: 0, sur: 0, shr: 0 };
+            mBase.forEach(a => a.forEach(e => { if (isKR(e.r.y) || !flowPass(e)) return; total++; const f = fundAt(e.r.y, e.cj); if (f) Object.keys(have).forEach(k2 => { if (f[k2] != null) have[k2]++; }); }));
+            log(''); log(`## 91 미국 후보 ${total}건 중 지표가 있는 건수: ` + IND.map(([nm]) => `${nm} ${have[nm]}(${total ? (have[nm] / total * 100).toFixed(0) : 0}%)`).join(' · ') + (have.shr === 0 && total ? ' → 주식 수 자료 없음: node 2d_sec.js로 다시 받기(exp.sh가 자동으로 함)' : ''));
+            log('## 91 채택 기준(미리 정함): 연평균·해마다 이긴 해(≥10/14)·낙폭·3·5년 최악 창이 모두 좋아지고, 같은 비율을 무작위로 제외한 대조(씨앗 a·b)보다 뚜렷이 좋을 때만 채택. 결과를 보고 기준을 바꾸지 않음. 미국 후보에만 적용(한국·자료 없음은 중립), 지표는 확인 달 말까지 공시된 값만.');
+          }); });
+        }
+        if (on(92)) {
+          PFX = '92';
+          F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
+          // A 본전 보호: 매수 뒤 고점(월말 종가)이 매수가의 +X 이상까지 갔다가 다시 매수가의 +Y 이하로 내려오면 월말에 판매
+          [[0.3, 0], [0.5, 0], [1, 0], [0.5, 0.1], [1, 0.2]].forEach(([X0, Y0]) => F('A 본전 보호', `+${X0 * 100}%까지 올랐다가 매수가 ${Y0 ? '+' + Y0 * 100 + '%' : '본전'} 아래로 내려오면 판매`, flowOK, { exitFn: h => (h.peak > 0 && h.buyPx > 0 && h.peak >= h.buyPx * (1 + X0) && h.last <= h.buyPx * (1 + Y0) ? 'breakeven' : null) }));
+          // B 가격 상관 분산: 살 때 보유 종목(이번 달에 먼저 산 것 포함)과 최근 36개월 월 수익률 상관이 임계값보다 높은 후보는 건너뛰고 다음 순위를 삼
+          const corrOf = (o1, o2, k) => {
+            const a = [], b = []; for (let j = k - 36; j <= k - 1; j++) { const x1 = o1.m.get(j), x0 = o1.m.get(j - 1), y1 = o2.m.get(j), y0 = o2.m.get(j - 1); if (x1 > 0 && x0 > 0 && y1 > 0 && y0 > 0) { a.push(Math.log(x1 / x0)); b.push(Math.log(y1 / y0)); } }
+            if (a.length < 24) return null; const ma = a.reduce((t, v) => t + v, 0) / a.length, mb = b.reduce((t, v) => t + v, 0) / b.length; let sab = 0, saa = 0, sbb = 0;
+            for (let i = 0; i < a.length; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; }
+            return saa > 0 && sbb > 0 ? sab / Math.sqrt(saa * sbb) : null;
+          };
+          const CC = new Map();
+          const maxCorr = (r, o, k, holds) => { let mx = -1; for (const h of holds || []) { const key = r.y + '|' + h.y + '|' + k; let c = CC.get(key); if (c === undefined) { c = corrOf(o, h.px, k); CC.set(key, c); } if (c != null && c > mx) mx = c; } return mx; };
+          [0.8, 0.7, 0.6, 0.5].forEach(th => F('B 가격 상관 분산', `보유 종목과 36개월 월 수익률 상관이 ${th} 넘는 후보는 건너뜀`, flowOK, { skipFn: (r, o, p, k, holds) => maxCorr(r, o, k, holds) > th }));
+          [0.6, 0.4].forEach(th => F('B 가격 상관 분산', `(대조) 보유 종목과 상관이 ${th} 아래인 후보는 건너뜀 — 반대로 닮은 종목만`, flowOK, { skipFn: (r, o, p, k, holds) => { const c = maxCorr(r, o, k, holds); return holds.length > 0 && c > -1 && c < th; } }));
+          posts.push(() => post12('92-', '92 본전 보호·가격 상관 분산'));
+        }
+      }
     }
     if (on(66) || on(67) || on(68)) {                                                    // ═════ 묶음 66(한국 대차잔고)·67(한국 신용잔고율) — 키움 자료(2s_kiwoom_kr.js), 확인 달 말 값만 사용, 한국 후보에만 적용·미국과 자료 없음은 중립. 기준 규칙 = 지금 규칙(한국6·미국10 + 수급)
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };

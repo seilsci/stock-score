@@ -12,7 +12,8 @@ const TAGS = {                                   // 우리 이름: [SEC us-gaap 
   NI: ['NetIncomeLoss', 'ProfitLoss'],
   CASH: ['CashAndCashEquivalentsAtCarryingValue', 'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents'],
   ASSETS: ['Assets'], LIAB: ['Liabilities'],
-  DIV: ['PaymentsOfDividendsCommonStock', 'PaymentsOfDividends']
+  DIV: ['PaymentsOfDividendsCommonStock', 'PaymentsOfDividends'],
+  SHR: ['WeightedAverageNumberOfDilutedSharesOutstanding', 'WeightedAverageNumberOfSharesOutstandingBasic']      // 연간 가중평균 주식 수(주 단위, 2026-12-08 묶음 91 주식 수 변화 시험용)
 };
 async function sec(url, tries = 5) {
   for (let k = 0; k < tries; k++) {
@@ -33,7 +34,7 @@ function reduce(j) {
   for (const [name, tags] of Object.entries(TAGS)) {
     out[name] = {};
     for (const t of tags) {
-      const u = g[t] && g[t].units && g[t].units.USD; if (!u) continue;
+      const un = g[t] && g[t].units, u = un && (un.USD || un.shares); if (!u) continue;
       out[name][t] = u.filter(x => x.end && x.filed && Number.isFinite(x.val)).map(x => [x.end, x.val, x.start || null, x.filed, x.form || '']);
     }
   }
@@ -47,7 +48,10 @@ function reduce(j) {
   let ok = 0, skip = 0, none = 0, fail = 0;
   await pool(list, +process.env.CONC || 3, async s => {
     const f = file(s.y);
-    if (fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < 20 * 86400000) { skip++; return; }     // 최근 20일 안에 받은 것은 건너뜀(새 공시는 가끔 갱신)
+    if (fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < 20 * 86400000) {
+      let old = false; try { const jj = JSON.parse(fs.readFileSync(f)); old = !!(jj && jj.f && !jj.f.SHR); } catch (e) {}      // 주식 수(SHR)를 넣기 전에 받은 파일은 한 번 다시 받음
+      if (!old) { skip++; return; }
+    }     // 최근 20일 안에 받은 것은 건너뜀(새 공시는 가끔 갱신)
     const cik = map[String(s.code || s.y).toUpperCase()] || map[String(s.y).toUpperCase()];
     if (!cik) { fs.writeFileSync(f, '{}'); none++; return; }
     try {

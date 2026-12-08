@@ -60,4 +60,4 @@ function featuresAt(y, ym, dir) {
   o.fund_age = age;
   return o;
 }
-module.exports = { NAMES, featuresAt, lastDay };
+module.exports = { NAMES, featuresAt, lastDay, loadCo, asKnown };

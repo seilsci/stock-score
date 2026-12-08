@@ -347,7 +347,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         const o = px(r.y), p = priceAt(o, r); if (p === undefined || !(p > 0)) { if (opt.firstDay) fdMiss++; continue; }
         if (opt.firstDay) { const hi = o.hi.get(k), lo = o.lo.get(k); if (hi > 0 && lo > 0 && (p > hi * 1.03 || p < lo * 0.97)) { fdMiss++; continue; } }      // 첫날 종가가 그달 월봉 저가~고가를 벗어나면(액면·감자 조정이 안 맞는 일봉 자료) 그 종목은 건너뛰고 다음 순위를 삼
         const us = r.x[US] === 1, fee = us ? usFee : C.kr.commission;
-        if (opt.skipFn && opt.skipFn(r, o, p, k)) continue;       // 시험용 건너뛰기 조건(종목 범위 제한 등)
+        if (opt.skipFn && opt.skipFn(r, o, p, k, holds)) continue;       // 시험용 건너뛰기 조건(종목 범위 제한 등)
         if (opt.mktCap) { let tot = 0, usv = 0; for (const hh of holds) { const v0 = val(hh, k); tot += v0; if (hh.us) usv += v0; } const sh0 = tot > 0 ? usv / tot : 0; if ((us && sh0 > opt.mktCap) || (!us && 1 - sh0 > opt.mktCap)) continue; }      // 한 시장이 보유의 mktCap을 넘으면 그 시장은 안 삼
         const pKrw = p * (us ? fxf(k) : 1);                // 원화 환산 주가
         // 주식 단위 제한(opt.lotSize): 미국은 소수점 허용, 한국은 1주 단위

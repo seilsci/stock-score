@@ -6,6 +6,8 @@ const now = new Date(), CUR = now.getFullYear() * 100 + now.getMonth() + 1;   //
 const HOLD = 12;
 const ENTRY = process.env.ENTRY || 'cross';                            // 신규 매수 후보 방식: cross(돌파, 기본) · above(이평 위) · aligned(이평 위 + 5>10>20 정배열)
 const MAN = +process.env.MA_N || 10;                                    // 이동평균 길이(달). 기본 10. 신호·정답·지표가 모두 이 길이의 이평 기준
+// 신호 방식 시험(exp.sh 묶음 90, SIG_MODE): base = 10이평 돌파(지금) · ens2 = 5·7·10·15이평 중 2개 이상이 같은 달 돌파 · ensany = 그중 하나라도 돌파 · hi12 = 12개월 신고가 돌파(종가가 직전 12개월 종가 최고를 처음 넘음) · ema10 = 10이평을 EMA로
+const SIGMODE = process.env.SIG_MODE || 'base';
 const MK = [3, 6, 9, 12, 18, 24, 36, 48, 60, 72, 96, 120];
 // 학습 시작: 버냉키 첫 양적완화(QE1, 2008-11-25 발표) 이후 신호만. 이전 시장은 성격이 다름
 const MIN_YM = +process.env.MIN_YM || 200812;
@@ -95,13 +97,22 @@ for (const s of list) {
   const c = b.map(x => x[4]), n = b.length;
   const ma = c.map((_, i) => i >= MAN - 1 ? avg(c, i - MAN + 1, i) : null);
   const above = c.map((x, i) => ma[i] == null ? null : x > ma[i]);
+  let ensM = null, ema = null;
+  if (SIGMODE === 'ens2' || SIGMODE === 'ensany') ensM = [5, 7, 10, 15].map(L => c.map((_, i) => i >= L - 1 ? avg(c, i - L + 1, i) : null));
+  if (SIGMODE === 'ema10') { ema = c.map(() => null); const al = 2 / (MAN + 1); let e = null; for (let i = MAN - 1; i < n; i++) { e = e === null ? avg(c, 0, i) : e + al * (c[i] - e); ema[i] = e; } }
+  const sigCross = i => {
+    if (SIGMODE === 'ens2' || SIGMODE === 'ensany') { let k = 0; for (const m of ensM) if (m[i - 1] != null && m[i] != null && c[i - 1] <= m[i - 1] && c[i] > m[i]) k++; return SIGMODE === 'ens2' ? k >= 2 : k >= 1; }
+    if (SIGMODE === 'hi12') { let h = 0, h0 = 0; for (let j = i - 12; j < i; j++) h = Math.max(h, c[j]); for (let j = i - 13; j < i - 1; j++) h0 = Math.max(h0, c[j]); return c[i] > h && c[i - 1] <= h0; }
+    if (SIGMODE === 'ema10') return ema[i - 1] != null && ema[i] != null && c[i - 1] <= ema[i - 1] && c[i] > ema[i];
+    return c[i - 1] <= ma[i - 1] && c[i] > ma[i];
+  };
   for (let i = 25; i < n; i++) {
     if (b[i][0] < MIN_YM) continue;
     // 매수 신호: 기본 = 돌파(전달 종가 ≤ 이평, 이번 달 종가 > 이평). ENTRY=above → 이평 위에 있기만 하면 후보(돌파 아님), ENTRY=aligned → 이평 위 + 5>10>20이평 정배열
     if (ENTRY === 'above' || ENTRY === 'aligned') {
       if (!(c[i] > ma[i])) continue;
       if (ENTRY === 'aligned') { if (i < 20) continue; const m5 = avg(c, i - 4, i), m10 = avg(c, i - 9, i), m20 = avg(c, i - 19, i); if (!(m5 > m10 && m10 > m20)) continue; }
-    } else if (!(c[i - 1] <= ma[i - 1] && c[i] > ma[i])) continue;
+    } else if (!sigCross(i)) continue;
     const [ym, o, h, l, , v] = b[i];
     if (!v) continue;                                                  // 거래 없는 달 제외
     // 정답: 다음 12개월 월말 종가가 모두 10이평 위 (이번 달은 아직 안 끝났으니 제외)
