@@ -9,24 +9,23 @@ const MAIN = process.env.MAIN_DATA || path.join(__dirname, 'data'), D = process.
 const C = [
   ['CA', '캐나다(TSX 60)', ['S&P/TSX 60'], '.TO', '^GSPTSE', /^[A-Z]{1,5}([.\-][A-Z])?$/],
   ['AU', '호주(ASX 50·200)', ['S&P/ASX 50', 'S&P/ASX 200'], '.AX', '^AXJO', /^[A-Z0-9]{3,4}$/],
-  ['TW', '대만(타이완 50)', ['FTSE TWSE Taiwan 50 Index'], '.TW', '^TWII', /^\d{4}$/],
+  ['TW', '대만(타이완 50)', ['FTSE TWSE Taiwan 50 Index', 'Taiwan 50 Index', 'TWSE Taiwan 50 Index', 'Taiwan Capitalization Weighted Stock Index'], '.TW', '^TWII', /^\d{4}$/],
   ['SG', '싱가포르(STI 30)', ['Straits Times Index'], '.SI', '^STI', /^[A-Z0-9]{3,4}$/],
-  ['MX', '멕시코(IPC)', ['S&P/BMV IPC'], '.MX', '^MXX', /^[A-Z]{3,8}\*?[A-Z]?$/],
-  ['ZA', '남아공(JSE Top 40)', ['FTSE/JSE Top 40 Index', 'FTSE/JSE Africa Top 40 Index'], '.JO', '^J200.JO', /^[A-Z]{3,4}$/],
+  ['MX', '멕시코(IPC)', ['S&P/BMV IPC', 'Índice de Precios y Cotizaciones', 'IPC (Mexico)'], '.MX', '^MXX', /^[A-Z]{3,8}\*?[A-Z]?$/],
+  ['ZA', '남아공(JSE Top 40)', ['FTSE/JSE Top 40 Index', 'FTSE/JSE Africa Top 40 Index', 'FTSE/JSE Top 40', 'JSE Top 40'], '.JO', '^J200.JO', /^[A-Z]{3,4}$/],
   ['ID', '인도네시아(LQ45)', ['IDX LQ45', 'LQ45'], '.JK', '^JKSE', /^[A-Z]{4}$/],
-  ['TH', '태국(SET50)', ['SET50 Index', 'SET50 and SET100 Index'], '.BK', '^SET.BK', /^[A-Z0-9\-]{2,8}$/],
-  ['MY', '말레이시아(KLCI 30)', ['FTSE Bursa Malaysia KLCI'], '.KL', '^KLSE', /^\d{4}$/],
-  ['TR', '튀르키예(BIST 30)', ['BIST 30'], '.IS', 'XU100.IS', /^[A-Z]{4,6}$/],
+  ['TH', '태국(SET50)', ['SET50 Index', 'SET50 and SET100 Index', 'SET50', 'SET Index'], '.BK', '^SET.BK', /^[A-Z0-9\-]{2,8}$/],
+  ['MY', '말레이시아(KLCI 30)', ['FTSE Bursa Malaysia KLCI', 'FBM KLCI', 'FTSE Bursa Malaysia KLCI Index'], '.KL', '^KLSE', /^\d{4}$/],
+  ['TR', '튀르키예(BIST 30)', ['BIST 30', 'BIST 100', 'Borsa Istanbul'], '.IS', 'XU100.IS', /^[A-Z]{4,6}$/],
   ['IL', '이스라엘(TA-35)', ['TA-35 Index'], '.TA', '^TA125.TA', /^[A-Z]{3,6}$/],
-  ['PL', '폴란드(WIG20)', ['WIG20'], '.WA', 'WIG20.WA', /^[A-Z0-9]{3,5}$/],
-  ['IT', '이탈리아(FTSE MIB)', ['FTSE MIB'], '.MI', 'FTSEMIB.MI', /^[A-Z0-9]{2,5}$/],
+  ['PL', '폴란드(WIG20)', ['WIG20', 'WIG30', 'WIG20 (index)'], '.WA', 'WIG20.WA', /^[A-Z0-9]{3,5}$/],
+  ['IT', '이탈리아(FTSE MIB)', ['FTSE MIB', 'FTSE Italia All-Share'], '.MI', 'FTSEMIB.MI', /^[A-Z0-9]{2,5}$/],
   ['NO', '노르웨이(OBX)', ['OBX Index'], '.OL', 'OSEBX.OL', /^[A-Z]{3,6}$/],
   ['DK', '덴마크(OMXC25)', ['OMX Copenhagen 25'], '.CO', '^OMXC25', /^[A-Z]{3,6}([ \-][A-Z])?$/],
-  ['AT', '오스트리아(ATX)', ['Austrian Traded Index'], '.VI', '^ATX', /^[A-Z]{3,5}$/],
-  ['CL', '칠레(IPSA)', ['IPSA'], '.SN', '^IPSA', /^[A-Z0-9\-]{3,12}$/],
-  ['AR', '아르헨티나(MERVAL)', ['MERVAL'], '.BA', '^MERV', /^[A-Z]{3,6}$/],
-  ['PH', '필리핀(PSEi)', ['PSE Composite Index', 'PSEi'], '.PS', 'PSEI.PS', /^[A-Z0-9]{2,6}$/],
-  ['PT', '포르투갈(PSI)', ['PSI-20', 'PSI (stock market index)'], '.LS', 'PSI20.LS', /^[A-Z]{3,5}$/],
+  ['AT', '오스트리아(ATX)', ['Austrian Traded Index', 'ATX (index)', 'ATX'], '.VI', '^ATX', /^[A-Z]{3,5}$/],
+  ['CL', '칠레(IPSA)', ['IPSA', 'S&P CLX IPSA', 'Índice de Precios Selectivo de Acciones'], '.SN', '^IPSA', /^[A-Z0-9\-]{3,12}$/],
+  ['AR', '아르헨티나(MERVAL)', ['MERVAL', 'S&P MERVAL', 'S&P Merval', 'Merval'], '.BA', '^MERV', /^[A-Z]{3,6}$/],
+  ['PT', '포르투갈(PSI)', ['PSI-20', 'PSI (stock market index)', 'PSI 20', 'PSI-20 Index'], '.LS', 'PSI20.LS', /^[A-Z]{3,5}$/],
 ];
 const clean = c => { let s = String(c || '').replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, '').replace(/<ref[^>]*\/>/gi, '').replace(/<[^>]+>/g, '');
   for (let k = 0; k < 4; k++) s = s.replace(/\{\{([^{}]*)\}\}/g, (m, a) => { const p = a.split('|').map(x => x.trim()).filter(x => x && !x.includes('=')); return p.length > 1 ? p[p.length - 1] : (p[0] || ''); });
@@ -49,13 +48,42 @@ function codesFrom(w, re) {                    // 문서의 모든 표에서 코
     if (out.length > best.length) best = out; }
   return best;
 }
-module.exports = { clean, parseTable, codesFrom, tablesOf };
+const dec = x => x.replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/&[a-z]+;/g, ' ');
+const txt = h => dec(h.replace(/<sup[\s\S]*?<\/sup>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+function htmlTables(h) {                      // 렌더된 문서의 모든 표 → [{head, rows}] (템플릿이 풀려 있어 위키 원문보다 안정적)
+  const out = []; (h.match(/<table[\s\S]*?<\/table>/gi) || []).forEach(t => {
+    const rows = (t.match(/<tr[\s\S]*?<\/tr>/gi) || []).map(r => (r.match(/<t[hd][\s\S]*?<\/t[hd]>/gi) || []).map(c => ({ th: /^<th/i.test(c), v: txt(c) }))).filter(r => r.length);
+    const hi = rows.findIndex(r => r.some(c => c.th)); if (hi < 0) return;
+    out.push({ head: rows[hi].map(c => c.v), rows: rows.slice(hi + 1).map(r => r.map(c => c.v)) }); });
+  return out;
+}
+const norm = (v, re) => { v = String(v || '').toUpperCase().replace(/\[[^\]]*\]/g, '').replace(/\s*\(.*$/, '').replace(/\*+$/, '').replace(/^[A-Z]{2,6}:\s*/, '').trim(); return re.test(v) ? v : null; };
+function codesFromT(Ts, re) {                  // 표 모음 → 가장 많은 코드를 가진 열(제목에 ticker류 있으면 우선, 없으면 값 모양으로)
+  let best = [], via = '';
+  for (const T of Ts) { if (!T) continue;
+    const ni = T.head.findIndex(h => /company|name|security|constituent|issuer/i.test(h)), cols = T.head.map((h, i) => i);
+    const nc = Math.max(T.head.length, ...T.rows.map(r => r.length)); for (let i = T.head.length; i < nc; i++) cols.push(i);
+    for (const ci of cols) { const hd = /ticker|symbol|code|stock|ric|epic|tidm|trading|mnemonic|isin/i.test(T.head[ci] || '');
+      const out = []; T.rows.forEach(r => { const v = norm(r[ci], re); if (v) out.push({ v, name: (ni >= 0 && ni !== ci && r[ni]) || v }); });
+      const sc = out.length + (hd ? 0.5 : 0); if (out.length >= 10 && new Set(out.map(o => o.v)).size >= out.length * 0.8 && sc > best.length) { best = out; via = hd ? '제목' : '값 모양'; } } }
+  return { list: best, via };
+}
+async function wikiHtml(page) { const t = await get(`https://en.wikipedia.org/w/api.php?action=parse&page=${encodeURIComponent(page)}&prop=text&redirects=1&format=json&formatversion=2`); try { return JSON.parse(t).parse.text || ''; } catch (e) { return ''; } }
+async function search(q) { const t = await get(`https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=4&format=json`); try { return JSON.parse(t)[1] || []; } catch (e) { return []; } }
+module.exports = { clean, parseTable, codesFrom, tablesOf, htmlTables, codesFromT, txt };
 if (require.main === module) (async () => {
   const only = (process.env.EM2_MK || '').split(',').map(s => s.trim()).filter(Boolean), L = [], IDX = {}, cnt = {}, miss = [];
   for (const [mk, cn, pages, suf, idx, re] of C) {
     if (only.length && !only.includes(mk)) continue;
-    const m = new Map();
-    for (const p of pages) { const w = await wiki(p); codesFrom(w, re).forEach(x => { const y = x.v.replace(/[ .]/g, '-') + suf; if (!m.has(y)) m.set(y, x.name); }); }
+    const m = new Map(), diag = [];
+    const take = (list, suf) => list.forEach(x => { const y = x.v.replace(/[ .]/g, '-') + suf; if (!m.has(y)) m.set(y, x.name); });
+    const tryPage = async p => {
+      const h = await wikiHtml(p), Ts = htmlTables(h); let r = codesFromT(Ts, re);
+      if (r.list.length < 10) { const w = await wiki(p), l2 = codesFromT(tablesOf(w).map(parseTable), re); if (l2.list.length > r.list.length) r = l2; }
+      diag.push(`${p}: 문서 ${h.length}자·표 ${Ts.length}개·코드 ${r.list.length}${r.via ? '(' + r.via + ')' : ''}`); take(r.list, suf); };
+    for (const p of pages) await tryPage(p);
+    if (m.size < 15) { for (const p of (await search(pages[0] + ' index constituents')).slice(0, 3).concat(await search(cn.replace(/\(.*/, '') + ' stock market index')).slice(0, 3)) { if (pages.includes(p)) continue; await tryPage(p); if (m.size >= 15) break; } }
+    if (m.size < 15) console.log('※ 진단 ' + cn + ' — ' + diag.join(' / '));
     if (m.size < 15) { miss.push(`${cn} ${m.size}개`); continue; }
     m.forEach((name, y) => L.push({ y, name, mk, cn, type: 'stock', cap: 0, ix: mk })); IDX[mk] = idx; cnt[mk] = m.size;
   }
