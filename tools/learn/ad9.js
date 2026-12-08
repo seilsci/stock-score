@@ -1425,7 +1425,7 @@ function build(c, which) {
     });
     posts.push(() => { post12('97-', '97 처음 보는 시장(일본·영국·유럽)');
       safe('97 시장별', () => {
-        const o4 = simOpt(rule10, {}), N97 = +process.env.R97 || 20;
+        const o4 = simOpt(rule10, {}), N97 = +process.env.R97 || 60;
         const iRet = (sym, k) => { if (!sym) return null; const o = px(sym), a = o.m.get(k), b = o.m.get(k - 1); return a > 0 && b > 0 ? a / b - 1 : null; };
         const ewRet = (mks, k) => { const v = []; LS.forEach(s => { if (mks && !mks.includes(s.mk)) return; const o = px(s.y), a = o.m.get(k), b = o.m.get(k - 1); if (a > 0 && b > 0) v.push(a / b - 1); }); return v.length ? mean(v) : null; };
         const cg = a => { const b = a.filter(v => v != null); return b.length >= a.length * 0.9 && b.length >= 24 ? cagrOf(b) : null; };
@@ -1435,17 +1435,21 @@ function build(c, which) {
         G97.forEach(g => { safe('97 ' + g.key, () => {
           const sm = simulate(ym => g.c1(ym).slice(0, 4), 4, C1, { ...o4, cand: g.c1, log: true }), rets = sm.rets.filter(x => !x.partial), arr = rets.map(x => x.r), ks = rets.map(x => x.k);
           if (arr.length < 24) { log(`${g.nm.padEnd(26)} (자료 부족: ${arr.length}개월)`); return; }
-          const st = cagrOf(arr), rnd = [];
+          const st = cagrOf(arr), rnd = [], rdd = [];
           for (let sd = 1; sd <= N97; sd++) {
             const cd = ym => g.c1(ym).map(e => [e, hash01('r97|' + sd + '|' + e.r.y + '|' + ym)]).sort((x, y) => x[1] - y[1]).map(x => x[0]);
-            rnd.push(cagrOf(simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...o4, cand: cd }).rets.filter(x => !x.partial).map(x => x.r)));
+            const ra = simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...o4, cand: cd }).rets.filter(x => !x.partial).map(x => x.r); rnd.push(cagrOf(ra)); rdd.push(mddOf(ra));
           }
           const tr = g.c3 ? cagrOf(simulate(ym => g.c3(ym).slice(0, 4), 4, C1, { ...o4, cand: g.c3 }).rets.filter(x => !x.partial).map(x => x.r)) : null;
           const ic = cg(ks.map(k => iRet(g.isym, k))), ec = cg(ks.map(k => ewRet(g.mks, k))), cm = ks.filter(k => g.c1(ymOf(k - 1)).length > 0).length, nt = (sm.trades || []).filter(t => t.buyYm).length;
           const med = pctl(rnd, 0.5), beat = rnd.filter(v => st >= v).length;
-          R.push({ g, st, med, ic, ec, tr });
+          R.push({ g, st, med, ic, ec, tr, dd: mddOf(arr), ddMed: pctl(rdd, 0.5), ddBetter: rdd.filter(v => mddOf(arr) > v).length, n: N97 });
           log(`${g.nm.padEnd(26)} ${(cm + '/' + ks.length).padStart(10)}  ${String(nt).padStart(6)}  ${pc(st).padStart(10)}  ${pc(mddOf(arr)).padStart(7)}  ${pc(med).padStart(9)}  ${pc(pctl(rnd, 0.9)).padStart(9)}  ${(beat + '/' + N97).padStart(9)}  ${(tr == null ? '-' : pc(tr)).padStart(8)}  ${(ic == null ? '-' : pc(ic)).padStart(8)}  ${(ec == null ? '-' : pc(ec)).padStart(8)}`);
         }); });
+        log(''); log(`## 97 낙폭 비교(무작위 ${N97}번과; 낙폭은 작을수록 좋음) — 점수 순 낙폭 · 무작위 낙폭 중앙 · 점수 순이 무작위보다 낙폭이 작았던 횟수`);
+        R.forEach(x => log(`${x.g.nm.padEnd(26)} ${pc(x.dd).padStart(8)} ${pc(x.ddMed).padStart(8)}  ${(x.ddBetter + '/' + x.n).padStart(8)}`));
+        { const f5 = R.filter(x => ['JP', 'UK', 'DE', 'FR', 'EO'].includes(x.g.key)), nb = f5.filter(x => x.dd > x.ddMed).length;
+          log(`낙폭 판정(미리 정함): 나라 묶음 ${f5.length}개 중 점수 순 낙폭이 무작위 중앙보다 작은 나라 ${nb}개 → ` + (nb >= Math.ceil(f5.length * 0.8) ? '해외에서도 낙폭을 줄임' : nb <= Math.floor(f5.length * 0.4) ? '해외에서는 낙폭도 못 줄임' : '섞임')); }
         const five = R.filter(x => ['JP', 'UK', 'DE', 'FR', 'EO'].includes(x.g.key)), n5 = five.length;
         const a1 = five.filter(x => x.st > x.med).length, a2 = five.filter(x => x.ic != null && x.st > x.ic).length, a3 = five.filter(x => x.ec != null && x.st > x.ec).length, a4 = five.filter(x => x.tr != null && x.tr > x.med).length;
         log(''); log(`## 97 판정(미리 정한 기준, 나라 묶음 ${n5}개 = 일본·영국·독일·프랑스·유럽 나머지): ① 점수 상위 4 > 무작위 중앙 ${a1}/${n5} · ② > 지수 보유 ${a2}/${n5} · ③ > 목록 균등(같은 생존 편향) ${a3}/${n5} · ④ 옮겨 쓰기 점수 > 무작위 중앙 ${a4}/${n5}`);
