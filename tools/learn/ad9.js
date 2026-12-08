@@ -1466,6 +1466,24 @@ function build(c, which) {
     });
   }
 
+  // ═════ 묶음 71: 인도 ETF(INDA·EPI·SMIN·INDY)가 우리 전략 후보가 된 적 있나 — 후보가 된 달·점수 순위를 적고, 후보를 인도 ETF 4개로만 좁혀 지금 규칙(점수 상위 4)을 돌려 봄. 자료는 우리 한국·미국 목록(DATA=data)
+  if (on(71)) {
+    const IND = new Set((process.env.IND_SYMS || 'INDA,EPI,SMIN,INDY').split(',')), inI = e => IND.has(e.r.y);
+    const cI = wrap(mBase, a => a.filter(inI)), cA = wrap(mBase, a => a);
+    add('71-인도 ETF', '인도 ETF만 후보(점수 상위 4)', { cand: cI, rule: rule10 });
+    posts.push(() => { post12('71-', '71 인도 ETF만 후보로 돌려 본 결과');
+      safe('71 순위', () => {
+        const o4 = simOpt(rule10, {}), sm = simulate(ym => cA(ym).slice(0, 4), 4, C1, { ...o4, cand: cA, log: true }), ks = sm.rets.filter(x => !x.partial).map(x => x.k);
+        log(''); log('## 71 인도 ETF가 우리 전략 후보가 된 달 — 월 · 종목 · 점수 순위/후보 수(순위 4 이내면 샀을 자리)');
+        let nc = 0, n4 = 0, mo = 0; const by = {};
+        ks.forEach(k => { const ym = ymOf(k - 1), a = cA(ym); let hit = false;
+          a.forEach((e, i) => { if (!inI(e)) return; hit = true; nc++; if (i < 4) n4++; by[e.r.y] = (by[e.r.y] || 0) + 1; log(`${ym}  ${e.r.y.padEnd(6)} ${i + 1}/${a.length}위${i < 4 ? '  ← 상위 4' : ''}`); });
+          if (hit) mo++; });
+        log(`요약: 시험 ${ks.length}개월 중 인도 ETF가 후보였던 달 ${mo}개월(종목별 ${Object.entries(by).map(([y, n]) => y + ' ' + n).join(' · ') || '없음'}), 후보가 된 횟수 ${nc}, 그중 점수 상위 4 안 ${n4}번`);
+        const ta = (sm.trades || []).filter(t => t.buyYm && IND.has(t.y)).length; log(`실제 우리 전략(점수 상위 4)이 인도 ETF를 산 거래 ${ta}건`);
+      }); });
+  }
+
   // ═════ 묶음 98: 미국 1995~2004(닷컴 거품·붕괴) — 지금 규칙·점수 방식을 옛 기간에. exp.sh가 DATA=data_1990(mk_data1990.sh), BT_START=1995로 돌림
   //   미국 종목만, 매달 그 시점 시총 근사 상위 550(오늘 주식 수 × 그때 종가) — 지금 상장 종목만 있어 생존 편향이 매우 큼(망한 종목 없음). 달러 기준(환율 없음), 첫날 체결가는 월봉 시가로 근사
   if (on(98)) {
