@@ -21,7 +21,7 @@ if [ ! -d data/krx_flow ] || [ -z "$(ls data/krx_flow 2>/dev/null | head -1)" ];
   if [ -z "$(ls data/krx_flow 2>/dev/null | head -1)" ]; then LOST="$LOST [★한국 수급 자료 없음(KRX_COOKIE 필요): 수급 거르기가 빠진 기준으로 돌아 숫자가 평소와 달라짐]"; fi
 fi
 # 4) 옛 기간 자료(2005~): 시험 44~47·62·75~80과 옛 기간 새 규칙 묶음
-if anyof 44 45 46 47 48 62 75 76 77 78 79 80 144 145 146 147; then [ -d data_2003 ] || { say "옛 기간 자료 data_2003 만들기(처음이면 오래 걸림)"; bash ./mk_data2003.sh >/dev/null 2>&1 || LOST="$LOST [data_2003 못 만듦: 옛 기간 시험 44~48·62·75~80]"; }; fi
+if anyof 44 45 46 47 48 62 302 75 76 77 78 79 80 144 145 146 147; then [ -d data_2003 ] || { say "옛 기간 자료 data_2003 만들기(처음이면 오래 걸림)"; bash ./mk_data2003.sh >/dev/null 2>&1 || LOST="$LOST [data_2003 못 만듦: 옛 기간 시험 44~48·62·75~80]"; }; fi
 # 5) 키가 필요한 것: 자동으로 받을 수 없음 → 환경 변수가 없으면 어떤 시험이 빠지는지만 적음(키 넣는 법: Windows 환경 변수 → 사용자 변수)
 anyof 64 94 96 && [ -z "$DART_KEY" ] && LOST="$LOST [DART_KEY 없음: 시험 64·94·96 한국 DART 시험 빠짐 → opendart.fss.or.kr 무료 키를 Windows 사용자 환경 변수 DART_KEY에]"
 anyof 65 66 67 68 && [ -z "$KIWOOM_APPKEY" ] && [ -z "$KRX_COOKIE" ] && LOST="$LOST [KIWOOM_APPKEY(또는 KRX_COOKIE) 없음: 시험 65~68 한국 공매도·대차·신용·프로그램매매 빠짐]"

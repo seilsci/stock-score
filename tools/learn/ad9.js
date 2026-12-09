@@ -1525,7 +1525,7 @@ function build(c, which) {
     }); });
   }
 
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(300) || on(301) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(300) || on(301) || on(302) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -2457,6 +2457,59 @@ function build(c, which) {
           });
         });
       }
+    }
+    if (on(302)) {                                                             // ═════ 시험 106(코드 302): 시장을 이긴다고 알려진 자산배분·지수 단위 전략(60/40·올웨더·영구·듀얼 모멘텀·자산군 로테이션·역변동성·변동성 타깃·지수 이평 타이밍)을 우리 전략과 같은 기간(2005~)·같은 원화 환산·배당 포함으로 비교 (DATA=data_2003, etf/*.json 필요)
+      PFX = '시험106';
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      add(S('A 우리 전략'), '지금 규칙(한국6·미국10 + 수급, 비용·세금 반영)', { cand: drop(isSame)(mBase), rule: rule10, o: { exitMaFn: KR6 } });
+      const E = {}; ['TLT', 'IEF', 'SHY', 'AGG', 'GLD'].forEach(n => { try { const m = {}; JSON.parse(require('fs').readFileSync(require('path').join(process.env.DATA || 'data', 'etf', n + '.json'), 'utf8')).forEach(r => { m[r[0]] = r[4]; }); E[n] = m; } catch (e) { E[n] = {}; } });
+      const P = (a, k) => { const ym = ymOf(k), v = E[a] ? E[a][ym] : (BENCH[a] || {})[ym]; return v ? (a === 'ks' ? v : v * fx(k)) : null; };       // 원화 환산 월말 가격(배당 포함)
+      const R = (a, k) => { const x = P(a, k), y = P(a, k - 1); return x && y ? x / y - 1 : null; };
+      const M = (a, k, L) => { const x = P(a, k - 1), y = P(a, k - 1 - L); return x && y ? x / y - 1 : null; };                            // k-1 말까지의 L개월 수익률
+      const K0 = mi(+process.env.R106S || 200501); let K1 = K0; while (R('sp', K1 + 1) != null && R('ks', K1 + 1) != null) K1++;
+      const sdOf = (a, k, L) => { const r = []; for (let j = 1; j <= L; j++) { const v = R(a, k - j); if (v == null) return null; r.push(v); } const m = r.reduce((x, y) => x + y, 0) / L; return Math.sqrt(r.reduce((x, y) => x + (y - m) * (y - m), 0) / (L - 1)); };
+      const above = (a, k, L) => { let t = 0; for (let j = 1; j <= L; j++) { const v = P(a, k - j); if (!v) return null; t += v; } return P(a, k - 1) > t / L; };
+      const wsum = (w, k) => Object.entries(w).reduce((t, [a, x]) => t + x * (R(a, k) ?? 0), 0);
+      const top = (U, L, n, k, safe) => { const m = U.map(a => [a, M(a, k, L)]).filter(x => x[1] != null).sort((x, y) => y[1] - x[1]).slice(0, n), cash = M(safe, k, L) ?? 0, w = {}; m.forEach(([a, v]) => { const t = v > cash ? a : safe; w[t] = (w[t] || 0) + 1 / n; }); return w; };
+      const keller = (U, k, n, safe) => { const m = U.map(a => [a, [1, 3, 6, 12].map(L => M(a, k, L))]).filter(x => x[1].every(v => v != null)).map(([a, r]) => [a, (12 * r[0] + 4 * r[1] + 2 * r[2] + r[3]) / 19]).sort((x, y) => y[1] - x[1]).slice(0, n), w = {}; m.forEach(([a, v]) => { const t = v > 0 ? a : safe; w[t] = (w[t] || 0) + 1 / n; }); return w; };
+      const dual = (L, k) => { const a = M('sp', k, L), b = M('ks', k, L), c = M('SHY', k, L) ?? 0; if (a == null || b == null) return 0; return wsum(Math.max(a, b) > c ? { [a >= b ? 'sp' : 'ks']: 1 } : { AGG: 1 }, k); };
+      const U5 = ['sp', 'ks', 'TLT', 'IEF', 'GLD'], U6 = ['sp', 'nq', 'ks', 'TLT', 'IEF', 'GLD'];
+      const ST = [
+        ['보유 · 코스피(배당 포함)', k => R('ks', k)], ['보유 · S&P500(원화·배당 포함)', k => R('sp', k)], ['보유 · 나스닥100(원화)', k => R('nq', k)],
+        ['60/40 · S&P500 60 + 중기국채 40(월 재조정)', k => wsum({ sp: .6, IEF: .4 }, k)],
+        ['한국·미국 반반 · 코스피 50 + S&P500 50', k => wsum({ ks: .5, sp: .5 }, k)],
+        ['올웨더 근사 · S&P 30 + 장기국채 40 + 중기국채 15 + 금 15', k => wsum({ sp: .3, TLT: .4, IEF: .15, GLD: .15 }, k)],
+        ['영구 포트폴리오 · S&P·장기국채·금·단기국채 각 25', k => wsum({ sp: .25, TLT: .25, GLD: .25, SHY: .25 }, k)],
+        ['지수 이평 타이밍 · S&P500 10이평 위면 보유, 아래면 중기국채', k => wsum(above('sp', k, 10) === false ? { IEF: 1 } : { sp: 1 }, k)],
+        ['지수 이평 타이밍 · S&P500 10이평 위면 보유, 아래면 현금', k => wsum(above('sp', k, 10) === false ? {} : { sp: 1 }, k)],
+        ['지수 이평 타이밍 · 코스피 10이평 위면 보유, 아래면 중기국채', k => wsum(above('ks', k, 10) === false ? { IEF: 1 } : { ks: 1 }, k)],
+        ['듀얼 모멘텀(Antonacci) · 12개월, S&P와 코스피 중 강한 쪽, 단기국채보다 약하면 종합채권', k => dual(12, k)],
+        ['듀얼 모멘텀 · 6개월', k => dual(6, k)],
+        ['자산군 로테이션 · 5개 자산 12개월 상위 1, 약하면 단기국채', k => wsum(top(U5, 12, 1, k, 'SHY'), k)],
+        ['자산군 로테이션 · 상위 2', k => wsum(top(U5, 12, 2, k, 'SHY'), k)],
+        ['자산군 로테이션 · 상위 3', k => wsum(top(U5, 12, 3, k, 'SHY'), k)],
+        ['자산군 로테이션 · 상위 2, 6개월', k => wsum(top(U5, 6, 2, k, 'SHY'), k)],
+        ['자산군 로테이션 · 나스닥 포함 6개 자산 상위 2', k => wsum(top(U6, 12, 2, k, 'SHY'), k)],
+        ['가속 모멘텀(Keller) · 1·3·6·12개월 가중, 상위 2', k => wsum(keller(U5, k, 2, 'SHY'), k)],
+        ['역변동성 가중 · S&P·코스피·장기국채·금(12개월 변동성)', k => { const w = {}; let t = 0; ['sp', 'ks', 'TLT', 'GLD'].forEach(a => { const v = sdOf(a, k, 12); if (v) { w[a] = 1 / v; t += 1 / v; } }); Object.keys(w).forEach(a => { w[a] /= t; }); return wsum(w, k); }],
+        ['변동성 타깃 · S&P500을 연 10% 변동성에 맞춰 보유(나머지 단기국채)', k => { const v = sdOf('sp', k, 12); const x = v ? Math.min(1, 0.10 / (v * Math.sqrt(12))) : 1; return wsum({ sp: x, SHY: 1 - x }, k); }],
+      ];
+      const OUT = ST.map(([nm, f]) => { const m = [], y = {}; for (let k = K0; k <= K1; k++) { const v = f(k) ?? 0; m.push(v); const Y = Math.floor(ymOf(k) / 100); y[Y] = ((y[Y] || 1) * (1 + v)); } Object.keys(y).forEach(Y => { y[Y] -= 1; }); return { nm, m, y }; });
+      posts.push(() => {
+        post12('시험106-', '시험 106 우리 전략(비교 기준)');
+        safe('106 비교', () => {
+          const ys = YEARS_ALL.slice(), per = [['전체', ys], ['2005~2011', ys.filter(Y => Y < 2012)], ['2012~', ys.filter(Y => Y >= 2012)], ['2022~', ys.filter(Y => Y >= 2022)]];
+          const me = V.find(v => String(v.sec).startsWith('시험106-A') && v.full && v.full.yearly);
+          log(''); log(`## 시험 106 자산배분·지수 전략 대조(${ymOf(K0)}~${ymOf(K1)}, 원화·배당 포함, 월 재조정, 비용 0 — 우리 전략은 비용·세금 반영이라 불리함)`);
+          log('방식'.padEnd(72) + per.map(([n]) => n.padStart(11)).join('') + '     낙폭  최악 해');
+          const mddOfM = a => { let idx = 1, pk = 1, dd = 0; a.forEach(x => { idx *= 1 + x; pk = Math.max(pk, idx); dd = Math.min(dd, idx / pk - 1); }); return dd; };
+          const row = (nm, yr, mdd) => { const ws = ys.filter(Y => yr[Y] != null).sort((a, b) => yr[a] - yr[b])[0]; log(nm.slice(0, 68).padEnd(72) + per.map(([, Ys]) => pc(cagrOver(yr, Ys.filter(Y => yr[Y] != null))).padStart(11)).join('') + pc(mdd).padStart(9) + (ws ? `  ${ws} ${pc(yr[ws])}` : '')); };
+          if (me) row('우리 전략: 지금 규칙', me.full.yearly, me.full.mdd ?? NaN);
+          OUT.forEach(o => row(o.nm, o.y, mddOfM(o.m)));
+          const best = OUT.map(o => [o.nm, cagrOver(o.y, ys.filter(Y => o.y[Y] != null))]).sort((a, b) => b[1] - a[1])[0];
+          log(''); log(`가장 높은 대조 전략: ${best[0]} ${pc(best[1])}${me ? ` · 우리 전략 ${pc(cagrOver(me.full.yearly, ys))}` : ''}`);
+        });
+      });
     }
     if (on(99)) {                                                              // ═════ 묶음 99: 무작위 순위 대조 — 같은 후보에서 순위만 무작위로 섞은 N번(기본 60)과 점수 순을 견줌(묶음 95의 3씨앗은 ±5%p 흔들려 판정 못 함) · 규칙은 지금 그대로(한국6·미국10 + 수급)
       PFX = '99';
