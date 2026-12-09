@@ -20,7 +20,8 @@ const rows=[];let bad=0;
 for(const [seq,code,date,...nm] of ord){
   const issues=[],notes=[];
   const c=code;
-  if(!bt.includes(seq))issues.push('exp_batches에 없음');
+  const inList=bt.includes(seq);   // 이번에 돌릴 시험만 검사(목록에 없는 시험은 건너뜀)
+  if(!inList)continue;
   if(!/^\d+$/.test(c)){issues.push('실행 불가 코드 '+c);}
   else{
     if(!nameSet.has(c))issues.push('NAME 없음');
