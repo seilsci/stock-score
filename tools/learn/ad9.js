@@ -1525,7 +1525,7 @@ function build(c, which) {
     }); });
   }
 
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(300) || on(301) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -2406,6 +2406,53 @@ function build(c, which) {
         A('배당 반영', '배당 세후, 구매 달 포함(지금 새 규칙)', { o: { divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154 } });
         A('배당 반영', '배당 세전(위쪽 한계), 구매 달 포함', { o: { divFn: divOf } });
         posts.push(() => post12('시험11-', '시험 11 배당 반영'));
+      }
+    }
+    if (on(300) || on(301)) {                                                    // ═════ 시험 104(코드 300)·105(코드 301): 점수 순위 효과가 거르기 단계에 가려졌나 — 104: 거르기 단계별(옛 규칙 → +한국6·미국10 판매 → +수급 거르기) 무작위 순위 대조 · 105: 후보 수 분포와 후보 5개 이상인 달만(상위 4 vs 5~8위 vs 무작위)
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const cFlow = drop(isSame)(mBase), N3 = +process.env.R104 || 60;
+      const STG = [['S0 옛 규칙(10이평 판매·수급 없음)', ym => mBase.get(ym) || [], {}], ['S1 + 한국6·미국10 판매', ym => mBase.get(ym) || [], { exitMaFn: KR6 }], ['S2 + 수급 거르기(지금 규칙)', cFlow, { exitMaFn: KR6 }]];
+      const segs = [['전체', YEARS_ALL], ['2012~16', YEARS_ALL.filter(y => y <= 2016)], ['2017~21', YEARS_ALL.filter(y => y >= 2017 && y <= 2021)], ['2022~25', YEARS_ALL.filter(y => y >= 2022 && y <= 2025)]];
+      if (on(300)) {
+        PFX = '시험104';
+        STG.forEach(([nm, cd, o]) => add(S('거르기 단계'), nm + ' · 점수 순', { cand: cd, rule: rule10, o }));
+        posts.push(() => {
+          post12('시험104-', '시험 104 점수 순위 효과 — 거르기 단계별 무작위 순위 대조');
+          safe('104 분포', () => {
+            log(''); log(`## 시험 104 거르기 단계별 무작위 순위 ${N3}번 vs 점수 순(같은 후보·같은 규칙·연평균; 무작위 = 후보 순위만 섞음)`);
+            log('단계                              구간      점수 순   무작위 최소  10%   중앙   90%  최대   무작위 중 점수 순 이상   점수 순 − 중앙   낙폭(점수 순 / 무작위 중앙)');
+            STG.forEach(([nm, cd, o]) => {
+              const o3 = simOpt(rule10, o), run = c2 => summ(simulate(ym => c2(ym).slice(0, 4), 4, C1, { ...o3, cand: c2 }, DEP)), base = run(cd), R = [];
+              for (let sd = 1; sd <= N3; sd++) R.push(run(ym => [...cd(ym)].map(e => [e, hash01('rk104|' + sd + '|' + e.r.y + '|' + e.r.ym)]).sort((x, y) => x[1] - y[1]).map(x => x[0])));
+              segs.forEach(([sn, ys], i) => {
+                const b = cagrOver(base.yearly, ys), a = R.map(r => cagrOver(r.yearly, ys)), ge = a.filter(x => x >= b).length, med = pctl(a, 0.5);
+                log(`${nm.padEnd(34).slice(0, 34)} ${sn.padEnd(8)} ${pc(b).padStart(7)}   ${pc(Math.min(...a)).padStart(7)} ${pc(pctl(a, 0.1)).padStart(7)} ${pc(med).padStart(7)} ${pc(pctl(a, 0.9)).padStart(7)} ${pc(Math.max(...a)).padStart(7)}   ${String(ge).padStart(3)}/${N3}번            ${((b - med) * 100 >= 0 ? '+' : '') + ((b - med) * 100).toFixed(1)}%p` + (i === 0 ? `   ${pc(base.mdd)} / ${pc(pctl(R.map(r => r.mdd), 0.5))}` : ''));
+              });
+            });
+          });
+        });
+      }
+      if (on(301)) {
+        PFX = '시험105';
+        const cnt = ym => (cFlow(ym) || []).length, yms = [...new Set([...mBase.keys()])].filter(ym => Math.floor(ym / 100) >= 2012 && Math.floor(ym / 100) <= 2025).sort();
+        add(S('후보 5개 이상인 달만'), '상위 4(점수 순 1~4위)', { cand: ym => (cFlow(ym).length >= 5 ? cFlow(ym).slice(0, 4) : []), rule: rule10, o: { exitMaFn: KR6 } });
+        add(S('후보 5개 이상인 달만'), '5~8위(점수 낮은 쪽)', { cand: ym => (cFlow(ym).length >= 5 ? cFlow(ym).slice(4, 8) : []), rule: rule10, o: { exitMaFn: KR6 } });
+        add(S('후보 5개 이상인 달만'), '꼴찌 4(점수 거꾸로 1~4위)', { cand: ym => (cFlow(ym).length >= 5 ? [...cFlow(ym)].reverse().slice(0, 4) : []), rule: rule10, o: { exitMaFn: KR6 } });
+        posts.push(() => {
+          post12('시험105-', '시험 105 후보 5개 이상인 달만 — 상위 4 vs 5~8위 vs 꼴찌 4');
+          safe('105 후보 수', () => {
+            const H = { '0개': 0, '1~3개': 0, '4개': 0, '5~8개': 0, '9개 이상': 0 }; yms.forEach(ym => { const n = cnt(ym); H[n === 0 ? '0개' : n <= 3 ? '1~3개' : n === 4 ? '4개' : n <= 8 ? '5~8개' : '9개 이상']++; });
+            log(''); log(`## 시험 105 후보 수 분포(지금 규칙, 2012~2025 신호 달 ${yms.length}개) — 후보가 4개 이하인 달은 순위가 바뀌어도 사는 종목이 같음`);
+            log(Object.entries(H).map(([k, v]) => `${k} ${v}달(${(v / yms.length * 100).toFixed(0)}%)`).join(' · '));
+            const N3 = +process.env.R104 || 60, o3 = simOpt(rule10, { exitMaFn: KR6 }), run = (cd) => summ(simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...o3, cand: cd }, DEP));
+            const ge5 = ym => (cFlow(ym).length >= 5 ? cFlow(ym) : []), R = [];
+            for (let sd = 1; sd <= N3; sd++) R.push(run(ym => [...ge5(ym)].map(e => [e, hash01('rk105|' + sd + '|' + e.r.y + '|' + e.r.ym)]).sort((x, y) => x[1] - y[1]).map(x => x[0])));
+            const top = run(ym => ge5(ym).slice(0, 4)), low = run(ym => ge5(ym).slice(4, 8)), rev = run(ym => [...ge5(ym)].reverse().slice(0, 4));
+            log(''); log(`## 시험 105 후보 5개 이상인 달에서만 산 포트폴리오(그 밖의 달은 현금) 연평균 — 무작위 ${N3}번 포함`);
+            log('구간      상위 4   5~8위   꼴찌 4   무작위 4 중앙(10%~90%)   상위 4가 무작위 중 이상');
+            segs.forEach(([sn, ys]) => { const a = R.map(r => cagrOver(r.yearly, ys)), b = cagrOver(top.yearly, ys); log(`${sn.padEnd(8)} ${pc(b).padStart(7)} ${pc(cagrOver(low.yearly, ys)).padStart(7)} ${pc(cagrOver(rev.yearly, ys)).padStart(7)}   ${pc(pctl(a, 0.5)).padStart(7)} (${pc(pctl(a, 0.1))}~${pc(pctl(a, 0.9))})   ${a.filter(x => x >= b).length}/${N3}번`); });
+          });
+        });
       }
     }
     if (on(99)) {                                                              // ═════ 묶음 99: 무작위 순위 대조 — 같은 후보에서 순위만 무작위로 섞은 N번(기본 60)과 점수 순을 견줌(묶음 95의 3씨앗은 ±5%p 흔들려 판정 못 함) · 규칙은 지금 그대로(한국6·미국10 + 수급)
