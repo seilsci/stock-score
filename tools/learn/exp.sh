@@ -228,7 +228,7 @@ fi
 if [ "$PREP_ONLY" = 1 ]; then echo "################ 점검 전용 모드: 준비물 받기·여건 점검만 하고 시험은 돌리지 않음(돌릴 시험 ${BATCHES// /,})" >> "$OUT"; echo "── 점검 전용 모드: 시험은 건너뜁니다"; BATCHES=""; fi
 [ "$PREP_ONLY" = 1 ] || echo "시험 시작: $(date '+%H:%M') — 묶음 ${BATCHES} · 지난 $WHERE 실측 기준 전체 약 $((EXP_TOT/60))분 → 100% 예상 $(hm $((T0+EXP_TOT)))"
 for B in $BATCHES; do
-  if [ "$RESUME" = 1 ] && grep -qx "DONE $B" "$ST"; then echo "── 묶음 $B 이미 끝남(건너뜀)"; DONE_N=$((DONE_N+1)); DONE_EXP=$((DONE_EXP + $(prev_b $B))); DONE_REAL=$((DONE_REAL + $(prev_b $B))); continue; fi
+  if [ "$RESUME" = 1 ] && grep -qx "DONE $B" "$ST"; then echo "── 묶음 $(awk -v c="${B#R}" '$2==c{print $1}' exp_order.txt 2>/dev/null | head -1) 이미 끝남(건너뜀)"; DONE_N=$((DONE_N+1)); DONE_EXP=$((DONE_EXP + $(prev_b $B))); DONE_REAL=$((DONE_REAL + $(prev_b $B))); continue; fi
   RPFX=0; case "$B" in R*) RPFX=1; B=${B#R};; esac
   TB=$(date +%s); BB=$B; RE=$RPFX; [ "$RE" = 1 ] && BB=$((B%100))      # r105 = 105번(새 규칙) = (번호−100)번 묶음을 새 규칙(양도세 5월 납부·4월 미리 확보·배당 세후)으로 다시. 그 밖의 번호는 exp_order.txt의 코드
   SN=$(awk -v c="$B" '$2==c{print $1}' exp_order.txt 2>/dev/null | head -1); SN=${SN:-$B}; [ "$RPFX" = 1 ] && SN="r$B"; SEQ=""
@@ -248,10 +248,10 @@ for B in $BATCHES; do
   echo "── 묶음 $SN ${NAME[$B]} 시작 $(date '+%H:%M')"
   if { [ "$B" = 71 ] && run71; } || { [ "$B" = 50 ] && run50; } || { [ "$B" = 69 ] && run69; } || { [ "$B" = 97 ] && run97; } || { [ "$B" = 81 ] && run81; } || { [ "$B" = 98 ] && run98; } || { [ "$B" = 90 ] && run90; } || { [ "$B" = 84 ] && run84; } || { [ "$B" = 15 ] && run15; } || { [ "$B" = 28 ] && run28; } || { [ "$B" = 89 ] && node cmp86.js cmp88 > data/bt89.txt 2>&1; } || { [ "$B" = 88 ] && run88; } || { [ "$B" = 87 ] && node cmp86.js > data/bt87.txt 2>&1; } || { [ "$B" = 86 ] && run86; } || { [ "$B" = 85 ] && CFG28="기본:300:200:500 +10%:330:220:550 +20%:360:240:600 +30%:390:260:650 +40%:420:280:700 +50%:450:300:750 +60%:480:320:800 +70%:510:340:850 +80%:540:360:900 +90%:570:380:950 +100%:600:400:1000" run28; } || { [ "$B" = 61 ] && run61; } || { [ "$B" = 38 ] && node 2l_flow_naver.js > "data/exp_run_38.log" 2>&1; } || { case " 44 45 46 47 48 62 75 76 77 78 79 80 " in *" $BB "*) runold $BB;; *) false;; esac; } || { case " 51 52 53 54 55 56 57 58 59 60 " in *" $BB "*) runlegacy $BB;; *) false;; esac; } || { case " 15 28 38 44 45 46 47 48 50 71 75 69 81 51 52 53 54 55 56 57 58 59 60 90 97 98 " in *" $BB "*) false;; *) AD9="$BB" node 7_backtest.js > "data/exp_run_$B.log" 2>&1;; esac; }; then
     { echo; echo "================ 묶음 $SN · ${NAME[$B]} ================"; if [ "$B" = 84 ]; then cat data/cap_trace.txt; elif [ "$B" = 97 ]; then cat data/bt97.txt; elif [ "$B" = 81 ]; then cat data/bt81.txt; elif [ "$B" = 71 ]; then cat data/bt71.txt; elif [ "$B" = 50 ]; then cat data/bt50.txt; elif [ "$B" = 69 ]; then cat data/bt69.txt; elif [ "$B" = 98 ]; then cat data/bt98.txt; elif [ "$B" = 90 ]; then cat data/bt90.txt; elif [ "$B" = 15 ]; then cat data/bt15.txt; elif [ "$B" = 28 ] || [ "$B" = 85 ]; then cat data/bt28.txt; elif [ "$B" = 86 ]; then cat data/bt86.txt; elif [ "$B" = 87 ]; then cat data/bt87.txt; elif [ "$B" = 88 ]; then cat data/bt88.txt; elif [ "$B" = 89 ]; then cat data/bt89.txt; elif [ "$B" = 61 ]; then cat data/bt61.txt; elif [ "$B" = 38 ]; then cat data/flow_naver_cmp.txt; elif [ "$BB" -ge 51 ] && [ "$BB" -le 58 ]; then awk '/^## 점수가 기여했나/{a=1;next} a&&/^## /{p=1;a=0} /^## 체결 가정/{p=0} p' data/backtest.txt; elif [ "$BB" = 59 ]; then awk '/^## 3단계/{p=1} /^## 체결 가정/{p=0} p' data/backtest.txt; elif [ "$BB" = 60 ]; then awk '/^## (걸어가며|설정|종목을 무작위|무작위 절반|4단계|5단계)/{p=1} /^## 체결 가정/{p=0} p' data/backtest.txt; elif [ "$BB" = 48 ]; then cat data_2003/exp_run_48.log; elif { [ "$BB" -ge 44 ] && [ "$BB" -le 48 ]; } || [ "$BB" = 62 ] || [ "$BB" = 75 ] || [ "$BB" = 76 ] || [ "$BB" = 77 ] || [ "$BB" = 78 ] || [ "$BB" = 79 ] || [ "$BB" = 80 ]; then awk -v b="$BB" '$0 ~ "^## " b " "{p=1} /^## 체결 가정/{p=0} /^## ([0-9]+) /&&$0 !~ "^## " b " "{p=0} p' data_2003/backtest.txt; elif [ "$BB" = 202 ] || [ "$BB" = 203 ] || [ "$BB" = 204 ] || [ "$BB" = 211 ]; then awk -v b="$SN" '$0 ~ "^## (확인 매수 후속 시험" b "-|시험 " b " )"{p=1} /^## 체결 가정/{p=0} p' data/backtest.txt; elif [ "$BB" = 63 ]; then awk '/^## (확인 매수 후속 63|63 )/{p=1} /^## 체결 가정/{p=0} p' data/backtest.txt; elif [ "$BB" = 64 ] || [ "$BB" = 65 ] || [ "$BB" = 71 ] ; then awk -v b="$BB" '$0 ~ "^## (확인 매수 후속 " b "|" b " )"{p=1} /^## 체결 가정/{p=0} p' data/backtest.txt; else awk '/^## (확인 매수 후속|9 검증|10 다른 전략|11 일관성|1[2-9]|[2-48][0-9] )/{p=1} /^## 체결 가정/{p=0} p' data/backtest.txt; fi; } >> "$OUT"
-    echo "── 묶음 $B 끝"; echo "DONE $B" >> "$ST"
+    echo "── 묶음 $SN 끝"; echo "DONE $B" >> "$ST"
   else
     { echo; echo "================ 묶음 $SN · ${NAME[$B]} — 실행 오류 ================"; tr '\r' '\n' < "data/exp_run_$B.log" | tail -8; [ "$B" = 15 ] && cat data/bt15.txt; } >> "$OUT"
-    echo "── 묶음 $B 실행 오류(data/exp_run_$B.log 마지막 줄을 결과에 적어 둠) — 다음 묶음으로 계속"
+    echo "── 묶음 $SN 실행 오류(data/exp_run_$B.log 마지막 줄을 결과에 적어 둠) — 다음 묶음으로 계속"
   fi
   SEC=$(( $(date +%s)-TB )); REC="$REC b$B=$SEC"
   DONE_N=$((DONE_N+1)); DONE_REAL=$((DONE_REAL+SEC))
@@ -261,7 +261,7 @@ for B in $BATCHES; do
   RATIO=$(awk -v r=$DONE_REAL -v e=$DONE_EXP 'BEGIN{ if(e<=0) print 1; else printf "%.3f", r/e }')
   LEFT=$(awk -v t=$EXP_TOT -v d=$DONE_EXP -v q=$RATIO 'BEGIN{ printf "%d", (t-d)*q }')
   NOW=$(date +%s)
-  echo "■ 묶음 $B 끝 ($DONE_N/$NB) · 지금 $(hm $NOW) · 이 묶음 $((SEC/60))분 $((SEC%60))초 · 남은 예상 $((LEFT/60))분 · 100% 예상 $(hm $((NOW+LEFT)))"
+  echo "■ 묶음 $SN 끝 ($DONE_N/$NB) · 지금 $(hm $NOW) · 이 묶음 $((SEC/60))분 $((SEC%60))초 · 남은 예상 $((LEFT/60))분 · 100% 예상 $(hm $((NOW+LEFT)))"
 done
 TOTAL=$(( $(date +%s)-T0 ))
 echo FINISHED >> "$ST"
