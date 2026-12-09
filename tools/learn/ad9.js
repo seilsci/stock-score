@@ -2434,23 +2434,26 @@ function build(c, which) {
       }
       if (on(301)) {
         PFX = '시험105';
+        const M5 = +process.env.R105M || 12;                                               // 순위 구간(1~4·5~8·9~12위)을 모두 비교하려고 후보가 M5개 이상인 달만(그 밖의 달은 현금) — 같은 달 집합·모두 '못 사면 다음 순위 채우기' 허용으로 공정하게
         const cnt = ym => (cFlow(ym) || []).length, yms = [...new Set([...mBase.keys()])].filter(ym => Math.floor(ym / 100) >= 2012 && Math.floor(ym / 100) <= 2025).sort();
-        add(S('후보 5개 이상인 달만'), '상위 4(점수 순 1~4위)', { cand: ym => (cFlow(ym).length >= 5 ? cFlow(ym).slice(0, 4) : []), rule: rule10, o: { exitMaFn: KR6 } });
-        add(S('후보 5개 이상인 달만'), '5~8위(점수 낮은 쪽)', { cand: ym => (cFlow(ym).length >= 5 ? cFlow(ym).slice(4, 8) : []), rule: rule10, o: { exitMaFn: KR6 } });
-        add(S('후보 5개 이상인 달만'), '꼴찌 4(점수 거꾸로 1~4위)', { cand: ym => (cFlow(ym).length >= 5 ? [...cFlow(ym)].reverse().slice(0, 4) : []), rule: rule10, o: { exitMaFn: KR6 } });
+        const gM = ym => (cFlow(ym).length >= M5 ? cFlow(ym) : []);
+        const rot = k => ym => { const a = gM(ym); return [...a.slice(k), ...a.slice(0, k)]; };      // k번째 순위부터 4개를 사고, 못 사면 그 뒤 순위로 채움(앞 순위는 맨 뒤)
+        const rev = ym => [...gM(ym)].reverse();
+        const V5 = [['1~4위(점수 순)', rot(0)], ['5~8위', rot(4)], ['9~12위', rot(8)], ['꼴찌 4(점수 거꾸로)', rev]];
+        V5.forEach(([nm, cd]) => add(S(`후보 ${M5}개 이상인 달만`), nm, { cand: cd, rule: rule10, o: { exitMaFn: KR6 } }));
         posts.push(() => {
-          post12('시험105-', '시험 105 후보 5개 이상인 달만 — 상위 4 vs 5~8위 vs 꼴찌 4');
+          post12('시험105-', `시험 105 후보 ${M5}개 이상인 달만 — 순위 구간별(1~4·5~8·9~12·꼴찌) 성과`);
           safe('105 후보 수', () => {
-            const H = { '0개': 0, '1~3개': 0, '4개': 0, '5~8개': 0, '9개 이상': 0 }; yms.forEach(ym => { const n = cnt(ym); H[n === 0 ? '0개' : n <= 3 ? '1~3개' : n === 4 ? '4개' : n <= 8 ? '5~8개' : '9개 이상']++; });
+            const H = { '0개': 0, '1~3개': 0, '4개': 0, '5~8개': 0, '9~11개': 0, '12개 이상': 0 }; yms.forEach(ym => { const n = cnt(ym); H[n === 0 ? '0개' : n <= 3 ? '1~3개' : n === 4 ? '4개' : n <= 8 ? '5~8개' : n <= 11 ? '9~11개' : '12개 이상']++; });
             log(''); log(`## 시험 105 후보 수 분포(지금 규칙, 2012~2025 신호 달 ${yms.length}개) — 후보가 4개 이하인 달은 순위가 바뀌어도 사는 종목이 같음`);
             log(Object.entries(H).map(([k, v]) => `${k} ${v}달(${(v / yms.length * 100).toFixed(0)}%)`).join(' · '));
-            const N3 = +process.env.R104 || 60, o3 = simOpt(rule10, { exitMaFn: KR6 }), run = (cd) => summ(simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...o3, cand: cd }, DEP));
-            const ge5 = ym => (cFlow(ym).length >= 5 ? cFlow(ym) : []), R = [];
-            for (let sd = 1; sd <= N3; sd++) R.push(run(ym => [...ge5(ym)].map(e => [e, hash01('rk105|' + sd + '|' + e.r.y + '|' + e.r.ym)]).sort((x, y) => x[1] - y[1]).map(x => x[0])));
-            const top = run(ym => ge5(ym).slice(0, 4)), low = run(ym => ge5(ym).slice(4, 8)), rev = run(ym => [...ge5(ym)].reverse().slice(0, 4));
-            log(''); log(`## 시험 105 후보 5개 이상인 달에서만 산 포트폴리오(그 밖의 달은 현금) 연평균 — 무작위 ${N3}번 포함`);
-            log('구간      상위 4   5~8위   꼴찌 4   무작위 4 중앙(10%~90%)   상위 4가 무작위 중 이상');
-            segs.forEach(([sn, ys]) => { const a = R.map(r => cagrOver(r.yearly, ys)), b = cagrOver(top.yearly, ys); log(`${sn.padEnd(8)} ${pc(b).padStart(7)} ${pc(cagrOver(low.yearly, ys)).padStart(7)} ${pc(cagrOver(rev.yearly, ys)).padStart(7)}   ${pc(pctl(a, 0.5)).padStart(7)} (${pc(pctl(a, 0.1))}~${pc(pctl(a, 0.9))})   ${a.filter(x => x >= b).length}/${N3}번`); });
+            const N5 = +process.env.R104 || 60, o3 = simOpt(rule10, { exitMaFn: KR6 }), run = cd => summ(simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...o3, cand: cd }, DEP)), R = [];
+            for (let sd = 1; sd <= N5; sd++) R.push(run(ym => [...gM(ym)].map(e => [e, hash01('rk105|' + sd + '|' + e.r.y + '|' + e.r.ym)]).sort((x, y) => x[1] - y[1]).map(x => x[0])));
+            const res = V5.map(([nm, cd]) => [nm, run(cd)]);
+            log(''); log(`## 시험 105 후보 ${M5}개 이상인 달에서만 산 포트폴리오(그 밖의 달은 현금, 모두 못 사면 다음 순위 채우기) 연평균 — 무작위 ${N5}번 포함`);
+            log('구간      ' + V5.map(([nm]) => nm.padEnd(14).slice(0, 14)).join(' ') + '   무작위 중앙(10%~90%)       1~4위가 무작위 중 이상');
+            segs.forEach(([sn, ys]) => { const a = R.map(r => cagrOver(r.yearly, ys)), b = cagrOver(res[0][1].yearly, ys); log(`${sn.padEnd(8)}  ` + res.map(([, r]) => pc(cagrOver(r.yearly, ys)).padStart(8).padEnd(15)).join('') + `${pc(pctl(a, 0.5)).padStart(7)} (${pc(pctl(a, 0.1))}~${pc(pctl(a, 0.9))})   ${a.filter(x => x >= b).length}/${N5}번`); });
+            log('낙폭: ' + res.map(([nm, r]) => `${nm} ${pc(r.mdd)}`).join(' · ') + ` · 무작위 중앙 ${pc(pctl(R.map(r => r.mdd), 0.5))}`);
           });
         });
       }
