@@ -871,6 +871,32 @@ function pxRows_(list) {
   return out;
 }
 
+/* 내 일지('내일지' 탭)의 체결로 보유 수량을 세고 직전 마감 종가·환율로 원화 평가액을 냄. 키(MY_KEY)가 맞는 POST {op:'value'}만 부름.
+ * 응답: {ok, value(원), n(평가한 종목 수), miss([가격 못 구한 코드]), asof(가장 오래된 종가 날짜)} */
+function myValue_() {
+  var sh = SpreadsheetApp.getActive().getSheetByName('내일지'), n = sh ? sh.getLastRow() : 0;
+  if (n < 2) return { ok: false, err: 'nodata' };
+  var d; try { d = JSON.parse(sh.getRange(2, 1, n - 1, 1).getValues().map(function (r) { return r[0]; }).join('')); } catch (e) { return { ok: false, err: 'badjson' }; }
+  var del = {}; (d.del || []).forEach(function (x) { del[x] = 1; });
+  var T = (d.trades || []).filter(function (t) { return !del[t.id] && t.side !== 'D'; }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id; });
+  var P = {};
+  T.forEach(function (t) {
+    var k = String(t.code || t.name || '').toUpperCase().replace(/\s+/g, ''); if (!k) return;
+    var p = P[k] || (P[k] = { code: String(t.code || '').toUpperCase(), cur: t.cur, qty: 0 });
+    p.cur = t.cur; if (t.code) p.code = String(t.code).toUpperCase();
+    p.qty += t.side === 'B' ? t.qty : -Math.min(t.qty, p.qty);
+  });
+  var open = Object.keys(P).map(function (k) { return P[k]; }).filter(function (p) { return p.qty > 1e-9; });
+  var codes = open.map(function (p) { return p.code; }).filter(String).slice(0, 24);
+  var px = codes.length ? pxRows_(codes.join(',') + ',KRW=X') : pxRows_('KRW=X'), fx = px['KRW=X'] && px['KRW=X'].px, v = 0, cnt = 0, miss = [], asof = '';
+  open.forEach(function (p) {
+    var q = p.code && px[p.code]; if (!q || !(q.px > 0)) { miss.push(p.code || '(코드 없음)'); return; }
+    if (q.cur !== 'KRW' && !(fx > 0)) { miss.push(p.code + ' 환율'); return; }
+    v += p.qty * q.px * (q.cur === 'KRW' ? 1 : fx); cnt++; if (!asof || q.date < asof) asof = q.date;
+  });
+  return { ok: true, value: Math.round(v), n: cnt, miss: miss, asof: asof };
+}
+
 /* ── 내 일지 동기화(매매일지 ?x=1): 폰·PC에서 같은 체결·금액·시작 시점을 보게 함 ──
  * 스크립트 속성 MY_KEY(나만 아는 긴 글자)가 맞아야 읽고 씀. 데이터는 시트 '내일지' 탭(A열 한 칸당 4만 자)에 저장.
  * 요청(POST, 본문 JSON): {k:키, op:'load'} 또는 {k:키, op:'save', base:내가 마지막으로 본 rev, data:{…}}
@@ -883,6 +909,7 @@ function doPost(e) {
     if (!b || b.k !== key) return out({ ok: false, err: 'badkey' });
     if (b.op === 'notify') return out(notify_(b));         // 자동 주문 알림 메일 보내기
     if (b.op === 'status') return out(status_(b));         // 그 알림이 취소됐는지 확인
+    if (b.op === 'value') return out(myValue_());           // 내 보유 주식 평가액(원화) — 가계부 월말 자산 '주식' 자동 연동용
     var lock = LockService.getScriptLock(); lock.waitLock(15000);
     try {
       var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('내일지') || ss.insertSheet('내일지');
