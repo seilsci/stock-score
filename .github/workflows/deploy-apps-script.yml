@@ -1,0 +1,71 @@
+# Apps Script 자동 배포 (clasp 2.4.2)
+# - main의 apps-script/ 가 바뀌면: 편집기 파일을 먼저 받고 → 저장소의 파일로 바꿔 → 올리고 → 같은 배포를 새 버전으로(웹앱 주소 그대로)
+# - 손으로 돌릴 때(mode): check = 받아서 저장소와 비교만(아무것도 안 바꿈) · pull = 편집기 코드를 apps-script/로 가져와 커밋 · deploy = 위와 같은 배포
+# 필요한 Secrets: CLASPRC_JSON(~/.clasprc.json 내용), SCRIPT_ID(프로젝트 설정의 스크립트 ID), DEPLOYMENT_ID(배포 관리의 배포 ID)
+name: Apps Script 배포
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/**']
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [check, pull, deploy]
+        default: check
+permissions:
+  contents: write
+concurrency: deploy-apps-script
+jobs:
+  gas:
+    runs-on: ubuntu-latest
+    env:
+      MODE: ${{ github.event_name == 'push' && 'deploy' || inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install -g @google/clasp@2.4.2
+      - name: 로그인 정보 넣기
+        env: { CLASPRC: '${{ secrets.CLASPRC_JSON }}' }
+        run: |
+          if [ -z "$CLASPRC" ]; then echo "Secrets에 CLASPRC_JSON이 없어요."; exit 1; fi
+          printf '%s' "$CLASPRC" > ~/.clasprc.json
+      - name: 편집기 파일 받기
+        env: { SCRIPT_ID: '${{ secrets.SCRIPT_ID }}' }
+        run: |
+          if [ -z "$SCRIPT_ID" ]; then echo "Secrets에 SCRIPT_ID가 없어요."; exit 1; fi
+          mkdir -p /tmp/gas && cd /tmp/gas
+          printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
+          clasp pull
+          echo "편집기 파일:"; ls -la
+      - name: 저장소와 비교
+        run: |
+          cd /tmp/gas
+          for f in *.js *.html; do [ -f "$f" ] || continue; r="$f"; case "$f" in *.js) r="${f%.js}.gs";; esac
+            if [ ! -f "$GITHUB_WORKSPACE/apps-script/$r" ]; then echo "저장소에 없음: $r"
+            elif diff -q "$f" "$GITHUB_WORKSPACE/apps-script/$r" >/dev/null; then echo "같음: $r"
+            else echo "다름: $r ($(diff "$f" "$GITHUB_WORKSPACE/apps-script/$r" | grep -c '^[<>]')줄)"; fi; done
+          for p in "$GITHUB_WORKSPACE"/apps-script/*.gs "$GITHUB_WORKSPACE"/apps-script/*.html; do [ -f "$p" ] || continue; b=$(basename "$p"); e="$b"; case "$b" in *.gs) e="${b%.gs}.js";; esac
+            [ -f "$e" ] || echo "편집기에 없음: $b"; done
+      - name: 편집기 코드를 저장소로 가져오기
+        if: env.MODE == 'pull'
+        run: |
+          mkdir -p apps-script
+          cd /tmp/gas
+          for f in *.js *.html; do [ -f "$f" ] || continue; r="$f"; case "$f" in *.js) r="${f%.js}.gs";; esac; cp "$f" "$GITHUB_WORKSPACE/apps-script/$r"; done
+          cd "$GITHUB_WORKSPACE"
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps-script
+          if git diff --cached --quiet; then echo "바뀐 것 없음"; else git commit -m "Apps Script 편집기 코드 가져오기 [skip ci]" && git push; fi
+      - name: 바꿔 올리고 새 버전으로 배포
+        if: env.MODE == 'deploy'
+        env: { DEPLOYMENT_ID: '${{ secrets.DEPLOYMENT_ID }}' }
+        run: |
+          if [ -z "$DEPLOYMENT_ID" ]; then echo "Secrets에 DEPLOYMENT_ID가 없어요."; exit 1; fi
+          cd /tmp/gas
+          # 저장소 파일이 편집기에 같은 이름으로 있어야 함(엉뚱한 파일이 하나 더 생겨 함수가 겹치지 않게)
+          for p in "$GITHUB_WORKSPACE"/apps-script/*.gs "$GITHUB_WORKSPACE"/apps-script/*.html; do [ -f "$p" ] || continue; b=$(basename "$p"); e="$b"; case "$b" in *.gs) e="${b%.gs}.js";; esac
+            if [ ! -f "$e" ]; then echo "편집기에 $b 이 없어요. 멈춤."; exit 1; fi; cp "$p" "$e"; done
+          clasp push --force
+          clasp deploy -i "$DEPLOYMENT_ID" -d "auto $(date -u +%Y-%m-%dT%H:%MZ) ${GITHUB_SHA::7}"
