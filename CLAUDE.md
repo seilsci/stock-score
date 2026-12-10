@@ -6,7 +6,7 @@
 ## 소통·작업 방식 (사용자 선호)
 - **한국어**로, 짧고 바로 쓸 수 있게. 숫자는 표로. 다른 사람에게 설명할 글은 세부 수치를 뺀 불릿으로.
 - 폰으로 작업할 때가 많음 → 코드는 **복붙하기 좋은 풀코드**로(특히 Apps Script). 파일로 주지 말 것.
-- **Apps Script(`apps-script/Code.gs`)를 고치거나 배포 안내를 할 때마다 최신 Code.gs를 항상 파일로 첨부(SendUserFile)**(2026-11-27 사용자 "항상 code.gs 첨부해줘"). 위의 "파일로 주지 말 것"보다 이 지시가 우선(Code.gs 한정). 첨부는 main의 최신본으로.
+- **Apps Script 자동 배포(2026-12-10 사용자 지시, 이전 "항상 첨부" 규칙을 대체)**: `apps-script/**`를 main에 push하면 GitHub Actions(`.github/workflows/deploy-apps-script.yml`, clasp)가 편집기에 올리고 같은 웹 앱 주소로 새 버전 배포. 붙여넣기·배포 안내·Code.gs 첨부는 더 하지 않음. push 뒤 `gh api repos/seilsci/stock-score/actions/runs?per_page=1`로 결과만 확인하고, **실패했을 때만** 원인을 알리고 Code.gs를 첨부. 수동 확인은 Actions에서 `mode=check`(편집기와 저장소 비교)·`mode=pull`(편집기 코드를 저장소로 가져옴). Secrets(`CLASPRC_JSON`·`SCRIPT_ID`·`DEPLOYMENT_ID`)는 사용자가 넣어 둠, 값은 묻지도 찍지도 말 것. 사용자가 편집기에서 직접 고치면 자동 배포가 덮어쓰니 먼저 pull할 것.
 - 디자인 변경은 **미리보기 이미지를 먼저** 보여 주고 확인받기. **단, 고를 것이 없는 변경(사용자가 정확히 요청한 문구·버튼·줄바꿈 등 안이 하나뿐인 것)은 확인 없이 바로 main에 올리고, 올린 뒤 그림으로 보여 줌**(2026-11-27 사용자 "선택이 없는 건 그냥 바로 올려줘요"). 여러 안 중 고를 게 있을 때만 미리보기로 묻기.
 - 오래 걸리는 작업은 **전체 작업 기준 진행률**로, **단계가 끝날 때마다** "무슨 단계 끝 / 전체 n/N단계 / 현재시각(KST) / 100% 예상 시각"을 알림. 일이 늘면 전체 단계 수를 늘려서 계속(0%부터 다시 금지).
   - `tools/learn/run.sh` 진행 표시 규칙: 한 줄 `○○ 진행중 · N% 완료 · 경과 m분 · 100% 예상 HH:MM`, 단계 끝 줄은 `■ 단계 (n/N) 끝 · 지금 HH:MM · 시작 후 m분`(시각은 PC 현지=한국 시각; Git Bash에서 `TZ=Asia/Seoul`은 안 먹혀 UTC가 나오니 쓰지 말 것). 진행률 구간은 `plan.js`가 계산(이미 받은 월봉은 거의 0%, 단계별 실측 시간은 `data/steptimes.txt`). **새 단계를 추가하면 `plan.js`의 `names`와 `run.sh`의 `mark`도 같이 추가.**
@@ -17,8 +17,7 @@
 - 사용자는 스크린샷으로 상황을 공유함. 특이한 점을 함께 짚어 줄 것.
 
 ## 꼭 지킬 규칙
-- **Apps Script(`Code.gs`)를 고치면 항상 전체 파일을 첨부로 보냄**(SendUserFile, 2026-12-08 사용자 지시). 채팅에 코드를 붙이지 말 것.
-- Apps Script는 수정 후 **배포 → 배포 관리 → 연필(수정) → 새 버전**으로 배포(URL 유지). 웹 앱 액세스는 "모든 사용자".
+- **Apps Script 배포**: 위 "Apps Script 자동 배포" 규칙을 따름(첨부는 자동 배포가 실패했을 때만). 웹 앱 액세스는 "모든 사용자".
 - 개인정보·API 키·시트 링크는 저장소에 넣지 않음. **apix 키는 `~/apix-key.txt`(저장소 밖)에만.** 로그·커밋에 키가 찍히지 않게.
 - **학습·시뮬레이션(`tools/learn/run.sh` 전체 실행)은 절대 Claude가 클라우드에서 돌리지 않음. 예외 없음.** 사용자 PC가 더 빠르고, 결과(`result/`)는 PC에서 만든 것만 저장소에 넣음. 사용자는 바탕화면 `stock_learn.bat`(= `tools/learn/run_learn.bat`: `git pull && tools/learn/run.sh`, **끝나면 묻지 않고 `result/`에 자동 커밋·push** 후 Enter로 닫기, 안 올리려면 `run.sh --no-push`)로 돌림(토큰 0). Claude는 코드 수정·결과 분석만 하고, 돌려야 할 때는 "PC에서 stock_learn.bat을 돌려 주세요"라고 안내. 단 PC는 `git pull`로 코드를 받으므로 **고친 코드가 PC가 pull하는 브랜치(main)에 있어야 함** → 코드를 main에 올린 뒤 PC에서 돌려 달라고 안내할 것(올리는 건 위 지시대로 확인 불필요). 가벼운 한 줄 확인(파일 문법·작은 계산)만 클라우드에서 가능(`tools/learn/README-PC.md`).
 - **PC의 이 저장소 위치(2026-11-26 확인)**: Git Bash에서 `cd ~/stock-score`(= 홈 폴더 바로 아래 `stock-score`, 터미널을 처음 열면 홈 폴더라서 먼저 이 폴더로 들어가야 `git pull`이 됨). 바탕화면에 `stock_learn.bat`·`stock_exp.bat`은 아직 없음(필요하면 `tools/learn/run_learn.bat`·`run_exp.bat`을 바탕화면에 복사). 터미널에서 직접 하려면 `tools/learn/run.sh`(학습)·`tools/learn/exp.sh`(시험).
