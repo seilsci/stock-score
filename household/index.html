@@ -403,10 +403,13 @@ function cardUse(el,ym){var m2=prevYm(prevYm(ym)),box=el.querySelector('#cu');if
     var ms=[m2,prevYm(ym),ym],T={},tot={'농협카드':0,'신한카드':0,all:0};
     ms.forEach(function(m){T[m]={'농협카드':0,'신한카드':0};});
     list.forEach(function(t){var m=t[0].slice(0,7);if(!T[m]||!t[11]||t[1]!=='지출'||t[8])return;if(T[m][t[4]]!==undefined)T[m][t[4]]+=t[3];});
-    var h='<h2>카드 사용액 · 최근 3개월</h2><p class="cap" style="text-align:center">그 달 1일~말일 사용 = 실제 청구액 (이체·결제 제외)</p><table class="tb" style="width:100%"><tr><th style="text-align:left"></th><th>농협카드</th><th>신한카드</th><th>합계</th></tr>';
-    ms.forEach(function(m){var a=T[m]['농협카드'],b=T[m]['신한카드'];tot['농협카드']+=a;tot['신한카드']+=b;
-      h+='<tr><td>'+Number(m.slice(5))+'월'+(m===D.now?'*':'')+'</td><td>'+won(a)+'</td><td>'+won(b)+'</td><td><b>'+won(a+b)+'</b></td></tr>';});
-    h+='<tr class="tot"><td>3개월 합계</td><td>'+won(tot['농협카드'])+'</td><td>'+won(tot['신한카드'])+'</td><td>'+won(tot['농협카드']+tot['신한카드'])+'</td></tr></table>';
+    var cs=['농협카드','신한카드'].filter(function(c){return ms.some(function(m){return T[m][c]>0;});});if(!cs.length)cs=['농협카드','신한카드'];   // 3개월 내내 0인 카드는 뺌
+    var one=cs.length===1;   // 카드가 하나면 오른쪽 합계 칸은 생략
+    var h='<h2>카드 사용액 · 최근 3개월</h2><p class="cap" style="text-align:center">그 달 1일~말일 사용 = 실제 청구액 (이체·결제 제외)</p><table class="tb" style="width:100%"><tr><th style="text-align:left"></th>'+cs.map(function(c){return '<th>'+c+'</th>';}).join('')+(one?'':'<th>합계</th>')+'</tr>';
+    ms.forEach(function(m){var sm=0;cs.forEach(function(c){tot[c]+=T[m][c];sm+=T[m][c];});
+      h+='<tr><td>'+Number(m.slice(5))+'월'+(m===D.now?'*':'')+'</td>'+cs.map(function(c){return '<td>'+won(T[m][c])+'</td>';}).join('')+(one?'':'<td><b>'+won(sm)+'</b></td>')+'</tr>';});
+    var all=0;cs.forEach(function(c){all+=tot[c];});
+    h+='<tr class="tot"><td>3개월 합계</td>'+cs.map(function(c){return '<td>'+won(tot[c])+'</td>';}).join('')+(one?'':'<td>'+won(all)+'</td>')+'</tr></table>';
     box.innerHTML=h;});}
 function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm(ym);
   el.innerHTML=monSel(1)+'<div class="body"></div>';bindSel(el,drawP1);
