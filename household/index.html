@@ -227,6 +227,8 @@ function drawMonth(){
 }
 function step(d){if(view==='m')mIdx+=d;else yIdx+=d;drawMonth();}
 // 연·월 고르기(월 가계부와 같은 모양): 월별이면 연도 줄 + 1~12월 줄, 연도별이면 연도 줄만
+function centerYr(root){(root||document).querySelectorAll('.ympk .yy').forEach(function(yy){var on=yy.querySelector('.on');if(!on||!yy.clientWidth)return;
+  var r=on.getBoundingClientRect(),q=yy.getBoundingClientRect();yy.scrollLeft+=r.left-q.left-(yy.clientWidth-r.width)/2;});}   // 선택된 연도가 가운데 오게(보이는 상태에서만 계산됨)
 function hPick(){var el=document.getElementById('hpk'),m=view==='m',ym=m?mOpts[mIdx]:yOpts[yIdx],h;
   if(m)h=ymPick(ym);else h='<div class="ympk"><div class="yy">'+yOpts.map(function(y){return '<button type="button" data-y="'+y+'"'+(y===ym?' class="on"':'')+'>'+y+'</button>';}).join('')+'</div></div>';
   el.innerHTML=h;
@@ -235,7 +237,7 @@ function hPick(){var el=document.getElementById('hpk'),m=view==='m',ym=m?mOpts[m
     if(!m){yIdx=yOpts.indexOf(y);drawMonth();return;}
     var cur=mOpts[mIdx],mm=cur.slice(5),i=mOpts.indexOf(y+'-'+mm);
     if(i<0){var c=mOpts.filter(function(x){return x.slice(0,4)===y;});if(!c.length)return;i=mOpts.indexOf(mm<'07'?c[0]:c[c.length-1]);}mIdx=i;drawMonth();};});
-  var on=el.querySelector('.yy .on');if(on&&on.scrollIntoView)try{on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;}catch(e){}}
+  centerYr(el);setTimeout(function(){centerYr(el);},60);}
 // 그래프를 누르면 그 달(연도)로 이동 — 월 가계부 쪽 연·월 고르기와 같은 처리
 function gotoPeriod(v,key){view=v;
   document.querySelectorAll('#view button').forEach(function(z){z.classList.toggle('on',z.dataset.v===v);});
@@ -349,7 +351,7 @@ function bindSel(el,fn){el.querySelectorAll('.mon button').forEach(function(b){b
   el.querySelectorAll('.ympk .mm button').forEach(function(b){b.onclick=function(){var i=mOpts.indexOf(b.dataset.ym);if(i>=0){tIdx=i;fn();}};});
   el.querySelectorAll('.ympk .yy button').forEach(function(b){b.onclick=function(){var y=b.dataset.y,cur=mOpts[tIdx],m=cur.slice(5),k=y+'-'+m,i=mOpts.indexOf(k);
     if(i<0){var c=mOpts.filter(function(x){return x.slice(0,4)===y;});if(!c.length)return;i=mOpts.indexOf(m<'07'?c[0]:c[c.length-1]);}tIdx=i;fn();};});
-  var on=el.querySelector('.ympk .yy .on');if(on&&on.scrollIntoView)try{on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;}catch(e){}}
+  centerYr(el);setTimeout(function(){centerYr(el);},60);}
 function txRow(t,showDate){var cn=/^[0-9]$/.test(t[6]),meta=[t[1]==='지출'?((cn?t[6]+' ':'')+(t[7]||(cn?D.catNames[t[6]]:''))).trim():t[6],t[4],t[5],t[8]?'자산 이동('+t[8]+')':'',t[11]?'':'예정'].filter(function(x){return x;}).map(function(x){return esc(dn(x));}).join(' · ');
   // 첫 줄: 날짜 · 분류 · 결제 …, 가격 / 둘째 줄: 품목명
   var top=(showDate?'<b style="font-weight:600;color:var(--t2)">'+t[0].slice(5).replace('-','/')+'</b>'+(meta?' · ':''):'')+meta;
@@ -889,7 +891,7 @@ function openRate(rn){var q=LN.rates.filter(function(z){return z[0]===rn;})[0],f
     function(){run('homeLoanSet',[{row:rn,col:'L',val:''}],function(r){loanSaved(r,'지웠어요');},fail);});}
 var DRAW={'1':drawP1,'2':drawP2,'3':drawP3,'4':drawP4,'5':drawP5};
 document.querySelectorAll('#tabs button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#tabs button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');PAGE=b.dataset.p;
-  for(var i=0;i<6;i++)document.getElementById('p'+i).hidden=String(i)!==PAGE;if(DRAW[PAGE])DRAW[PAGE]();else{drawNw(curY);drawEx();}window.scrollTo(0,0);};});
+  for(var i=0;i<6;i++)document.getElementById('p'+i).hidden=String(i)!==PAGE;if(DRAW[PAGE])DRAW[PAGE]();else{drawNw(curY);drawEx();}window.scrollTo(0,0);centerYr();};});
 document.querySelector('#tabs button[data-p="1"]').click();   // 첫 화면 = 월 가계부
 
 var P0=document.getElementById('p0'),P0K=Array.prototype.slice.call(P0.children),P0W=null;
