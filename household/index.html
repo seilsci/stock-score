@@ -518,7 +518,7 @@ function patchTx(t){var yk=t[0].slice(0,7);
     arr.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:a[10]-b[10];});TXC[k]=arr;}
   TXV++;if(DRAW[PAGE])DRAW[PAGE]();}
 function commaIn(el){el.oninput=function(){var n=el.value.replace(/[^\d-]/g,'');el.value=n&&n!=='-'?Number(n).toLocaleString():n;};}
-function openTx(ed,defDate){if(ed&&ed.row<0){toast('자동 계산 줄이에요 (월말 자산 주식 증감)');return;}ED=ed;if(defDate)F.date=defDate;openPop(ed?'거래 고치기':'거래 추가');
+function openTx(ed,defDate){if(ed&&ed.row<0){toast('자동 계산 줄이에요 (월말 자산 주식 증감)');return;}ED=ed?Object.assign({},ed,{chk:{date:ed.date,text:ed.text,amt:ed.amt}}):null;if(defDate)F.date=defDate;openPop(ed?'거래 고치기':'거래 추가');
   document.getElementById('ms').textContent=ed?('시트 '+ed.row+'행'+(ed.ok?'':' · 예정(확정 전)')):'시트 거래 탭 맨 아래에 한 줄 추가돼요';
   document.getElementById('mb').innerHTML='<div class="fm" id="inForm"></div>';drawForm();}
 function drawForm(){var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.kind;
@@ -534,7 +534,7 @@ function drawForm(){var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.ki
    (e?'<label class="chk"><input type="checkbox" id="fOk"'+(e.ok?' checked':'')+'> 확정 (체크해야 합계에 들어가요)</label>':'')+
    '<div class="btns"><button class="b-cancel" id="bCancel">닫기</button>'+(e?'<button class="b-del" id="bDel">삭제</button>':'')+'<button class="b-save" id="bSave">저장</button></div><div class="msg" id="fMsg"></div>';
   f.innerHTML=h;
-  f.querySelectorAll('#fKind button').forEach(function(b){b.onclick=function(){var cur=readForm();if(ED){ED=Object.assign({},ED,cur,{kind:b.dataset.v,cat:''});drawForm();}else{F.kind=b.dataset.v;drawForm();restore(cur);}};});
+  f.querySelectorAll('#fKind button').forEach(function(b){b.onclick=function(){var cur=readForm();if(ED){var a=String(cur.amt||'').replace(/,/g,'');cur.amt=a===''?'':Number(a);ED=Object.assign({},ED,cur,{kind:b.dataset.v,cat:''});drawForm();}else{F.kind=b.dataset.v;drawForm();restore(cur);}};});
   ['fPay','fWho'].forEach(function(id){var g=document.getElementById(id);if(g)g.querySelectorAll('button').forEach(function(b){b.onclick=function(){g.querySelectorAll('button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');if(!ED){if(id==='fPay')F.pay=b.dataset.v;else F.who=b.dataset.v;}nhHint();};});});
   commaIn(document.getElementById('fAmt'));document.getElementById('fAmt').addEventListener('input',nhHint);nhHint();
   var tx=document.getElementById('fText');tx.oninput=function(){clearTimeout(clsT);clsT=setTimeout(hint,450);};if(tx.value)hint();
@@ -558,13 +558,13 @@ function save(){var c=readForm();
   if(!c.text||!c.amt){msg('내용과 금액을 적어 주세요.');return;}
   if(c.kind==='지출'&&!c.pay){msg('결제를 골라 주세요.');return;}
   var o={date:c.date,kind:c.kind,text:c.text,amt:nhApply(c)?String(nhAmt(Number(c.amt.replace(/,/g,'')))):c.amt.replace(/,/g,''),pay:c.pay,who:c.who,catSet:c.catSel!==''&&c.catSel!=='__auto',cat:c.catSel==='__auto'?'':c.catSel,sub:c.sub,memo:c.memo,ok:c.ok};
-  if(ED){o.row=ED.row;o.chk={date:ED.date,text:ED.text,amt:ED.amt};}
+  if(ED){o.row=ED.row;o.chk=ED.chk;}
   busy('bSave','저장 중…');
   run('homeSave',[o],function(r){var was=!!ED;ED=null;F.date=c.date;closePop();if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);if(r.tuple)patchTx(r.tuple);else refresh();toast((was?'고쳤어요':'추가했어요')+' (시트 '+r.saved+'행)');},
     function(e){busy('bSave');msg('저장 못 함: '+(e.message||e));});}
-function del(){if(!ED)return;if(!confirm('이 거래를 시트에서 지울까요?\n'+ED.date+' '+ED.text+' '+Number(ED.amt).toLocaleString()+'원'))return;
+function del(){if(!ED)return;var k=ED.chk;if(!confirm('이 거래를 시트에서 지울까요?\n'+k.date+' '+k.text+' '+Number(k.amt).toLocaleString()+'원'))return;
   busy('bDel','…');
-  run('homeDelete',[ED.row,{date:ED.date,text:ED.text,amt:ED.amt}],function(r){ED=null;closePop();if(r&&r.ma)for(var my in r.ma)setMa(my,r.ma[my]);refresh();toast('지웠어요');},function(e){busy('bDel');msg('지우지 못함: '+(e.message||e));});}
+  run('homeDelete',[ED.row,k],function(r){ED=null;closePop();if(r&&r.ma)for(var my in r.ma)setMa(my,r.ma[my]);refresh();toast('지웠어요');},function(e){busy('bDel');msg('지우지 못함: '+(e.message||e));});}
 
 // 엑셀에서 붙여넣기 (자본관리 농협·용돈기입장·구리, 가계부 현금사용 → 거래 탭)
 var PSRC=[['신한카드','용돈기입장 (신한카드)'],['농협카드','농협 (농협카드)'],['구리수철','구리 수철 (구리수철)'],['구리이화','구리 이화 (구리이화)'],['현금','가계부 현금사용 (현금)']],PST={pay:'신한카드',text:''};
@@ -613,7 +613,7 @@ function fixGo(save){if(!FIXF)return;if(save)busy('bFxSave','적용하는 중…
   run('homeFixApply',[{items:FIXF.items,until:FIXF.until,save:save}],function(r){
     if(save){closePop();toast('적용했어요 — 새로 불러와요');setTimeout(function(){location.reload();},900);return;}
     msg('');var T={edit:'거래 고침',add:'엑셀에만 있던 줄 넣기',bill:'지난 카드값(실제 청구액) 적기'},S={todo:'적용할 것',done:'이미 됨',changed:'그 사이 바뀜 → 건너뜀',missing:'시트에서 못 찾음',dup:'같은 출처가 여러 줄 → 건너뜀',late:'마지막 달 뒤 → 거절',bad:'형식 오류'};
-    var c=r.cnt||{},todo=0,h='<div style="margin:10px 0 4px;font-size:13px"><b>'+esc(FIXF.note||'')+'</b></div>',sf=r.shift||[],sl=r.shiftLate||[];
+    var c=r.cnt||{},todo=0,h='<div style="margin:10px 0 4px;font-size:13px"><b>'+esc(FIXF.note||'')+'</b></div>',sf=r.shift||[];
     var shL=function(x){return '<div style="padding:3px 0;border-bottom:1px solid var(--grid);font-size:12px">'+esc(x.was+' → '+x.date+' '+x.text)+' '+won(x.amt)+(x.pay?' <small style="color:var(--t3)">['+esc(x.pay)+']</small>':'')+'</div>';};
     if(sf.length){todo+=sf.length;h+='<details class="grp"><summary><span>하루 앞당겨진 날짜 바로잡기<br><small style="color:var(--t2)">예전 코드가 날짜를 한국 자정으로 써서 시트(미국 시간대)에선 전날로 저장된 줄 · 적용할 것 '+sf.length+'</small></span><span class="a">'+sf.length+'건</span></summary>'+sf.map(shL).join('')+'</details>';}
     ['edit','add','bill'].forEach(function(t){var parts=[];Object.keys(S).forEach(function(s){var v=c[t+':'+s];if(v){parts.push(S[s]+' '+v);if(s==='todo')todo+=v;}});
@@ -624,7 +624,6 @@ function fixGo(save){if(!FIXF)return;if(save)busy('bFxSave','적용하는 중…
     if(r.nprob)h+='<div class="note" style="margin-top:8px"><b>건너뛰는 것 '+r.nprob+'건</b>'+(r.probs||[]).map(function(p){var it=p[1]||{},x=p[2];
       return '<br>· '+S[p[0]]+': '+esc((it.t==='bill'?it.ym+' 카드값':(it.date||'')+' '+(it.text||''))+' '+(it.amt!==undefined?won(it.amt):''))+
         (x!==null&&x!==undefined?' <small>(지금 '+esc(Array.isArray(x)?x[0]+' '+x[1]+' '+won(x[2])+' ['+(x[3]||'빈칸')+']':won(x))+')</small>':'');}).join('')+'</div>';
-    if(sl.length)h+='<details class="grp"><summary><span>파일 기간 뒤(12월 등)에도 하루 앞당겨진 줄<br><small style="color:var(--t2)">그대로 둬요</small></span><span class="a">'+sl.length+'건</span></summary>'+sl.map(shL).join('')+'</details>';
     h+=todo?'<div class="btns"><button class="b-save" id="bFxSave">'+todo+'건 적용</button></div>':'<div class="note" style="margin-top:8px">적용할 것이 없어요(이미 다 됐어요).</div>';
     document.getElementById('fxOut').innerHTML=h;var sv=document.getElementById('bFxSave');if(sv)sv.onclick=function(){fixGo(true);};
   },function(e){if(save)busy('bFxSave');msg('못 했어요: '+(e.message||e));});}
