@@ -481,7 +481,7 @@ function drawP3(){var el=document.getElementById('p3'),ys=yOpts.slice().reverse(
   var h='<div class="card"><h2>자산표</h2><p class="cap">달마다 월말 자산·수입·지출 · 표는 옆으로 밀어 보세요</p><div class="chips">'+ys.map(function(y){return '<button data-y="'+y+'"'+(y===tYear?' class="on"':'')+'>'+y+'</button>';}).join('')+'</div></div>';
   h+='<div class="card"><div class="tw"><table class="tb"><tr><th>월</th><th>순자산</th><th>월 변동</th><th>수입</th><th>지출</th><th>수입−지출</th><th>급여</th><th>헌금기부</th><th>세금보험</th>'+ik.map(function(k){return '<th>'+esc(k)+'</th>';}).join('')+'</tr>';
   var S={inc:0,exp:0,pay:0,gv:0,tx:0};
-  rows.slice().reverse().forEach(function(m){var a=maOf(m.ym),d=D.detail[m.ym]||emptyDet(),pv=M.filter(function(x){return x.ym===prevYm(m.ym);})[0];
+  rows.forEach(function(m){var a=maOf(m.ym),d=D.detail[m.ym]||emptyDet(),pv=M.filter(function(x){return x.ym===prevYm(m.ym);})[0];
     var dlt=(m.nw!==null&&pv&&pv.nw!==null)?m.nw-pv.nw:null,pay=(d.icat||{})['급여']||0,gv=(d.sub['0']||{})['헌금기부']||0,tx=(d.sub['0']||{})['세금보험']||0;
     S.inc+=m.inc;S.exp+=m.exp;S.pay+=pay;S.gv+=gv;S.tx+=tx;
     var c=function(v){return v===null||v===undefined?'<td>-</td>':'<td'+(v<0?' class="ng"':'')+'>'+won(v)+'</td>';};
