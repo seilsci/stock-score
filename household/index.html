@@ -437,7 +437,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
       fxi.forEach(function(x){var r=all.filter(function(t){return t[1]==='지출'&&t[2]===x[1];})[0],v=r?r[3]:x[3];fxAll+=v;if(r&&r[11])fxIn+=v;fxNames.push(x[1]);});
       var zx=ZX.reduce(function(s,x){return s+x[1];},0),b12=flow-(fxAll-fxIn);   // flow에 이미 카드값(실제 청구액 또는 어림)이 빠져 있음
       var cell=function(lb,v,sub){var g=v!==null&&Math.abs(v)<1;return '<div class="'+(v===null?'':g?'good':'')+'">'+lb+'<b>'+(v===null?'-':g?'✔ 0':won(v))+'</b><small style="display:block;font-size:10px;color:var(--t3)">'+sub+'</small></div>';};
-      var i12=dA===null?null:b12-dA,i11=dA===null?null:dA-fxAll+zx-b12,i10=i11===null?null:i11-bill;az=i12!==null&&i11!==null&&i10!==null&&Math.abs(i10)<1&&Math.abs(i11)<1&&Math.abs(i12)<1;   // 세 칸이 다 0이면 아래 안내(이달 카드값 줄·원인 찾기)를 숨김
+      var i12=dA===null?null:b12-dA,i11=dA===null?null:dA-fxAll+zx-b12,i10=i11===null?null:i11-bill;az=[i10,i11,i12].some(function(v){return v!==null&&Math.abs(v)<1;});   // 세 칸 중 하나라도 0이면 아래 안내(이달 카드값 줄·원인 찾기)를 숨김
       stg='<div class="rec">'+
         cell('카드결제 전',i10,'카드값·고정 이체 전')+cell('카드결제 후',i11,'급여일 전')+cell('급여 후',i12,'다 빠져나간 뒤')+'</div>'+
         '<div class="kv cardrow" data-c="농협카드" style="margin:2px 0 8px;cursor:pointer"><span>농협카드 (지난달 사용 → 이달 카드값) ▾</span><span class="a">'+won(cardBy['농협카드']||0)+'</span></div>'+cardDet('농협카드')+
