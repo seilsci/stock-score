@@ -802,7 +802,7 @@ function openWeek(mon){openPop('주간 이미지');var from=prevYm(wkMonth(mon))
     document.getElementById('mb').innerHTML='<div class="pick" style="justify-content:space-between;margin-bottom:8px"><button id="wPrev">◀ 지난주</button><b style="align-self:center">'+mon.slice(5).replace('-','/')+' ~ '+r.sun.slice(5).replace('-','/')+'</b><button id="wNext">다음 주 ▶</button></div>'+
       '<div class="btns" style="margin:0 0 10px">'+(canShare?'<button class="b-save" id="iShare">공유 (카톡 등)</button>':'')+'<a id="iSave" href="'+url+'" download="'+esc(name)+'" style="flex:1;text-align:center;text-decoration:none;font-size:15px;border-radius:10px;padding:12px;font-weight:600;color:#fff;background:var(--c1)">이미지 저장</a></div>'+
       '<div class="note" style="margin-bottom:8px">저장이 안 되면 그림을 길게 누르거나(폰) 오른쪽 클릭(PC)해서 저장하세요.</div><img src="'+url+'" alt="" style="width:100%;border:1px solid var(--grid);border-radius:6px;background:#fff">';
-    document.getElementById('wPrev').onclick=function(){openWeek(addD(mon,-7));};document.getElementById('wNext').onclick=function(){openWeek(addD(mon,7));};
+    document.getElementById('wPrev').onclick=function(){openWeek(addD(mon,-7));};var wn=document.getElementById('wNext');if(addD(mon,7)>today()){wn.disabled=true;wn.style.opacity='.35';}else wn.onclick=function(){openWeek(addD(mon,7));};
     var sh=document.getElementById('iShare');if(sh)sh.onclick=function(){r.cv.toBlob(function(b){navigator.share({files:[new File([b],name,{type:'image/png'})],title:name}).catch(function(){});});};});}
 
 // 월말 자산 한 항목
