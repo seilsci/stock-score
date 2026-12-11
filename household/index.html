@@ -452,23 +452,24 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
 // --- 주간 ---
 function drawP2(){var el=document.getElementById('p2'),ym=mOpts[tIdx];
   el.innerHTML=monSel(1)+addBar(ym)+'<div class="body"></div>';bindSel(el,drawP2);bindAdd(el,ym);
-  loadTx(el,ym,ym,function(all){
-    var exp=all.filter(function(t){return t[11]&&t[1]==='지출'&&!t[8];}),y=Number(ym.slice(0,4)),m=Number(ym.slice(5)),last=new Date(y,m,0).getDate();
-    var weeks=[],cur=null;
-    for(var d=1;d<=last;d++){var dow=new Date(y,m-1,d).getDay();if(!cur||dow===1){cur={a:d,b:d,t:[]};weeks.push(cur);}cur.b=d;}
-    exp.forEach(function(t){var d=Number(t[0].slice(8));weeks.forEach(function(w){if(d>=w.a&&d<=w.b)w.t.push(t);});});
+  // 주간 이미지와 같은 규칙: 월~일 한 주 · 주는 목요일이 속한 달 · 신한·농협·구리·현금 지출(이체 제외) · 앞뒤 달 거래도 포함
+  loadTx(el,prevYm(ym),nextYm(ym),function(all){
+    var ok=function(t){return t[11]&&t[1]==='지출'&&WKPAY.indexOf(t[4])>=0;},m=Number(ym.slice(5));
+    var first=monOf(ym+'-01');if(wkMonth(first)!==ym)first=addD(first,7);
+    var weeks=[];for(var w=first;wkMonth(w)===ym;w=addD(w,7)){var e=addD(w,6);weeks.push({a:w,b:e,t:all.filter(function(t){return ok(t)&&t[0]>=w&&t[0]<=e;}).sort(function(x,y){return x[0]<y[0]?-1:x[0]>y[0]?1:0;})});}
     var grp=function(t){return t[6]==='0'?0:(t[6]==='1'||t[6]==='2')?1:2;},tot=[0,0,0];
-    exp.forEach(function(t){tot[grp(t)]+=t[3];});
-    var today=kstDay(),h='<div class="card"><h2>'+m+'월 주간 정리</h2><p class="cap">월요일 시작 · 자산 이동 제외 · 고정 = 0번, 식비 = 1 내식·2 외식 · 주 제목(🖼)을 누르면 그 주 이미지</p>';
+    weeks.forEach(function(w){w.t.forEach(function(t){tot[grp(t)]+=t[3];});});
+    var today=kstDay(),md=function(d){return Number(d.slice(5,7))+'/'+Number(d.slice(8));};
+    var h='<div class="card"><h2>'+m+'월 주간 정리</h2><p class="cap">월~일 한 주 · 주는 목요일이 속한 달 · 신한·농협·구리·현금 지출(이체 제외) · 고정 = 0번, 식비 = 1 내식·2 외식 · 주 제목(🖼)을 누르면 그 주 이미지 (주간 이미지와 같은 값)</p>';
     h+='<div class="wk"><div>고정비용<b>'+man(tot[0])+'</b></div><div>식비<b>'+man(tot[1])+'</b></div><div>나머지<b>'+man(tot[2])+'</b></div></div><div class="kv sum"><span>합계</span><span class="a">'+won(tot[0]+tot[1]+tot[2])+'</span></div></div>';
     weeks.forEach(function(w,i){var g=[0,0,0];w.t.forEach(function(t){g[grp(t)]+=t[3];});var s2=g[0]+g[1]+g[2];
-      var isNow=today>=ym+'-'+(w.a<10?'0':'')+w.a&&today<=ym+'-'+(w.b<10?'0':'')+w.b;
-      h+='<div class="card"'+(isNow?' style="box-shadow:inset 0 0 0 2px var(--c1)"':'')+'><div class="kv wkh" data-d="'+ym+'-'+(w.a<10?'0':'')+w.a+'" style="border:0;padding-top:0;cursor:pointer"><span><b>'+(i+1)+'주</b> <span style="color:var(--t3)">'+m+'/'+w.a+'~'+m+'/'+w.b+(isNow?' · 이번 주':'')+'</span></span><span class="a"><b>'+won(s2)+'</b> <span style="font-size:12px;color:var(--c1)">🖼</span></span></div>'+
+      var isNow=today>=w.a&&today<=w.b;
+      h+='<div class="card"'+(isNow?' style="box-shadow:inset 0 0 0 2px var(--c1)"':'')+'><div class="kv wkh" data-d="'+w.a+'" style="border:0;padding-top:0;cursor:pointer"><span><b>'+(i+1)+'주</b> <span style="color:var(--t3)">'+md(w.a)+'~'+md(w.b)+(isNow?' · 이번 주':'')+'</span></span><span class="a"><b>'+won(s2)+'</b> <span style="font-size:12px;color:var(--c1)">🖼</span></span></div>'+
         '<div class="wk"><div>고정<b>'+man(g[0])+'</b></div><div>식비<b>'+man(g[1])+'</b></div><div>나머지<b>'+man(g[2])+'</b></div></div>'+
         (w.t.length?'<details class="grp" style="border:0"><summary><span style="color:var(--t2);font-size:12px">거래 '+w.t.length+'건 보기</span><span class="a"></span></summary>'+w.t.map(function(t){return txRow(t,true);}).join('')+'</details>':'')+'</div>';});
-    el.querySelector('.body').innerHTML='<div class="addb"><button id="imgWk">🖼 주간 이미지 (월~일)</button><button id="imgCard">🖼 이달 카드내역 이미지</button></div>'+h;bindTx(el,all);el.querySelector('#imgCard').onclick=function(){openImg('card',ym,all);};
-    el.querySelector('#imgWk').onclick=function(){openWeek(monOf(ym===D.now?today:ym+'-01'));};
-    el.querySelectorAll('.wkh').forEach(function(x){x.onclick=function(){openWeek(monOf(x.getAttribute('data-d')));};});});
+    el.querySelector('.body').innerHTML='<div class="addb"><button id="imgWk">🖼 주간 이미지 (월~일)</button><button id="imgCard">🖼 이달 카드내역 이미지</button></div>'+h;bindTx(el,all);el.querySelector('#imgCard').onclick=function(){openImg('card',ym,all.filter(function(t){return t[0].slice(0,7)===ym;}));};
+    el.querySelector('#imgWk').onclick=function(){openWeek(ym===D.now?monOf(today):(weeks[0]?weeks[0].a:monOf(ym+'-01')));};
+    el.querySelectorAll('.wkh').forEach(function(x){x.onclick=function(){openWeek(x.getAttribute('data-d'));};});});
 }
 
 // --- 자산표 (자본관리처럼) ---
