@@ -914,6 +914,11 @@ function layoutP0(){var wide=innerWidth>=1000;if(wide===P0W)return;P0W=wide;
 layoutP0();window.addEventListener('resize',layoutP0);
 function all(){drawNw(curY);drawMonth();drawEx();}
 all();window.addEventListener('resize',function(){drawNw(curY);drawEx();});
+// 첫 화면이 열린 뒤 최근 12개월 거래를 한 번에 받아 두고 달별로 나눠 TXC에 넣음 → 월 가계부·주간에서 달을 바꿔도 바로 열림(저장·새로고침으로 TXV가 바뀌면 버림)
+setTimeout(function(){var n=mOpts.length,i0=Math.max(0,n-12),from=prevYm(prevYm(mOpts[i0])),to=nextYm(D.now),v=TXV;
+  run('homeTxns',[from,to,D.made+'#'+v],function(str){if(TXV!==v)return;var all=orderTx(JSON.parse(str));
+    var put=function(f,t){var k=f+t;if(TXC[k])return;TXC[k]=all.filter(function(x){var m=x[0].slice(0,7);return m>=f&&m<=t;});};
+    for(var i=i0;i<n;i++){var ym=mOpts[i];put(prevYm(ym),ym);put(prevYm(ym),nextYm(ym));}},function(){});},1500);
 if(D.stockDue)setTimeout(function(){run('homeStock',[],function(r){if(!r)return;
   if(r.diag||r.err){D.diag=String(D.diag||'').split(' · 주식')[0].replace(/^주식.*$/,'');D.diag=(D.diag?D.diag+' · ':'')+(r.diag||('주식 연동 실패: '+r.err));drawMade();}
   if(r.rows){setMa(r.ym,r.rows);if(PAGE==='0')all();else if(DRAW[PAGE])DRAW[PAGE]();}},function(){});},300);
