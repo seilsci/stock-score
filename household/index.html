@@ -397,6 +397,17 @@ function noCar(o){var t=0;for(var k in o)if(k.indexOf('자동차')!==0)t+=o[k];r
 function stockAdjRow(ym,pym){if(ym<'2026-12')return null;   // 그 전 달은 직접 맞춰 둔 값이라 또 넣으면 이중 보정
   var a=maOf(ym),p=maOf(pym);if(a['주식']===undefined||!Object.keys(p).length)return null;var v=Math.round(a['주식']-(p['주식']||0));if(!v)return null;
   return [ym+'-01','조정','주식변동',v,'','','금융수익 − 현금','',0,0,-1,1,'자동 계산: 월말 자산 주식 '+pym+' → '+ym];}
+// 카드 사용액 · 최근 3개월: 그 달 1일~말일 신한·농협 지출(자산 이동 제외, 확정 거래). 카드 납부일을 맞춰 둬서 그 달 사용액 = 실제 청구액
+function cardUse(el,ym){var m2=prevYm(prevYm(ym)),box=el.querySelector('#cu');if(!box)return;
+  getTx(m2,ym,function(list){if(mOpts[tIdx]!==ym||!document.body.contains(box))return;
+    var ms=[m2,prevYm(ym),ym],T={},tot={'농협카드':0,'신한카드':0,all:0};
+    ms.forEach(function(m){T[m]={'농협카드':0,'신한카드':0};});
+    list.forEach(function(t){var m=t[0].slice(0,7);if(!T[m]||!t[11]||t[1]!=='지출'||t[8])return;if(T[m][t[4]]!==undefined)T[m][t[4]]+=t[3];});
+    var h='<h2>카드 사용액 · 최근 3개월</h2><p class="cap" style="text-align:center">그 달 1일~말일 사용 = 실제 청구액 (이체·결제 제외)</p><table class="tb" style="width:100%"><tr><th style="text-align:left"></th><th>농협카드</th><th>신한카드</th><th>합계</th></tr>';
+    ms.forEach(function(m){var a=T[m]['농협카드'],b=T[m]['신한카드'];tot['농협카드']+=a;tot['신한카드']+=b;
+      h+='<tr><td>'+Number(m.slice(5))+'월'+(m===D.now?'*':'')+'</td><td>'+won(a)+'</td><td>'+won(b)+'</td><td><b>'+won(a+b)+'</b></td></tr>';});
+    h+='<tr class="tot"><td>3개월 합계</td><td>'+won(tot['농협카드'])+'</td><td>'+won(tot['신한카드'])+'</td><td>'+won(tot['농협카드']+tot['신한카드'])+'</td></tr></table>';
+    box.innerHTML=h;});}
 function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm(ym);
   el.innerHTML=monSel(1)+'<div class="body"></div>';bindSel(el,drawP1);
   loadTx(el,pym,ym,function(both){
@@ -434,7 +445,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     var h='<div class="top3"><div class="card"><h2>맞춤 확인</h2>'+(stg?stg:pre?'<div class="note">2016년 전은 월 합계(급여·카드값·세금 등)만 옮겨 와서 현금 지출이 없어 맞춤 확인을 하지 않아요. 엑셀 가계부는 2016년 1월부터예요.</div>':'<div class="rec">'+
       '<div>가계부 합계<b>'+won(flow)+'</b></div><div>총자산 지난달 대비<b>'+(dA===null?'-':won(dA))+'</b></div>'+
       '<div class="'+(diff===null?'':Math.abs(diff)<1?'good':'bad')+'">'+(diff===null?'차이<b>-</b>':Math.abs(diff)<1?'맞음<b>✔ 0</b>':'차이<b>'+won(diff)+'</b>')+'</div></div>')+
-      (!pre&&diff!==null&&Math.abs(diff)>=1?diagHtml(am,ap,both,ym,ym===D.now?null:[bill,bills[ym]!==undefined]):'')+'</div>'+addBar(ym)+'</div>';
+      (!pre&&diff!==null&&Math.abs(diff)>=1?diagHtml(am,ap,both,ym,ym===D.now?null:[bill,bills[ym]!==undefined]):'')+'</div>'+'<div class="card" id="cu"><h2>카드 사용액 · 최근 3개월</h2><div class="note">불러오는 중…</div></div>'+addBar(ym)+'</div>';
     h+='<div class="cols3 cols2"><div><div class="card"><h2>'+ym.slice(0,4)+'년 '+ym.slice(5)+'월 가계부</h2><p class="cap">엑셀 월 시트와 같은 줄 · 확정(✔) 거래'+(ym<D.now?'':' · 고정 이체는 확정 전이면 고정 금액')+'</p>';
     h+='<div class="addb"><button id="imgHH">가계부</button><button id="imgCard">카드내역</button></div>';
     var HC=hhCalc(ym,both);HC.L.forEach(function(r,i){var last=i===HC.L.length-1,dl=r[2]||[];h+='<div class="kv hhrow"'+(dl.length?' style="cursor:pointer"':'')+(last&&!HC.billSet?' title="지난달 신한·농협 사용 합계"':'')+'><span>'+esc(r[0])+(last&&HC.billSet?' <small style="color:var(--t3)">(실제 청구액)</small>':'')+(dl.length?' <small style="color:var(--t3)">▾</small>':'')+'</span><span class="a">'+won(r[1])+'</span></div>'+(dl.length?'<div class="hhdet" hidden style="background:var(--bg,#f6f7f9);border-radius:8px;padding:2px 10px;margin:2px 0 6px">'+dl.map(function(d){return '<div class="kv" style="font-size:13px"><span>'+esc(d[1])+'</span><span class="a">'+won(d[2])+'</span></div>';}).join('')+'</div>':'');});
@@ -470,7 +481,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
       h+='<details class="grp"><summary><span>'+g[0]+' · '+g[1].length+'건 (따로)</span><span class="a">'+won(s2)+'</span></summary>'+g[1].map(function(t){return txRow(t,true);}).join('')+'</details>';});
     if(!exp.length)h+='<div class="note">아직 없어요</div>';
     h+='</div>'+planHtml+'</div></div>';
-    el.querySelector('.body').innerHTML=h;bindTx(el,all);bindAdd(el,ym);
+    el.querySelector('.body').innerHTML=h;bindTx(el,all);bindAdd(el,ym);cardUse(el,ym);
     el.querySelector('#imgHH').onclick=function(){openImg('hh',ym,both);};el.querySelector('#imgCard').onclick=function(){openImg('card',ym,both);};
     el.querySelectorAll('.cardrow').forEach(function(r){r.onclick=function(){var d=el.querySelector('.cdet[data-c="'+r.dataset.c+'"]');if(d)d.hidden=!d.hidden;};});
     el.querySelectorAll('.hhrow').forEach(function(r){var d=r.nextElementSibling;if(d&&d.classList.contains('hhdet'))r.onclick=function(){d.hidden=!d.hidden;};});
@@ -940,7 +951,7 @@ all();window.addEventListener('resize',function(){drawNw(curY);drawEx();});
 setTimeout(function(){var n=mOpts.length,i0=Math.max(0,n-12),from=prevYm(prevYm(mOpts[i0])),to=nextYm(D.now),v=TXV;
   run('homeTxns',[from,to,D.made+'#'+v],function(str){if(TXV!==v)return;var all=orderTx(JSON.parse(str));
     var put=function(f,t){var k=f+t;if(TXC[k])return;TXC[k]=all.filter(function(x){var m=x[0].slice(0,7);return m>=f&&m<=t;});};
-    for(var i=i0;i<n;i++){var ym=mOpts[i];put(prevYm(ym),ym);put(prevYm(ym),nextYm(ym));put(ym,ym);}},function(){});
+    for(var i=i0;i<n;i++){var ym=mOpts[i];put(prevYm(ym),ym);put(prevYm(ym),nextYm(ym));put(ym,ym);put(prevYm(prevYm(ym)),ym);}},function(){});
   run('homeLoan',[],function(r){if(!LN)LN=r;},function(){});},1500);   // 대출 탭 자료도 같이
 if(D.stockDue)setTimeout(function(){run('homeStock',[],function(r){if(!r)return;
   if(r.diag||r.err){D.diag=String(D.diag||'').split(' · 주식')[0].replace(/^주식.*$/,'');D.diag=(D.diag?D.diag+' · ':'')+(r.diag||('주식 연동 실패: '+r.err));drawMade();}
