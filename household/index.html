@@ -29,6 +29,7 @@ svg text{font-family:inherit}.tip{position:fixed;pointer-events:none;background:
 .sh-h{padding:12px 14px 8px;border-bottom:1px solid var(--grid)}.sh-h b{font-size:15px}.sh-h .x{float:right;border:0;background:var(--grid);color:var(--t1);border-radius:14px;width:28px;height:28px;font-size:14px}
 .sh-sum{font-size:12px;color:var(--t2);margin-top:3px}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.chips button{font-size:11px;border:0;border-radius:12px;padding:4px 9px;background:var(--grid);color:var(--t2)}.chips button.on{background:var(--t1);color:var(--s)}
+.chips.yc{display:grid;grid-template-columns:repeat(7,auto);justify-content:center;gap:6px}.chips.yc button{text-align:center}
 .sh-b{overflow-y:auto;padding:4px 14px 18px}
 .dh{font-size:11px;color:var(--t3);margin:10px 0 2px}
 .tx{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}.tx .a{text-align:right;font-variant-numeric:tabular-nums}.tx .a.ng,.kv .a.ng{color:var(--neg)}.cdet{background:var(--bg);border-radius:12px;padding:8px 12px;margin-top:8px}.cdet b.t{display:block;font-size:14px;margin-bottom:2px}.cdet .kv:last-child{border-bottom:0}.cdet .a.ng{color:var(--neg)}@media (max-width:999px){#tinc2 .isp{display:none}#tinc2 .iw{display:inline-block;margin-right:8px;white-space:nowrap}}.tx small{grid-column:1/3;font-size:10.5px;color:var(--t3)}@media (max-width:999px){.tx .nm .pr,.mrow .ms{display:none}.mrow{white-space:nowrap}}
@@ -507,7 +508,7 @@ function drawP3(){var el=document.getElementById('p3'),ys=yOpts.slice();
   var rows=M.filter(function(m){return m.ym.slice(0,4)===tYear&&m.ym<=D.now;});
   var items={};rows.forEach(function(m){var a=maOf(m.ym);for(var k in a)items[k]=Math.max(items[k]||0,Math.abs(a[k]));});
   var ik=Object.keys(items).sort(function(p,q){return items[q]-items[p];});
-  var h='<div class="card"><h2>자산표</h2><p class="cap">달마다 월말 자산·수입·지출 · 표는 옆으로 밀어 보세요</p><div class="chips">'+ys.map(function(y){return '<button data-y="'+y+'"'+(y===tYear?' class="on"':'')+'>'+y+'</button>';}).join('')+'</div></div>';
+  var h='<div class="card"><h2>자산표</h2><p class="cap">달마다 월말 자산·수입·지출 · 표는 옆으로 밀어 보세요</p><div class="chips yc">'+ys.map(function(y){return '<button data-y="'+y+'"'+(y===tYear?' class="on"':'')+'>'+y+'</button>';}).join('')+'</div></div>';
   h+='<div class="card"><div class="tw"><table class="tb"><tr><th>월</th><th>순자산</th><th>월 변동</th><th>수입</th><th>지출</th><th>수입−지출</th><th>급여</th><th>헌금기부</th><th>세금보험</th>'+ik.map(function(k){return '<th>'+esc(k)+'</th>';}).join('')+'</tr>';
   var S={inc:0,exp:0,pay:0,gv:0,tx:0};
   rows.forEach(function(m){var a=maOf(m.ym),d=D.detail[m.ym]||emptyDet(),pv=M.filter(function(x){return x.ym===prevYm(m.ym);})[0];
