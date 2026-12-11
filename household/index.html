@@ -290,7 +290,7 @@ if(D.tx0&&D.tx0.rows){TXC[D.tx0.from+D.tx0.to]=D.tx0.rows;if(D.tx0.to===D.now)TX
 function closePop(){modal.style.display='none';document.body.style.overflow='';}
 document.getElementById('mx').onclick=closePop;modal.onclick=function(e){if(e.target===modal)closePop();};
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-function openPop(title){document.getElementById('mt').textContent=title;document.getElementById('ms').textContent='';document.getElementById('mc').innerHTML='';
+function openPop(title){document.getElementById('mt').textContent=title;document.getElementById('ms').textContent='';document.getElementById('ms').style.cssText='';document.getElementById('mc').innerHTML='';
   document.getElementById('mb').innerHTML='<div class="note">불러오는 중…</div>';modal.style.display='flex';document.body.style.overflow='hidden';}
 function getTx(from,to,cb){var k=from+to;if(TXC[k])return cb(TXC[k]);
   run('homeTxns',[from,to,D.made+'#'+TXV],function(str){TXC[k]=JSON.parse(str);cb(TXC[k]);},function(err){document.getElementById('mb').innerHTML='<div class="note">불러오기 실패: '+esc(err.message||err)+'</div>';});}
@@ -784,7 +784,7 @@ function wkImg(mon,list){var sun=addD(mon,6),M=wkMonth(mon),ok=function(t){retur
   var t3={title:Number(M.slice(5))+'월 주별',cols:[[40,'c'],[100,'c'],[100,'r']],rows:wr,foot:['합계','',wn(mt)]};
   return {cv:iCanvas([{w:448,ts:[t1]},{w:240,ts:[t2,t3]}],12),M:M,sun:sun};}
 function openWeek(mon){openPop('주간 이미지');var from=prevYm(wkMonth(mon)),to=nextYm(wkMonth(mon));
-  document.getElementById('ms').textContent='월~일 한 주 · 신한·농협·구리·현금 지출(이체 빼고) · 주는 목요일이 속한 달로 셈';
+  var ms=document.getElementById('ms');ms.textContent='월~일 · 신한·농협·구리·현금 지출(이체 제외) · 목요일이 속한 달';ms.style.cssText='white-space:nowrap;font-size:min(12px,2.9vw)';   // 폰에서 한 줄
   document.getElementById('mb').innerHTML='<div class="note">불러오는 중…</div>';
   getTx(from,to,function(list){var r=wkImg(mon,list),url=r.cv.toDataURL('image/png'),name=mon+' 주간.png';
     var canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'])],'a.png',{type:'image/png'})]}));}catch(e){}
