@@ -31,7 +31,7 @@ svg text{font-family:inherit}.tip{position:fixed;pointer-events:none;background:
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.chips button{font-size:11px;border:0;border-radius:12px;padding:4px 9px;background:var(--grid);color:var(--t2)}.chips button.on{background:var(--t1);color:var(--s)}
 .sh-b{overflow-y:auto;padding:4px 14px 18px}
 .dh{font-size:11px;color:var(--t3);margin:10px 0 2px}
-.tx{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}.tx .a{text-align:right;font-variant-numeric:tabular-nums}.tx .a.ng,.kv .a.ng{color:var(--neg)}.tx small{grid-column:1/3;font-size:10.5px;color:var(--t3)}@media (max-width:999px){.tx .nm .pr,.mrow .ms{display:none}.mrow{white-space:nowrap}}
+.tx{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}.tx .a{text-align:right;font-variant-numeric:tabular-nums}.tx .a.ng,.kv .a.ng{color:var(--neg)}@media (max-width:999px){#tinc2 .isp{display:none}#tinc2 .iw{display:inline-block;margin-right:8px;white-space:nowrap}}.tx small{grid-column:1/3;font-size:10.5px;color:var(--t3)}@media (max-width:999px){.tx .nm .pr,.mrow .ms{display:none}.mrow{white-space:nowrap}}
 .tx .m{font-size:10px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.tx>.a{font-size:12px;white-space:nowrap}.tx .nm{grid-column:1/3;font-size:13.5px;word-break:keep-all;overflow-wrap:anywhere}
 .tabs{display:flex;gap:4px;overflow-x:auto;margin:10px -2px 0;padding:0 2px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;font-size:13px;border:0;border-radius:16px;padding:7px 13px;background:var(--s);color:var(--t2)}.tabs button.on{background:var(--t1);color:var(--s);font-weight:600}
@@ -200,8 +200,9 @@ function drawMonth(){
     document.getElementById('mlabel').textContent=ym+'년'+(Y.last===D.now?' (진행 중, ~'+Number(D.now.slice(5))+'월)':(Y.n<12?' ('+Number(mOpts.filter(function(x){return x.slice(0,4)===ym;})[0].slice(5))+'~'+Number(Y.last.slice(5))+'월)':''));}
   document.getElementById('prev').disabled=idx<=0;document.getElementById('next').disabled=idx>=opts.length-1;
   document.getElementById('tinc').textContent=man(m.inc);
-  var w=det.who,ws=Object.keys(w).filter(function(k){return Math.abs(w[k])>=5000;}).map(function(k){return k+' '+Math.round(w[k]/1e4);});
-  document.getElementById('tinc2').textContent=ws.join(' · ')||(m.sp?'':'');
+  var w=det.who,ord=function(k){return k==='수철'?0:k==='이화'?1:2;},   // 항상 수철 → 이화 → 그 밖(금융·조정 등)
+    ws=Object.keys(w).filter(function(k){return Math.abs(w[k])>=5000;}).sort(function(a,b){return ord(a)-ord(b);}).map(function(k){return esc(k)+' '+Math.round(w[k]/1e4);});
+  document.getElementById('tinc2').innerHTML=ws.map(function(x,i){return (i?'<span class="isp"> · </span>':'')+'<span class="iw">'+x+'</span>';}).join('');
   document.getElementById('texp').textContent=man(m.exp);
   document.getElementById('texp2').textContent=m.move?('자산 이동 '+man(m.move)+' 제외'):'';
   document.getElementById('trate').textContent=m.inc?Math.round((1-m.exp/m.inc)*100)+'%':'-';
