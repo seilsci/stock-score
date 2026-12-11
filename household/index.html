@@ -753,11 +753,11 @@ function hhImg(ym,both){var H=hhCalc(ym,both),L=H.L,tot=H.tot,inc=H.inc,oi=H.oi,
   var ye=noCar(maOf((y-1)+'-12')),mr=[];var prev=ye;
   for(var i=1;i<=m;i++){var ymi=y+'-'+String(i).padStart(2,'0'),v=maOf(ymi);if(!Object.keys(v).length)continue;var n=noCar(v);mr.push([String(i).padStart(2,'0')+'월자산 ('+(n-prev).toLocaleString()+')',wn(n)]);prev=n;}
   var t3={cols:lc,rows:[[(y-1)+'/12/31 대비',ye?wn(noCar(a)-ye):'-']].concat(mr)};
-  var pa=noCar(maOf(pym)),t4={cols:lc,rows:[['저번달 대비',pa&&ks.length?wn(noCar(a)-pa):'-']]};
+  var pa=noCar(maOf(pym));t3.rows.push(['저번달 대비',pa&&ks.length?wn(noCar(a)-pa):'-']);   // 한 표로 이어 붙임(사이에 빈 줄 없음)
   var rc=[[52,'c'],[340,'l'],[108,'r']],R=function(title,list,min){var rows=list.map(function(t){return [mdOf(t[0]),t[2],wn(t[3])];});while(rows.length<min)rows.push(['','','']);return rows.length?{title:title,cols:rc,rows:rows}:null;};
   var right=[R('수철수입',inc('수철'),0),R('이화수입',inc('이화'),0),R('기타수입',oi,0),R('현금사용',cash,0),
     R('구리카드 사용내역 '+m+'월분 (합계 : '+sumA(guri).toLocaleString()+'원)',guri,0)].filter(function(t){return t;});
-  return iCanvas([{w:250,ts:[t1,t2,t3,t4]},{w:500,ts:right}],8);}
+  return iCanvas([{w:250,ts:[t1,t2,t3]},{w:500,ts:right}],8);}
 function openImg(kind,ym,list){openPop(kind==='hh'?Number(ym.slice(5))+'월 가계부 이미지':Number(ym.slice(5))+'월 카드내역 이미지');
   var cv=kind==='hh'?hhImg(ym,list):cardImg(ym,list),url=cv.toDataURL('image/png'),name=ym+(kind==='hh'?' 가계부':' 카드내역')+'.png';
   document.getElementById('ms').textContent=ym===D.now?'오늘('+today().slice(5).replace('-','/')+')까지 확정된 거래':'확정(✔) 거래';
