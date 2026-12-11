@@ -511,14 +511,14 @@ function drawP3(){var el=document.getElementById('p3'),ys=yOpts.slice();
   var ik=Object.keys(items).sort(function(p,q){return items[q]-items[p];});
   var h='<div class="card"><h2>자산표</h2><p class="cap">달마다 월말 자산·수입·지출 · 표는 옆으로 밀어 보세요</p><div class="chips yc">'+ys.map(function(y){return '<button data-y="'+y+'"'+(y===tYear?' class="on"':'')+'>'+y+'</button>';}).join('')+'</div></div>';
   h+='<div class="card"><div class="tw"><table class="tb"><tr><th>월</th><th>순자산</th><th>월 변동</th><th>수입</th><th>지출</th><th>수입−지출</th><th>급여</th><th>헌금기부</th><th>세금보험</th>'+ik.map(function(k){return '<th>'+esc(k)+'</th>';}).join('')+'</tr>';
-  var S={inc:0,exp:0,pay:0,gv:0,tx:0};
+  var S={inc:0,exp:0,pay:0,gv:0,tx:0,dl:0};
   rows.forEach(function(m){var a=maOf(m.ym),d=D.detail[m.ym]||emptyDet(),pv=M.filter(function(x){return x.ym===prevYm(m.ym);})[0];
     var dlt=(m.nw!==null&&pv&&pv.nw!==null)?m.nw-pv.nw:null,pay=(d.icat||{})['급여']||0,gv=(d.sub['0']||{})['헌금기부']||0,tx=(d.sub['0']||{})['세금보험']||0;
-    S.inc+=m.inc;S.exp+=m.exp;S.pay+=pay;S.gv+=gv;S.tx+=tx;
+    if(dlt!==null)S.dl+=dlt;S.inc+=m.inc;S.exp+=m.exp;S.pay+=pay;S.gv+=gv;S.tx+=tx;
     var c=function(v){return v===null||v===undefined?'<td>-</td>':'<td'+(v<0?' class="ng"':'')+'>'+won(v)+'</td>';};
     h+='<tr><td>'+Number(m.ym.slice(5))+'월'+(m.ym===D.now?'*':'')+'</td>'+c(m.nw)+c(dlt)+c(m.inc)+c(m.exp)+c(m.inc-m.exp)+c(pay)+c(gv)+c(tx)+ik.map(function(k){return c(a[k]);}).join('')+'</tr>';});
   var c2=function(v){return '<td'+(v<0?' class="ng"':'')+'>'+won(v)+'</td>';};
-  h+='<tr class="tot"><td>합계</td><td></td><td></td>'+c2(S.inc)+c2(S.exp)+c2(S.inc-S.exp)+c2(S.pay)+c2(S.gv)+c2(S.tx)+ik.map(function(){return '<td></td>';}).join('')+'</tr></table></div>';
+  h+='<tr class="tot"><td>합계</td><td></td>'+c2(S.dl)+c2(S.inc)+c2(S.exp)+c2(S.inc-S.exp)+c2(S.pay)+c2(S.gv)+c2(S.tx)+ik.map(function(){return '<td></td>';}).join('')+'</tr></table></div>';
   h+='<div class="note" style="white-space:nowrap;font-size:min(11px,2.6vw)">급여=수입 분류 \'급여\' · 헌금기부·세금보험=0 고정비용 소분류 · *=진행 중</div></div>';   // 폰에서 한 줄
   el.innerHTML=h;el.querySelectorAll('.chips button').forEach(function(b){b.onclick=function(){tYear=b.dataset.y;drawP3();};});
 }
