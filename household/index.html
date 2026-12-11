@@ -198,6 +198,7 @@ function drawMonth(){
     document.getElementById('mlabel').textContent=ym.slice(0,4)+'년 '+Number(ym.slice(5))+'월'+(ym===D.now?' (진행 중)':'');}
   else{var Y=yearOf(ym);m=Y.m;det=Y.det;
     document.getElementById('mlabel').textContent=ym+'년'+(Y.last===D.now?' (진행 중, ~'+Number(D.now.slice(5))+'월)':(Y.n<12?' ('+Number(mOpts.filter(function(x){return x.slice(0,4)===ym;})[0].slice(5))+'~'+Number(Y.last.slice(5))+'월)':''));}
+  asView=view==='m'?ym:Y.last;drawAs();
   document.getElementById('prev').disabled=idx<=0;document.getElementById('next').disabled=idx>=opts.length-1;
   document.getElementById('tinc').textContent=man(m.inc);
   var w=det.who,ord=function(k){return k==='수철'?0:k==='이화'?1:2;},   // 항상 수철 → 이화 → 그 밖(금융·조정 등)
@@ -303,9 +304,13 @@ function popFixed(kind){
 }
 
 // ----- 자산 구성 -----
-function drawAs(){var a=D.assets,ks=Object.keys(a).sort(function(p,q){return Math.abs(a[q])-Math.abs(a[p]);}),mx=1;
+var asView=null;   // 보고 있는 기간(월 또는 연도의 마지막 달) — 자산 구성이 이 달 말 기준으로 바뀜
+function assetMonthFor(t){var best='',first='';D.ma.forEach(function(r){var x=r[0];if(!first||x<first)first=x;if(x<=t&&x>best)best=x;});return best||first||D.assetYm;}
+function drawAs(){var ay=asView?assetMonthFor(asView):D.assetYm,a=D.assets;
+  if(ay!==D.assetYm){a={};D.ma.forEach(function(r){if(r[0]===ay)a[r[1]]=(a[r[1]]||0)+r[2];});}
+  var ks=Object.keys(a).sort(function(p,q){return Math.abs(a[q])-Math.abs(a[p]);}),mx=1;
   ks.forEach(function(k){mx=Math.max(mx,Math.abs(a[k]));});
-  document.getElementById('ascap').textContent=D.assetYm+' 말 · 대출은 빼는 쪽(빨강)';
+  document.getElementById('ascap').textContent=ay+' 말 · 대출은 빼는 쪽(빨강)';
   var tot=ks.reduce(function(s,k){return s+a[k];},0);
   document.getElementById('as').innerHTML=ks.map(function(k){var v=a[k];return '<div class="row"><span>'+k+'</span><span class="bar"><i style="width:'+Math.max(Math.abs(v)/mx*100,0.8)+'%;'+(v<0?'background:var(--neg)':'')+'"></i></span><span class="v">'+money(v)+'</span></div>';}).join('')+
    '<div class="row tot"><span>합계 (순자산)</span><span></span><span class="v">'+money(tot)+'</span></div>';}
