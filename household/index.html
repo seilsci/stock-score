@@ -90,6 +90,7 @@ details.grp .tx{font-size:12.5px}
 
 <div class="vseg" id="view"><button data-v="m" class="on">월별</button><button data-v="y">연도별</button></div>
 <div class="mon"><button id="prev">‹</button><b id="mlabel"></b><button id="next">›</button></div>
+<div id="hpk"></div>
 <div class="tiles">
 <div class="tile tap" id="tileInc"><small>수입<span class="go">›</span></small><b id="tinc"></b><small id="tinc2"></small></div>
 <div class="tile tap" id="tileExp"><small>지출<span class="go">›</span></small><b id="texp"></b><small id="texp2"></small></div>
@@ -169,6 +170,7 @@ function drawNw(from){
   s.innerHTML=g;
   var mvh=function(e){var r=s.getBoundingClientRect(),cx=(e.touches?e.touches[0]:e).clientX-r.left,i=Math.max(0,Math.min(n-1,Math.round((cx-L)/(W-L-R)*(n-1))));
     var cr=s.querySelector('#cr');cr.setAttribute('x1',x(i));cr.setAttribute('x2',x(i));cr.setAttribute('visibility','visible');showTip(e,data[i][0]+' · '+eok(data[i][1]));};
+  s.onclick=function(e){var r=s.getBoundingClientRect(),cx=e.clientX-r.left,i=Math.max(0,Math.min(n-1,Math.round((cx-L)/(W-L-R)*(n-1))));hideTip();gotoPeriod('m',data[i][0]);};s.style.cursor='pointer';
   s.onmousemove=mvh;s.ontouchmove=mvh;s.ontouchstart=mvh;s.onmouseleave=function(){hideTip();var cr=s.querySelector('#cr');if(cr)cr.setAttribute('visibility','hidden');};
 }
 var curY='';document.querySelectorAll('#rng button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#rng button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');curY=b.dataset.f;drawNw(curY);};});
@@ -198,7 +200,7 @@ function drawMonth(){
     document.getElementById('mlabel').textContent=ym.slice(0,4)+'년 '+Number(ym.slice(5))+'월'+(ym===D.now?' (진행 중)':'');}
   else{var Y=yearOf(ym);m=Y.m;det=Y.det;
     document.getElementById('mlabel').textContent=ym+'년'+(Y.last===D.now?' (진행 중, ~'+Number(D.now.slice(5))+'월)':(Y.n<12?' ('+Number(mOpts.filter(function(x){return x.slice(0,4)===ym;})[0].slice(5))+'~'+Number(Y.last.slice(5))+'월)':''));}
-  asView=view==='m'?ym:Y.last;drawAs();
+  asView=view==='m'?ym:Y.last;drawAs();hPick();
   document.getElementById('prev').disabled=idx<=0;document.getElementById('next').disabled=idx>=opts.length-1;
   document.getElementById('tinc').textContent=man(m.inc);
   var w=det.who,ord=function(k){return k==='수철'?0:k==='이화'?1:2;},   // 항상 수철 → 이화 → 그 밖(금융·조정 등)
@@ -224,6 +226,22 @@ function drawMonth(){
   document.getElementById('catnote').innerHTML=notes.join('<br>');
 }
 function step(d){if(view==='m')mIdx+=d;else yIdx+=d;drawMonth();}
+// 연·월 고르기(월 가계부와 같은 모양): 월별이면 연도 줄 + 1~12월 줄, 연도별이면 연도 줄만
+function hPick(){var el=document.getElementById('hpk'),m=view==='m',ym=m?mOpts[mIdx]:yOpts[yIdx],h;
+  if(m)h=ymPick(ym);else h='<div class="ympk"><div class="yy">'+yOpts.map(function(y){return '<button type="button" data-y="'+y+'"'+(y===ym?' class="on"':'')+'>'+y+'</button>';}).join('')+'</div></div>';
+  el.innerHTML=h;
+  el.querySelectorAll('.mm button').forEach(function(b){b.onclick=function(){var i=mOpts.indexOf(b.dataset.ym);if(i>=0){mIdx=i;drawMonth();}};});
+  el.querySelectorAll('.yy button').forEach(function(b){b.onclick=function(){var y=b.dataset.y;
+    if(!m){yIdx=yOpts.indexOf(y);drawMonth();return;}
+    var cur=mOpts[mIdx],mm=cur.slice(5),i=mOpts.indexOf(y+'-'+mm);
+    if(i<0){var c=mOpts.filter(function(x){return x.slice(0,4)===y;});if(!c.length)return;i=mOpts.indexOf(mm<'07'?c[0]:c[c.length-1]);}mIdx=i;drawMonth();};});
+  var on=el.querySelector('.yy .on');if(on&&on.scrollIntoView)try{on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;}catch(e){}}
+// 그래프를 누르면 그 달(연도)로 이동 — 월 가계부 쪽 연·월 고르기와 같은 처리
+function gotoPeriod(v,key){view=v;
+  document.querySelectorAll('#view button').forEach(function(z){z.classList.toggle('on',z.dataset.v===v);});
+  if(v==='m'){var i=mOpts.indexOf(key);if(i<0){i=0;mOpts.forEach(function(x,j){if(x<=key)i=j;});}mIdx=i;}
+  else{var j=yOpts.indexOf(key.slice(0,4));yIdx=j<0?yOpts.length-1:j;}
+  drawMonth();var t=document.getElementById('view');if(t&&t.scrollIntoView)try{t.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){t.scrollIntoView();}}
 document.getElementById('prev').onclick=function(){step(-1);};document.getElementById('next').onclick=function(){step(1);};
 document.querySelectorAll('#view button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#view button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');view=b.dataset.v;
   if(view==='y')yIdx=yOpts.indexOf(mOpts[mIdx].slice(0,4));drawMonth();};});
@@ -239,8 +257,8 @@ document.querySelectorAll('#view button').forEach(function(b){b.onclick=function
 // ----- 수입·지출 막대(월별 최근 12개월 / 연도별) -----
 var exView='m';
 function exData(){
-  if(exView==='m')return M.filter(function(m){return m.ym<D.now;}).slice(-12).map(function(m){return {k:m.ym,lb:Number(m.ym.slice(5))+'월',inc:m.inc,exp:m.exp};});
-  return yOpts.map(function(y){var Y=yearOf(y),part=Y.n<12||Y.last===D.now;return {k:y+'년'+(part?' ('+(Y.last===D.now?'진행 중':Y.n+'개월')+')':''),lb:"'"+y.slice(2)+(part?'*':''),inc:Y.m.inc,exp:Y.m.exp};});
+  if(exView==='m')return M.filter(function(m){return m.ym<D.now;}).slice(-12).map(function(m){return {k:m.ym,ym:m.ym,lb:Number(m.ym.slice(5))+'월',inc:m.inc,exp:m.exp};});
+  return yOpts.map(function(y){var Y=yearOf(y),part=Y.n<12||Y.last===D.now;return {ym:y,k:y+'년'+(part?' ('+(Y.last===D.now?'진행 중':Y.n+'개월')+')':''),lb:"'"+y.slice(2)+(part?'*':''),inc:Y.m.inc,exp:Y.m.exp};});
 }
 function nice(v){var p=Math.pow(10,Math.floor(Math.log10(v))),f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;}
 function drawEx(){
@@ -259,7 +277,7 @@ function drawEx(){
     g+='<rect data-i="'+i+'" x="'+(L+gw*i)+'" y="'+T+'" width="'+gw+'" height="'+(H-T)+'" fill="transparent"/>';
     if(n<=12||i%2===0||i===n-1)g+='<text x="'+cx+'" y="'+(H-6)+'" font-size="9" fill="var(--t3)" text-anchor="middle">'+d.lb+'</text>';});
   s.innerHTML=g;
-  s.querySelectorAll('rect').forEach(function(p){var d=data[Number(p.dataset.i)];var f=function(e){showTip(e,d.k+' · 수입 '+money(d.inc)+' · 지출 '+money(d.exp));};p.onmousemove=f;p.ontouchstart=f;p.onmouseleave=hideTip;});
+  s.querySelectorAll('rect').forEach(function(p){var d=data[Number(p.dataset.i)];var f=function(e){showTip(e,d.k+' · 수입 '+money(d.inc)+' · 지출 '+money(d.exp));};p.onmousemove=f;p.ontouchstart=f;p.onmouseleave=hideTip;p.onclick=function(){hideTip();gotoPeriod(exView,d.ym);};p.style.cursor='pointer';});
   var full=exView==='m'?data:data.filter(function(d){return d.lb.indexOf('*')<0;}),ai=0,ae=0;full.forEach(function(d){ai+=d.inc;ae+=d.exp;});
   document.getElementById('exnote').textContent=(full.length?('평균 수입 '+money(ai/full.length)+' · 지출 '+money(ae/full.length)+(exView==='y'?' (꽉 찬 해만)':'')):'')+' · 자산 이동·특별 수입 제외'+(exView==='y'?' · * = 일부 달만':'');
 }
