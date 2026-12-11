@@ -785,7 +785,7 @@ function wkImg(mon,list){var sun=addD(mon,6),M=wkMonth(mon),ok=function(t){retur
   var tot=0,by={},thick={};ex.forEach(function(t,i){tot+=t[3];by[ck(t)]=(by[ck(t)]||0)+t[3];if(i&&ck(t)!==ck(ex[i-1]))thick[i]=1;});
   var t1={title:mon.slice(2).replace(/-/g,'/')+'(월) ~ '+sun.slice(5).replace('-','/')+'(일)',head:['날짜','내용','가격','번호'],cols:[[74,'c'],[250,'l'],[90,'r'],[34,'c']],
     rows:ex.map(function(t){return [t[0].slice(2).replace(/-/g,'/'),t[2],wn(t[3]),t[6]];}),thick:thick,foot:['','합계',wn(tot),'']};
-  var sr=[];for(var i=0;i<10;i++)sr.push([String(i),SUMN[i],by[i]?wn(by[i]):'']);if(by['?'])sr.push(['','분류 없음',wn(by['?'])]);
+  var sr=[];for(var i=0;i<10;i++)sr.push([String(i),SUMN[i],wn(by[i]||0)]);if(by['?'])sr.push(['','분류 없음',wn(by['?'])]);
   var t2={title:'이번 주 분류별',cols:[[30,'c'],[110,'l'],[100,'r']],rows:sr,foot:['','합계',wn(tot)]};
   // 그 달의 주들
   var first=monOf(M+'-01');if(wkMonth(first)!==M)first=addD(first,7);
