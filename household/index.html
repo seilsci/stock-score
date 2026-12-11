@@ -405,11 +405,11 @@ function cardUse(el,ym){var m2=prevYm(prevYm(ym)),box=el.querySelector('#cu');if
     list.forEach(function(t){var m=t[0].slice(0,7);if(!T[m]||!t[11]||t[1]!=='지출'||t[8])return;if(T[m][t[4]]!==undefined)T[m][t[4]]+=t[3];});
     var cs=['농협카드','신한카드'].filter(function(c){return ms.some(function(m){return T[m][c]>0;});});if(!cs.length)cs=['농협카드','신한카드'];   // 3개월 내내 0인 카드는 뺌
     var one=cs.length===1;   // 카드가 하나면 오른쪽 합계 칸은 생략
-    var h='<h2>카드 사용액 · 최근 3개월</h2><p class="cap" style="text-align:center">그 달 1일~말일 사용 = 실제 청구액 (이체·결제 제외)</p><table class="tb" style="'+(one?'width:70%;margin:0 auto':'width:100%')+'"><tr><th style="text-align:left"></th>'+cs.map(function(c){return '<th'+(one?' style="text-align:center"':'')+'>'+c+'</th>';}).join('')+(one?'':'<th>합계</th>')+'</tr>';
+    var h='<h2>카드 사용액 · 최근 3개월</h2><p class="cap" style="text-align:center">그 달 1일~말일 사용 = 실제 청구액 (이체·결제 제외)</p><table class="tb" style="'+(one?'width:70%;max-width:380px':'width:100%;max-width:540px')+';margin:0 auto'+'"><tr><th style="text-align:left"></th>'+cs.map(function(c){return '<th style="text-align:center">'+c+'</th>';}).join('')+(one?'':'<th style="text-align:center">합계</th>')+'</tr>';
     ms.forEach(function(m){var sm=0;cs.forEach(function(c){tot[c]+=T[m][c];sm+=T[m][c];});
-      h+='<tr><td>'+Number(m.slice(5))+'월'+(m===D.now?'*':'')+'</td>'+cs.map(function(c){return '<td'+(one?' style="text-align:center"':'')+'>'+won(T[m][c])+'</td>';}).join('')+(one?'':'<td><b>'+won(sm)+'</b></td>')+'</tr>';});
+      h+='<tr><td>'+Number(m.slice(5))+'월'+(m===D.now?'*':'')+'</td>'+cs.map(function(c){return '<td style="text-align:center">'+won(T[m][c])+'</td>';}).join('')+(one?'':'<td style="text-align:center"><b>'+won(sm)+'</b></td>')+'</tr>';});
     var all=0;cs.forEach(function(c){all+=tot[c];});
-    h+='<tr class="tot"><td>3개월 합계</td>'+cs.map(function(c){return '<td'+(one?' style="text-align:center"':'')+'>'+won(tot[c])+'</td>';}).join('')+(one?'':'<td>'+won(all)+'</td>')+'</tr></table>';
+    h+='<tr class="tot"><td>3개월 합계</td>'+cs.map(function(c){return '<td style="text-align:center">'+won(tot[c])+'</td>';}).join('')+(one?'':'<td style="text-align:center">'+won(all)+'</td>')+'</tr></table>';
     box.innerHTML=h;});}
 function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm(ym);
   el.innerHTML=monSel(1)+'<div class="body"></div>';bindSel(el,drawP1);
