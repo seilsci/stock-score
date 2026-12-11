@@ -887,10 +887,11 @@ function myValue_() {
     p.qty += t.side === 'B' ? t.qty : -Math.min(t.qty, p.qty);
   });
   var open = Object.keys(P).map(function (k) { return P[k]; }).filter(function (p) { return p.qty > 1e-9; });
-  var codes = open.map(function (p) { return p.code; }).filter(String).slice(0, 24);
+  var yc = function (c) { c = String(c || '').toUpperCase(); return /^\d{6}$/.test(c) ? c : c.replace(/[\s.]+/g, '-'); };   // 'BRK B'·'BRK.B' → 야후 'BRK-B'
+  var codes = open.map(function (p) { return yc(p.code); }).filter(String).slice(0, 24);
   var px = codes.length ? pxRows_(codes.join(',') + ',KRW=X') : pxRows_('KRW=X'), fx = px['KRW=X'] && px['KRW=X'].px, v = 0, cnt = 0, miss = [], asof = '';
   open.forEach(function (p) {
-    var q = p.code && px[p.code]; if (!q || !(q.px > 0)) { miss.push(p.code || '(코드 없음)'); return; }
+    var q = p.code && px[yc(p.code)]; if (!q || !(q.px > 0)) { miss.push(p.code || '(코드 없음)'); return; }
     if (q.cur !== 'KRW' && !(fx > 0)) { miss.push(p.code + ' 환율'); return; }
     v += p.qty * q.px * (q.cur === 'KRW' ? 1 : fx); cnt++; if (!asof || q.date < asof) asof = q.date;
   });
