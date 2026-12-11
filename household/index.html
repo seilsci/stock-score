@@ -31,7 +31,7 @@ svg text{font-family:inherit}.tip{position:fixed;pointer-events:none;background:
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.chips button{font-size:11px;border:0;border-radius:12px;padding:4px 9px;background:var(--grid);color:var(--t2)}.chips button.on{background:var(--t1);color:var(--s)}
 .sh-b{overflow-y:auto;padding:4px 14px 18px}
 .dh{font-size:11px;color:var(--t3);margin:10px 0 2px}
-.tx{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}.tx .a{text-align:right;font-variant-numeric:tabular-nums}.tx .a.ng,.kv .a.ng{color:var(--neg)}@media (max-width:999px){#tinc2 .isp{display:none}#tinc2 .iw{display:inline-block;margin-right:8px;white-space:nowrap}}.tx small{grid-column:1/3;font-size:10.5px;color:var(--t3)}@media (max-width:999px){.tx .nm .pr,.mrow .ms{display:none}.mrow{white-space:nowrap}}
+.tx{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}.tx .a{text-align:right;font-variant-numeric:tabular-nums}.tx .a.ng,.kv .a.ng{color:var(--neg)}.cdet{background:var(--bg);border-radius:12px;padding:8px 12px;margin-top:8px}.cdet b.t{display:block;font-size:14px;margin-bottom:2px}.cdet .kv:last-child{border-bottom:0}.cdet .a.ng{color:var(--neg)}@media (max-width:999px){#tinc2 .isp{display:none}#tinc2 .iw{display:inline-block;margin-right:8px;white-space:nowrap}}.tx small{grid-column:1/3;font-size:10.5px;color:var(--t3)}@media (max-width:999px){.tx .nm .pr,.mrow .ms{display:none}.mrow{white-space:nowrap}}
 .tx .m{font-size:10px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.tx>.a{font-size:12px;white-space:nowrap}.tx .nm{grid-column:1/3;font-size:13.5px;word-break:keep-all;overflow-wrap:anywhere}
 .tabs{display:flex;gap:4px;overflow-x:auto;margin:10px -2px 0;padding:0 2px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;font-size:13px;border:0;border-radius:16px;padding:7px 13px;background:var(--s);color:var(--t2)}.tabs button.on{background:var(--t1);color:var(--s);font-weight:600}
@@ -86,7 +86,7 @@ details.grp .tx{font-size:12.5px}
 
 <div class="card" style="margin-top:10px"><div class="lbl" id="nwl">순자산</div><div class="hero" id="hero"></div><div class="delta" id="hdelta"></div>
 <div class="seg" id="rng"><button data-f="" class="on">전체</button><button data-f="2016-03">결혼 이후</button><button data-f="2026-03">이사 이후</button></div>
-<svg id="nw" height="160" style="width:100%"></svg></div>
+<svg id="nw" height="160" style="width:100%"></svg><div id="nwdet"></div></div>
 
 <div class="vseg" id="view"><button data-v="m" class="on">월별</button><button data-v="y">연도별</button></div>
 <div class="mon"><button id="prev">‹</button><b id="mlabel"></b><button id="next">›</button></div>
@@ -100,7 +100,7 @@ details.grp .tx{font-size:12.5px}
 
 <div class="card"><h2>고정 수입·지출</h2><p class="cap">고정 탭에서 O로 표시한 항목의 최근 금액 · 누르면 항목 목록</p><div id="fix"></div></div>
 
-<div class="card"><h2>수입·지출</h2><div class="seg" id="exv"><button data-v="m" class="on">월별 · 최근 12개월</button><button data-v="y">연도별</button></div><div class="lg"><span><i style="background:var(--c1)"></i>수입</span><span><i style="background:var(--c2)"></i>지출</span></div><svg id="ex" height="170" style="width:100%"></svg><div class="note" id="exnote"></div></div>
+<div class="card"><h2>수입·지출</h2><div class="seg" id="exv"><button data-v="m" class="on">월별 · 최근 12개월</button><button data-v="y">연도별</button></div><div class="lg"><span><i style="background:var(--c1)"></i>수입</span><span><i style="background:var(--c2)"></i>지출</span></div><svg id="ex" height="170" style="width:100%"></svg><div id="exdet"></div><div class="note" id="exnote"></div></div>
 
 <div class="card"><h2>자산 구성</h2><p class="cap" id="ascap"></p><div id="as"></div></div>
 </div>
@@ -168,10 +168,12 @@ function drawNw(from){
     g+='<line x1="'+x(i)+'" x2="'+x(i)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--t3)" stroke-dasharray="2,3"/><text x="'+(x(i)-4)+'" y="'+(T+10)+'" font-size="9.5" fill="var(--t2)" text-anchor="end">'+ev[1]+'</text>';});
   g+='<circle cx="'+x(n-1)+'" cy="'+y(data[n-1][1])+'" r="4" fill="var(--c1)" stroke="var(--s)" stroke-width="2"/><line id="cr" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--t2)" visibility="hidden"/>';
   s.innerHTML=g;
-  var mvh=function(e){var r=s.getBoundingClientRect(),cx=(e.touches?e.touches[0]:e).clientX-r.left,i=Math.max(0,Math.min(n-1,Math.round((cx-L)/(W-L-R)*(n-1))));
-    var cr=s.querySelector('#cr');cr.setAttribute('x1',x(i));cr.setAttribute('x2',x(i));cr.setAttribute('visibility','visible');showTip(e,data[i][0]+' · '+eok(data[i][1]));};
-  s.onclick=function(e){var r=s.getBoundingClientRect(),cx=e.clientX-r.left,i=Math.max(0,Math.min(n-1,Math.round((cx-L)/(W-L-R)*(n-1))));hideTip();gotoPeriod('m',data[i][0]);};s.style.cursor='pointer';
-  s.onmousemove=mvh;s.ontouchmove=mvh;s.ontouchstart=mvh;s.onmouseleave=function(){hideTip();var cr=s.querySelector('#cr');if(cr)cr.setAttribute('visibility','hidden');};
+  var show=function(e){var r=s.getBoundingClientRect(),cx=(e.touches?e.touches[0]:e).clientX-r.left,i=Math.max(0,Math.min(n-1,Math.round((cx-L)/(W-L-R)*(n-1))));
+    var cr=s.querySelector('#cr');cr.setAttribute('x1',x(i));cr.setAttribute('x2',x(i));cr.setAttribute('visibility','visible');
+    var pv=i>0?data[i-1][1]:null,d=pv===null?'':data[i][1]-pv;   // 눌러서 고른 시점의 값은 그래프 아래 카드에(누른 자리에 말풍선 없음)
+    document.getElementById('nwdet').innerHTML='<div class="cdet"><b class="t">'+data[i][0]+' 말</b><div class="kv"><span>순자산</span><span class="a">'+money(data[i][1])+'</span></div>'+(d===''?'':'<div class="kv"><span>전월 대비</span><span class="a'+(d<0?' ng':'')+'">'+(d>0?'+':d<0?'-':'')+money(Math.abs(d))+'</span></div>')+'</div>';};
+  s.onclick=show;s.ontouchmove=show;s.ontouchstart=show;s.style.cursor='pointer';
+  document.getElementById('nwdet').innerHTML='';
 }
 var curY='';document.querySelectorAll('#rng button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#rng button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');curY=b.dataset.f;drawNw(curY);};});
 
@@ -200,7 +202,7 @@ function drawMonth(){
     document.getElementById('mlabel').textContent=ym.slice(0,4)+'년 '+Number(ym.slice(5))+'월'+(ym===D.now?' (진행 중)':'');}
   else{var Y=yearOf(ym);m=Y.m;det=Y.det;
     document.getElementById('mlabel').textContent=ym+'년'+(Y.last===D.now?' (진행 중, ~'+Number(D.now.slice(5))+'월)':(Y.n<12?' ('+Number(mOpts.filter(function(x){return x.slice(0,4)===ym;})[0].slice(5))+'~'+Number(Y.last.slice(5))+'월)':''));}
-  asView=view==='m'?ym:Y.last;drawAs();hPick();try{drawEx();}catch(e){}
+  asView=view==='m'?ym:Y.last;drawAs();hPick();
   document.getElementById('prev').disabled=idx<=0;document.getElementById('next').disabled=idx>=opts.length-1;
   document.getElementById('tinc').textContent=man(m.inc);
   var w=det.who,ord=function(k){return k==='수철'?0:k==='이화'?1:2;},   // 항상 수철 → 이화 → 그 밖(금융·조정 등)
@@ -238,12 +240,6 @@ function hPick(){var el=document.getElementById('hpk'),m=view==='m',ym=m?mOpts[m
     var cur=mOpts[mIdx],mm=cur.slice(5),i=mOpts.indexOf(y+'-'+mm);
     if(i<0){var c=mOpts.filter(function(x){return x.slice(0,4)===y;});if(!c.length)return;i=mOpts.indexOf(mm<'07'?c[0]:c[c.length-1]);}mIdx=i;drawMonth();};});
   centerYr(el);setTimeout(function(){centerYr(el);},60);}
-// 그래프를 누르면 그 달(연도)로 이동 — 월 가계부 쪽 연·월 고르기와 같은 처리
-function gotoPeriod(v,key){view=v;
-  document.querySelectorAll('#view button').forEach(function(z){z.classList.toggle('on',z.dataset.v===v);});
-  if(v==='m'){var i=mOpts.indexOf(key);if(i<0){i=0;mOpts.forEach(function(x,j){if(x<=key)i=j;});}mIdx=i;}
-  else{var j=yOpts.indexOf(key.slice(0,4));yIdx=j<0?yOpts.length-1:j;}
-  var ex=document.getElementById('ex'),t0=ex.getBoundingClientRect().top;drawMonth();window.scrollBy(0,ex.getBoundingClientRect().top-t0);}   // 화면은 그 자리에 둠(위쪽 높이가 바뀌어도 그래프가 눌렀던 위치에 그대로)(위로 올리지 않음). 아래 숫자와 선택 칩이 바뀌고 그래프에 선택 표시
 document.getElementById('prev').onclick=function(){step(-1);};document.getElementById('next').onclick=function(){step(1);};
 document.querySelectorAll('#view button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#view button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');view=b.dataset.v;
   if(view==='y')yIdx=yOpts.indexOf(mOpts[mIdx].slice(0,4));drawMonth();};});
@@ -257,7 +253,7 @@ document.querySelectorAll('#view button').forEach(function(b){b.onclick=function
   document.querySelectorAll('#fix .row.tap').forEach(function(el){el.onclick=function(){popFixed(el.dataset.k);};});})();
 
 // ----- 수입·지출 막대(월별 최근 12개월 / 연도별) -----
-var exView='m';
+var exView='m',exSel=null;   // exSel = 그래프에서 누른 달(연도) — 위쪽 기간 선택은 안 바뀜
 function exData(){
   if(exView==='m')return M.filter(function(m){return m.ym<D.now;}).slice(-12).map(function(m){return {k:m.ym,ym:m.ym,lb:Number(m.ym.slice(5))+'월',inc:m.inc,exp:m.exp};});
   return yOpts.map(function(y){var Y=yearOf(y),part=Y.n<12||Y.last===D.now;return {ym:y,k:y+'년'+(part?' ('+(Y.last===D.now?'진행 중':Y.n+'개월')+')':''),lb:"'"+y.slice(2)+(part?'*':''),inc:Y.m.inc,exp:Y.m.exp};});
@@ -274,18 +270,23 @@ function drawEx(){
   for(var v=lo;v<=cap+1;v+=st4)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--grid)"/><text x="'+(L-4)+'" y="'+(y(v)+3)+'" font-size="9" fill="var(--t3)" text-anchor="end">'+fmt(v)+ul+'</text>';
   var bar=function(x0,v,col){var top=y(v),hgt=Math.abs(y(0)-top);if(hgt<1)return '';var r=Math.min(4,bw/2,hgt),sg=v<0?-1:1;
     return '<path d="M'+x0+','+y(0)+' V'+(top+sg*r)+' q0,'+(-sg*r)+' '+r+','+(-sg*r)+' h'+(bw-2*r)+' q'+r+',0 '+r+','+(sg*r)+' V'+y(0)+' Z" fill="'+col+'"'+(v>cap?' fill-opacity="0.55"':'')+'/>'+(v>cap?'<text x="'+(x0+bw/2)+'" y="'+(T-3)+'" font-size="8" fill="var(--t2)" text-anchor="middle">'+money(v)+'</text>':'');};
-  var selK=view===exView?(view==='m'?mOpts[mIdx]:yOpts[yIdx]):null;
+  var selK=exSel;
   data.forEach(function(d,i){var cx=L+gw*i+gw/2;
     if(selK&&d.ym===selK)g+='<rect x="'+(L+gw*i)+'" y="'+T+'" width="'+gw+'" height="'+(H-T-B+4)+'" rx="4" fill="var(--grid)"/>';
     g+=bar(cx-bw-1,d.inc,'var(--c1)')+bar(cx+1,d.exp,'var(--c2)');
     g+='<rect data-i="'+i+'" x="'+(L+gw*i)+'" y="'+T+'" width="'+gw+'" height="'+(H-T)+'" fill="transparent"/>';
     if(n<=12||i%2===0||i===n-1)g+='<text x="'+cx+'" y="'+(H-6)+'" font-size="9" fill="var(--t3)" text-anchor="middle">'+d.lb+'</text>';});
   s.innerHTML=g;
-  s.querySelectorAll('rect[data-i]').forEach(function(p){var d=data[Number(p.dataset.i)];var f=function(e){showTip(e,d.k+' · 수입 '+money(d.inc)+' · 지출 '+money(d.exp));};p.onmousemove=f;p.ontouchstart=f;p.onmouseleave=hideTip;p.onclick=function(){hideTip();gotoPeriod(exView,d.ym);};p.style.cursor='pointer';});
+  s.querySelectorAll('rect[data-i]').forEach(function(p){var d=data[Number(p.dataset.i)];p.onclick=function(){exSel=exSel===d.ym?null:d.ym;drawEx();};p.style.cursor='pointer';});
+  var sd=data.filter(function(d){return d.ym===exSel})[0],det=document.getElementById('exdet');
+  if(!sd)det.innerHTML='<div class="note" style="margin-top:6px">막대를 누르면 수치가 아래에 나와요</div>';
+  else{var dd=exView==='m'?(D.detail[sd.ym]||emptyDet()):yearOf(sd.ym).det,w=dd.who||{},ord2=function(k){return k==='수철'?0:k==='이화'?1:2;},
+    wh=Object.keys(w).filter(function(k){return Math.abs(w[k])>=5000;}).sort(function(a,b){return ord2(a)-ord2(b);}).map(function(k){return '<div class="kv"><span>수입 · '+esc(k)+'</span><span class="a">'+money(w[k])+'</span></div>';}).join('');
+    det.innerHTML='<div class="cdet"><b class="t">'+esc(sd.k)+'</b><div class="kv"><span>수입</span><span class="a">'+money(sd.inc)+'</span></div>'+wh+'<div class="kv"><span>지출</span><span class="a ng">'+(sd.exp>0?'-':'')+money(sd.exp)+'</span></div><div class="kv"><span>수입 − 지출</span><span class="a'+(sd.inc-sd.exp<0?' ng':'')+'">'+(sd.inc-sd.exp<0?'-':'')+money(Math.abs(sd.inc-sd.exp))+'</span></div><div class="kv"><span>저축률</span><span class="a">'+(sd.inc?Math.round((1-sd.exp/sd.inc)*100)+'%':'-')+'</span></div></div>';}
   var full=exView==='m'?data:data.filter(function(d){return d.lb.indexOf('*')<0;}),ai=0,ae=0;full.forEach(function(d){ai+=d.inc;ae+=d.exp;});
   document.getElementById('exnote').textContent=(full.length?('평균 수입 '+money(ai/full.length)+' · 지출 '+money(ae/full.length)+(exView==='y'?' (꽉 찬 해만)':'')):'')+' · 자산 이동·특별 수입 제외'+(exView==='y'?' · * = 일부 달만':'');
 }
-document.querySelectorAll('#exv button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#exv button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');exView=b.dataset.v;drawEx();};});
+document.querySelectorAll('#exv button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#exv button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');exView=b.dataset.v;exSel=null;drawEx();};});
 
 // ----- 팝업: 거래 내역(날짜순) · 고정 항목 -----
 var TXC={},TXV=0,modal=document.getElementById('modal');
