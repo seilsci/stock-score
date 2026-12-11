@@ -328,6 +328,16 @@ function prevYm(ym,n){var y=Number(ym.slice(0,4)),m=Number(ym.slice(5))-(n||1);w
 // --- 월 가계부 ---
 var ZX=(D.cfg||{}).zx||[];   // 엑셀 I4·I5: 고정 이체 중 먼저 빠지는 돈
 var CARDS=['신한카드','농협카드'];   // 다음 달에 카드값으로 빠져나가는 카드(구리는 충전식이라 뺌)
+function diagHtml(am,ap,both,ym){   // 차이가 있는 달: 자산 항목별 증감 · 같은 줄 중복 · 최근에 시트 맨 아래에 붙은 줄(행 번호가 큰 줄)
+  var L=[],ks={};Object.keys(am).concat(Object.keys(ap)).forEach(function(k){ks[k]=1;});
+  Object.keys(ks).forEach(function(k){var d=(am[k]||0)-(ap[k]||0);if(d&&k.indexOf('자동차')!==0)L.push(esc(k)+' '+won(d));});
+  var seen={},dup=[],late=[];
+  both.forEach(function(t){if(!t[11])return;var key=[t[0],t[1],t[2],t[3],t[4]].join('|');if(seen[key])dup.push(t);else seen[key]=1;if(t[10]>=15800)late.push(t);});
+  var f=function(t){return esc(t[0].slice(5)+' '+t[2]+' '+won(t[3])+' ['+(t[4]||'-')+'] #'+t[10]);};
+  return '<details style="margin-top:8px;font-size:12px;color:var(--t2)"><summary style="cursor:pointer">원인 찾기</summary>'+
+    '<div><b>자산 항목 증감(지난달 대비)</b><br>'+(L.join('<br>')||'-')+'</div>'+
+    '<div style="margin-top:4px"><b>같은 줄 중복 '+dup.length+'건</b><br>'+(dup.slice(0,12).map(f).join('<br>')||'-')+'</div>'+
+    '<div style="margin-top:4px"><b>시트 맨 아래(행 15800~)에 붙은 줄 '+late.length+'건</b><br>'+(late.slice(0,15).map(f).join('<br>')||'-')+'</div></details>';}
 function noCar(o){var t=0;for(var k in o)if(k.indexOf('자동차')!==0)t+=o[k];return t;}
 // 주식 평가액이 바뀐 만큼을 '금융수익 − 현금' 조정 한 줄로 계산해 넣음(월말 자산 '주식' 이번 달 − 지난달, 지난달 자산 기록은 있는데 주식이 없으면 0에서 시작) → 자산 합계 증감과 '차이'가 맞음
 function stockAdjRow(ym,pym){if(ym<'2026-12')return null;   // 그 전 달은 직접 맞춰 둔 값이라 또 넣으면 이중 보정
@@ -368,7 +378,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     var h='<div class="top3"><div class="card"><h2>맞춤 확인</h2>'+(stg?stg:'<div class="rec">'+
       '<div>가계부 합계<b>'+won(flow)+'</b></div><div>총자산 지난달 대비<b>'+(dA===null?'-':won(dA))+'</b></div>'+
       '<div class="'+(diff===null?'':Math.abs(diff)<1?'good':'bad')+'">'+(diff===null?'차이<b>-</b>':Math.abs(diff)<1?'맞음<b>✔ 0</b>':'차이<b>'+won(diff)+'</b>')+'</div></div>')+
-      '</div>'+addBar(ym)+'</div>';
+      (diff!==null&&Math.abs(diff)>=1?diagHtml(am,ap,both,ym):'')+'</div>'+addBar(ym)+'</div>';
     h+='<div class="cols3 cols2"><div><div class="card"><h2>'+ym.slice(0,4)+'년 '+ym.slice(5)+'월 가계부</h2><p class="cap">엑셀 월 시트와 같은 줄 · 확정(✔) 거래 · 고정 이체는 확정 전이면 고정 금액</p>';
     h+='<div class="addb"><button id="imgHH">가계부</button><button id="imgCard">카드내역</button></div>';
     var HC=hhCalc(ym,both);HC.L.forEach(function(r,i){var last=i===HC.L.length-1,dl=r[2]||[];h+='<div class="kv hhrow"'+(dl.length?' style="cursor:pointer"':'')+(last&&!HC.billSet?' title="지난달 신한·농협 사용 합계"':'')+'><span>'+esc(r[0])+(last&&HC.billSet?' <small style="color:var(--t3)">(실제 청구액)</small>':'')+(dl.length?' <small style="color:var(--t3)">▾</small>':'')+'</span><span class="a">'+won(r[1])+'</span></div>'+(dl.length?'<div class="hhdet" hidden style="background:var(--bg,#f6f7f9);border-radius:8px;padding:2px 10px;margin:2px 0 6px">'+dl.map(function(d){return '<div class="kv" style="font-size:13px"><span>'+esc(d[1])+'</span><span class="a">'+won(d[2])+'</span></div>';}).join('')+'</div>':'');});
