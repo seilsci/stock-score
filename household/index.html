@@ -328,16 +328,19 @@ function prevYm(ym,n){var y=Number(ym.slice(0,4)),m=Number(ym.slice(5))-(n||1);w
 // --- 월 가계부 ---
 var ZX=(D.cfg||{}).zx||[];   // 엑셀 I4·I5: 고정 이체 중 먼저 빠지는 돈
 var CARDS=['신한카드','농협카드'];   // 다음 달에 카드값으로 빠져나가는 카드(구리는 충전식이라 뺌)
-function diagHtml(am,ap,both,ym){   // 차이가 있는 달: 자산 항목별 증감 · 같은 줄 중복 · 최근에 시트 맨 아래에 붙은 줄(행 번호가 큰 줄)
+function diagHtml(am,ap,both,ym,bl){   // 차이가 있는 달: 카드값(bl=[금액, 실제 청구액인가]) · 자산 항목별 증감 · 같은 줄 중복 · 최근에 시트 맨 아래에 붙은 줄(행 번호가 큰 줄) · 엑셀 보정 파일
   var L=[],ks={};Object.keys(am).concat(Object.keys(ap)).forEach(function(k){ks[k]=1;});
   Object.keys(ks).forEach(function(k){var d=(am[k]||0)-(ap[k]||0);if(d&&k.indexOf('자동차')!==0)L.push(esc(k)+' '+won(d));});
   var seen={},dup=[],late=[];
   both.forEach(function(t){if(!t[11])return;var key=[t[0],t[1],t[2],t[3],t[4]].join('|');if(seen[key])dup.push(t);else seen[key]=1;if(t[10]>=15800)late.push(t);});
   var f=function(t){return esc(t[0].slice(5)+' '+t[2]+' '+won(t[3])+' ['+(t[4]||'-')+'] #'+t[10]);};
   return '<details style="margin-top:8px;font-size:12px;color:var(--t2)"><summary style="cursor:pointer">원인 찾기</summary>'+
+    (bl?'<div style="margin-bottom:4px"><b>이달 카드값</b> '+won(bl[0])+(bl[1]?' (실제 청구액)':' (지난달 신한·농협 사용 합계로 어림 — 엑셀 \'카드값\' 줄과 다르면 차이가 남)')+' <a href="#" class="billSet">'+(bl[1]?'고치기':'실제 청구액 적기')+'</a></div>':'')+
     '<div><b>자산 항목 증감(지난달 대비)</b><br>'+(L.join('<br>')||'-')+'</div>'+
     '<div style="margin-top:4px"><b>같은 줄 중복 '+dup.length+'건</b><br>'+(dup.slice(0,12).map(f).join('<br>')||'-')+'</div>'+
-    '<div style="margin-top:4px"><b>시트 맨 아래(행 15800~)에 붙은 줄 '+late.length+'건</b><br>'+(late.slice(0,15).map(f).join('<br>')||'-')+'</div></details>';}
+    '<div style="margin-top:4px"><b>시트 맨 아래(행 15800~)에 붙은 줄 '+late.length+'건</b><br>'+(late.slice(0,15).map(f).join('<br>')||'-')+'</div>'+
+    '<div style="margin-top:8px"><button class="fixBtn" style="font-size:12px;border:0;border-radius:12px;padding:6px 11px;background:var(--grid);color:var(--t1)">📄 엑셀 보정 파일 적용</button>'+
+    '<div class="note">옛 엑셀을 옮길 때 짐작한 결제·날짜를 엑셀 가계부에 맞추는 파일(2016~2026-11)을 고르면, 미리보기 뒤 한 번에 고쳐요.</div></div></details>';}
 function noCar(o){var t=0;for(var k in o)if(k.indexOf('자동차')!==0)t+=o[k];return t;}
 // 주식 평가액이 바뀐 만큼을 '금융수익 − 현금' 조정 한 줄로 계산해 넣음(월말 자산 '주식' 이번 달 − 지난달, 지난달 자산 기록은 있는데 주식이 없으면 0에서 시작) → 자산 합계 증감과 '차이'가 맞음
 function stockAdjRow(ym,pym){if(ym<'2026-12')return null;   // 그 전 달은 직접 맞춰 둔 값이라 또 넣으면 이중 보정
@@ -362,24 +365,26 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     var cardBy={},cardTx={};both.forEach(function(t){if(t[11]&&t[0].slice(0,7)===pym&&t[1]==='지출'&&!t[8]&&CARDS.indexOf(t[4])>=0){cardBy[t[4]]=(cardBy[t[4]]||0)+t[3];(cardTx[t[4]]=cardTx[t[4]]||[]).push(t);}});
     var cardDet=function(c){var L=(cardTx[c]||[]).slice().sort(function(x,y){return x[0]<y[0]?-1:x[0]>y[0]?1:0;});return '<div class="cdet" data-c="'+c+'" hidden>'+(L.length?L.map(function(t){return '<div class="kv"><span>'+esc(t[0].slice(5,7)+'/'+t[0].slice(8,10)+' '+t[2])+'</span><span class="a">'+won(t[3])+'</span></div>';}).join(''):'<div class="note">내역이 없어요</div>')+'</div>';};
     sp.forEach(function(t){spT+=t[3];});mv.forEach(function(t){mvT+=t[3];});
-    var flow=ti+spT-te-mvT+cardNow-cardPrev-(ym===D.now?((D.loanInt||{})[ym]||0):0),am=maOf(ym),ap=maOf(pym),hasA=Object.keys(am).length>0,hasP=Object.keys(ap).length>0;
+    // 이달 빠져나간 카드값 = 설정 탭 '카드값 YYYY-MM'(실제 청구액, 엑셀 가계부 '카드값' 줄과 같음). 없으면 지난달 신한·농협 사용 합계로 어림 — 지난 달도 같게(예전엔 이번 달만 실제 청구액을 써서 지난 달이 어긋남)
+    var bills=D.bills||{},bill=bills[ym]!==undefined?bills[ym]:cardPrev,pre=ym<'2016-01';
+    var flow=ti+spT-te-mvT+cardNow-bill-(ym===D.now?((D.loanInt||{})[ym]||0):0),am=maOf(ym),ap=maOf(pym),hasA=Object.keys(am).length>0,hasP=Object.keys(ap).length>0;
     var dA=hasA&&hasP?noCar(am)-noCar(ap):null,diff=dA===null?null:flow-dA,stg='';
     if(ym===D.now){   // 진행 중인 달: 엑셀 I10·I11·I12 (입력 시기에 따라 0이 되는 칸이 다름)
       var fxi=(D.fixed.items||[]).filter(function(x){return x[0]==='지출'&&!x[4];}),fxAll=0,fxIn=0,fxNames=[];
       fxi.forEach(function(x){var r=all.filter(function(t){return t[1]==='지출'&&t[2]===x[1];})[0],v=r?r[3]:x[3];fxAll+=v;if(r&&r[11])fxIn+=v;fxNames.push(x[1]);});
-      var bills=D.bills||{},bill=bills[ym]!==undefined?bills[ym]:cardPrev,zx=ZX.reduce(function(s,x){return s+x[1];},0),b12=flow-(fxAll-fxIn)+cardPrev-bill;
+      var zx=ZX.reduce(function(s,x){return s+x[1];},0),b12=flow-(fxAll-fxIn);   // flow에 이미 카드값(실제 청구액 또는 어림)이 빠져 있음
       var cell=function(lb,v,sub){var g=v!==null&&Math.abs(v)<1;return '<div class="'+(v===null?'':g?'good':'')+'">'+lb+'<b>'+(v===null?'-':g?'✔ 0':won(v))+'</b><small style="display:block;font-size:10px;color:var(--t3)">'+sub+'</small></div>';};
       var i12=dA===null?null:b12-dA,i11=dA===null?null:dA-fxAll+zx-b12,i10=i11===null?null:i11-bill;
       stg='<div class="rec">'+
         cell('카드결제 전',i10,'카드값·고정 이체 전')+cell('카드결제 후',i11,'급여일 전')+cell('급여 후',i12,'다 빠져나간 뒤')+'</div>'+
         '<div class="kv cardrow" data-c="농협카드" style="margin:2px 0 8px;cursor:pointer"><span>농협카드 (지난달 사용 → 이달 카드값) ▾</span><span class="a">'+won(cardBy['농협카드']||0)+'</span></div>'+cardDet('농협카드')+
         '<div class="kv cardrow" data-c="신한카드" style="margin:0 0 8px;cursor:pointer"><span>신한카드 (지난달 사용 → 이달 카드값) ▾</span><span class="a">'+won(cardBy['신한카드']||0)+'</span></div>'+cardDet('신한카드')+
-        '<div class="note" style="margin-bottom:6px">이달 카드값 <a href="#" id="billSet">'+won(bill)+(bills[ym]!==undefined?' (실제 청구액)':' (지난달 사용 합계 · 청구액이 다르면 눌러서 적기)')+'</a></div>';}
-    var h='<div class="top3"><div class="card"><h2>맞춤 확인</h2>'+(stg?stg:'<div class="rec">'+
+        '<div class="note" style="margin-bottom:6px">이달 카드값 <a href="#" class="billSet">'+won(bill)+(bills[ym]!==undefined?' (실제 청구액)':' (지난달 사용 합계 · 청구액이 다르면 눌러서 적기)')+'</a></div>';}
+    var h='<div class="top3"><div class="card"><h2>맞춤 확인</h2>'+(stg?stg:pre?'<div class="note">2016년 전은 월 합계(급여·카드값·세금 등)만 옮겨 와서 현금 지출이 없어 맞춤 확인을 하지 않아요. 엑셀 가계부는 2016년 1월부터예요.</div>':'<div class="rec">'+
       '<div>가계부 합계<b>'+won(flow)+'</b></div><div>총자산 지난달 대비<b>'+(dA===null?'-':won(dA))+'</b></div>'+
       '<div class="'+(diff===null?'':Math.abs(diff)<1?'good':'bad')+'">'+(diff===null?'차이<b>-</b>':Math.abs(diff)<1?'맞음<b>✔ 0</b>':'차이<b>'+won(diff)+'</b>')+'</div></div>')+
-      (diff!==null&&Math.abs(diff)>=1?diagHtml(am,ap,both,ym):'')+'</div>'+addBar(ym)+'</div>';
-    h+='<div class="cols3 cols2"><div><div class="card"><h2>'+ym.slice(0,4)+'년 '+ym.slice(5)+'월 가계부</h2><p class="cap">엑셀 월 시트와 같은 줄 · 확정(✔) 거래 · 고정 이체는 확정 전이면 고정 금액</p>';
+      (!pre&&diff!==null&&Math.abs(diff)>=1?diagHtml(am,ap,both,ym,ym===D.now?null:[bill,bills[ym]!==undefined]):'')+'</div>'+addBar(ym)+'</div>';
+    h+='<div class="cols3 cols2"><div><div class="card"><h2>'+ym.slice(0,4)+'년 '+ym.slice(5)+'월 가계부</h2><p class="cap">엑셀 월 시트와 같은 줄 · 확정(✔) 거래'+(ym<D.now?'':' · 고정 이체는 확정 전이면 고정 금액')+'</p>';
     h+='<div class="addb"><button id="imgHH">가계부</button><button id="imgCard">카드내역</button></div>';
     var HC=hhCalc(ym,both);HC.L.forEach(function(r,i){var last=i===HC.L.length-1,dl=r[2]||[];h+='<div class="kv hhrow"'+(dl.length?' style="cursor:pointer"':'')+(last&&!HC.billSet?' title="지난달 신한·농협 사용 합계"':'')+'><span>'+esc(r[0])+(last&&HC.billSet?' <small style="color:var(--t3)">(실제 청구액)</small>':'')+(dl.length?' <small style="color:var(--t3)">▾</small>':'')+'</span><span class="a">'+won(r[1])+'</span></div>'+(dl.length?'<div class="hhdet" hidden style="background:var(--bg,#f6f7f9);border-radius:8px;padding:2px 10px;margin:2px 0 6px">'+dl.map(function(d){return '<div class="kv" style="font-size:13px"><span>'+esc(d[1])+'</span><span class="a">'+won(d[2])+'</span></div>';}).join('')+'</div>':'');});
     h+='<div class="kv sum"><span>합계</span><span class="a">'+won(HC.tot)+'</span></div></div>';
@@ -417,8 +422,9 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     el.querySelectorAll('.cardrow').forEach(function(r){r.onclick=function(){var d=el.querySelector('.cdet[data-c="'+r.dataset.c+'"]');if(d)d.hidden=!d.hidden;};});
     el.querySelectorAll('.hhrow').forEach(function(r){var d=r.nextElementSibling;if(d&&d.classList.contains('hhdet'))r.onclick=function(){d.hidden=!d.hidden;};});
     var ph=el.querySelector('#planH');if(ph)ph.onclick=function(){var b=el.querySelector('#planB');b.hidden=!b.hidden;};
-    var bs=el.querySelector('#billSet');if(bs)bs.onclick=function(e){e.preventDefault();var cur=(D.bills||{})[ym],v=prompt(Number(ym.slice(5))+'월에 빠져나가는 카드값(신한+농협 실제 청구액). 비우면 지난달 사용 합계로 어림해요.',cur!==undefined?cur:'');
-      if(v===null)return;run('homeBillSet',[ym,v.trim()===''?null:v],function(r){D.bills=r;drawP1();toast('카드값 저장');},function(er){toast('저장 못 함: '+(er.message||er));});};
+    el.querySelectorAll('.billSet').forEach(function(bs){bs.onclick=function(e){e.preventDefault();var cur=(D.bills||{})[ym],v=prompt(ym.slice(0,4)+'년 '+Number(ym.slice(5))+'월에 빠져나간 카드값(신한+농협 실제 청구액). 비우면 지난달 사용 합계로 어림해요.',cur!==undefined?cur:'');
+      if(v===null)return;run('homeBillSet',[ym,v.trim()===''?null:v],function(r){D.bills=r;drawP1();toast('카드값 저장');},function(er){toast('저장 못 함: '+(er.message||er));});};});
+    el.querySelectorAll('.fixBtn').forEach(function(b){b.onclick=function(){openFix();};});
     el.querySelectorAll('.kv[data-k]').forEach(function(d){d.onclick=function(){openAsset(ym,d.dataset.k);};});
     el.querySelector('#addAs').onclick=function(){openAsset(ym,null);};
     var cp=el.querySelector('#copyAs');if(cp)cp.onclick=function(){cp.disabled=true;cp.textContent='복사 중…';
@@ -587,6 +593,39 @@ function pasteGo(ym,save){PST.text=document.getElementById('pText').value;if(!PS
     document.getElementById('pOut').innerHTML=h;var sv=document.getElementById('bPSave');if(sv)sv.onclick=function(){pasteGo(ym,true);};
   },function(e){busy(save?'bPSave':'bPrev');msg('못 했어요: '+(e.message||e));});}
 
+// --- 엑셀 보정 파일 (2026-12-11): 옛 엑셀을 옮길 때 짐작한 결제·날짜·금액을 엑셀 가계부에 맞추는 파일(JSON)을 골라 미리보기 → 적용 (서버 homeFixApply) ---
+var FIXF=null;
+function openFix(){FIXF=null;openPop('엑셀 보정 파일 적용');document.getElementById('ms').textContent='채팅으로 받은 보정 파일(hh-fix-….json)을 골라요';
+  document.getElementById('mb').innerHTML='<div class="fm"><label>보정 파일</label><input type="file" id="fxFile" accept=".json,application/json,text/plain" style="font-size:13px;margin:6px 0">'+
+    '<div class="note">줄마다 지금 시트 값이 파일에 적힌 \'고치기 전 값\'과 같을 때만 고쳐요(그 사이 직접 고친 줄은 건너뛰고 알려 줌). 같은 파일을 다시 적용해도 이미 된 것은 건너뛰어요. 파일의 마지막 달 뒤(2026년 12월~)는 건드리지 않아요.</div>'+
+    '<div class="btns"><button class="b-cancel" id="bCancel">닫기</button></div><div class="msg" id="fMsg"></div><div id="fxOut"></div></div>';
+  document.getElementById('bCancel').onclick=closePop;
+  document.getElementById('fxFile').onchange=function(e){var f=e.target.files&&e.target.files[0];document.getElementById('fxOut').innerHTML='';if(!f)return;var rd=new FileReader();
+    rd.onload=function(){var j=null;try{j=JSON.parse(rd.result);}catch(x){}
+      if(!j||j.kind!=='household-fix'||!Array.isArray(j.items)||!/^\d{4}-\d{2}$/.test(j.until||'')){FIXF=null;msg('보정 파일이 아니에요.');return;}
+      FIXF=j;fixGo(false);};
+    rd.onerror=function(){msg('파일을 못 읽었어요.');};rd.readAsText(f);};}
+function fixLine(it){var d=it.t==='bill'?it.ym:it.date,s=esc(d+' '+(it.t==='bill'?'카드값 (실제 청구액)':it.text))+' '+won(it.amt);
+  if(it.t==='edit'){var c=[],z=it.set||{};if(z.date)c.push('날짜 → '+z.date);if(z.pay!==undefined)c.push('결제 '+(it.pay||'빈칸')+' → '+z.pay);if(z.amt!==undefined)c.push('금액 → '+won(z.amt));s+=' <small style="color:var(--t3)">['+esc(c.join(', '))+']</small>';}
+  else if(it.t==='add')s+=' <small style="color:var(--t3)">['+esc(it.kind==='지출'?(it.pay||'')+(it.move?' · 자산 이동':''):it.kind+' · '+it.cat)+']</small>';
+  return '<div style="padding:3px 0;border-bottom:1px solid var(--grid);font-size:12px">'+s+'</div>';}
+function fixGo(save){if(!FIXF)return;if(save)busy('bFxSave','적용하는 중…');msg(save?'적용하는 중… (1분쯤 걸릴 수 있어요)':'시트와 맞춰 보는 중…',true);
+  run('homeFixApply',[{items:FIXF.items,until:FIXF.until,save:save}],function(r){
+    if(save){closePop();toast('적용했어요 — 새로 불러와요');setTimeout(function(){location.reload();},900);return;}
+    msg('');var T={edit:'거래 고침',add:'엑셀에만 있던 줄 넣기',bill:'지난 카드값(실제 청구액) 적기'},S={todo:'적용할 것',done:'이미 됨',changed:'그 사이 바뀜 → 건너뜀',missing:'시트에서 못 찾음',dup:'같은 출처가 여러 줄 → 건너뜀',late:'마지막 달 뒤 → 거절',bad:'형식 오류'};
+    var c=r.cnt||{},todo=0,h='<div style="margin:10px 0 4px;font-size:13px"><b>'+esc(FIXF.note||'')+'</b></div>';
+    ['edit','add','bill'].forEach(function(t){var parts=[];Object.keys(S).forEach(function(s){var v=c[t+':'+s];if(v){parts.push(S[s]+' '+v);if(s==='todo')todo+=v;}});
+      if(!parts.length)return;var its=FIXF.items.filter(function(it){return it.t===t;});
+      var sub=t==='edit'?(function(){var p=0,d=0,a=0;its.forEach(function(it){var z=it.set||{};if(z.pay!==undefined)p++;if(z.date)d++;if(z.amt!==undefined)a++;});return ' <small style="color:var(--t3)">(결제 '+p+' · 날짜 '+d+' · 금액 '+a+')</small>';})():'';
+      h+='<details class="grp"><summary><span>'+T[t]+sub+'<br><small style="color:var(--t2)">'+parts.join(' · ')+'</small></span><span class="a">'+its.length+'건</span></summary>'+
+        its.slice().sort(function(x,y){var a=x.t==='bill'?x.ym:x.date,b=y.t==='bill'?y.ym:y.date;return a<b?-1:a>b?1:0;}).map(fixLine).join('')+'</details>';});
+    if(r.nprob)h+='<div class="note" style="margin-top:8px"><b>건너뛰는 것 '+r.nprob+'건</b>'+(r.probs||[]).map(function(p){var it=p[1]||{},x=p[2];
+      return '<br>· '+S[p[0]]+': '+esc((it.t==='bill'?it.ym+' 카드값':(it.date||'')+' '+(it.text||''))+' '+(it.amt!==undefined?won(it.amt):''))+
+        (x!==null&&x!==undefined?' <small>(지금 '+esc(Array.isArray(x)?x[0]+' '+x[1]+' '+won(x[2])+' ['+(x[3]||'빈칸')+']':won(x))+')</small>':'');}).join('')+'</div>';
+    h+=todo?'<div class="btns"><button class="b-save" id="bFxSave">'+todo+'건 적용</button></div>':'<div class="note" style="margin-top:8px">적용할 것이 없어요(이미 다 됐어요).</div>';
+    document.getElementById('fxOut').innerHTML=h;var sv=document.getElementById('bFxSave');if(sv)sv.onclick=function(){fixGo(true);};
+  },function(e){if(save)busy('bFxSave');msg('못 했어요: '+(e.message||e));});}
+
 // --- 이미지로 보내기 (엑셀 카드내역·월 가계부 모양) ---
 var IMGF='"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif',IRH=21;
 function wn(v){v=Math.round(v);return (v<0?'-':'')+'₩'+Math.abs(v).toLocaleString();}
@@ -633,8 +672,14 @@ var HSPLIT=(D.cfg||{}).hsplit||{};
 function hhCalc(ym,both){var all=both.filter(function(t){return t[11]&&t[0].slice(0,7)===ym;}),pym=prevYm(ym);
   var inc=function(w){return all.filter(function(t){return t[1]==='수입'&&(w?t[5]===w:(t[5]!=='수철'&&t[5]!=='이화'));});},sumA=function(a){return a.reduce(function(s,t){return s+t[3];},0);};
   var adj=all.filter(function(t){return t[1]==='조정';}),bonus=adj.filter(function(t){return t[6]==='지역화폐 보너스';}),fin=adj.filter(function(t){return t[6]!=='지역화폐 보너스';});
-  var ex=all.filter(function(t){return t[1]==='지출';}),fxN=(D.fixed.items||[]).filter(function(x){return x[0]==='지출'&&!x[4];}).map(function(x){return x[1];});
-  var fxA=(D.fixed.items||[]).filter(function(x){return x[0]==='지출'&&!x[4];}),fixRows=fxA.map(function(x){var r=both.filter(function(t){return t[0].slice(0,7)===ym&&t[1]==='지출'&&!t[4]&&t[2]===x[1];});return r.length?[r[0][0],'',x[1],r.reduce(function(s,t){return s+t[3];},0)]:['','',x[1],x[3]];}),xfer=ex.filter(function(t){return (t[4]==='이체'||!t[4])&&fxN.indexOf(t[2])<0;});
+  // 고정 이체 줄: 고정 탭(결제 빈 지출) 이름과 같은 확정 줄(결제 빈칸·옛 '이체') → 없으면 이번 달·앞으로는 예정 줄 → 그것도 없으면 고정 금액.
+  // 지난 달은 실제로 있던 줄만(예전엔 지난 달에도 지금 고정 금액을 넣어 옛 이름의 고정 줄과 겹쳐 합계가 틀렸음). 나머지 결제 없는 줄은 각자 한 줄(xfer)
+  var ex=all.filter(function(t){return t[1]==='지출';}),past=ym<D.now,nop=function(t){return t[4]==='이체'||!t[4];},used={},fixRows=[];
+  (D.fixed.items||[]).filter(function(x){return x[0]==='지출'&&!x[4];}).forEach(function(x){var r=ex.filter(function(t){return nop(t)&&t[2]===x[1];});
+    if(!r.length&&!past)r=both.filter(function(t){return !t[11]&&t[0].slice(0,7)===ym&&t[1]==='지출'&&!t[4]&&t[2]===x[1];});
+    r.forEach(function(t){used[t[10]]=1;});
+    if(r.length)fixRows.push([r[0][0],'',x[1],r.reduce(function(s,t){return s+t[3];},0)]);else if(!past)fixRows.push(['','',x[1],x[3]]);});
+  var xfer=ex.filter(function(t){return nop(t)&&!used[t[10]];});
   var guri=ex.filter(function(t){return /^구리/.test(t[4]);}).concat(bonus.map(function(t){return [t[0],'',t[2].replace(/^지역화폐 충전 보너스 \((.*)\)$/,'$1'),-t[3]];})).sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0;});
   var cash=ex.filter(function(t){return t[4]==='현금';});
   var cardPrev=both.filter(function(t){return t[11]&&t[0].slice(0,7)===pym&&t[1]==='지출'&&!t[8]&&CARDS.indexOf(t[4])>=0;}).reduce(function(s,t){return s+t[3];},0);
