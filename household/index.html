@@ -701,7 +701,7 @@ function iTable(c,x,y,t,draw){var W=t.cols.reduce(function(s,k){return s+k[0];},
   if(t.title)line([t.title],1,'#fff',1);
   if(t.head)line(t.head,1,'#fff',0,1);
   t.rows.forEach(function(r,i){if(draw&&t.thick&&t.thick[i]){c.fillStyle='#000';c.fillRect(x,yy-1,W,2.5);}line(r,t.bold&&t.bold[i],null);});
-  if(t.foot)line(t.foot,1,null);
+  if(t.foot){if(draw){c.fillStyle='#000';c.fillRect(x,yy-3,W+1,1);}line(t.foot,1,null);}   // 합계 위 이중선(=)
   return yy-y;}
 function iText(c,s,x,y,w,al,bold){s=s===undefined||s===null?'':dn(s);if(!s)return;var fs=13;
   c.font=(bold?'bold ':'')+fs+'px '+IMGF;while(fs>8&&c.measureText(s).width>w-8){fs-=.5;c.font=(bold?'bold ':'')+fs+'px '+IMGF;}
