@@ -292,14 +292,14 @@ document.querySelectorAll('#exv button').forEach(function(b){b.onclick=function(
 // ----- 팝업: 거래 내역(날짜순) · 고정 항목 -----
 var TXC={},TXV=0,modal=document.getElementById('modal');
 // 처음 열 때 서버가 지난달~이번 달 거래를 같이 보냄(tx0) → 월 가계부·주간 첫 화면이 다시 부르지 않고 바로 그림
-if(D.tx0&&D.tx0.rows){TXC[D.tx0.from+D.tx0.to]=D.tx0.rows;if(D.tx0.to===D.now)TXC[D.now+D.now]=D.tx0.rows.filter(function(t){return t[0].slice(0,7)===D.now;});}
+if(D.tx0&&D.tx0.rows){orderTx(D.tx0.rows);TXC[D.tx0.from+D.tx0.to]=D.tx0.rows;if(D.tx0.to===D.now)TXC[D.now+D.now]=D.tx0.rows.filter(function(t){return t[0].slice(0,7)===D.now;});}
 function closePop(){modal.style.display='none';document.body.style.overflow='';}
 document.getElementById('mx').onclick=closePop;modal.onclick=function(e){if(e.target===modal)closePop();};
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function openPop(title){document.getElementById('mt').textContent=title;document.getElementById('ms').textContent='';document.getElementById('ms').style.cssText='';document.getElementById('mc').innerHTML='';
   document.getElementById('mb').innerHTML='<div class="note">불러오는 중…</div>';modal.style.display='flex';document.body.style.overflow='hidden';}
 function getTx(from,to,cb){var k=from+to;if(TXC[k])return cb(TXC[k]);
-  run('homeTxns',[from,to,D.made+'#'+TXV],function(str){TXC[k]=JSON.parse(str);cb(TXC[k]);},function(err){document.getElementById('mb').innerHTML='<div class="note">불러오기 실패: '+esc(err.message||err)+'</div>';});}
+  run('homeTxns',[from,to,D.made+'#'+TXV],function(str){TXC[k]=orderTx(JSON.parse(str));cb(TXC[k]);},function(err){document.getElementById('mb').innerHTML='<div class="note">불러오기 실패: '+esc(err.message||err)+'</div>';});}
 function popTx(name,pred,ki){var bySub=!!ki,NO=ki===6?'(분류 없음)':'(소분류 없음)';
   var P=period();openPop(P[2]+' · '+name);
   getTx(P[0],P[1],function(all){
@@ -364,7 +364,7 @@ function bindTx(el,all){var by={};all.forEach(function(t){by[t[10]]=t;});
   el.querySelectorAll('.tx[data-r]').forEach(function(d){d.onclick=function(e){e.stopPropagation();var t=by[d.dataset.r];if(t)openTx(txObj(t));};});}
 function loadTx(el,from,to,fn){el.querySelector('.body').innerHTML='<div class="card"><div class="note">불러오는 중…</div></div>';
   var k=from+to,ym=mOpts[tIdx];if(TXC[k])return fn(TXC[k]);
-  run('homeTxns',[from,to,D.made+'#'+TXV],function(str){TXC[k]=JSON.parse(str);if(mOpts[tIdx]===ym)fn(TXC[k]);},function(e){el.querySelector('.body').innerHTML='<div class="card"><div class="note">불러오기 실패: '+esc(e.message||e)+'</div></div>';});}
+  run('homeTxns',[from,to,D.made+'#'+TXV],function(str){TXC[k]=orderTx(JSON.parse(str));if(mOpts[tIdx]===ym)fn(TXC[k]);},function(e){el.querySelector('.body').innerHTML='<div class="card"><div class="note">불러오기 실패: '+esc(e.message||e)+'</div></div>';});}
 function addBar(ym){return '<div class="addb"><button id="addTx">＋ 거래 추가</button><button id="addPaste">📋 엑셀에서 붙여넣기</button></div>';}
 function bindAdd(el,ym){var b=el.querySelector('#addTx');if(b)b.onclick=function(){openTx(null,ym===D.now?today():ym+'-01');};
   var p=el.querySelector('#addPaste');if(p)p.onclick=function(){openPaste(ym);};}
@@ -561,10 +561,14 @@ function toast(t){var d=document.getElementById('toast');d.textContent=t;d.style
 function txObj(t){return {row:t[10],date:t[0],kind:t[1],text:t[2],amt:t[3],pay:t[4],who:t[5],cat:t[6],sub:t[7],move:t[8],ok:!!t[11],memo:t[12]||''};}
 function refresh(){TXC={};TXV++;if(DRAW[PAGE])DRAW[PAGE]();}
 // 저장 직후: 서버에서 거래 탭 전체를 다시 읽지 않고, 받아 둔 목록(TXC)에 그 줄만 고쳐 넣어 바로 다시 그림
+// 거래 줄 순서: 날짜순, 같은 날은 시트 순. 단 같은 날 '상여'는 '급여' 바로 아래에 붙여 보임
+function orderTx(arr){var sal={};arr.forEach(function(t){if(t[1]==='수입'&&t[2]==='급여'&&sal[t[0]]===undefined)sal[t[0]]=t[10];});
+  var ek=function(t){return t[1]==='수입'&&t[2]==='상여'&&sal[t[0]]!==undefined?sal[t[0]]+0.5:t[10];};
+  return arr.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:ek(a)-ek(b);});}
 function patchTx(t){var yk=t[0].slice(0,7);
   for(var k in TXC){var arr=TXC[k].filter(function(x){return x[10]!==t[10];});
     if(yk>=k.slice(0,7)&&yk<=k.slice(7))arr.push(t);
-    arr.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:a[10]-b[10];});TXC[k]=arr;}
+    orderTx(arr);TXC[k]=arr;}
   TXV++;if(DRAW[PAGE])DRAW[PAGE]();}
 // 지운 직후: 목록을 다시 받지 않고 그 줄만 빼고, 아래 줄 번호를 하나씩 당김(시트에서 줄을 지우면 아래 줄이 한 칸씩 올라감)
 function dropTx(row){row=Number(row);
