@@ -212,7 +212,7 @@ function drawMonth(){
   document.getElementById('tinc2').innerHTML=ws.map(function(x,i){return (i?'<span class="isp"> · </span>':'')+'<span class="iw">'+x+'</span>';}).join('');
   document.getElementById('texp').textContent=man(m.exp);
   document.getElementById('texp2').textContent=m.move?('자산 이동 '+man(m.move)+' 제외'):'';
-  document.getElementById('trate').textContent=m.inc?Math.round((1-m.exp/m.inc)*100)+'%':'-';
+  document.getElementById('trate').textContent=m.inc>0?Math.round((1-m.exp/m.inc)*100)+'%':'-';
   // 분류
   var rows=[],mx=1;
   for(var c=0;c<10;c++){var v=m.cats[c];if(v)rows.push([String(c),v]);}
@@ -284,7 +284,7 @@ function drawEx(){
   if(!sd)det.innerHTML='<div class="note" style="margin-top:6px">막대를 누르면 수치가 아래에 나와요</div>';
   else{var dd=exView==='m'?(D.detail[sd.ym]||emptyDet()):yearOf(sd.ym).det,w=dd.who||{},ord2=function(k){return k==='수철'?0:k==='이화'?1:2;},
     wh=Object.keys(w).filter(function(k){return Math.abs(w[k])>=5000;}).sort(function(a,b){return ord2(a)-ord2(b);}).map(function(k){return '<div class="kv"><span>수입 · '+esc(k)+'</span><span class="a">'+money(w[k])+'</span></div>';}).join('');
-    det.innerHTML='<div class="cdet"><b class="t">'+esc(sd.k)+'</b><div class="kv"><span>수입</span><span class="a">'+money(sd.inc)+'</span></div>'+wh+'<div class="kv"><span>지출</span><span class="a ng">'+(sd.exp>0?'-':'')+money(sd.exp)+'</span></div><div class="kv"><span>수입 − 지출</span><span class="a'+(sd.inc-sd.exp<0?' ng':'')+'">'+(sd.inc-sd.exp<0?'-':'')+money(Math.abs(sd.inc-sd.exp))+'</span></div><div class="kv"><span>저축률</span><span class="a">'+(sd.inc?Math.round((1-sd.exp/sd.inc)*100)+'%':'-')+'</span></div></div>';}
+    det.innerHTML='<div class="cdet"><b class="t">'+esc(sd.k)+'</b><div class="kv"><span>수입</span><span class="a">'+money(sd.inc)+'</span></div>'+wh+'<div class="kv"><span>지출</span><span class="a ng">'+(sd.exp>0?'-':'')+money(sd.exp)+'</span></div><div class="kv"><span>수입 − 지출</span><span class="a'+(sd.inc-sd.exp<0?' ng':'')+'">'+(sd.inc-sd.exp<0?'-':'')+money(Math.abs(sd.inc-sd.exp))+'</span></div><div class="kv"><span>저축률</span><span class="a">'+(sd.inc>0?Math.round((1-sd.exp/sd.inc)*100)+'%':'-')+'</span></div></div>';}
   var full=exView==='m'?data:data.filter(function(d){return d.lb.indexOf('*')<0;}),ai=0,ae=0;full.forEach(function(d){ai+=d.inc;ae+=d.exp;});
   document.getElementById('exnote').textContent=(full.length?('평균 수입 '+money(ai/full.length)+' · 지출 '+money(ae/full.length)+(exView==='y'?' (꽉 찬 해만)':'')):'')+' · 자산 이동·특별 수입 제외'+(exView==='y'?' · * = 일부 달만':'');
 }
