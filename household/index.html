@@ -597,7 +597,7 @@ function pasteGo(ym,save){PST.text=document.getElementById('pText').value;if(!PS
 var FIXF=null;
 function openFix(){FIXF=null;openPop('엑셀 보정 파일 적용');document.getElementById('ms').textContent='채팅으로 받은 보정 파일(hh-fix-….json)을 골라요';
   document.getElementById('mb').innerHTML='<div class="fm"><label>보정 파일</label><input type="file" id="fxFile" accept=".json,application/json,text/plain" style="font-size:13px;margin:6px 0">'+
-    '<div class="note">줄마다 지금 시트 값이 파일에 적힌 \'고치기 전 값\'과 같을 때만 고쳐요(그 사이 직접 고친 줄은 건너뛰고 알려 줌). 같은 파일을 다시 적용해도 이미 된 것은 건너뛰어요. 파일의 마지막 달 뒤(2026년 12월~)는 건드리지 않아요.</div>'+
+    '<div class="note">줄마다 지금 시트 값이 파일에 적힌 \'고치기 전 값\'과 같을 때만 고쳐요(그 사이 직접 고친 줄은 건너뛰고 알려 줌). 같은 파일을 다시 적용해도 이미 된 것은 건너뛰어요. 예전 코드 오류(시트 시간대)로 하루 앞당겨져 저장된 날짜도 같이 바로잡아요. 파일의 마지막 달 뒤(2026년 12월~)는 건드리지 않아요.</div>'+
     '<div class="btns"><button class="b-cancel" id="bCancel">닫기</button></div><div class="msg" id="fMsg"></div><div id="fxOut"></div></div>';
   document.getElementById('bCancel').onclick=closePop;
   document.getElementById('fxFile').onchange=function(e){var f=e.target.files&&e.target.files[0];document.getElementById('fxOut').innerHTML='';if(!f)return;var rd=new FileReader();
@@ -613,7 +613,9 @@ function fixGo(save){if(!FIXF)return;if(save)busy('bFxSave','적용하는 중…
   run('homeFixApply',[{items:FIXF.items,until:FIXF.until,save:save}],function(r){
     if(save){closePop();toast('적용했어요 — 새로 불러와요');setTimeout(function(){location.reload();},900);return;}
     msg('');var T={edit:'거래 고침',add:'엑셀에만 있던 줄 넣기',bill:'지난 카드값(실제 청구액) 적기'},S={todo:'적용할 것',done:'이미 됨',changed:'그 사이 바뀜 → 건너뜀',missing:'시트에서 못 찾음',dup:'같은 출처가 여러 줄 → 건너뜀',late:'마지막 달 뒤 → 거절',bad:'형식 오류'};
-    var c=r.cnt||{},todo=0,h='<div style="margin:10px 0 4px;font-size:13px"><b>'+esc(FIXF.note||'')+'</b></div>';
+    var c=r.cnt||{},todo=0,h='<div style="margin:10px 0 4px;font-size:13px"><b>'+esc(FIXF.note||'')+'</b></div>',sf=r.shift||[],sl=r.shiftLate||[];
+    var shL=function(x){return '<div style="padding:3px 0;border-bottom:1px solid var(--grid);font-size:12px">'+esc(x.was+' → '+x.date+' '+x.text)+' '+won(x.amt)+(x.pay?' <small style="color:var(--t3)">['+esc(x.pay)+']</small>':'')+'</div>';};
+    if(sf.length){todo+=sf.length;h+='<details class="grp"><summary><span>하루 앞당겨진 날짜 바로잡기<br><small style="color:var(--t2)">예전 코드가 날짜를 한국 자정으로 써서 시트(미국 시간대)에선 전날로 저장된 줄 · 적용할 것 '+sf.length+'</small></span><span class="a">'+sf.length+'건</span></summary>'+sf.map(shL).join('')+'</details>';}
     ['edit','add','bill'].forEach(function(t){var parts=[];Object.keys(S).forEach(function(s){var v=c[t+':'+s];if(v){parts.push(S[s]+' '+v);if(s==='todo')todo+=v;}});
       if(!parts.length)return;var its=FIXF.items.filter(function(it){return it.t===t;});
       var sub=t==='edit'?(function(){var p=0,d=0,a=0;its.forEach(function(it){var z=it.set||{};if(z.pay!==undefined)p++;if(z.date)d++;if(z.amt!==undefined)a++;});return ' <small style="color:var(--t3)">(결제 '+p+' · 날짜 '+d+' · 금액 '+a+')</small>';})():'';
@@ -622,6 +624,7 @@ function fixGo(save){if(!FIXF)return;if(save)busy('bFxSave','적용하는 중…
     if(r.nprob)h+='<div class="note" style="margin-top:8px"><b>건너뛰는 것 '+r.nprob+'건</b>'+(r.probs||[]).map(function(p){var it=p[1]||{},x=p[2];
       return '<br>· '+S[p[0]]+': '+esc((it.t==='bill'?it.ym+' 카드값':(it.date||'')+' '+(it.text||''))+' '+(it.amt!==undefined?won(it.amt):''))+
         (x!==null&&x!==undefined?' <small>(지금 '+esc(Array.isArray(x)?x[0]+' '+x[1]+' '+won(x[2])+' ['+(x[3]||'빈칸')+']':won(x))+')</small>':'');}).join('')+'</div>';
+    if(sl.length)h+='<details class="grp"><summary><span>파일 기간 뒤(12월 등)에도 하루 앞당겨진 줄<br><small style="color:var(--t2)">그대로 둬요</small></span><span class="a">'+sl.length+'건</span></summary>'+sl.map(shL).join('')+'</details>';
     h+=todo?'<div class="btns"><button class="b-save" id="bFxSave">'+todo+'건 적용</button></div>':'<div class="note" style="margin-top:8px">적용할 것이 없어요(이미 다 됐어요).</div>';
     document.getElementById('fxOut').innerHTML=h;var sv=document.getElementById('bFxSave');if(sv)sv.onclick=function(){fixGo(true);};
   },function(e){if(save)busy('bFxSave');msg('못 했어요: '+(e.message||e));});}
