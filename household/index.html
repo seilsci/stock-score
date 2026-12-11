@@ -440,6 +440,8 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     var HC=hhCalc(ym,both);HC.L.forEach(function(r,i){var last=i===HC.L.length-1,dl=r[2]||[];h+='<div class="kv hhrow"'+(dl.length?' style="cursor:pointer"':'')+(last&&!HC.billSet?' title="지난달 신한·농협 사용 합계"':'')+'><span>'+esc(r[0])+(last&&HC.billSet?' <small style="color:var(--t3)">(실제 청구액)</small>':'')+(dl.length?' <small style="color:var(--t3)">▾</small>':'')+'</span><span class="a">'+won(r[1])+'</span></div>'+(dl.length?'<div class="hhdet" hidden style="background:var(--bg,#f6f7f9);border-radius:8px;padding:2px 10px;margin:2px 0 6px">'+dl.map(function(d){return '<div class="kv" style="font-size:13px"><span>'+esc(d[1])+'</span><span class="a">'+won(d[2])+'</span></div>';}).join('')+'</div>':'');});
     h+='<div class="kv sum"><span>합계</span><span class="a">'+won(HC.tot)+'</span></div></div>';
     var planHtml='';if(plan.length)planHtml='<div class="card"><h2 id="planH" style="cursor:pointer">예정 (확정 전) '+plan.length+'건 <small style="color:var(--t3)">▾</small></h2>'+(function(){var pi=0,pe=0;plan.forEach(function(t){if(t[1]==='수입')pi+=t[3];else if(t[1]==='지출')pe+=t[3];});return '<div class="kv" style="margin:4px 0"><span>예정 수입</span><span class="a">'+won(pi)+'</span></div><div class="kv" style="margin:4px 0"><span>예정 지출</span><span class="a ng">−'+won(pe)+'</span></div><div class="kv" style="margin:4px 0;font-weight:700"><span>예정 합계 (수입 − 지출)</span><span class="a">'+(pi-pe<0?'−':'')+won(Math.abs(pi-pe))+'</span></div>';})()+'<div id="planB" hidden><p class="cap">눌러서 금액 확인 후 \'확정\'에 체크하면 합계에 들어가요</p>'+plan.map(function(t){return txRow(t,true);}).join('')+'</div></div>';
+    PEND.forEach(function(it){var t=it.tuple;if(t[0].slice(0,7)!==ym)return;t.pend=it;(t[1]==='지출'?exp:inc).push(t);});   // 저장 대기·실패 줄은 합계 계산 뒤 목록에만 넣음(제 자리)
+    var cmpD=function(x,y){return x[0]<y[0]?-1:x[0]>y[0]?1:x[10]-y[10];};exp.sort(cmpD);inc.sort(cmpD);
     // 총자산
     var a=am,ks=Object.keys(a).sort(function(p,q){return Math.abs(a[q])-Math.abs(a[p]);}),tot=sumO(a);
     h+='<div class="card"><h2>'+Number(ym.slice(5))+'월 기준 총자산</h2><p class="cap">월말 자산 탭 · 누르면 금액을 고칠 수 있어요</p>';
@@ -463,7 +465,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     h+='<div class="card"><h2>결제수단별 사용 내역</h2><p class="cap">누르면 펼쳐져요 · 거래를 누르면 고치기</p>';
     var ps={};exp.forEach(function(t){var p=t[4]||'결제 미기록';(ps[p]=ps[p]||[]).push(t);});
     Object.keys(ps).sort(function(x,y){var fx=x==='농협카드'?1:0,fy=y==='농협카드'?1:0;return fx!==fy?fy-fx:ps[y].length-ps[x].length;}).forEach(function(p){var s2=0;ps[p].forEach(function(t){s2+=t[3];});
-      h+='<details class="grp"'+(innerWidth>=1000?' open':'')+'><summary><span>'+esc(p)+' · '+ps[p].length+'건</span><span class="a">'+won(s2)+'</span></summary>'+ps[p].map(function(t){return txRow(t,true);}).join('')+'</details>';});
+      h+='<details class="grp"'+(innerWidth>=1000||ps[p].some(function(t){return t.pend;})?' open':'')+'><summary><span>'+esc(p)+' · '+ps[p].length+'건</span><span class="a">'+won(s2)+'</span></summary>'+ps[p].map(function(t){return txRow(t,true);}).join('')+'</details>';});
     [['자산 이동',mv],['특별 수입',sp]].forEach(function(g){if(!g[1].length)return;var s2=0;g[1].forEach(function(t){s2+=t[3];});
       h+='<details class="grp"><summary><span>'+g[0]+' · '+g[1].length+'건 (따로)</span><span class="a">'+won(s2)+'</span></summary>'+g[1].map(function(t){return txRow(t,true);}).join('')+'</details>';});
     if(!exp.length)h+='<div class="note">아직 없어요</div>';
@@ -622,17 +624,20 @@ function save(){var c=readForm();
   if(ED){o.row=ED.row;o.chk=ED.chk;}
   if(!ED){   // 새 거래: 메신저처럼 바로 닫고 회색 줄로 보여 주다가 서버가 끝나면 원래대로
     var amtN=Number(o.amt)||0,it={id:++PID,o:o,state:'wait',tuple:[o.date,o.kind,o.text,amtN,o.pay||'',o.who||'',o.catSet?String(o.cat):'',o.sub||'',0,0,-PID,1,o.memo||'']};
-    PEND.push(it);F.date=c.date;closePop();pendDraw();pendPump();return;}
+    PEND.push(it);F.date=c.date;closePop();pendDraw(1);pendPump();return;}
   busy('bSave','저장 중…');
   run('homeSave',[o],function(r){var was=!!ED;ED=null;F.date=c.date;closePop();if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);if(r.tuple)patchTx(r.tuple);else refresh();toast((was?'고쳤어요':'추가했어요')+' (시트 '+r.saved+'행)');},
     function(e){busy('bSave');msg('저장 못 함: '+(e.message||e));});}
 var PEND=[],PID=0,PSEND=false;
-function pendDraw(){var t=document.getElementById('pend');
-  t.innerHTML=PEND.length?'<div class="card" style="margin-top:0"><h2 style="font-size:13px;color:var(--t2)">저장 대기</h2>'+PEND.map(function(it){var x=it.tuple;x.pend=it;return txRow(x,true);}).join('')+'</div>':'';}
+function pendDraw(focus){var t=document.getElementById('pend'),on1=PAGE==='1',cm=mOpts[tIdx];
+  var tray=PEND.filter(function(it){return !on1||it.tuple[0].slice(0,7)!==cm;});
+  t.innerHTML=tray.length?'<div class="card" style="margin-top:0"><h2 style="font-size:13px;color:var(--t2)">저장 대기</h2>'+tray.map(function(it){var x=it.tuple;x.pend=it;return txRow(x,true);}).join('')+'</div>':'';
+  if(on1&&DRAW['1'])DRAW['1']();
+  if(focus)setTimeout(function(){var e=document.querySelector('.tx.pend');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});},60);}
 function pendPump(){if(PSEND)return;var it=PEND.filter(function(x){return x.state==='wait';})[0];if(!it)return;PSEND=true;
   run('homeSave',[it.o],function(r){PSEND=false;PEND=PEND.filter(function(x){return x!==it;});
-      if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);if(r.tuple)patchTx(r.tuple);else refresh();pendDraw();toast('추가했어요 (시트 '+r.saved+'행)');pendPump();},
-    function(e){PSEND=false;it.state='fail';it.err=String(e.message||e);pendDraw();pendPump();});}
+      if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);if(r.tuple)patchTx(r.tuple);else refresh();pendDraw();if(r.tuple)setTimeout(function(){var e=document.querySelector('.tx[data-r="'+r.tuple[10]+'"]');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});},60);toast('추가했어요 (시트 '+r.saved+'행)');pendPump();},
+    function(e){PSEND=false;it.state='fail';it.err=String(e.message||e);pendDraw(1);pendPump();});}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-pa]');if(!b)return;e.stopPropagation();e.preventDefault();
   var id=Number(b.dataset.pid),it=PEND.filter(function(x){return x.id===id;})[0];if(!it)return;
   if(b.dataset.pa==='del'){PEND=PEND.filter(function(x){return x!==it;});pendDraw();}
@@ -917,7 +922,7 @@ function openRate(rn){var q=LN.rates.filter(function(z){return z[0]===rn;})[0],f
     function(){run('homeLoanSet',[{row:rn,col:'L',val:''}],function(r){loanSaved(r,'지웠어요');},fail);});}
 var DRAW={'1':drawP1,'2':drawP2,'3':drawP3,'4':drawP4,'5':drawP5};
 document.querySelectorAll('#tabs button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#tabs button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');PAGE=b.dataset.p;
-  for(var i=0;i<6;i++)document.getElementById('p'+i).hidden=String(i)!==PAGE;if(DRAW[PAGE])DRAW[PAGE]();else{drawNw(curY);drawEx();}window.scrollTo(0,0);centerYr();};});
+  for(var i=0;i<6;i++)document.getElementById('p'+i).hidden=String(i)!==PAGE;if(DRAW[PAGE]&&PAGE!=='1')DRAW[PAGE]();else if(!DRAW[PAGE]){drawNw(curY);drawEx();}if(PEND.length||document.getElementById('pend').innerHTML)pendDraw();else if(PAGE==='1')DRAW['1']();window.scrollTo(0,0);centerYr();};});
 document.querySelector('#tabs button[data-p="1"]').click();   // 첫 화면 = 월 가계부
 
 var P0=document.getElementById('p0'),P0K=Array.prototype.slice.call(P0.children),P0W=null;
