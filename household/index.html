@@ -517,7 +517,7 @@ function drawP3(){var el=document.getElementById('p3'),ys=yOpts.slice();
     h+='<tr><td>'+Number(m.ym.slice(5))+'월'+(m.ym===D.now?'*':'')+'</td>'+c(m.nw)+c(dlt)+c(m.inc)+c(m.exp)+c(m.inc-m.exp)+c(pay)+c(gv)+c(tx)+ik.map(function(k){return c(a[k]);}).join('')+'</tr>';});
   var c2=function(v){return '<td'+(v<0?' class="ng"':'')+'>'+won(v)+'</td>';};
   h+='<tr class="tot"><td>합계</td><td></td><td></td>'+c2(S.inc)+c2(S.exp)+c2(S.inc-S.exp)+c2(S.pay)+c2(S.gv)+c2(S.tx)+ik.map(function(){return '<td></td>';}).join('')+'</tr></table></div>';
-  h+='<div class="note">급여 = 수입 중 분류 \'급여\' · 헌금기부·세금보험 = 0 고정비용의 소분류 · * = 진행 중인 달</div></div>';
+  h+='<div class="note" style="white-space:nowrap;font-size:min(11px,2.6vw)">급여=수입 분류 \'급여\' · 헌금기부·세금보험=0 고정비용 소분류 · *=진행 중</div></div>';   // 폰에서 한 줄
   el.innerHTML=h;el.querySelectorAll('.chips button').forEach(function(b){b.onclick=function(){tYear=b.dataset.y;drawP3();};});
 }
 
