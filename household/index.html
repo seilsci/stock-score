@@ -182,7 +182,7 @@ var curY='';document.querySelectorAll('#rng button').forEach(function(b){b.oncli
 // ----- 달 선택: 기본은 지난달(이번 달은 진행 중) -----
 var mOpts=M.filter(function(m){return m.ym>='2011-10'&&m.ym<=D.now;}).map(function(m){return m.ym;});
 var yOpts=[];mOpts.forEach(function(ym){var y=ym.slice(0,4);if(yOpts.indexOf(y)<0)yOpts.push(y);});
-var view='m',mIdx=mOpts.indexOf(D.now)>0?mOpts.indexOf(D.now)-1:mOpts.length-1,yIdx=yOpts.length-1;
+var view='m',mIdx=mOpts.indexOf(D.now)>=0?mOpts.indexOf(D.now):mOpts.length-1,yIdx=yOpts.length-1;
 var open={};
 function emptyDet(){return {sub:{},who:{},moves:[],specials:[]};}
 // 연도 합치기: 그해 달을 모두 더함
