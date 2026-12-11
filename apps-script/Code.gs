@@ -49,6 +49,8 @@ function setup() {
   // 미국: 마감(뉴욕 16:00 = 한국 05:00~06:00) 뒤
   ScriptApp.newTrigger('updateUS').timeBased().everyDays(1).atHour(7).nearMinute(5)
     .inTimezone('Asia/Seoul').create();
+  // 사이트 응답 캐시(최대 6시간)를 4시간마다 미리 채움 → 언제 열어도 빠름
+  ScriptApp.newTrigger('warmSite').timeBased().everyHours(4).create();
   log_('setup', '탭·자동 갱신 예약 완료');
 }
 
@@ -546,27 +548,36 @@ function makeRow_(s, monFull, liq) {
 /* ───────── 사이트용 ───────── */
 // 응답 캐시: 갱신(updateKR·updateUS)할 때 지우고, 그 사이에는 저장해 둔 응답을 바로 돌려줌(느린 시트 읽기 생략)
 var CACHE_CHUNK = 30000;                       // 캐시 한 칸 크기(글자). 한 칸 100KB 제한 때문에 나눠 저장
+// 캐시 한 응답 = 조각들(키:버전:번호) + 가리킴(키:n = "버전:조각 수"). 새 응답은 조각을 다 넣은 뒤에 가리킴을 바꾸고 옛 조각을 지움
+// → 4시간마다 미리 채우는 중에 읽어도 반쯤 바뀐 응답을 받지 않음(옛 조각이 지워졌으면 비었다고 보고 다시 만듦). 예전 형식(가리킴 = 조각 수만)도 읽음
+function cacheKeys_(key, p) {
+  var m = /^(?:(\w+):)?(\d+)$/.exec(String(p || '')), keys = [];
+  if (!m) return null;
+  for (var i = 0; i < +m[2]; i++) keys.push(key + ':' + (m[1] ? m[1] + ':' : '') + i);
+  return keys;
+}
 function cacheGet_(key) {
-  var c = CacheService.getScriptCache(), n = +c.get(key + ':n');
-  if (!n) return null;
-  var keys = []; for (var i = 0; i < n; i++) keys.push(key + ':' + i);
+  var c = CacheService.getScriptCache(), keys = cacheKeys_(key, c.get(key + ':n'));
+  if (!keys || !keys.length) return null;
   var got = c.getAll(keys), out = [];
-  for (var j = 0; j < n; j++) { if (got[keys[j]] == null) return null; out.push(got[keys[j]]); }
+  for (var j = 0; j < keys.length; j++) { if (got[keys[j]] == null) return null; out.push(got[keys[j]]); }
   return out.join('');
 }
 function cachePut_(key, text) {
   try {
-    var c = CacheService.getScriptCache(), put = {}, n = Math.ceil(text.length / CACHE_CHUNK);
-    for (var i = 0; i < n; i++) put[key + ':' + i] = text.slice(i * CACHE_CHUNK, (i + 1) * CACHE_CHUNK);
-    put[key + ':n'] = String(n);
-    c.putAll(put, 21600);                       // 최대 6시간(갱신 때 지워짐)
+    var c = CacheService.getScriptCache(), old = cacheKeys_(key, c.get(key + ':n'));
+    var ver = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), put = {}, n = Math.ceil(text.length / CACHE_CHUNK);
+    for (var i = 0; i < n; i++) put[key + ':' + ver + ':' + i] = text.slice(i * CACHE_CHUNK, (i + 1) * CACHE_CHUNK);
+    c.putAll(put, 21600);                       // 최대 6시간(갱신 때 지워지고, 4시간마다 새로 채움)
+    c.put(key + ':n', ver + ':' + n, 21600);
+    if (old && old.length) c.removeAll(old);
   } catch (e) {}
 }
 function cacheClear_() {
   var c = CacheService.getScriptCache();
-  ['sig', 'all', 'pre'].forEach(function (k) {
-    var key = 'doGet:' + k, n = +c.get(key + ':n'), keys = [key + ':n'];
-    for (var i = 0; i < n; i++) keys.push(key + ':' + i);
+  ['sig', 'all', 'pre', 'lite', 'ch'].forEach(function (k) {
+    var key = 'doGet:' + k, keys = cacheKeys_(key, c.get(key + ':n')) || [];
+    keys.push(key + ':n');
     c.removeAll(keys);
   });
 }
@@ -597,13 +608,17 @@ function holdRows_(param) {
 function preRows_() {
   var hit = cacheGet_('doGet:pre');
   if (hit) { try { return JSON.parse(hit); } catch (err) { } }
-  var ss = SpreadsheetApp.getActive(), out = { updated: {}, rows: [], rateBack: [] };
+  var out = preObj_(siteRead_());
+  cachePut_('doGet:pre', JSON.stringify(out));
+  return out;
+}
+// 마감 직전 확인용 응답(시트 값 S = siteRead_()로 만듦): 확인·근접 후보의 월봉 + 금리 판단 기록
+function preObj_(S) {
+  var out = { updated: {}, rows: [], rateBack: [] };
   for (var k = 0; k <= 36; k++) out.rateBack.push(rateAt_(k));
-  ['한국', '미국'].forEach(function (n) {
-    var sh = ss.getSheetByName(n);
-    if (!sh || sh.getLastRow() < 2) return;
-    out.updated[n] = sh.getRange('V1').getValue();
-    sh.getRange(2, 1, sh.getLastRow() - 1, HEAD.length).getValues().forEach(function (r) {
+  S.forEach(function (s) {
+    out.updated[s.n] = s.up;
+    s.v.forEach(function (r) {
       var cf = String(r[15] || ''); if (!cf) return;
       var near = cf.charAt(0) === '~', pr = (near ? cf.slice(1) : cf).split('|');
       var o = { '시장': r[0], '코드': r[1], '이름': r[2], '최근종가': r[6], '10이평': r[7], '기준일': r[11], '신호': near ? '근접' : '확인', '돌파월': pr[0], '점수': +pr[1], '판매이평': r[17] };
@@ -611,7 +626,6 @@ function preRows_() {
       if (o['차트']) out.rows.push(o);
     });
   });
-  cachePut_('doGet:pre', JSON.stringify(out));
   return out;
 }
 /* ?flow=005930,000660,... (한국 6자리 코드, 최대 12개): 이번 달 외국인·기관 순매수 금액(수량×종가 합, 원) → { 코드: {fv, iv, days} }. 네이버 일별 투자자 매매(flowCheck_와 같은 계산), 60초 캐시 */
@@ -643,23 +657,29 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.pre) return ContentService.createTextOutput(JSON.stringify(preRows_())).setMimeType(ContentService.MimeType.JSON);
   if (e && e.parameter && e.parameter.flow) return ContentService.createTextOutput(JSON.stringify(flowRows_(e.parameter.flow))).setMimeType(ContentService.MimeType.JSON);
   if (e && e.parameter && e.parameter.hold) return ContentService.createTextOutput(JSON.stringify(holdRows_(e.parameter.hold))).setMimeType(ContentService.MimeType.JSON);
-  var all = e && e.parameter && e.parameter.all;
-  var key = 'doGet:' + (all ? 'all' : 'sig');
-  var hit = cacheGet_(key);
-  if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
-  var text = sigText_(all);
-  cachePut_(key, text);
+  // lite = 차트를 뺀 목록(종목 화면의 첫 응답, 작음) · ch = 그 목록 종목의 월봉 차트(화면이 뜬 뒤 따로) · 없으면 기본(차트 포함, 매매일지용) · all = 모든 종목
+  var q = (e && e.parameter) || {}, kind = q.all ? 'all' : q.lite ? 'lite' : q.ch ? 'ch' : 'sig';
+  var text = cacheGet_('doGet:' + kind);
+  if (!text && kind === 'all') { text = sigText_(true); cachePut_('doGet:all', text); }
+  if (!text) text = buildSite_()[kind];      // 캐시가 비었으면 시트를 한 번 읽어 네 가지 응답을 함께 다시 채움
   return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
 }
-// 사이트용 기본 응답 만들기(시트 읽기 → JSON 문자열). doGet과 갱신 직후 캐시 미리 채우기(warmCache_)가 함께 씀
-function sigText_(all) {
-  var ss = SpreadsheetApp.getActive(), out = { updated: {}, rows: [], rateUp: rateUp_() };   // rateUp: 미국 국채 10년 금리 상승 중인지(6개월 전 달말 대비)(매매일지의 매도 예정 계산용)
+// 사이트 응답용으로 두 시트(한국·미국)를 한 번씩 읽음 → [{n: 탭 이름, up: 갱신 시각(V1), v: 2행부터 모든 값}]
+function siteRead_() {
+  var ss = SpreadsheetApp.getActive(), S = [];
   ['한국', '미국'].forEach(function (n) {
     var sh = ss.getSheetByName(n);
     if (!sh || sh.getLastRow() < 2) return;
-    out.updated[n] = sh.getRange('V1').getValue();
-    var v = sh.getRange(2, 1, sh.getLastRow() - 1, HEAD.length).getValues();
-    v.forEach(function (r) {
+    S.push({ n: n, up: sh.getRange('V1').getValue(), v: sh.getRange(2, 1, sh.getLastRow() - 1, HEAD.length).getValues() });
+  });
+  return S;
+}
+// 사이트용 기본 응답(시트 값 S로). all이면 모든 종목, 아니면 매수·매도·유예 신호와 확인·익절 후보만
+function sigObj_(all, S) {
+  var out = { updated: {}, rows: [], rateUp: rateUp_() };   // rateUp: 미국 국채 10년 금리 상승 중인지(6개월 전 달말 대비)(매매일지의 매도 예정 계산용)
+  S.forEach(function (s) {
+    out.updated[s.n] = s.up;
+    s.v.forEach(function (r) {
       var isSig = r[10] === '매수' || r[10] === '매도' || r[10] === '유예', cf = String(r[15] || ''), tpv = String(r[16] || '');
       if (cf.charAt(0) === '~') cf = '';                      // 근접 후보는 ?pre=1에서만
       if (!all && !isSig && !cf && !tpv) return;
@@ -680,12 +700,38 @@ function sigText_(all) {
       }
     });
   });
-  return JSON.stringify(out);
+  return out;
 }
-// 갱신 직후 첫 방문자가 느린 첫 응답을 기다리지 않게 캐시를 미리 채움(실패해도 갱신에는 영향 없음)
+function sigText_(all) { return JSON.stringify(sigObj_(all, siteRead_())); }
+// 시트를 한 번만 읽어 사이트 응답 네 가지를 함께 만들고 캐시에 넣음(최대 6시간):
+//  sig = 기본(차트 포함, 매매일지용) · lite = 차트를 뺀 목록(종목 화면 첫 응답) · ch = 종목 화면이 그리는 종목(확인·매도·유예·익절)의 차트 · pre = 마감 직전 후보
+function buildSite_() {
+  var S = siteRead_(), sig = sigObj_(false, S);
+  var lite = { updated: sig.updated, rows: [], rateUp: sig.rateUp }, ch = { updated: sig.updated, charts: {} };
+  sig.rows.forEach(function (o) {
+    var l = {}; for (var k in o) if (k !== '차트') l[k] = o[k];
+    lite.rows.push(l);
+    if (o['신호'] !== '매수' && o['차트']) ch.charts[o['시장'] + '|' + o['코드']] = o['차트'];
+  });
+  var t = { sig: JSON.stringify(sig), lite: JSON.stringify(lite), ch: JSON.stringify(ch), pre: JSON.stringify(preObj_(S)) };
+  ['sig', 'lite', 'ch', 'pre'].forEach(function (k) { cachePut_('doGet:' + k, t[k]); });
+  return t;
+}
+// 갱신 직후 첫 방문자가 느린 첫 응답을 기다리지 않게 캐시를 미리 채움(실패해도 갱신에는 영향 없음). 4시간마다 미리 채우는 자동 실행이 없으면 여기서 설치
 function warmCache_() {
-  var t = new Date();
-  try { cachePut_('doGet:sig', sigText_(false)); return '미리채움 ' + ((new Date() - t) / 1000).toFixed(1); } catch (e) { return '미리채움 실패'; }
+  var w = warmTrigEnsure_(), t = new Date();
+  try { buildSite_(); return '미리채움 ' + ((new Date() - t) / 1000).toFixed(1) + (w ? ', ' + w : ''); } catch (e) { return '미리채움 실패' + (w ? ', ' + w : ''); }
+}
+// 자동 실행(4시간마다): 사이트 응답 캐시(최대 6시간 보관)를 미리 다시 만들어 언제 열어도 시트 읽기를 기다리지 않게
+function warmSite() {
+  try { buildSite_(); } catch (e) { log_('warmSite', '미리채움 실패: ' + e); }
+}
+function warmTrigEnsure_() {
+  try {
+    if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'warmSite'; })) return '';
+    ScriptApp.newTrigger('warmSite').timeBased().everyHours(4).create();
+    return '4시간 미리채움 설치';
+  } catch (e) { return '4시간 미리채움 설치 실패'; }
 }
 
 /* ───────── 도구 ───────── */

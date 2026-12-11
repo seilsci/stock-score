@@ -6,6 +6,16 @@
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
 <title>월봉 이평 돌파 후 +10%·정배열 매수 · 매수 10이평, 매도 한국 6이평/미국 10이평</title>
 <meta name="description" content="한국·미국 주식: 월봉 10이평 돌파 후 돌파 다음 달 시가 대비 +10% 이상이고 5>10>20 정배열이면 매수, 판매 기준 이평(한국 6이평 · 미국 10이평) 아래 2개월째 매도">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<script>
+// 시트 자료를 글꼴·스타일보다 먼저 요청: 목록(lite, 차트를 뺀 작은 자료)과 월봉 차트(ch)를 따로 받음.
+// 차트는 이 기기에 저장해 둔 것이 없을 때만 바로 받고, 있으면 목록의 갱신 시각을 보고 시트가 바뀌었을 때만 다시 받음
+var API = 'https://script.google.com/macros/s/AKfycbwneUZ409vUCsLONb7sBwv7zeVeo0CGtxXfMsou-bAm6OOW4q4l1RGzQ89ZKVHQ2jyS/exec';
+var LITE_P = fetch(API + '?lite=1').then(function (r) { return r.json(); }), CH_P = null;
+LITE_P.catch(function () {});
+try { if (!localStorage.getItem('dataChU')) { CH_P = fetch(API + '?ch=1').then(function (r) { return r.json(); }); CH_P.catch(function () {}); } } catch (e) {}
+</script>
 <style>
 :root{--ma:#f59e0b;--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--seg:#e9ebef;--chip:#f0f1f3;--buy:#d9363e;--sell:#2563eb}
 @media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1e24;--fg:#e8eaed;--mut:#9aa1ab;--line:#2a2f37;--seg:#22272e;--chip:#262b33;--buy:#ff6b6b;--sell:#6ea8ff}}
@@ -239,8 +249,7 @@ a{color:inherit}
 </main>
 <div id="sc-modal"><div id="sc-box"><div id="sc-body"></div></div></div>
 <script>
-var API = 'https://script.google.com/macros/s/AKfycbwneUZ409vUCsLONb7sBwv7zeVeo0CGtxXfMsou-bAm6OOW4q4l1RGzQ89ZKVHQ2jyS/exec';
-var DATA = null, M = 'KR', S = '매수', SEL = null, LIST = [];
+var DATA = null, M = 'KR', S = '매수', SEL = null, LIST = [], CH_LOADING = false, SC_WAIT = null;
 try { if (/[?&]x=1(&|$)/.test(location.search)) localStorage.setItem('jx', '1'); else if (/[?&]x=0(&|$)/.test(location.search)) localStorage.removeItem('jx'); if (localStorage.getItem('jx') === '1') { document.getElementById('tj').href = 'journal.html?x=1#log'; document.getElementById('tr').href = 'journal.html?x=1#ret'; } } catch (e) {}
 try { M = localStorage.getItem('m') || 'KR'; S = localStorage.getItem('s') || '매수'; } catch (e) {}
 
@@ -350,7 +359,7 @@ function drawChart() {
                  (gp > 0 ? '+' : '') + gp.toFixed(1) + '%</span>';
   var d = r['차트'];
   if (!d || !d.length) { g.fillStyle = css('--mut'); g.font = '13px sans-serif'; g.textAlign = 'center';
-    g.fillText('차트 데이터 없음', W / 2, H / 2); return; }
+    g.fillText(CH_LOADING ? '차트 불러오는 중…' : '차트 데이터 없음', W / 2, H / 2); return; }
   // 빈 시가·고가·저가는 종가로 메움
   d = d.map(function (x) {
     var c = +x[4], o = +x[1] || c;
@@ -645,6 +654,11 @@ function sp(x) { return (x > 0.05 ? '+' : x < -0.05 ? '−' : '') + Math.abs(x).
 
 function showScore(r) {
   var body = document.getElementById('sc-body'), modal = document.getElementById('sc-modal');
+  SC_WAIT = null;
+  if ((!r['차트'] || !r['차트'].length) && CH_LOADING) {            // 월봉 차트를 아직 받는 중: 받으면 이 창을 다시 그림
+    SC_WAIT = r; body.innerHTML = '<h2>' + esc(r['이름']) + ' 점수</h2><div class="sc-sub">월봉 차트를 받는 중이에요. 잠시만 기다려 주세요…</div>';
+    modal.classList.add('open'); return;
+  }
   var e = explain(r);
   if (!e) {
     body.innerHTML = '<h2>' + esc(r['이름']) + ' 점수</h2><div class="sc-sub">' + (W ? '이 종목은 월봉 데이터가 부족해 설명을 만들 수 없어요.' : '점수 모델을 아직 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.') + '</div>';
@@ -687,14 +701,37 @@ document.querySelectorAll('.tab[data-m]').forEach(function (t) {
 document.querySelectorAll('.seg button').forEach(function (b) {
   b.onclick = function () { S = b.dataset.s; try { localStorage.setItem('s', S); } catch (e) {} render(); };
 });
-// 지난번에 받은 데이터를 먼저 보여 주고(즉시), 새 데이터는 뒤에서 받아 바꿈
-var cached = false;
-try { var c0 = JSON.parse(localStorage.getItem('dataCache') || 'null'); if (c0 && c0.rows) { DATA = c0; cached = true; } } catch (e) {}
-render();
+// 지난번에 받은 자료를 먼저 보여 주고(즉시), 새 자료는 뒤에서 받아 바꿈. 목록(작음)과 월봉 차트(큼)는 따로 받고 따로 저장
+var cached = false, CH = null, CHU = '';
+try {
+  var c0 = JSON.parse(localStorage.getItem('dataLite') || localStorage.getItem('dataCache') || 'null');      // dataCache = 예전 방식(차트까지 한 덩어리) 저장분
+  if (c0 && c0.rows) { DATA = c0; cached = true; }
+  localStorage.removeItem('dataCache');                                                                    // 2MB가 넘어 저장 공간을 차지하므로 지움
+} catch (e) {}
+try { CH = JSON.parse(localStorage.getItem('dataCh') || 'null'); CHU = CH && CH.charts ? JSON.stringify(CH.updated) : ''; } catch (e) { CH = null; }
+function attachCharts() {                     // 받아 둔 월봉 차트를 목록 행에 붙임(시장|코드)
+  if (!DATA || !CH || !CH.charts) return;
+  DATA.rows.forEach(function (r) { var c = CH.charts[r['시장'] + '|' + r['코드']]; if (c) r['차트'] = c; });
+}
+function loadCharts(p) {
+  CH_LOADING = true;
+  (p || fetch(API + '?ch=1').then(function (r) { return r.json(); })).then(function (c) {
+    if (!c || !c.charts) throw 0;
+    CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); attachCharts(); drawChart();
+    var mo = document.getElementById('sc-modal');
+    if (SC_WAIT && mo.classList.contains('open')) { var w = SC_WAIT; if (!w['차트']) w['차트'] = c.charts[w['시장'] + '|' + w['코드']]; showScore(w); }
+    try { localStorage.setItem('dataCh', JSON.stringify(c)); localStorage.setItem('dataChU', CHU); }
+    catch (e) { try { localStorage.removeItem('dataCh'); localStorage.removeItem('dataChU'); } catch (e2) {} }   // 저장 공간이 모자라면 다음에 다시 받음
+  }).catch(function () { CH_LOADING = false; drawChart(); if (SC_WAIT) { var w = SC_WAIT; SC_WAIT = null; showScore(w); } });
+}
+attachCharts(); render();
+if (CH_P) loadCharts(CH_P);
 if (cached) document.getElementById('upd').textContent += ' · 새 데이터 확인 중…';
-fetch(API).then(function (r) { return r.json(); }).then(function (d) {
-  DATA = d; render();
-  try { localStorage.setItem('dataCache', JSON.stringify(d)); } catch (e) {}
+LITE_P.then(function (d) {
+  if (!d || !d.rows) throw 0;
+  DATA = d; attachCharts(); render();
+  try { localStorage.setItem('dataLite', JSON.stringify(d)); } catch (e) {}
+  if (!CH_P && JSON.stringify(d.updated) !== CHU) loadCharts();       // 차트는 시트가 새로 갱신됐을 때만 다시 받음
 }).catch(function () {
   if (cached) { render(); document.getElementById('upd').textContent += ' (새로고침 실패, 지난 데이터)'; return; }
   document.getElementById('upd').textContent = '데이터를 불러오지 못했어요';

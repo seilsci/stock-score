@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
 <title>매매일지</title>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<script>
+// 장부 세 파일을 글꼴·스타일·본문보다 먼저, 한꺼번에 요청(예전엔 페이지 끝에서 하나 받고 다음 것을 요청해 느렸음). 처리는 아래 본문에서 예전과 같은 순서로
+var P_LED=fetch('tools/learn/result/ledger.json').then(function(r){ return r.json(); }), P_DIV=fetch('tools/learn/result/divs.json').then(function(r){ return r.ok?r.json():{}; }), P_TRD=fetch('tools/learn/result/trades.json').then(function(r){ return r.json(); });
+var P_W=fetch('tools/learn/result/weights.json').then(function(r){ return r.json(); }), P_BEN=fetch('tools/learn/result/bench.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }), P_GBM=fetch('tools/learn/result/gbm.json').then(function(r){ if(!r.ok) throw 0; return r.json(); });
+[P_LED,P_DIV,P_TRD,P_W,P_BEN,P_GBM].forEach(function(p){ p.catch(function(){}); });
+</script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--chip:#f0f1f3;--buy:#d9363e;--sell:#2563eb;--ma:#f59e0b;--acc:#7c3aed}
 @media(prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1e24;--fg:#e8eaed;--mut:#9aa1ab;--line:#2a2f37;--chip:#262b33;--buy:#ff6b6b;--sell:#6ea8ff;--acc:#a78bfa}}
@@ -739,6 +747,7 @@ function tightenCards(root){                       // 모바일: 카드 제목�
     var d=c.querySelector('.lr-d'), bal=c.querySelector('.lr-a .lr-b'); if(!d||!bal) return;
     c.classList.add('tight');
     if(c.closest&&c.closest('#my-list')) return;                 // 내 일지 카드: 날짜 줄이 짧아서 겹침 검사 없이 항상 붙임(신규 카드만 줄바꿈이 달라지던 문제)
+    var pn=c.closest&&c.closest('#pane-log,#pane-ret'); if(pn&&pn.hidden){ c.classList.remove('tight'); return; }      // 숨겨진 탭에서 그릴 때는 겹침을 잴 수 없음 → 붙이지 않고, 그 탭을 열 때(showPane) 다시 잼
     var br=bal.getBoundingClientRect(), rg=document.createRange(); rg.selectNodeContents(d);
     var hit=false, rs=rg.getClientRects(); for(var i=0;i<rs.length;i++){ var r=rs[i]; if(r.width>0 && r.right>br.left-4 && r.left<br.right && r.bottom>br.top && r.top<br.bottom){ hit=true; break; } }
     if(hit) c.classList.remove('tight');
@@ -1645,7 +1654,7 @@ window.addEventListener('resize',function(){ if(LED && SEL_YM) renderYearChart()
 
 /* ── 이번 달(아직 구매 전) 예정 주문: 지금 사면 어떻게 사는지 ── */
 var API='https://script.google.com/macros/s/AKfycbwneUZ409vUCsLONb7sBwv7zeVeo0CGtxXfMsou-bAm6OOW4q4l1RGzQ89ZKVHQ2jyS/exec';   // 시트(Apps Script) 웹 앱: 이번 달 점수·가격 (index.html과 같은 주소)
-var COSTS=null, PLAN=null, PLAN_YM=null, PLAN_BUSY=false, PLAN_ERR=null;
+var COSTS=null, PLAN=null, PLAN_YM=null, PLAN_BUSY=false, PLAN_ERR=null, START_BUSY=false;   // START_BUSY: 시작 시점을 바꿔 다시 계산하는 중(월봉 받는 중) — 그 사이엔 옛 장부로 그리지 않음
 function isUSy(y){ return !/\.(KS|KQ)$/.test(y); }
 function planDep(){ return (START_YM&&PLAN_YM&&START_YM===PLAN_YM)?curInit():LED.meta.dep; }         // 시작 시점이 이번 달(예정 달)이면 이번 달 입금 = 첫달 투자금
 function nextYmOf(ym){ ym=+ym; return String(ym%100===12 ? ym+89 : ym+1); }
@@ -2177,7 +2186,7 @@ function applyStart(S){
     renderAll();
   };
   if(S===FIRST_YM && isDefaultAmt()){ done(); return; }
-  loadBars(function(){ loadCosts(done); });
+  START_BUSY=true; loadBars(function(){ loadCosts(function(){ START_BUSY=false; done(); }); });
 }
 
 function korMan(n){                         // 만원 단위 정수 → '1조 2,345억 6,789만원', '1억 2,345만원', '300만원', '0원' (입력할 때 실시간 표시)
@@ -3006,6 +3015,7 @@ document.querySelectorAll('#subtabs button').forEach(function(b){ b.onclick=func
 try{ var _v=localStorage.getItem('jsub'); SUBV=(_v==='how'||_v==='sold')?_v:'hist'; }catch(e){}
 function showPane(p){ var rec=(p==='rec'); document.body.classList.toggle('xrec',rec); var tabKey=p; if(rec) p='log';                          // 위쪽 탭: 매매일지(거래 내역·보유·추천) ↔ 수익률(내 수익률·누적·연도별·월별 그래프와 표)
   document.getElementById('pane-log').hidden=(p!=='log'); document.getElementById('pane-ret').hidden=(p!=='ret');
+  tightenCards(document.getElementById(p==='ret'?'pane-ret':'pane-log'));                 // 숨겨져 있던 동안 그린 카드는 보일 때 겹침을 다시 잼
   document.querySelectorAll('.navtabs .ntab[data-p]').forEach(function(b){ b.classList.toggle('on',b.dataset.p===tabKey); });
   var ti=document.getElementById('pg-title'); if(ti) ti.textContent=p==='ret'?'수익률':rec?'구매추천':'매매일지';
   try{ localStorage.setItem('jtab',tabKey); sessionStorage.setItem('jtabs',tabKey); }catch(e){}                  // sessionStorage: 같은 탭에서 새로고침하면 보던 탭 그대로
@@ -3032,11 +3042,11 @@ function renderAll(){
   renderSummary(); renderLedger(); renderHoldings(); document.getElementById('chart-box').style.display='none';
 }
 
-fetch('tools/learn/result/weights.json').then(function(r){ return r.json(); }).then(function(w){ W=w; if(DATA) renderAll(); }).catch(function(){});
-fetch('tools/learn/result/bench.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(b){ BENCH=b; if(b&&b.ksP){ BN={ks:'코스피 TR',sp:'S&P500 TR',nq:'나스닥100 TR'}; var bnE=document.getElementById('bn-note'); if(bnE) bnE.textContent='배당 포함 TR 지수, 수수료·세금 제외'; } if(DATA&&LED) renderAll(); }).catch(function(){});
-fetch('tools/learn/result/gbm.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(g){ G=g; SC_CACHE={}; if(DATA) renderAll(); }).catch(function(){});
-fetch('tools/learn/result/ledger.json').then(function(r){ return r.json(); }).then(function(l){ LED=l; LED0=l; FIRST_YM=Object.keys(l.months).sort()[0]; START_YM=FIRST_YM; START_Y=FIRST_YM.slice(0,4); calcRets(); PLAN_YM=nextYmOf(Object.keys(l.months).sort().pop()); }).catch(function(){})
-.then(function(){ return fetch('tools/learn/result/divs.json').then(function(r){ return r.ok?r.json():{}; }).then(function(d){ DIVS=d||{}; }).catch(function(){}); }).then(function(){ return fetch('tools/learn/result/trades.json'); }).then(function(r){ return r.json(); }).then(function(d){
+P_W.then(function(w){ W=w; if(DATA&&!START_BUSY) renderAll(); }).catch(function(){});
+P_BEN.then(function(b){ BENCH=b; if(b&&b.ksP){ BN={ks:'코스피 TR',sp:'S&P500 TR',nq:'나스닥100 TR'}; var bnE=document.getElementById('bn-note'); if(bnE) bnE.textContent='배당 포함 TR 지수, 수수료·세금 제외'; } if(DATA&&LED&&!START_BUSY) renderAll(); }).catch(function(){});
+P_GBM.then(function(g){ G=g; SC_CACHE={}; if(DATA&&!START_BUSY) renderAll(); }).catch(function(){});
+P_LED.then(function(l){ LED=l; LED0=l; FIRST_YM=Object.keys(l.months).sort()[0]; START_YM=FIRST_YM; START_Y=FIRST_YM.slice(0,4); calcRets(); PLAN_YM=nextYmOf(Object.keys(l.months).sort().pop()); }).catch(function(){})
+.then(function(){ return P_DIV.then(function(d){ DIVS=d||{}; }).catch(function(){}); }).then(function(){ return P_TRD; }).then(function(d){
   DATA=d; SNAP0=d.snapshots;
   var yms=Object.keys(d.snapshots).sort();
   SEL_YM=yms[yms.length-1]||null;
