@@ -498,7 +498,7 @@ function drawP2(){var el=document.getElementById('p2'),ym=mOpts[tIdx];
 
 // --- 자산표 (자본관리처럼) ---
 var tYear=D.now.slice(0,4);
-function drawP3(){var el=document.getElementById('p3'),ys=yOpts.slice().reverse();
+function drawP3(){var el=document.getElementById('p3'),ys=yOpts.slice();
   var rows=M.filter(function(m){return m.ym.slice(0,4)===tYear&&m.ym<=D.now;});
   var items={};rows.forEach(function(m){var a=maOf(m.ym);for(var k in a)items[k]=Math.max(items[k]||0,Math.abs(a[k]));});
   var ik=Object.keys(items).sort(function(p,q){return items[q]-items[p];});
