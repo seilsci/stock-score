@@ -32,6 +32,7 @@ svg text{font-family:inherit}.tip{position:fixed;pointer-events:none;background:
 .chips.yc{display:grid;grid-template-columns:repeat(7,auto);justify-content:center;gap:6px}.chips.yc button{text-align:center}
 .sh-b{overflow-y:auto;padding:4px 14px 18px}
 .dh{font-size:11px;color:var(--t3);margin:10px 0 2px}
+.tx.pend .m,.tx.pend .a,.tx.pend .nm{color:var(--t3)!important}.tx.pend{background:var(--bg);border-radius:8px}.pact{display:inline-flex;gap:6px;margin-left:8px;vertical-align:middle}.pact button{border:0;background:var(--s);border-radius:50%;width:24px;height:24px;font-size:13px;padding:0;cursor:pointer;color:var(--t1)}.pst{font-size:11px;margin-left:6px}.pst.err{color:var(--neg)}#pend:empty{display:none}
 .tx{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}.tx .a{text-align:right;font-variant-numeric:tabular-nums}.tx .a.ng,.kv .a.ng{color:var(--neg)}.cdet{background:var(--bg);border-radius:12px;padding:8px 12px;margin-top:8px}.cdet b.t{display:block;font-size:14px;margin-bottom:2px}.cdet .kv:last-child{border-bottom:0}.cdet .a.ng{color:var(--neg)}@media (max-width:999px){#tinc2 .isp{display:none}#tinc2 .iw{display:inline-block;margin-right:8px;white-space:nowrap}}.tx small{grid-column:1/3;font-size:10.5px;color:var(--t3)}@media (max-width:999px){.tx .nm .pr,.mrow .ms{display:none}.mrow{white-space:nowrap}}
 .tx .m{font-size:10px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.tx>.a{font-size:12px;white-space:nowrap}.tx .nm{grid-column:1/3;font-size:13.5px;word-break:keep-all;overflow-wrap:anywhere}
 #hstk{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:2px;padding-bottom:6px;margin:0 -2px;padding-left:2px;padding-right:2px}
@@ -84,6 +85,7 @@ details.grp .tx{font-size:12.5px}
 <body><div class="wrap">
 <div class="top"><h1>가계부</h1><span id="made"></span></div>
 <div class="tabs" id="tabs"><button data-p="0" class="on">한눈에</button><button data-p="1">월 가계부</button><button data-p="2">주간</button><button data-p="3">자산표</button><button data-p="4">통장</button><button data-p="5">대출</button></div>
+<div id="pend"></div>
 <div id="p0">
 
 <div id="hstk"><div class="vseg" id="view"><button data-v="m" class="on">월별</button><button data-v="y">연도별</button></div>
@@ -360,7 +362,8 @@ function bindSel(el,fn){el.querySelectorAll('.mon button').forEach(function(b){b
 function txRow(t,showDate){var cn=/^[0-9]$/.test(t[6]),meta=[t[1]==='지출'?((cn?t[6]+' ':'')+(t[7]||(cn?D.catNames[t[6]]:''))).trim():t[6],t[4],t[5],t[8]?'자산 이동('+t[8]+')':'',t[11]?'':'예정'].filter(function(x){return x;}).map(function(x){return esc(dn(x));}).join(' · ');
   // 첫 줄: 날짜 · 분류 · 결제 …, 가격 / 둘째 줄: 품목명
   var top=(showDate?'<b style="font-weight:600;color:var(--t2)">'+t[0].slice(5).replace('-','/')+'</b>'+(meta?' · ':''):'')+meta;
-  return '<div class="tx'+(t[11]?'':' plan')+'" data-r="'+t[10]+'"><span class="m">'+top+'</span><span class="a'+(t[1]==='지출'&&t[3]>0?' ng':'')+'">'+(t[1]==='지출'?(t[3]>0?'-'+won(t[3]):t[3]<0?'+'+won(-t[3]):won(t[3])):won(t[3]))+'</span><span class="nm">'+esc(dn(t[2])).replace(/^(지역화폐 충전 보너스)(\s*\(.*\))$/,'$1<span class="pr">$2</span>')+'</span></div>';}
+  var pd=t.pend?'<span class="pst'+(t.pend.state==='fail'?' err':'')+'">'+(t.pend.state==='fail'?'저장 못 함':'저장 중…')+'</span>'+(t.pend.state==='fail'?'<span class="pact"><button data-pa="retry" data-pid="'+t.pend.id+'" title="다시 시도">↻</button><button data-pa="del" data-pid="'+t.pend.id+'" title="삭제">🗑</button></span>':''):'';
+  return '<div class="tx'+(t[11]?'':' plan')+(t.pend?' pend':'')+'" data-r="'+t[10]+'"><span class="m">'+top+'</span><span class="a'+(t[1]==='지출'&&t[3]>0?' ng':'')+'">'+(t[1]==='지출'?(t[3]>0?'-'+won(t[3]):t[3]<0?'+'+won(-t[3]):won(t[3])):won(t[3]))+'</span><span class="nm">'+esc(dn(t[2])).replace(/^(지역화폐 충전 보너스)(\s*\(.*\))$/,'$1<span class="pr">$2</span>')+pd+'</span></div>';}
 function bindTx(el,all){var by={};all.forEach(function(t){by[t[10]]=t;});
   el.querySelectorAll('.tx[data-r]').forEach(function(d){d.onclick=function(e){e.stopPropagation();var t=by[d.dataset.r];if(t)openTx(txObj(t));};});}
 function loadTx(el,from,to,fn){el.querySelector('.body').innerHTML='<div class="card"><div class="note">불러오는 중…</div></div>';
@@ -617,9 +620,23 @@ function save(){var c=readForm();
   if(c.kind==='지출'&&!c.pay){msg('결제를 골라 주세요.');return;}
   var o={date:c.date,kind:c.kind,text:c.text,amt:nhApply(c)?String(nhAmt(Number(c.amt.replace(/,/g,'')))):c.amt.replace(/,/g,''),pay:c.pay,who:c.who,catSet:c.catSel!==''&&c.catSel!=='__auto',cat:c.catSel==='__auto'?'':c.catSel,sub:c.sub,memo:c.memo,ok:c.ok};
   if(ED){o.row=ED.row;o.chk=ED.chk;}
+  if(!ED){   // 새 거래: 메신저처럼 바로 닫고 회색 줄로 보여 주다가 서버가 끝나면 원래대로
+    var amtN=Number(o.amt)||0,it={id:++PID,o:o,state:'wait',tuple:[o.date,o.kind,o.text,amtN,o.pay||'',o.who||'',o.catSet?String(o.cat):'',o.sub||'',0,0,-PID,1,o.memo||'']};
+    PEND.push(it);F.date=c.date;closePop();pendDraw();pendPump();return;}
   busy('bSave','저장 중…');
   run('homeSave',[o],function(r){var was=!!ED;ED=null;F.date=c.date;closePop();if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);if(r.tuple)patchTx(r.tuple);else refresh();toast((was?'고쳤어요':'추가했어요')+' (시트 '+r.saved+'행)');},
     function(e){busy('bSave');msg('저장 못 함: '+(e.message||e));});}
+var PEND=[],PID=0,PSEND=false;
+function pendDraw(){var t=document.getElementById('pend');
+  t.innerHTML=PEND.length?'<div class="card" style="margin-top:0"><h2 style="font-size:13px;color:var(--t2)">저장 대기</h2>'+PEND.map(function(it){var x=it.tuple;x.pend=it;return txRow(x,true);}).join('')+'</div>':'';}
+function pendPump(){if(PSEND)return;var it=PEND.filter(function(x){return x.state==='wait';})[0];if(!it)return;PSEND=true;
+  run('homeSave',[it.o],function(r){PSEND=false;PEND=PEND.filter(function(x){return x!==it;});
+      if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);if(r.tuple)patchTx(r.tuple);else refresh();pendDraw();toast('추가했어요 (시트 '+r.saved+'행)');pendPump();},
+    function(e){PSEND=false;it.state='fail';it.err=String(e.message||e);pendDraw();pendPump();});}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-pa]');if(!b)return;e.stopPropagation();e.preventDefault();
+  var id=Number(b.dataset.pid),it=PEND.filter(function(x){return x.id===id;})[0];if(!it)return;
+  if(b.dataset.pa==='del'){PEND=PEND.filter(function(x){return x!==it;});pendDraw();}
+  else{it.state='wait';pendDraw();pendPump();}},true);
 function del(){if(!ED)return;var k=ED.chk;if(!confirm('이 거래를 시트에서 지울까요?\n'+k.date+' '+k.text+' '+Number(k.amt).toLocaleString()+'원'))return;
   busy('bDel','…');
   var dr=ED.row;
