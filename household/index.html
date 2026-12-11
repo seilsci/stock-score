@@ -330,7 +330,8 @@ var ZX=(D.cfg||{}).zx||[];   // 엑셀 I4·I5: 고정 이체 중 먼저 빠지�
 var CARDS=['신한카드','농협카드'];   // 다음 달에 카드값으로 빠져나가는 카드(구리는 충전식이라 뺌)
 function noCar(o){var t=0;for(var k in o)if(k.indexOf('자동차')!==0)t+=o[k];return t;}
 // 주식 평가액이 바뀐 만큼을 '금융수익 − 현금' 조정 한 줄로 계산해 넣음(월말 자산 '주식' 이번 달 − 지난달, 지난달 자산 기록은 있는데 주식이 없으면 0에서 시작) → 자산 합계 증감과 '차이'가 맞음
-function stockAdjRow(ym,pym){var a=maOf(ym),p=maOf(pym);if(a['주식']===undefined||!Object.keys(p).length)return null;var v=Math.round(a['주식']-(p['주식']||0));if(!v)return null;
+function stockAdjRow(ym,pym){if(ym<'2026-12')return null;   // 그 전 달은 직접 맞춰 둔 값이라 또 넣으면 이중 보정
+  var a=maOf(ym),p=maOf(pym);if(a['주식']===undefined||!Object.keys(p).length)return null;var v=Math.round(a['주식']-(p['주식']||0));if(!v)return null;
   return [ym+'-01','조정','주식변동',v,'','','금융수익 − 현금','',0,0,-1,1,'자동 계산: 월말 자산 주식 '+pym+' → '+ym];}
 function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm(ym);
   el.innerHTML=monSel()+'<div class="body"></div>';bindSel(el,drawP1);
