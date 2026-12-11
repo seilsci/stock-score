@@ -398,8 +398,8 @@ function stockAdjRow(ym,pym){if(ym<'2026-12')return null;   // 그 전 달은 �
   var a=maOf(ym),p=maOf(pym);if(a['주식']===undefined||!Object.keys(p).length)return null;var v=Math.round(a['주식']-(p['주식']||0));if(!v)return null;
   return [ym+'-01','조정','주식변동',v,'','','금융수익 − 현금','',0,0,-1,1,'자동 계산: 월말 자산 주식 '+pym+' → '+ym];}
 // 카드 사용액 · 최근 3개월: 그 달 1일~말일 신한·농협 지출(자산 이동 제외, 확정 거래). 카드 납부일을 맞춰 둬서 그 달 사용액 = 실제 청구액
-function cardUse(el,ym){var m2=prevYm(prevYm(ym)),box=el.querySelector('#cu');if(!box)return;
-  getTx(m2,ym,function(list){if(mOpts[tIdx]!==ym||!document.body.contains(box))return;
+function cardUse(el,ym,have){var m2=prevYm(prevYm(ym)),box=el.querySelector('#cu');if(!box)return;
+  (have?function(f){f(have);}:function(f){getTx(m2,ym,f);})(function(list){if(mOpts[tIdx]!==ym||!document.body.contains(box))return;
     var ms=[m2,prevYm(ym),ym],T={},tot={'농협카드':0,'신한카드':0,all:0};
     ms.forEach(function(m){T[m]={'농협카드':0,'신한카드':0};});
     list.forEach(function(t){var m=t[0].slice(0,7);if(!T[m]||!t[11]||t[1]!=='지출'||t[8])return;if(T[m][t[4]]!==undefined)T[m][t[4]]+=t[3];});
@@ -413,7 +413,7 @@ function cardUse(el,ym){var m2=prevYm(prevYm(ym)),box=el.querySelector('#cu');if
     box.innerHTML=h;});}
 function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm(ym);
   el.innerHTML=monSel(1)+'<div class="body"></div>';bindSel(el,drawP1);
-  loadTx(el,pym,ym,function(both){
+  loadTx(el,prevYm(pym),ym,function(wide){var both=wide.filter(function(t){return t[0].slice(0,7)>=pym;});   // 카드 사용액(3개월)까지 한 번에 받아 같이 그림
     var all=both.filter(function(t){return t[0].slice(0,7)===ym;}),ok=all.filter(function(t){return t[11];}),plan=all.filter(function(t){return !t[11];});
     var sj=stockAdjRow(ym,pym);if(sj){all.push(sj);ok.push(sj);}
     // 같은 달에 같은 종류·같은 내용이 이미 확정돼 있으면(고정 예정 줄 대신 실제로 따로 입력한 경우) 그 예정은 숨김
@@ -485,7 +485,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
       h+='<details class="grp"><summary><span>'+g[0]+' · '+g[1].length+'건 (따로)</span><span class="a">'+won(s2)+'</span></summary>'+g[1].map(function(t){return txRow(t,true);}).join('')+'</details>';});
     if(!exp.length)h+='<div class="note">아직 없어요</div>';
     h+='</div>'+planHtml+'</div></div>';
-    el.querySelector('.body').innerHTML=h;bindTx(el,all);bindAdd(el,ym);cardUse(el,ym);
+    el.querySelector('.body').innerHTML=h;bindTx(el,all);bindAdd(el,ym);cardUse(el,ym,wide);
     el.querySelector('#imgHH').onclick=function(){openImg('hh',ym,both);};el.querySelector('#imgCard').onclick=function(){openImg('card',ym,both);};
     el.querySelectorAll('.cardrow').forEach(function(r){r.onclick=function(){var d=el.querySelector('.cdet[data-c="'+r.dataset.c+'"]');if(d)d.hidden=!d.hidden;};});
     el.querySelectorAll('.hhrow').forEach(function(r){var d=r.nextElementSibling;if(d&&d.classList.contains('hhdet'))r.onclick=function(){d.hidden=!d.hidden;};});
