@@ -854,7 +854,7 @@ function drawP5(){var el=document.getElementById('p5');
     '<div class="kv"><span>낸 이자</span><span class="a">'+won(paidI)+'</span></div>'+(paidH?'<div class="kv"><span>중도상환 수수료</span><span class="a">'+won(paidH)+'</span></div>':'')+
     '<div class="kv"><span>지금 금리</span><span class="a">'+pct(rateNow)+'</span></div><div class="kv"><span>남은 개월 · 세로</span><span class="a">'+last[2]+'개월 · '+esc(last[3])+'</span></div>'+
     '<div class="kv"><span>중도상환 수수료 끝</span><span class="a">'+esc(LN.feeEnd)+'</span></div><div class="kv sum"><span>총납부액 (엑셀 L1)</span><span class="a">'+won(LN.total)+'</span></div>'+
-    '<div class="note">자동 연결: '+esc(LN.cut)+'부터 납부 다음 달 월말 자산 \'대출금\'과 거래 탭 조정(금융수익 − 현금) 이자 줄을 맞춰요.</div></div>';
+    '</div>';
   if(next){var est=next[2]*Number(last[3])*1e4;h+='<div class="card"><h2>다음 회차 · '+esc(next[1])+'</h2><p class="cap">세로(C)를 적으면 원금·이자·수수료가 자동 계산돼요</p>'+
     '<div class="kv"><span>지금 세로('+esc(last[3])+')대로면 잔액</span><span class="a">'+won(est)+'</span></div><div class="kv"><span>그때 원금</span><span class="a">'+won(Math.max(0,(last[4]||0)-est))+'</span></div>'+
     '<div class="addb" style="margin:10px 0 0"><button id="lnNext">＋ 이번 회차 상환 입력</button></div></div>';}
