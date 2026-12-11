@@ -200,7 +200,7 @@ function drawMonth(){
     document.getElementById('mlabel').textContent=ym.slice(0,4)+'년 '+Number(ym.slice(5))+'월'+(ym===D.now?' (진행 중)':'');}
   else{var Y=yearOf(ym);m=Y.m;det=Y.det;
     document.getElementById('mlabel').textContent=ym+'년'+(Y.last===D.now?' (진행 중, ~'+Number(D.now.slice(5))+'월)':(Y.n<12?' ('+Number(mOpts.filter(function(x){return x.slice(0,4)===ym;})[0].slice(5))+'~'+Number(Y.last.slice(5))+'월)':''));}
-  asView=view==='m'?ym:Y.last;drawAs();hPick();
+  asView=view==='m'?ym:Y.last;drawAs();hPick();try{drawEx();}catch(e){}
   document.getElementById('prev').disabled=idx<=0;document.getElementById('next').disabled=idx>=opts.length-1;
   document.getElementById('tinc').textContent=man(m.inc);
   var w=det.who,ord=function(k){return k==='수철'?0:k==='이화'?1:2;},   // 항상 수철 → 이화 → 그 밖(금융·조정 등)
@@ -243,7 +243,7 @@ function gotoPeriod(v,key){view=v;
   document.querySelectorAll('#view button').forEach(function(z){z.classList.toggle('on',z.dataset.v===v);});
   if(v==='m'){var i=mOpts.indexOf(key);if(i<0){i=0;mOpts.forEach(function(x,j){if(x<=key)i=j;});}mIdx=i;}
   else{var j=yOpts.indexOf(key.slice(0,4));yIdx=j<0?yOpts.length-1:j;}
-  drawMonth();var t=document.getElementById('view');if(t&&t.scrollIntoView)try{t.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){t.scrollIntoView();}}
+  var ex=document.getElementById('ex'),t0=ex.getBoundingClientRect().top;drawMonth();window.scrollBy(0,ex.getBoundingClientRect().top-t0);}   // 화면은 그 자리에 둠(위쪽 높이가 바뀌어도 그래프가 눌렀던 위치에 그대로)(위로 올리지 않음). 아래 숫자와 선택 칩이 바뀌고 그래프에 선택 표시
 document.getElementById('prev').onclick=function(){step(-1);};document.getElementById('next').onclick=function(){step(1);};
 document.querySelectorAll('#view button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#view button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');view=b.dataset.v;
   if(view==='y')yIdx=yOpts.indexOf(mOpts[mIdx].slice(0,4));drawMonth();};});
@@ -274,12 +274,14 @@ function drawEx(){
   for(var v=lo;v<=cap+1;v+=st4)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--grid)"/><text x="'+(L-4)+'" y="'+(y(v)+3)+'" font-size="9" fill="var(--t3)" text-anchor="end">'+fmt(v)+ul+'</text>';
   var bar=function(x0,v,col){var top=y(v),hgt=Math.abs(y(0)-top);if(hgt<1)return '';var r=Math.min(4,bw/2,hgt),sg=v<0?-1:1;
     return '<path d="M'+x0+','+y(0)+' V'+(top+sg*r)+' q0,'+(-sg*r)+' '+r+','+(-sg*r)+' h'+(bw-2*r)+' q'+r+',0 '+r+','+(sg*r)+' V'+y(0)+' Z" fill="'+col+'"'+(v>cap?' fill-opacity="0.55"':'')+'/>'+(v>cap?'<text x="'+(x0+bw/2)+'" y="'+(T-3)+'" font-size="8" fill="var(--t2)" text-anchor="middle">'+money(v)+'</text>':'');};
+  var selK=view===exView?(view==='m'?mOpts[mIdx]:yOpts[yIdx]):null;
   data.forEach(function(d,i){var cx=L+gw*i+gw/2;
+    if(selK&&d.ym===selK)g+='<rect x="'+(L+gw*i)+'" y="'+T+'" width="'+gw+'" height="'+(H-T-B+4)+'" rx="4" fill="var(--grid)"/>';
     g+=bar(cx-bw-1,d.inc,'var(--c1)')+bar(cx+1,d.exp,'var(--c2)');
     g+='<rect data-i="'+i+'" x="'+(L+gw*i)+'" y="'+T+'" width="'+gw+'" height="'+(H-T)+'" fill="transparent"/>';
     if(n<=12||i%2===0||i===n-1)g+='<text x="'+cx+'" y="'+(H-6)+'" font-size="9" fill="var(--t3)" text-anchor="middle">'+d.lb+'</text>';});
   s.innerHTML=g;
-  s.querySelectorAll('rect').forEach(function(p){var d=data[Number(p.dataset.i)];var f=function(e){showTip(e,d.k+' · 수입 '+money(d.inc)+' · 지출 '+money(d.exp));};p.onmousemove=f;p.ontouchstart=f;p.onmouseleave=hideTip;p.onclick=function(){hideTip();gotoPeriod(exView,d.ym);};p.style.cursor='pointer';});
+  s.querySelectorAll('rect[data-i]').forEach(function(p){var d=data[Number(p.dataset.i)];var f=function(e){showTip(e,d.k+' · 수입 '+money(d.inc)+' · 지출 '+money(d.exp));};p.onmousemove=f;p.ontouchstart=f;p.onmouseleave=hideTip;p.onclick=function(){hideTip();gotoPeriod(exView,d.ym);};p.style.cursor='pointer';});
   var full=exView==='m'?data:data.filter(function(d){return d.lb.indexOf('*')<0;}),ai=0,ae=0;full.forEach(function(d){ai+=d.inc;ae+=d.exp;});
   document.getElementById('exnote').textContent=(full.length?('평균 수입 '+money(ai/full.length)+' · 지출 '+money(ae/full.length)+(exView==='y'?' (꽉 찬 해만)':'')):'')+' · 자산 이동·특별 수입 제외'+(exView==='y'?' · * = 일부 달만':'');
 }
