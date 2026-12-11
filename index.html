@@ -52,7 +52,7 @@ h1{font-size:20px;margin:0}
 .ch-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 2px 6px}
 .ch-n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-p{white-space:nowrap;font-weight:600}
-.rng{display:inline-flex;gap:4px;margin-right:6px}.rng .fold-b.on{background:var(--fg);color:var(--bg)}
+.ch-ctl{display:flex;justify-content:flex-end;align-items:center;gap:4px;padding:0 2px 6px}.rng{display:inline-flex;gap:4px;margin-right:2px}.rng .fold-b.on{background:var(--fg);color:var(--bg)}
 .fold-b{font:inherit;font-size:11px;font-weight:700;color:var(--mut);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 9px;cursor:pointer;white-space:nowrap;flex:none;align-self:center;line-height:1.5}
 .chart.folded>:not(.ch-h){display:none!important}
 .ch-l{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11.5px;color:var(--mut);padding:2px 2px 0}
@@ -185,8 +185,10 @@ a{color:inherit}
     <button data-s="익절" id="st">익절 2배</button>
   </div>
   <div class="hint" id="hint"></div>
-  <div class="chartbox"><div class="chart">
-    <div class="ch-h"><div class="ch-n" id="cn">&nbsp;</div><div class="ch-p" id="cp"></div><span class="rng" id="rng"><button type="button" class="fold-b on" data-n="36">3년</button><button type="button" class="fold-b" data-n="120">10년</button><button type="button" class="fold-b" data-n="9999">전체</button></span><button type="button" class="fold-b" id="fold-b">접기</button></div>
+  <div class="chartbox">
+  <div class="ch-ctl"><span class="rng" id="rng"><button type="button" class="fold-b on" data-n="36">3년</button><button type="button" class="fold-b" data-n="120">10년</button><button type="button" class="fold-b" data-n="9999">전체</button></span><button type="button" class="fold-b" id="fold-b">접기</button></div>
+  <div class="chart">
+    <div class="ch-h"><div class="ch-n" id="cn">&nbsp;</div><div class="ch-p" id="cp"></div></div>
     <canvas id="cv"></canvas>
     <div class="ch-l"><span><i style="background:var(--ma)"></i><span id="ma-lg">월 10이평</span></span><span id="ma-lg6" hidden><i style="background:#0ea5a4"></i>월 6이평(한국 판매 기준)</span><span><span id="rng-lg">월봉 3년</span> · 아래는 거래대금(≈월 거래량×종가)</span></div>
   </div></div>
