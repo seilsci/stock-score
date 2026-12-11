@@ -130,7 +130,7 @@ var M = D.months, byYm = {}; M.forEach(function(m){byYm[m.ym]=m;});
 function man(v){return Math.round(v/1e4).toLocaleString()+'만';}
 function eok(v){return (v/1e8).toFixed(2)+'억';}
 function money(v){return Math.abs(v)>=1e8?eok(v):man(v);}
-document.getElementById('made').textContent=D.made+' 기준 · v'+(D.build||'옛')+(D.diag?' · '+D.diag:'');
+document.getElementById('made').textContent=D.made+' 기준'+(D.tz?' '+D.tz:'')+' · v'+(D.build||'옛')+(D.diag?' · '+D.diag:'');
 var tip=document.getElementById('tip');
 function showTip(e,t){tip.textContent=t;tip.style.display='block';var x=(e.touches?e.touches[0]:e).clientX,y=(e.touches?e.touches[0]:e).clientY;tip.style.left=Math.min(x+10,innerWidth-tip.offsetWidth-6)+'px';tip.style.top=(y-30)+'px';}
 function hideTip(){tip.style.display='none';}
@@ -507,7 +507,7 @@ function run(fn,args,ok,fail){
     }).catch(function(e){fail&&fail({message:String(e&&e.message||e)});});return;}
   if(!(window.google&&google.script&&google.script.run)){fail&&fail({message:'웹 앱에서만 쓸 수 있어요.'});return;}
   var r=google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){fail&&fail(e);});r[fn].apply(r,args);}
-function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function today(){var d=new Date(Date.now()+9*36e5);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');}   // 한국 날짜(GMT+9, 기기 시간대와 상관없이)
 function toast(t){var d=document.getElementById('toast');d.textContent=t;d.style.display='block';clearTimeout(d._t);d._t=setTimeout(function(){d.style.display='none';},3000);}
 function txObj(t){return {row:t[10],date:t[0],kind:t[1],text:t[2],amt:t[3],pay:t[4],who:t[5],cat:t[6],sub:t[7],move:t[8],ok:!!t[11],memo:t[12]||''};}
 function refresh(){TXC={};TXV++;if(DRAW[PAGE])DRAW[PAGE]();}
