@@ -749,6 +749,7 @@ function act(a){
   else if(a==='fsave')fSave();else if(a==='fdel')fDel();else if(a==='fclose'){if(F&&F.mode==='imp')clearHash();closeForm();}else if(a==='impgo')impGo();}
 document.addEventListener('click',function(e){var al=e.target.closest('a[href]');if(al&&!al.dataset.act)return;if(al)e.preventDefault();
   var el=e.target.closest('[data-ck],[data-f],[data-act],[data-tab],[data-go],[data-ed],[data-dd],[data-day],[data-yy],[data-mm],[data-mv],[data-ddf],[data-bill],[data-pd],[data-pe],[data-pa]');
+  if(PPOP&&!e.target.closest('.ppop')&&e.target.closest('.pcal')&&!(el&&el.dataset.pd)){PPOP=false;render();return;}   // 팝업이 열려 있으면 달력을 누르면 닫기만
   if(!el){if(e.target.id==='md'){if(F&&F.mode==='imp')clearHash();closeForm();}return;}
   var a=el.dataset,p;
   if(a.ck){p=a.ck.split('|');toggle(+p[0],p[1]);}
@@ -765,7 +766,7 @@ document.addEventListener('click',function(e){var al=e.target.closest('a[href]')
   else if(a.ddf){DDF=a.ddf;render();}
   else if(a.bill)billSet(a.bill);
   else if(a.pa)prAct(a.pa);
-  else if(a.pd){var np=+a.pd;PPOP=el.closest('.pcal')?!(PPOP&&PSEL===np):false;PSEL=np;p=ymdP(PSEL);CY=p[0];CM=p[1];if(TAB!=='pr')setTab('pr');else render();}
+  else if(a.pd){var np=+a.pd;PPOP=el.closest('.pcal')?!PPOP:false;PSEL=np;p=ymdP(PSEL);CY=p[0];CM=p[1];if(TAB!=='pr')setTab('pr');else render();}
   else if(a.pe){var q=PR.filter(function(z){return z.row===+a.pe;})[0];if(q)openPr(q);}});
 $('md').addEventListener('input',function(e){if(!F||F.mode==='imp')return;syncIn();if(e.target.id!=='f_date')upHint();});
 $('md').addEventListener('change',function(e){if(!F||F.mode==='imp')return;syncIn();var id=e.target.id;
