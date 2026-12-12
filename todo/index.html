@@ -484,15 +484,29 @@ function prPop(x,S){var rec=prAt(x),q=null;PR.forEach(function(p){if(p.s<=x)q=p;
     '<button data-pa="e"'+(isE?' class="on"':'')+(canEnd?'':' disabled')+'><span>◌</span>생리 끝</button>'+
     '<button data-pa="l"'+(LV[x]?' class="on"':'')+'><span>♥</span>사랑일</button>'+
     '<button data-pa="m" class="mo"><span>•••</span>더보기</button></div>';}
-function prAct(k){var x=PSEL,S=prStat(),rec=prAt(x);if(x==null)return;
-  var done=function(r,msg){PPOP=false;if(r&&r.rows)setPr(r.rows);if(r&&r.lv)setLv(r.lv);saveCache();render();toast(msg);},fail=function(e){toast(errText(e));};
+// 생리·사랑일 누르기: 화면에 바로 반영하고 서버 저장은 뒤에서 차례로(실패하면 서버 값으로 되돌림)
+var PQ=[],PQrun=false,SV=null;
+function svFind(st){var r=null;(SV.pr||[]).forEach(function(x){if(String(x[0])===st)r=x;});return r;}
+function pqPush(job,msg){PQ.push(job);PPOP=false;setPr(B.pr);setLv(B.lv);saveCache();render();toast(msg);pqRun();}
+function pqRun(){if(PQrun||!PQ.length)return;PQrun=true;var job=PQ.shift();
+  Promise.resolve().then(job).then(function(r){if(r&&r.rows)SV.pr=r.rows;if(r&&r.lv)SV.lv=r.lv;PQrun=false;
+      if(!PQ.length){setPr(SV.pr);setLv(SV.lv);SV=null;saveCache();render();}else pqRun();})
+    .catch(function(e){PQ=[];PQrun=false;setPr(SV.pr);setLv(SV.lv);SV=null;saveCache();render();toast('저장 못 했어요: '+errText(e));});}
+function prAct(k){prAct0(k);if(SV&&!PQ.length&&!PQrun)SV=null;}
+function prAct0(k){var x=PSEL,S=prStat(),rec=prAt(x);if(x==null)return;
   if(k==='m'){PPOP=false;render();if(rec)openPr(rec);else openPr(null,x);return;}
-  if(k==='l'){var on=!LV[x];call('loveSet',[ymd(x),on]).then(function(r){done(r,on?'사랑일 ♥':'사랑일을 지웠어요');}).catch(fail);return;}
-  if(k==='s'){if(rec&&rec.s===x){if(!confirm(fd8(rec.s)+' 기록을 지울까요?'))return;call('prDel',[rec.row,rec.chk]).then(function(r){done(r,'지웠어요');}).catch(fail);return;}
-    var nx=null;PR.forEach(function(p){if(p.s>x&&(!nx||p.s<nx.s))nx=p;});var e=x+S.dur-1;if(nx&&e>=nx.s)e=nx.s-1;
-    call('prSave',[{row:0,chk:null,v:{start:ymd(x),end:ymd(e),memo:''}}]).then(function(r){done(r,'생리 시작 '+md(x)+' (끝 '+md(e)+' 예상)');}).catch(fail);return;}
-  if(k==='e'){var q=null;PR.forEach(function(p){if(p.s<=x)q=p;});if(!q||x-q.s>14)return;
-    call('prSave',[{row:q.row,chk:q.chk,v:{start:q.start,end:ymd(x),memo:q.memo}}]).then(function(r){done(r,'생리 끝 '+md(x)+' ('+(x-q.s+1)+'일)');}).catch(fail);}}
+  if(!SV)SV={pr:(B.pr||[]).slice(),lv:(B.lv||[]).slice()};   // 서버에 저장된 상태(바꾸기 전)
+  if(k==='l'){var on=!LV[x],d=ymd(x);B.lv=(B.lv||[]).filter(function(v){return v!==d;});if(on)B.lv.push(d);
+    pqPush(function(){return call('loveSet',[d,on]);},on?'사랑일 ♥':'사랑일을 지웠어요');return;}
+  if(k==='s'){if(rec&&rec.s===x){if(!confirm(fd8(rec.s)+' 기록을 지울까요?'))return;var st=rec.start,en=rec.end;
+      B.pr=B.pr.filter(function(r){return String(r[0])!==st;});
+      pqPush(function(){var r=svFind(st);if(!r)return null;return call('prDel',[+r[3],[r[0],r[1]]]);},'지웠어요');return;}
+    var nx=null;PR.forEach(function(p){if(p.s>x&&(!nx||p.s<nx.s))nx=p;});var e=x+S.dur-1;if(nx&&e>=nx.s)e=nx.s-1;var v={start:ymd(x),end:ymd(e),memo:''};
+    B.pr=B.pr.concat([[v.start,v.end,'',0]]);
+    pqPush(function(){return call('prSave',[{row:0,chk:null,v:v}]);},'생리 시작 '+md(x)+' (끝 '+md(e)+' 예상)');return;}
+  if(k==='e'){var q=null;PR.forEach(function(p){if(p.s<=x)q=p;});if(!q||x-q.s>14)return;var st2=q.start,ne=ymd(x);
+    B.pr=B.pr.map(function(r){return String(r[0])===st2?[r[0],ne,r[2],r[3]]:r;});
+    pqPush(function(){var r=svFind(st2);if(!r)throw new Error('기록을 못 찾았어요');return call('prSave',[{row:+r[3],chk:[r[0],r[1]],v:{start:st2,end:ne,memo:String(r[2]||'')}}]);},'생리 끝 '+md(x)+' ('+(x-q.s+1)+'일)');}}
 function prAt(x){var r=null;PR.forEach(function(p){if(p.s<=x&&x<=p.e)r=p;});return r;}
 function prDayText(x,S,M){var o=M[x],q=null;PR.forEach(function(p){if(p.s<=x)q=p;});
   var cd='';if(S.next!=null&&x>=S.next){var kk=Math.floor((x-S.next)/S.cyc);cd='주기 '+(x-S.next-kk*S.cyc+1)+'일째(예상)';}else if(q&&x-q.s<60)cd='주기 '+(x-q.s+1)+'일째';
@@ -748,7 +762,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&F){if(F.mod
 document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||!B)return;var t=kstToday();if(t!==TODAY){TODAY=t;render();}if(Date.now()-LAST>30*60e3&&!F)reload(false);});
 
 // ---------- 불러오기 ----------
-function reload(first){if(LOADING)return;LOADING=true;ERR='';render();
+function reload(first){if(LOADING||SV)return;LOADING=true;ERR='';render();
   call('todoBoot',[]).then(function(v){LOADING=false;LAST=Date.now();TODAY=kstToday();apply(v);saveCache();render();if(first&&IMP)showImport();})
   .catch(function(e){LOADING=false;ERR=(B?'새로 불러오지 못했어요(지난 자료를 보여 줘요): ':'불러오지 못했어요: ')+errText(e);render();});}
 function loadStock(){fetch(STK+'?lite=1').then(function(r){return r.json();}).then(function(d){if(!d||!d.rows)return;var n=0,mx='';
