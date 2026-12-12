@@ -326,7 +326,7 @@ function openPl(row){var r=null;HH.plan.forEach(function(q){if(+q[6]===row)r=q;}
   var w=document.createElement('div');w.id='plq';w.className='mdl';
   w.innerHTML='<div class="lvb"><b>'+esc(r[1]||'')+' 예정 줄</b><label>날짜<input id="pl_d" type="date" value="'+esc(r[0])+'"></label><label>내용<input id="pl_t" value="'+esc(r[2])+'"></label><label>금액<input id="pl_a" inputmode="numeric" value="'+esc(String(r[3]))+'"></label>'+
     (exp?'<label>결제<select id="pl_p">'+PLPAY.map(function(p){return '<option'+(p===String(r[4]||'')?' selected':'')+' value="'+p+'">'+(p||'(고정 이체)')+'</option>';}).join('')+'</select></label>':'')+
-    '<label class="cb"><input id="pl_ok" type="checkbox"> 확정 (실제로 '+(exp?'나간':'들어온')+' 돈)</label><div class="pb"><button data-v="del" class="dl">지우기</button><span></span><button data-v="no">취소</button><button data-v="save" class="y">저장</button></div></div>';
+    '<label class="cb"><input id="pl_ok" type="checkbox" checked> 확정 (실제로 '+(exp?'나간':'들어온')+' 돈)</label><div class="pb"><button data-v="del" class="dl">지우기</button><span></span><button data-v="no">취소</button><button data-v="save" class="y">저장</button></div></div>';
   document.body.appendChild(w);
   w.addEventListener('click',function(e){e.stopPropagation();var b=e.target.closest('button');if(!b&&e.target!==w)return;if(!b||b.dataset.v==='no'){w.remove();return;}
     var v=b.dataset.v,key=plKey(r),chk={date:r[0],text:String(r[2]),amt:String(r[3])};
