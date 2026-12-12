@@ -812,7 +812,8 @@ $('md').addEventListener('input',function(e){if(!F||F.mode==='imp')return;syncIn
 $('md').addEventListener('change',function(e){if(!F||F.mode==='imp')return;syncIn();var id=e.target.id;
   if(F.mode==='pr'){if(id==='f_ps'){var ps=parseD(F.start),pe=parseD(F.end);if(ps!=null&&(!F.row||pe==null||pe<ps))F.end=ymd(ps+prStat().dur-1);}reForm();return;}if(id==='f_date'||id==='f_lu'||id==='f_yr'||id==='f_shift'){fixMs();reForm();}else upHint();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&F){if(F.mode==='imp')clearHash();closeForm();}});
-document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||!B)return;var t=kstToday();if(t!==TODAY){TODAY=t;render();}if(Date.now()-LAST>30*60e3&&!F)reload(false);});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||!B)return;var t=kstToday();if(t!==TODAY){TODAY=t;render();}if(Date.now()-LAST>10e3&&!F)reload(false);});   // 다시 볼 때마다 최신으로(10초 안 반복은 건너뜀)
+window.addEventListener('pageshow',function(e){if(e.persisted&&B&&!F&&Date.now()-LAST>10e3)reload(false);});
 
 // ---------- 불러오기 ----------
 function reload(first){if(LOADING||SV)return;LOADING=true;ERR='';render();
