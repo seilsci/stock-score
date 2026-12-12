@@ -1023,11 +1023,11 @@ function fcStart(){var ym=fcStartYm(),a=maOf(ym),lt=maOf(D.assetYm),s={ym:ym,sto
   return s;}
 function fcAct(x,ym){return (!x[5]||x[5]<=ym)&&(!x[6]||x[6]>=ym);}
 function fcRun(r){var st=fcStart(),b=fcAvg(fcWins()[fcW]||[]),L=FC.loan||{},base=FC.base||4500000,carP=fcCarPts(),fx=FC.fixed||[];
-  var oinc=b.inc-(b.finc||0),vexp=b.exp-(b.fexp||0),sv=fcSav().map(function(x){return {name:x.name,p:x.p,ym:x.ym,it:x.it,bal:x.ym>st.ym?x.amt:0,src:x.src};});
+  var fs=FC.fcSet||{},oAvg=b.inc-(b.finc||0),oinc=fs['그 밖 수입']!==undefined?fs['그 밖 수입']:oAvg,vexp=b.exp-(b.fexp||0),sv=fcSav().map(function(x){return {name:x.name,p:x.p,ym:x.ym,it:x.it,bal:x.ym>st.ym?x.amt:0,src:x.src};});
   var rm=Math.pow(1+r,1/12)-1,svT=0;sv.forEach(function(x){svT+=x.bal;});
   var chk=st.cash-svT,stock=st.stock,loan=st.loan,car=st.car,other=st.other,pay={};
   (L.rows||[]).forEach(function(p){if(p[0]<=st.ym)return;var q=pay[p[0]]||(pay[p[0]]=[0,0]);q[0]+=p[1];q[1]+=p[2];});
-  var out={start:{ym:st.ym,nw:st.cash+stock+car+other-loan,stock:stock,cash:st.cash,chk:chk,sav:svT,loan:loan,car:car,other:other},months:[],low:null,b:b,base:base,st:st,oinc:oinc,vexp:vexp};
+  var out={oAvg:oAvg,oSet:fs['그 밖 수입']!==undefined,start:{ym:st.ym,nw:st.cash+stock+car+other-loan,stock:stock,cash:st.cash,chk:chk,sav:svT,loan:loan,car:car,other:other},months:[],low:null,b:b,base:base,st:st,oinc:oinc,vexp:vexp};
   for(var t=1;t<=FC_MAXY*12;t++){var ym=ymAdd(st.ym,t),br=fcBonus(ym),q=pay[ym]||[0,0],prin=Math.min(q[0],Math.max(loan,0)),it=q[1];
     var fi=fx.filter(function(x){return x[0]==='수입'&&x[1]!=='급여'&&x[1]!=='상여'&&fcAct(x,ym);}),fe=fx.filter(function(x){return x[0]==='지출'&&fcAct(x,ym);}),fiT=0,feT=0;
     fi.forEach(function(x){fiT+=x[3];});fe.forEach(function(x){feT+=x[3];});
@@ -1077,7 +1077,7 @@ function drawP6(){var el=document.getElementById('p6');
     '<div class="kv"><span>수철 급여 (고정 탭)</span><span class="a">'+man(S.base)+' × 12</span><small>같은 기간 실제 급여·상여 월평균 '+man(b.sal)+' (가정은 상여 포함 '+man(S.base+bon/12)+')</small></div>'+
     '<div class="kv"><span>상여 (설·7월·추석 50%, 12월 100%)</span><span class="a">연 '+man(bon)+'</span></div>'+
     (m0.fi.length?'<div class="kv"><span>고정 수입 (고정 탭)</span><span class="a">'+man(m0.fiT)+'/월</span><small>'+m0.fi.map(function(x){return esc(x[1])+' '+man(x[3]);}).join(' · ')+'</small></div>':'')+
-    '<div class="kv"><span>그 밖 수입 평균</span><span class="a">'+man(S.oinc)+'/월</span><small>'+(whoT||'-')+' · '+b.from+'~'+b.to+' (고정 수입 빼고)</small></div>'+
+    '<div class="kv foi" style="cursor:pointer"><span>그 밖 수입'+(S.oSet?' <small style="display:inline;color:var(--c1)">적음 ✎</small>':' 평균 <small style="display:inline;color:var(--t3)">✎</small>')+'</span><span class="a">'+man(S.oinc)+'/월</span><small>'+(whoT||'-')+' · '+b.from+'~'+b.to+' (고정 수입 빼고)</small></div>'+
     '<div class="kv"><span>고정 지출 (고정 탭 금액 그대로)</span><span class="a">'+man(m0.feT)+'/월</span><small>'+m0.fe.length+'개 · 아래 달마다 보기에서 항목별로</small></div>'+
     '<div class="kv"><span>생활비 평균 (고정·자산 이동 빼고)</span><span class="a">'+man(S.vexp)+'/월</span></div>'+
     ((L.rows||[]).length?'<div class="kv"><span>대출 (세로 '+esc(L.sero)+' · 금리 '+pct(L.rate)+')</span><span class="a">원금 '+man(prin1/12)+' + 이자 '+man(int1/12)+'/월</span><small>지금 잔액 '+money(L.bal)+' · 대출 탭 계산대로 매달 갚음'+(lastPay?' · 다 갚는 달 '+lastPay:'')+' · 금리는 지금 그대로</small></div>':'<div class="kv"><span>대출</span><span class="a">대출 탭 없음 · 월말 자산 값 그대로</span></div>')+
@@ -1091,6 +1091,8 @@ function drawP6(){var el=document.getElementById('p6');
   el.querySelectorAll('#fch button').forEach(function(x){x.onclick=function(){fcH=Number(x.dataset.n);drawP6();};});
   el.querySelectorAll('#fcw button').forEach(function(x){x.onclick=function(){fcW=x.dataset.w;drawP6();};});
   el.querySelectorAll('[data-fm]').forEach(function(x){x.onclick=function(){fcSel=x.dataset.fm;drawP6();};});
+  el.querySelectorAll('.foi').forEach(function(x){x.onclick=function(){var cur=(FC.fcSet||{})['그 밖 수입'],v=prompt('그 밖 수입 — 매달 들어온다고 볼 금액(원). 비우면 평균('+won(Math.round(S.oAvg))+')으로 돌아가요',cur!==undefined?cur:'');if(v===null)return;
+    run('homeFcSet',['그 밖 수입',v.replace(/[^\d-]/g,'')],function(r){FC.fcSet=r;toast('적었어요');drawP6();},function(e){toast('저장 못 함: '+(e.message||e));});};});
   el.querySelectorAll('.fsv').forEach(function(x){x.onclick=function(){var n=x.dataset.n,cur=(FC.savP||{})[n],v=prompt(n+' — 매달 넣는 돈(원). 비우면 어림으로 돌아가요',cur!==undefined?cur:'');if(v===null)return;
     run('homeSavSet',[n,v.replace(/[^\d]/g,'')],function(r){FC.savP=r;toast('적었어요');drawP6();},function(e){toast('저장 못 함: '+(e.message||e));});};});
   drawFcG(R3,st,yEnd);}
@@ -1106,7 +1108,7 @@ function fc24(S){var ms=S.months.slice(0,24);if(!ms.length)return '';if(!ms.some
   var kv=function(t,v,cls,sm){return '<div class="kv"'+(cls?' style="'+cls+'"':'')+'><span>'+t+'</span><span class="a">'+v+'</span>'+(sm?'<small>'+sm+'</small>':'')+'</div>';};
   h+='<div class="cdet"><b class="t">'+Number(m.ym.slice(0,4))+'년 '+Number(m.ym.slice(5))+'월 (예상)'+(tag.length?' · <span style="color:var(--c1)">'+tag.join(' · ')+'</span>':'')+'</b>';
   h+='<div class="kv sec"><span>들어오는 돈</span><span class="a">'+won(m.inc)+'</span></div>'+kv('수철 급여',won(m.sal))+(m.bon?kv('상여 '+Math.round(m.br*100)+'%',won(m.bon)):'')+
-    m.fi.map(function(x){return kv(esc(x[1])+' <small style="display:inline;color:var(--t3)">고정</small>',won(x[3]));}).join('')+kv('그 밖 수입 <small style="display:inline;color:var(--t3)">평균</small>','약 '+won(Math.round(m.oinc/1e4)*1e4));
+    m.fi.map(function(x){return kv(esc(x[1])+' <small style="display:inline;color:var(--t3)">고정</small>',won(x[3]));}).join('')+'<div class="kv foi" style="cursor:pointer"><span>그 밖 수입 <small style="display:inline;color:'+(S.oSet?'var(--c1)">적음':'var(--t3)">평균')+' ✎</small></span><span class="a">'+(S.oSet?won(m.oinc):'약 '+won(Math.round(m.oinc/1e4)*1e4))+'</span></div>';
   h+='<div class="kv sec"><span>나가는 돈</span><span class="a">'+won(m.exp+m.int)+'</span></div>'+
     '<details class="grp" style="border:0"><summary><span>고정 지출 '+m.fe.length+'개</span><span class="a">'+won(m.feT)+'</span></summary>'+m.fe.slice().sort(function(a,b){return (a[2]||99)-(b[2]||99);}).map(function(x){return kv((x[2]?x[2]+'일 ':'')+esc(x[1])+(x[4]?' <small style="display:inline;color:var(--t3)">'+esc(x[4].replace('카드',''))+'</small>':''),won(x[3]));}).join('')+'</details>'+
     kv('생활비 <small style="display:inline;color:var(--t3)">평균</small>','약 '+won(Math.round(m.vexp/1e4)*1e4))+(m.int?kv('대출 이자',won(m.int)):'');
