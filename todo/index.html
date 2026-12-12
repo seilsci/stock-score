@@ -314,7 +314,8 @@ function setDd(rows){B.dd=rows||[];DD=B.dd.map(ddParse);}
 function prParse(r){var p={start:String(r[0]||''),end:String(r[1]||''),memo:String(r[2]||''),row:+r[3]||0};p.chk=[r[0],r[1]];p.s=parseD(p.start);p.e=parseD(p.end);if(p.e==null||p.e<p.s)p.e=p.s;return p;}
 function setPr(rows){B.pr=rows||[];PR=B.pr.map(prParse).filter(function(p){return p.s!=null;}).sort(function(a,b){return a.s-b.s;});}
 function setLv(l){B.lv=l||[];LV={};B.lv.forEach(function(d){d=String(d);var x=parseD(d.slice(0,10));if(x!=null)LV[x]=d.slice(11)||1;});}   // 값: 1 · 'y'(피임 함) · 'n'(안 함)
-function lvTxt(x){return '♥ 사랑일'+(LV[x]==='y'?' (피임 함)':LV[x]==='n'?' (피임 안 함)':'');}
+function lvIc(x){return LV[x]==='y'?'♡':'♥';}   // 피임 함 = ♡(빈 하트), 안 함·모름 = ♥
+function lvTxt(x){return lvIc(x)+' 사랑일';}
 function lvAsk(cb){var w=document.createElement('div');w.id='lvq';w.innerHTML='<div class="lvb"><b>사랑일 입력</b><p>피임 하셨나요?</p><div><button data-v="n">아니요</button><button data-v="y" class="y">네</button></div></div>';document.body.appendChild(w);
   w.addEventListener('click',function(e){e.stopPropagation();var b=e.target.closest('button');if(!b&&e.target!==w)return;w.remove();if(b)cb(b.dataset.v);});}
 function apply(v){B=v;setTd(v.td);setDd(v.dd);setPr(v.pr);setLv(v.lv);HH=v.hh||HH;['mats','fixed','plan','loan','off'].forEach(function(k){if(!Array.isArray(HH[k]))HH[k]=[];});HH.bills=HH.bills||{};
@@ -489,7 +490,7 @@ function prPop(x,S){var rec=prAt(x),q=null;PR.forEach(function(p){if(p.s<=x)q=p;
   return '<div class="ppop"><button data-pa="s"'+(isS?' class="on"':'')+(rec&&!isS||(!rec&&x>TODAY+1)?' disabled':'')+'><span>💧</span>생리 시작</button>'+
     '<button data-pa="e"'+(isE?' class="on"':'')+(canEnd?'':' disabled')+'><span>◌</span>생리 끝</button>'+
     '<button data-pa="l"'+(LV[x]?' class="on"':'')+'><span>♥</span>사랑일</button>'+
-    '<button data-pa="m" class="mo"><span>•••</span>더보기</button></div>';}
+    '<button data-pa="x"><span>✕</span>닫기</button></div>';}
 // 추가·고치기·지우기: 화면(B)을 먼저 바꾸고 서버 저장은 뒤에서 차례로. SV = 서버에 저장된 상태.
 // 줄 번호는 실행할 때 SV에서 찾음(앞 작업이 새로 만든 줄도 찾게). 실패하면 SV로 되돌림.
 var PQ=[],PQrun=false,SV=null,PQK=['td','dd','pr','lv'],TMPID=0;   // 아직 저장 안 된 새 줄은 임시 줄 번호(음수)
@@ -507,6 +508,7 @@ function pqRun(){if(PQrun||!PQ.length)return;PQrun=true;var job=PQ.shift();
 function pqSaving(){return PQrun||PQ.length>0;}
 function prAct(k){prAct0(k);if(SV&&!pqSaving())SV=null;}
 function prAct0(k){var x=PSEL,S=prStat(),rec=prAt(x);if(x==null)return;
+  if(k==='x'){PPOP=false;render();return;}
   if(k==='m'){PPOP=false;render();if(rec)openPr(rec);else openPr(null,x);return;}
   svBegin();
   if(k==='l'){var d=ymd(x);if(LV[x]){B.lv=(B.lv||[]).filter(function(v){return String(v).slice(0,10)!==d;});pqPush(function(){return call('loveSet',[d,false]);});return;}
@@ -538,10 +540,10 @@ function drawPr(){var S=prStat(),T=TODAY,y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=
   h+=ympk(y,m,PR.length?ymdP(PR[0].s)[0]:null)+'<div class="card calc"><div class="pmon"><span></span><div class="c"><button data-mv="-1" aria-label="이전 달">‹</button><b>'+y+'년 '+m+'월</b><button data-mv="1" aria-label="다음 달">›</button></div><button class="pt" data-act="prtoday">오늘</button></div><div class="cal pcal">';
   for(var i=0;i<7;i++)h+='<div class="wd'+(i===0?' sun':i===6?' sat':'')+'">'+WD[i]+'</div>';
   for(var x=a;x<=b;x++){var o=M[x],lb='';if(o&&o.k===1)lb=o.t==='pr'?'시작':'예정';else if(o&&o.t==='ov')lb='배란';
-    h+='<div class="d'+(o?' '+o.t:'')+(wd(x)===6?' sa':'')+(x<f||x>e?' out':'')+(x===T?' tdy':'')+(x===PSEL?' ps':'')+'" data-pd="'+x+'"><span class="n">'+ymdP(x)[2]+'</span>'+(lb||LV[x]?'<i>'+lb+(LV[x]?'<b style="color:var(--pr)">'+(lb?' ':'')+'♥</b>':'')+'</i>':'')+'</div>';
+    h+='<div class="d'+(o?' '+o.t:'')+(wd(x)===6?' sa':'')+(x<f||x>e?' out':'')+(x===T?' tdy':'')+(x===PSEL?' ps':'')+'" data-pd="'+x+'"><span class="n">'+ymdP(x)[2]+'</span>'+(lb||LV[x]?'<i>'+lb+(LV[x]?'<b style="color:var(--pr)">'+(lb?' ':'')+lvIc(x)+'</b>':'')+'</i>':'')+'</div>';
     if(PPOP&&wd(x)===6&&PSEL>=x-6&&PSEL<=x)h+=prPop(PSEL,S);}
   var sp=ymdP(PSEL),rec=prAt(PSEL);
-  h+='</div><div class="plg"><span><i class="pr"></i>생리일</span><span><i class="pp"></i>생리 예정</span><span><i class="fe"></i>가임기</span><span><i class="ov"></i>배란일</span><span><b style="color:var(--pr)">♥</b> 사랑일</span></div>'+
+  h+='</div><div class="plg"><span><i class="pr"></i>생리일</span><span><i class="pp"></i>생리 예정</span><span><i class="fe"></i>가임기</span><span><i class="ov"></i>배란일</span><span><b style="color:var(--pr)">♥</b> 사랑일</span><span><b style="color:var(--pr)">♡</b> 피임</span></div>'+
     '<div class="pinf"><div><b>'+sp[1]+'월 '+sp[2]+'일 ('+WD[wd(PSEL)]+')</b><small>'+esc(prDayText(PSEL,S,M))+'</small></div>'+
     (rec?'<button data-pe="'+rec.row+'">기록 고치기</button>':PSEL<=T+1?'<button data-act="pron">이 날 시작</button>':'')+'</div></div>';
   // 앞으로
