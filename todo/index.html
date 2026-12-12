@@ -493,7 +493,7 @@ function svRow(k,chk){var r=null;if(!chk)return null;(SV[k]||[]).forEach(functio
 function svRn(k,chk){var r=svRow(k,chk);if(!r)throw new Error('그 사이 시트가 바뀌었어요. 새로 불러온 뒤 다시 해 주세요.');return +r[k==='td'?10:k==='dd'?6:3];}
 function pqShow(src){setTd(src.td);setDd(src.dd);setPr(src.pr);setLv(src.lv);HH.bills=src.bills||{};if(B.hh)B.hh.bills=HH.bills;}
 function pqCur(){var o={bills:HH.bills};PQK.forEach(function(k){o[k]=B[k];});return o;}
-function pqPush(job,msg){PQ.push(job);PPOP=false;pqShow(pqCur());saveCache();render();if(msg)toast(msg);pqRun();}
+function pqPush(job,msg){PQ.push(job);PPOP=false;pqShow(pqCur());saveCache();render();pqRun();}   // 잘 된 저장은 알리지 않음(실패만 토스트)
 function pqRun(){if(PQrun||!PQ.length)return;PQrun=true;var job=PQ.shift();
   Promise.resolve().then(job).then(function(r){if(r){if(r.rows&&r.k)SV[r.k]=r.rows;else if(r.rows)SV.pr=r.rows;if(r.lv)SV.lv=r.lv;if(r.bills)SV.bills=r.bills;if(r.fn)r.fn(SV);}PQrun=false;
       if(!PQ.length){pqShow(SV);SV=null;saveCache();render();}else pqRun();})
