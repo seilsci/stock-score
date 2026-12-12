@@ -246,6 +246,9 @@ function inMonth(t,y,m){var r=t.mr,L=mlen(y,m);
   if(r.n>0){var f=dayOf(y,m,1),x=f+(r.w-wd(f)+7)%7+(r.n-1)*7;return x<=dayOf(y,m,L)?x:null;}
   var l=dayOf(y,m,L);return l-(wd(l)-r.w+7)%7;}
 function matDay(r){var x=parseD(r[3]);return x==null?null:bizNext(x);}   // 통장 만기: 주말·공휴일이면 다음 영업일
+function bizPrev(x){for(var g=0;g<15;g++){var h=holOf(x);if(wd(x)%6&&!(h&&!h[1]))return x;x--;}return x;}
+function tripAdj(x){   // '휴일이면 다음 평일' 할 일(세금 등)이 여러 날 디데이(여행 등) 기간에 걸리면 그 시작 전 영업일로 당김
+  if(x==null)return x;for(var i=0;i<DD.length;i++){var d=DD[i];if(d.bad||!d.span||d.yr)continue;if(x>=d.base&&x<=d.base+d.span)return bizPrev(d.base-1);}return x;}
 function bizNext(x){if(x==null)return x;for(var g=0;g<15;g++){var h=holOf(x);if(wd(x)%6&&!(h&&!h[1]))return x;x++;}return x;}
 function inYear(t,Y){return t.lu?luToSolar(Y,t.m,t.d):dayOf(Y,t.m,Math.min(t.d,mlen(Y,t.m)));}
 function addMon(y,m,d,k){var mi=y*12+m-1+k,Y=Math.floor(mi/12),M=mi-Y*12+1;return dayOf(Y,M,Math.min(d,mlen(Y,M)));}
@@ -255,8 +258,8 @@ function nextOcc(t,from){   // from 이후(그날 포함) 첫 번째 날. 시작
     case '':return t.s>=from?t.s:null;
     case '매일':return F;
     case '매주':for(i=0;i<7;i++)if(t.wk.indexOf(wd(F+i))>=0)return F+i;return null;
-    case '매월':for(i=0;i<240;i++){var mi=p[0]*12+p[1]-1+i;x=inMonth(t,Math.floor(mi/12),mi%12+1);if(x!=null&&t.shift)x=bizNext(x);if(x!=null&&x>=F)return x;}return null;
-    case '매년':for(i=-1;i<200;i++){x=inYear(t,p[0]+i);if(x!=null&&t.shift)x=bizNext(x);if(x!=null&&x>=F)return x;if(x==null&&t.lu&&p[0]+i>2049)return null;}return null;
+    case '매월':for(i=0;i<240;i++){var mi=p[0]*12+p[1]-1+i;x=inMonth(t,Math.floor(mi/12),mi%12+1);var r0=x;if(x!=null&&t.shift){r0=bizNext(x);x=tripAdj(r0);}if(x!=null&&(x>=F||(r0>=F&&x>=from)))return x;}return null;
+    case '매년':for(i=-1;i<200;i++){x=inYear(t,p[0]+i);var r1=x;if(x!=null&&t.shift){r1=bizNext(x);x=tripAdj(r1);}if(x!=null&&(x>=F||(r1>=F&&x>=from)))return x;if(x==null&&t.lu&&p[0]+i>2049)return null;}return null;
     case '마다':var e=t.ev;
       if(e.u==='일'||e.u==='주'){var st=e.n*(e.u==='주'?7:1);return t.s+Math.ceil((F-t.s)/st)*st;}
       var km=e.n*(e.u==='년'?12:1),k0;
@@ -387,7 +390,8 @@ function itemRow(o,opt){opt=opt||{};var left,tt,sub,cls='it',at='',r=o.ref;
   if(o.k==='td'){var key=r.row+'|'+ymd(o.x);
     left='<button class="ck'+(PEND[key]?' wait':o.done?' on':'')+'" data-ck="'+key+'" aria-label="했어요">'+(o.done&&!PEND[key]?'✔':'')+'</button>';
     tt=esc(r.title)+(r.time?'<span class="tm">'+esc(r.time)+'</span>':'');
-    sub=srcTag(r.src)+esc(ruleText(r))+(r.mr&&(r.mr.k==='lt'||r.mr.k==='ft')?stockNote(r,o.x):'')+(opt.memo&&r.memo?'<br><span class="memo">'+esc(r.memo)+'</span>':'');
+    var trp=r.shift?DD.filter(function(d){return !d.bad&&d.span&&!d.yr&&bizPrev(d.base-1)===o.x;})[0]:null;
+    sub=srcTag(r.src)+esc(ruleText(r)+(trp?' · '+trp.title+' 전이라 당김':''))+(r.mr&&(r.mr.k==='lt'||r.mr.k==='ft')?stockNote(r,o.x):'')+(opt.memo&&r.memo?'<br><span class="memo">'+esc(r.memo)+'</span>':'');
     at=' data-ed="'+r.row+'"';if(o.done)cls+=' done';}
   else if(o.k==='dd'){left='<div class="dot dd"><i></i></div>';tt=esc(r.title)+(r.yr&&o.n?'<span class="tg">'+o.n+'번째</span>':'');
     sub=srcTag('dd')+(r.yr?(r.lu?'음력 매년 · 음력 '+r.m+'/'+r.d:'매년'):'디데이')+(opt.memo&&r.memo?'<br><span class="memo">'+esc(r.memo)+'</span>':'');at=' data-dd="'+r.row+'"';}
