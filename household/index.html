@@ -507,12 +507,14 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     el.querySelectorAll('.hhrow').forEach(function(r){var d=r.nextElementSibling;if(d&&d.classList.contains('hhdet'))r.onclick=function(){d.hidden=!d.hidden;};});
     var ph=el.querySelector('#planH');if(ph)ph.onclick=function(){var b=el.querySelector('#planB');b.hidden=!b.hidden;};
     el.querySelectorAll('.billSet').forEach(function(bs){bs.onclick=function(e){e.preventDefault();var cur=(D.bills||{})[ym],v=prompt(ym.slice(0,4)+'년 '+Number(ym.slice(5))+'월에 빠져나간 카드값(신한+농협 실제 청구액). 비우면 지난달 사용 합계로 어림해요.',cur!==undefined?cur:'');
-      if(v===null)return;run('homeBillSet',[ym,v.trim()===''?null:v],function(r){D.bills=r;drawP1();toast('카드값 저장');},function(er){toast('저장 못 함: '+(er.message||er));});};});
+      if(v===null)return;var old=Object.assign({},D.bills||{}),nb=Object.assign({},old),vv=v.trim()===''?null:v.replace(/[^\d-]/g,'');if(vv===null)delete nb[ym];else nb[ym]=Number(vv);D.bills=nb;drawP1();toast('카드값 저장');
+      bqAdd({key:'bill',fn:'homeBillSet',args:[ym,vv],undo:function(){D.bills=old;drawP1();},ok:function(r,last){if(last){D.bills=r;drawP1();}}});};});
     el.querySelectorAll('.fixBtn').forEach(function(b){b.onclick=function(){openFix();};});
     el.querySelectorAll('.kv[data-k]').forEach(function(d){d.onclick=function(){openAsset(ym,d.dataset.k);};});
     el.querySelector('#addAs').onclick=function(){openAsset(ym,null);};
-    var cp=el.querySelector('#copyAs');if(cp)cp.onclick=function(){cp.disabled=true;cp.textContent='복사 중…';
-      run('homeAssetCopy',[ym],function(r){setMa(ym,r);toast('지난달 값으로 채웠어요 — 바뀐 항목만 고치세요');drawP1();},function(e){cp.disabled=false;cp.textContent='지난달 값으로 시작';toast('못 함: '+(e.message||e));});};
+    var cp=el.querySelector('#copyAs');if(cp)cp.onclick=function(){var pm=prevYm(ym),src=D.ma.filter(function(r){return r[0]===pm;}),orig=D.ma.filter(function(r){return r[0]===ym;});
+      setMa(ym,src.map(function(r){var c=r.slice();c[0]=ym;return c;}));drawP1();toast('지난달 값으로 채웠어요 — 바뀐 항목만 고치세요');
+      bqAdd({key:'ma'+ym,fn:'homeAssetCopy',args:[ym],undo:function(){setMa(ym,orig);drawP1();},ok:function(r,last){if(last){setMa(ym,r);drawP1();}}});};
   });
 }
 
@@ -592,6 +594,24 @@ function run(fn,args,ok,fail){
     }).catch(function(e){fail&&fail({message:String(e&&e.message||e)});});return;}
   if(!(window.google&&google.script&&google.script.run)){fail&&fail({message:'웹 앱에서만 쓸 수 있어요.'});return;}
   var r=google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){fail&&fail(e);});r[fn].apply(r,args);}
+// --- 저장은 뒤에서 차례로: 화면(겉값)을 먼저 바꾸고, 시트 저장은 한 건씩 이어서. 실패하면 그 뒤 작업까지 되돌리고 알림 ---
+// job = {key:같은 종류 표시(같은 key가 뒤에 또 있으면 앞 응답으로 화면을 덮지 않음), fn, args(함수면 실행할 때 계산), ok(r,last), undo(), add(새 거래)}
+var BQ=[],BQrun=false;
+function bqAdd(job){BQ.push(job);bqBadge();bqGo();}
+function bqBadge(){var b=document.getElementById('bqb'),n=BQ.length+(BQrun?1:0);if(!b){b=document.createElement('div');b.id='bqb';b.style.cssText='position:fixed;right:12px;bottom:12px;z-index:60;background:var(--s,#fff);color:var(--t2,#555);border:1px solid var(--grid,#ddd);border-radius:999px;padding:5px 11px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none';document.body.appendChild(b);}
+  b.textContent='☁ 시트에 저장 중 '+n;b.style.display=n?'block':'none';}
+function bqGo(){if(BQrun||!BQ.length)return;BQrun=true;var j=BQ.shift();bqBadge();
+  var args=typeof j.args==='function'?j.args():j.args;
+  run(j.fn,args,function(r){BQrun=false;var last=!BQ.some(function(x){return x.key&&x.key===j.key;});try{j.ok&&j.ok(r,last);}catch(e){}bqBadge();bqGo();},
+    function(e){BQrun=false;var m=String(e&&e.message||e);
+      if(j.add){j.fail&&j.fail(m);bqBadge();bqGo();return;}   // 새 거래 실패는 그 줄만 '저장 못 함'(↻로 다시)
+      var rest=BQ.filter(function(x){return !x.add;});BQ=BQ.filter(function(x){return x.add;});
+      rest.reverse().forEach(function(x){try{x.undo&&x.undo();}catch(z){}});try{j.undo&&j.undo();}catch(z){}
+      bqBadge();toast('저장 못 했어요: '+m+(rest.length?' (뒤 작업 '+rest.length+'건도 되돌림)':''));bqGo();});}
+window.addEventListener('beforeunload',function(e){if(BQrun||BQ.length||PEND.some(function(x){return x.state==='wait';})){e.preventDefault();e.returnValue='';}});
+// 응답 줄 번호를 화면 번호로: 아직 안 끝난(뒤에 줄 선) 지우기가 그 줄 위를 지우면 화면에선 이미 한 칸씩 당겨 둠
+function adjT(t){if(!t)return t;var n=BQ.filter(function(x){return x.fn==='homeDelete'&&Number(x.args[0])<t[10];}).length;if(!n)return t;t=t.slice();t[10]-=n;return t;}
+function findTx(row){var t=null;for(var k in TXC)TXC[k].forEach(function(x){if(x[10]===row)t=x;});if(!t)for(var m in OLD)OLD[m].forEach(function(x){if(x[10]===row)t=x;});return t;}
 function kstDay(){return today();}   // 함수 안에 today라는 변수가 있는 곳에서 쓰는 이름
 function today(){var d=new Date(Date.now()+9*36e5);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');}   // 한국 날짜(GMT+9, 기기 시간대와 상관없이)
 function toast(t){var d=document.getElementById('toast');d.textContent=t;d.style.display='block';clearTimeout(d._t);d._t=setTimeout(function(){d.style.display='none';},3000);}
@@ -680,29 +700,29 @@ function save(){var c=readForm();
   if(!ED&&!o.allSame){   // 새 거래: 메신저처럼 바로 닫고 회색 줄로 보여 주다가 서버가 끝나면 원래대로
     var amtN=Number(o.amt)||0,it={id:++PID,o:o,state:'wait',tuple:[o.date,o.kind,o.text,amtN,o.pay||'',o.who||'',o.catSet?String(o.cat):'',o.sub||'',0,0,-PID,1,o.memo||'']};
     PEND.push(it);F.date=c.date;closePop();pendDraw(1);pendPump();return;}
-  busy('bSave','저장 중…');
-  run('homeSave',[o],function(r){var was=!!ED;ED=null;F.date=c.date;closePop();if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);
-      if(r.same){oldClear();refresh();}else if(r.tuple)patchTx(r.tuple);else refresh();   // 여러 달이 바뀌었으면 기기 캐시를 비우고 다시
-      toast((was?'고쳤어요':'추가했어요')+' (시트 '+r.saved+'행)'+(r.same!=null?' · 같은 내용 '+r.same+'줄도 바꿈':''));},
-    function(e){busy('bSave');msg('저장 못 함: '+(e.message||e));});}
+  var was=!!ED,orig=ED?findTx(ED.row):null;ED=null;F.date=c.date;closePop();
+  if(was&&orig&&!o.allSame){var lt=orig.slice();lt[0]=o.date;lt[1]=o.kind;lt[2]=o.text;lt[3]=Number(o.amt)||0;lt[4]=o.pay||'';lt[5]=o.who||'';if(o.catSet)lt[6]=String(o.cat);lt[7]=o.sub||'';lt[11]=o.ok?1:0;lt[12]=o.memo||'';patchTx(lt);}
+  toast(was?'고쳤어요':'저장하는 중…');
+  bqAdd({key:'tx'+(o.row||''),fn:'homeSave',args:[o],undo:function(){if(orig)patchTx(orig);else refresh();},
+    ok:function(r){if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);
+      if(r.same){oldClear();refresh();toast('같은 내용 '+r.same+'줄도 바꿨어요');}else if(r.tuple)patchTx(adjT(r.tuple));else refresh();}});}
 var PEND=[],PID=0,PSEND=false;
 function pendDraw(focus){var t=document.getElementById('pend'),on1=PAGE==='1',cm=mOpts[tIdx];
   var tray=PEND.filter(function(it){return !on1||it.tuple[0].slice(0,7)!==cm;});
   t.innerHTML=tray.length?'<div class="card" style="margin-top:0"><h2 style="font-size:13px;color:var(--t2)">저장 대기</h2>'+tray.map(function(it){var x=it.tuple;x.pend=it;return txRow(x,true);}).join('')+'</div>':'';
   if(on1&&DRAW['1'])DRAW['1']();
   if(focus)setTimeout(function(){var e=document.querySelector('.tx.pend');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});},60);}
-function pendPump(){if(PSEND)return;var it=PEND.filter(function(x){return x.state==='wait';})[0];if(!it)return;PSEND=true;
-  run('homeSave',[it.o],function(r){PSEND=false;PEND=PEND.filter(function(x){return x!==it;});
-      if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);if(r.tuple)patchTx(r.tuple);else refresh();pendDraw();if(r.tuple)setTimeout(function(){var e=document.querySelector('.tx[data-r="'+r.tuple[10]+'"]');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});},60);toast('추가했어요 (시트 '+r.saved+'행)');pendPump();},
-    function(e){PSEND=false;it.state='fail';it.err=String(e.message||e);pendDraw(1);pendPump();});}
+function pendPump(){PEND.forEach(function(it){if(it.state!=='wait'||it.q)return;it.q=1;
+  bqAdd({add:1,fn:'homeSave',args:[it.o],ok:function(r){PEND=PEND.filter(function(x){return x!==it;});
+      if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);var at=adjT(r.tuple);if(at)patchTx(at);else refresh();pendDraw();if(at)setTimeout(function(){var e=document.querySelector('.tx[data-r="'+at[10]+'"]');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});},60);toast('추가했어요 (시트 '+r.saved+'행)');},
+    fail:function(m){it.q=0;it.state='fail';it.err=m;pendDraw(1);}});});}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-pa]');if(!b)return;e.stopPropagation();e.preventDefault();
   var id=Number(b.dataset.pid),it=PEND.filter(function(x){return x.id===id;})[0];if(!it)return;
   if(b.dataset.pa==='del'){PEND=PEND.filter(function(x){return x!==it;});pendDraw();}
   else{it.state='wait';pendDraw();pendPump();}},true);
 function del(){if(!ED)return;var k=ED.chk;if(!confirm('이 거래를 시트에서 지울까요?\n'+k.date+' '+k.text+' '+Number(k.amt).toLocaleString()+'원'))return;
-  busy('bDel','…');
-  var dr=ED.row;
-  run('homeDelete',[dr,k],function(r){ED=null;closePop();if(r&&r.ma)for(var my in r.ma)setMa(my,r.ma[my]);dropTx(dr);toast('지웠어요');},function(e){busy('bDel');msg('지우지 못함: '+(e.message||e));});}
+  var dr=ED.row;ED=null;closePop();dropTx(dr);toast('지웠어요');
+  bqAdd({key:'txdel',fn:'homeDelete',args:[dr,k],undo:function(){oldClear();refresh();},ok:function(r){if(r&&r.ma)for(var my in r.ma)setMa(my,r.ma[my]);}});}
 
 // 엑셀에서 붙여넣기 (자본관리 농협·용돈기입장·구리, 가계부 현금사용 → 거래 탭)
 var PSRC=[['신한카드','용돈기입장 (신한카드)'],['농협카드','농협 (농협카드)'],['구리수철','구리 수철 (구리수철)'],['구리이화','구리 이화 (구리이화)'],['현금','가계부 현금사용 (현금)']],PST={pay:'신한카드',text:''};
@@ -896,18 +916,20 @@ function openAsset(ym,item){var a=maOf(ym),v=item?a[item]:'';
   document.getElementById('mb').innerHTML='<div class="fm"><label>항목</label><input id="aItem" value="'+esc(item||'')+'" placeholder="예: 수시입출금"><label>금액</label><input class="amt" id="aVal" inputmode="numeric" value="'+(item?Number(v).toLocaleString():'')+'">'+
     '<div class="btns"><button class="b-cancel" id="bCancel">닫기</button>'+(item?'<button class="b-del" id="bDel">삭제</button>':'')+'<button class="b-save" id="bSave">저장</button></div><div class="msg" id="fMsg"></div></div>';
   commaIn(document.getElementById('aVal'));document.getElementById('bCancel').onclick=closePop;
-  var done=function(r,t){setMa(ym,r);closePop();refresh();toast(t);};
+  var orig=D.ma.filter(function(r){return r[0]===ym;}),go=function(it,val,t){
+    var rows=orig.filter(function(r){return r[1]!==(item||it);}).map(function(r){return r.slice();});
+    if(val!==null){var base=null;orig.forEach(function(r){if(r[1]===(item||it))base=r;});var c=base?base.slice():[ym,it,0];c[0]=ym;c[1]=it;c[2]=Number(val)||0;rows.push(c);}
+    setMa(ym,rows);closePop();if(DRAW[PAGE])DRAW[PAGE]();toast(t);
+    bqAdd({key:'ma'+ym,fn:'homeAssetSave',args:[ym,it,val,val===null?'':(item||'')],undo:function(){setMa(ym,orig);if(DRAW[PAGE])DRAW[PAGE]();},ok:function(r,last){if(last){setMa(ym,r);refresh();}}});};
   document.getElementById('bSave').onclick=function(){var it=document.getElementById('aItem').value.trim(),val=document.getElementById('aVal').value.replace(/,/g,'');
-    if(!it||val===''){msg('항목과 금액을 적어 주세요.');return;}busy('bSave','저장 중…');
-    run('homeAssetSave',[ym,it,val,item||''],function(r){done(r,'저장했어요');},function(e){busy('bSave');msg('저장 못 함: '+(e.message||e));});};
-  if(item)document.getElementById('bDel').onclick=function(){if(!confirm(ym+' '+item+' 항목을 지울까요?'))return;busy('bDel','…');
-    run('homeAssetSave',[ym,item,null,''],function(r){done(r,'지웠어요');},function(e){busy('bDel');msg('지우지 못함: '+(e.message||e));});};
+    if(!it||val===''){msg('항목과 금액을 적어 주세요.');return;}go(it,val,'저장했어요');};
+  if(item)document.getElementById('bDel').onclick=function(){if(!confirm(ym+' '+item+' 항목을 지울까요?'))return;go(item,null,'지웠어요');};
   setTimeout(function(){document.getElementById(item?'aVal':'aItem').focus();},50);
 }
 
 // 통장 (자산·부채 탭 한 줄)
 var ALAB={'통장':'통장 이름','자금':'잔액','이율':'이율 (%)','실':'세후 이율 (%)','만기':'만기 (YYYY-MM-DD 또는 글)','지급':'지급','한도':'한도'};
-function openAcc(rn){var A=D.accounts,H=A.head,r=null;A.rows.forEach(function(x){if(x[H.length]===rn)r=x;});
+function openAcc(rn){if(rn<0){toast('아직 시트에 저장하는 중이에요. 잠시 뒤 다시 눌러 주세요.');return;}var A=D.accounts,H=A.head,r=null;A.rows.forEach(function(x){if(x[H.length]===rn)r=x;});
   var mask=r?r[H.length+1]:A.newMask;
   openPop(r?'통장 고치기':'통장 추가');document.getElementById('ms').textContent=r?('자산·부채 탭 '+rn+'행'):'자산·부채 탭 맨 아래에 추가돼요';
   var h='<div class="fm">';
@@ -916,15 +938,21 @@ function openAcc(rn){var A=D.accounts,H=A.head,r=null;A.rows.forEach(function(x)
   h+='<div class="btns"><button class="b-cancel" id="bCancel">닫기</button>'+(r?'<button class="b-del" id="bDel">삭제</button>':'')+'<button class="b-save" id="bSave">저장</button></div><div class="msg" id="fMsg"></div></div>';
   document.getElementById('mb').innerHTML=h;document.getElementById('bCancel').onclick=closePop;
   H.forEach(function(hd,i){if(/자금/.test(hd))commaIn(document.getElementById('ac'+i));});
-  var chk=r?{name:r[0],bank:r[1]}:null,done=function(res,t){D.accounts=res.accounts;if(res.maYm&&res.ma)setMa(res.maYm,res.ma);closePop();drawP4();toast(t+(res.maYm?' · '+Number(res.maYm.slice(5))+'월 수시입출금·정기예금도 맞췄어요':''));};
+  var chk=r?{name:r[0],bank:r[1]}:null,snap=JSON.stringify(D.accounts),undo=function(){D.accounts=JSON.parse(snap);drawP4();},
+    ok=function(res,last){if(!last)return;D.accounts=res.accounts;if(res.maYm&&res.ma)setMa(res.maYm,res.ma);drawP4();};
   document.getElementById('bSave').onclick=function(){var vals=H.map(function(hd,i){return (mask&(1<<i))?null:document.getElementById('ac'+i).value.trim();});
-    if(!vals[0]){msg('통장 이름을 적어 주세요.');return;}busy('bSave','저장 중…');
-    run('homeAccSave',[{row:r?rn:0,chk:chk,vals:vals}],function(res){done(res,r?'고쳤어요':'추가했어요');},function(e){busy('bSave');msg('저장 못 함: '+(e.message||e));});};
-  if(r)document.getElementById('bDel').onclick=function(){if(!confirm(r[0]+' ('+r[1]+') 통장을 자산·부채 탭에서 지울까요?'))return;busy('bDel','…');
-    run('homeAccDelete',[rn,chk],function(res){done(res,'지웠어요');},function(e){busy('bDel');msg('지우지 못함: '+(e.message||e));});};
+    if(!vals[0]){msg('통장 이름을 적어 주세요.');return;}
+    var nr=r?r.slice():H.map(function(){return '';}).concat([-(++ACCT),A.newMask]);
+    vals.forEach(function(v,i){if(v===null)return;var n=Number(String(v).replace(/,/g,''));nr[i]=v!==''&&!isNaN(n)?n:v;});
+    if(r)D.accounts.rows=D.accounts.rows.map(function(x){return x===r?nr:x;});else D.accounts.rows=D.accounts.rows.concat([nr]);
+    closePop();drawP4();toast(r?'고쳤어요':'추가했어요');
+    bqAdd({key:'acc',fn:'homeAccSave',args:[{row:r?rn:0,chk:chk,vals:vals}],undo:undo,ok:ok});};
+  if(r)document.getElementById('bDel').onclick=function(){if(!confirm(r[0]+' ('+r[1]+') 통장을 자산·부채 탭에서 지울까요?'))return;
+    D.accounts.rows=D.accounts.rows.filter(function(x){return x!==r;});closePop();drawP4();toast('지웠어요');
+    bqAdd({key:'acc',fn:'homeAccDelete',args:[rn,chk],undo:undo,ok:ok});};
 }
 // --- 대출 (시트 '대출' 탭) ---
-var LN=null;
+var LN=null,ACCT=0;
 function pct(x){return typeof x==='number'?(+(x*100).toFixed(3))+'%':'-';}
 function drawP5(){var el=document.getElementById('p5');
   if(!LN){el.innerHTML='<div class="card"><div class="note">불러오는 중…</div></div>';
@@ -959,6 +987,9 @@ function drawP5(){var el=document.getElementById('p5');
   var nb=el.querySelector('#lnNext');if(nb)nb.onclick=function(){openLoan(next[0]);};
 }
 function loanSaved(r,t){LN=r;for(var ym in (r.ma||{}))setMa(ym,r.ma[ym]);TXC={};TXV++;closePop();drawP5();toast(t);}
+// 대출: 화면에 어림값을 먼저 보이고(잔액 = 남은 개월 × 세로 × 1만원) 계산·시트 저장은 뒤에서
+function loanBg(set,local,t){var snap=JSON.stringify(LN);local();closePop();drawP5();toast(t);
+  bqAdd({key:'loan',fn:'homeLoanSet',args:[set],undo:function(){LN=JSON.parse(snap);drawP5();},ok:function(r,last){if(!last)return;LN=r;for(var ym in (r.ma||{}))setMa(ym,r.ma[ym]);TXC={};TXV++;if(PAGE==='5')drawP5();}});}
 function lnForm(title,sub,label,val,hint,canDel,onSave,onDel){openPop(title);document.getElementById('ms').textContent=sub;
   document.getElementById('mb').innerHTML='<div class="fm"><label>'+label+'</label><input class="amt" id="lnV" inputmode="decimal" value="'+esc(val)+'"><div class="hint" id="lnH">'+hint+'</div>'+
     '<div class="btns"><button class="b-cancel" id="bCancel">닫기</button>'+(canDel?'<button class="b-del" id="bDel">지우기</button>':'')+'<button class="b-save" id="bSave">저장</button></div><div class="msg" id="fMsg"></div></div>';
@@ -969,14 +1000,14 @@ function openLoan(rn){var R=LN.rows,i=R.findIndex(function(x){return x[0]===rn;}
   var fail=function(e){busy('bSave');busy('bDel');msg('못 함: '+(e.message||e));};
   lnForm(x[1]+' 회차',('남은 '+x[2]+'개월 · 앞 회차 잔액 '+won(p[4]||0)+' · 세로 '+esc(p[3])),'세로 (원금 단위, 만원)',has?x[3]:p[3],
     '잔액 = 남은 개월 × 세로 × 1만원 (예: 88 → '+won(x[2]*88*1e4)+')<br>세로를 줄이면 그만큼 더 갚은 것(중도상환)으로 계산해요.',has&&isLast,
-    function(v){run('homeLoanSet',[{row:rn,col:'C',val:v}],function(r){loanSaved(r,'계산했어요 — 월말 자산·이자 줄도 맞췄어요');},fail);},
-    function(){if(!confirm(x[1]+' 회차 입력을 지울까요?')){busy('bDel');return;}run('homeLoanSet',[{row:rn,col:'C',val:''}],function(r){loanSaved(r,'지웠어요');},fail);});
+    function(v){loanBg({row:rn,col:'C',val:v},function(){var c=Number(v);x[3]=v;if(c>0){x[4]=x[2]*c*1e4;x[5]=Math.max(0,(p[4]||0)-x[4]);}},'저장했어요 — 원금·이자는 계산되는 대로 바뀌어요');},
+    function(){if(!confirm(x[1]+' 회차 입력을 지울까요?')){busy('bDel');return;}loanBg({row:rn,col:'C',val:''},function(){x[3]='';},'지웠어요');});
   var inp=document.getElementById('lnV'),hh=document.getElementById('lnH'),base=hh.innerHTML;
   inp.oninput=function(){var c=Number(inp.value);hh.innerHTML=c>0?('잔액 '+won(x[2]*c*1e4)+' · 원금 약 '+won(Math.max(0,(p[4]||0)-x[2]*c*1e4))):base;};inp.oninput();}
 function openRate(rn){var q=LN.rates.filter(function(z){return z[0]===rn;})[0],fail=function(e){busy('bSave');busy('bDel');msg('못 함: '+(e.message||e));};
   lnForm(q[1]+' 적용 금리','대출 탭 L'+rn+' · 이 날짜부터 다음 적용일 전까지','금리 (%)',typeof q[2]==='number'?+(q[2]*100).toFixed(3):'','예: 4.96',typeof q[2]==='number',
-    function(v){run('homeLoanSet',[{row:rn,col:'L',val:v}],function(r){loanSaved(r,'금리를 넣고 다시 계산했어요');},fail);},
-    function(){run('homeLoanSet',[{row:rn,col:'L',val:''}],function(r){loanSaved(r,'지웠어요');},fail);});}
+    function(v){loanBg({row:rn,col:'L',val:v},function(){var n=Number(String(v).replace('%',''));q[2]=isNaN(n)||v===''?'':n/100;},'금리를 넣었어요 — 다시 계산되는 대로 바뀌어요');},
+    function(){loanBg({row:rn,col:'L',val:''},function(){q[2]='';},'지웠어요');});}
 // ===== 미래예측 (2026-12-12 사용자): 지금처럼 벌고 쓰면 해마다 연말 순자산이 얼마쯤 될까 =====
 // 수철 급여 = 고정 탭 '급여' 매달 + 상여(설·7월·추석 50%, 12월 100%) · 그 밖 수입·지출 = 고른 기간의 달 평균(지출은 자산 이동 제외, 조정은 넣지 않음)
 // 대출 = 대출 탭 지금 세로대로 매달 원금+이자 · 적금 = 만기 때 현금으로(갱신 안 함, 통장 탭 '이자'를 만기 달에) · 주식 = 지금 평가액 + 매달 100만원, 연 10·12·15%(달마다 복리)
@@ -1092,9 +1123,11 @@ function drawP6(){var el=document.getElementById('p6');
   el.querySelectorAll('#fcw button').forEach(function(x){x.onclick=function(){fcW=x.dataset.w;drawP6();};});
   el.querySelectorAll('[data-fm]').forEach(function(x){x.onclick=function(){fcSel=x.dataset.fm;drawP6();};});
   el.querySelectorAll('.foi').forEach(function(x){x.onclick=function(){var cur=(FC.fcSet||{})['그 밖 수입'],v=prompt('그 밖 수입 — 매달 들어온다고 볼 금액(원). 비우면 평균('+won(Math.round(S.oAvg))+')으로 돌아가요',cur!==undefined?cur:'');if(v===null)return;
-    run('homeFcSet',['그 밖 수입',v.replace(/[^\d-]/g,'')],function(r){FC.fcSet=r;toast('적었어요');drawP6();},function(e){toast('저장 못 함: '+(e.message||e));});};});
+    var vv=v.replace(/[^\d-]/g,''),old=Object.assign({},FC.fcSet||{});FC.fcSet=Object.assign({},old);if(vv==='')delete FC.fcSet['그 밖 수입'];else FC.fcSet['그 밖 수입']=Number(vv);toast('적었어요');drawP6();
+    bqAdd({key:'fcset',fn:'homeFcSet',args:['그 밖 수입',vv],undo:function(){FC.fcSet=old;if(PAGE==='6')drawP6();},ok:function(r,last){if(last){FC.fcSet=r;if(PAGE==='6')drawP6();}}});};});
   el.querySelectorAll('.fsv').forEach(function(x){x.onclick=function(){var n=x.dataset.n,cur=(FC.savP||{})[n],v=prompt(n+' — 매달 넣는 돈(원). 비우면 어림으로 돌아가요',cur!==undefined?cur:'');if(v===null)return;
-    run('homeSavSet',[n,v.replace(/[^\d]/g,'')],function(r){FC.savP=r;toast('적었어요');drawP6();},function(e){toast('저장 못 함: '+(e.message||e));});};});
+    var vv=v.replace(/[^\d]/g,''),old=Object.assign({},FC.savP||{});FC.savP=Object.assign({},old);if(vv==='')delete FC.savP[n];else FC.savP[n]=Number(vv);toast('적었어요');drawP6();
+    bqAdd({key:'sav',fn:'homeSavSet',args:[n,vv],undo:function(){FC.savP=old;if(PAGE==='6')drawP6();},ok:function(r,last){if(last){FC.savP=r;if(PAGE==='6')drawP6();}}});};});
   drawFcG(R3,st,yEnd);}
 function fcOiList(b){var l=Object.keys(b.oi||{}).map(function(k){var p=k.indexOf('|');return [k.slice(0,p),k.slice(p+1),b.oi[k][0],b.oi[k][1]];}).sort(function(x,y){return y[2]-x[2];});if(!l.length)return '';
   var tot=0;l.forEach(function(x){tot+=x[2];});
