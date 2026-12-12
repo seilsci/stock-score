@@ -753,14 +753,14 @@ function showImport(){if(IMP==='bad'){clearHash();toast('디데이 링크를 읽
   var rows=impRows(IMP.dd),tds=impTd(IMP.td),have={},ht={};DD.forEach(function(d){have[d.title+'|'+d.date]=1;});TD.forEach(function(t){ht[t.title+'|'+t.date]=1;});
   var dt=function(x){x=String(x||'').replace(/-/g,'');return x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6,8);};
   var dels=IMP.del.map(function(x){return {title:String(x[0]||''),date:dt(x[1])};}).filter(function(v){return ht[v.title+'|'+v.date];});
-  var mems=IMP.memo.map(function(x){return {title:String(x[0]||''),date:dt(x[1]),memo:String(x[2]||'')};}).filter(function(v){return have[v.title+'|'+v.date]&&v.memo;});
+  var mems=IMP.memo.map(function(x){return {title:String(x[0]||''),date:dt(x[1]),memo:String(x[2]||''),end:x[3]?dt(x[3]):''};}).filter(function(v){return have[v.title+'|'+v.date]&&(v.memo||v.end);});   // [제목, 날짜, 메모, 끝 날짜]
   var prs=impPr(IMP.pr),pn=prs.filter(function(v){var a=parseD(v[0]),b=parseD(v[1]);return !PR.some(function(p){return p.s<=b&&a<=p.e;});}).length;
   var nw=rows.filter(function(r){return !have[r[0]+'|'+r[1]];}).length+tds.filter(function(v){return !ht[v.title+'|'+v.date];}).length+pn,nAll=nw+dels.length+mems.length;
   F={mode:'imp',rows:rows,tds:tds,dels:dels,mems:mems,prs:prs};$('mdt').textContent='한꺼번에 넣기';
   $('mdb').innerHTML=(tds.length+rows.length?'<p class="p">링크에 할 일 '+tds.length+'개 · 디데이 '+rows.length+'개가 있어요. 새로 넣을 것 <b>'+nw+'개</b> (같은 제목·날짜가 이미 있으면 건너뜀). 가계부 시트 \'할일\'·\'디데이\' 탭에 들어가요.</p>':'')+
     (prs.length?'<p class="p">생리 기록 '+prs.length+'개 ('+prs.map(function(v){return v[0];}).sort()[0].replace(/-/g,'.')+' ~ '+prs.map(function(v){return v[0];}).sort().pop().replace(/-/g,'.')+') · 새로 넣을 것 <b>'+pn+'개</b> (이미 있는 기록과 날짜가 겹치면 건너뜀). 가계부 시트 \'생리\' 탭에 들어가요.</p>':'')+
     (dels.length?'<p class="p">지울 할 일 <b>'+dels.length+'개</b></p><div class="impl">'+dels.map(function(v){return '<div>'+esc(v.title)+' <small>'+v.date.replace(/-/g,'.')+'</small></div>';}).join('')+'</div>':'')+
-    (mems.length?'<p class="p">디데이 메모 <b>'+mems.length+'개</b></p><div class="impl">'+mems.map(function(v){return '<div>'+esc(v.title)+' <small>'+esc(v.memo)+'</small></div>';}).join('')+'</div>':'')+'<div class="impl">'+
+    (mems.length?'<p class="p">디데이 고치기 <b>'+mems.length+'개</b></p><div class="impl">'+mems.map(function(v){return '<div>'+esc(v.title)+' <small>'+esc((v.end?'끝 '+v.end.replace(/-/g,'.')+(v.memo?' · ':''):'')+v.memo)+'</small></div>';}).join('')+'</div>':'')+'<div class="impl">'+
     tds.map(function(v){var dup=ht[v.title+'|'+v.date],t=tdParse([v.title,v.date,v.time,v.rep,v.val,v.end,v.lead,v.carry,v.memo,'',0]);return '<div'+(dup?' class="dup"':'')+'>'+esc(v.title)+' <small>할 일 · '+esc(ruleText(t))+(v.rep?' · '+v.date.slice(5).replace('-','/')+'부터':' · '+v.date.replace(/-/g,'.'))+(v.time?' '+esc(v.time):'')+(dup?' · 이미 있음':'')+'</small></div>';}).join('')+
     rows.map(function(r){var dup=have[r[0]+'|'+r[1]];return '<div'+(dup?' class="dup"':'')+'>'+esc(r[0])+' <small>디데이 · '+(r[2]?'음력 ':'')+r[1].replace(/-/g,'.')+(r[3]?' · 매년':'')+(dup?' · 이미 있음':'')+'</small></div>';}).join('')+
     '</div><div class="msg" id="f_msg"></div><div class="btns"><button class="b-cancel" data-act="fclose">취소</button><button class="b-save" data-act="impgo"'+(nAll?'':' disabled')+'>'+(nw?nw+'개 넣기':'적용')+'</button></div>';
@@ -769,13 +769,13 @@ function impGo(){var rows=F.rows,tds=F.tds,dels=F.dels||[],mems=F.mems||[],prs=F
   var find=function(L,v){for(var i=0;i<L.length;i++)if(L[i].title===v.title&&L[i].date===v.date)return L[i];return null;};
   var pr=Promise.resolve();
   dels.forEach(function(v){pr=pr.then(function(){var t=find(TD,v);if(!t)return;return call('todoDel',[t.row,t.chk]).then(function(r){setTd(r.rows);nd++;});});});
-  mems.forEach(function(v){pr=pr.then(function(){var d=find(DD,v);if(!d||d.memo===v.memo)return;
-    return call('ddSave',[{row:d.row,chk:d.chk,v:{title:d.title,date:d.date,lunar:d.lu?1:0,rep:d.yr?'매년':'',disp:d.disp,memo:v.memo}}]).then(function(r){setDd(r.rows);nm++;});});});
+  mems.forEach(function(v){pr=pr.then(function(){var d=find(DD,v);if(!d||((v.memo||d.memo)===d.memo&&(v.end||d.end)===d.end))return;
+    return call('ddSave',[{row:d.row,chk:d.chk,v:{title:d.title,date:d.date,lunar:d.lu?1:0,rep:d.yr?'매년':'',disp:d.disp,memo:v.memo||d.memo,end:v.end||d.end}}]).then(function(r){setDd(r.rows);nm++;});});});
   pr.then(function(){return tds.length?call('todoImport',[tds]).then(function(r){setTd(r.rows);add+=r.added;skip+=r.skipped;}):null;})
   .then(function(){return rows.length?call('ddImport',[rows]).then(function(r){setDd(r.rows);add+=r.added;skip+=r.skipped;}):null;})
   .then(function(){return prs.length?call('prImport',[prs]).then(function(r){setPr(r.rows);add+=r.added;skip+=r.skipped;}):null;})
   .then(function(){saveCache();closeForm();clearHash();TAB=tds.length||dels.length?'today':rows.length||mems.length?'dd':prs.length?'pr':'today';try{sessionStorage.setItem('td_tab',TAB);}catch(e){}DDF='all';render();window.scrollTo(0,0);
-    toast([add?add+'개 넣었어요':'',nd?nd+'개 지웠어요':'',nm?'메모 '+nm+'개 고쳤어요':'',skip?skip+'개는 이미 있어서 건너뜀':''].filter(Boolean).join(' · ')||'바뀐 것 없어요');})
+    toast([add?add+'개 넣었어요':'',nd?nd+'개 지웠어요':'',nm?'디데이 '+nm+'개 고쳤어요':'',skip?skip+'개는 이미 있어서 건너뜀':''].filter(Boolean).join(' · ')||'바뀐 것 없어요');})
   .catch(function(e){busy(false,'다시 넣기');$('f_msg').textContent=errText(e);});}
 
 // ---------- 이벤트 ----------
