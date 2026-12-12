@@ -23,7 +23,7 @@ h2{font-size:14px;margin:0 0 2px;text-align:center}.cap{font-size:11px;color:var
 .note{font-size:11px;color:var(--t3);margin-top:6px;line-height:1.4}
 svg text{font-family:inherit}.tip{position:fixed;pointer-events:none;background:var(--t1);color:var(--s);font-size:11px;padding:4px 7px;border-radius:6px;display:none;white-space:nowrap}
 .tile.tap{cursor:pointer}.tile .go{float:right;color:var(--t3)}
-.lg{display:flex;gap:12px;font-size:11px;color:var(--t2);margin:2px 0 4px}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--t2);margin:2px 0 4px}.lg span{white-space:nowrap}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
 .sheet{background:var(--s);width:100%;max-width:560px;max-height:86vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column}
 .sh-h{padding:12px 14px 8px;border-bottom:1px solid var(--grid)}.sh-h b{font-size:15px}.sh-h .x{float:right;border:0;background:var(--grid);color:var(--t1);border-radius:14px;width:28px;height:28px;font-size:14px}
@@ -1056,7 +1056,7 @@ function drawP6(){var el=document.getElementById('p6');
   h+='<div class="cols3"><div><div class="card" style="margin-top:10px"><div class="lbl">'+yEnd+'년 말 예상 순자산 · 주식 연 '+pc+'%</div><div class="hero">'+eok(last.nw)+'</div>'+
     '<div class="delta">출발('+st.ym+' 말) '+eok(st.nw)+'보다 '+sgn(last.nw-st.nw)+' · 해마다 평균 '+sgn((last.nw-st.nw)/yrs)+'</div>'+
     '<div class="seg" id="fch">'+[1,3,5,10,20].map(function(n){return '<button data-n="'+n+'"'+(n===fcH?' class="on"':'')+'>'+n+'년</button>';}).join('')+'</div>'+
-    '<div class="lg"><span><i style="background:var(--c1)"></i>지금까지</span><span><i style="background:var(--c2)"></i>예상 · 연 '+pc+'%</span><span><i style="background:var(--muted)"></i>다른 수익률</span></div>'+
+    '<div class="lg"><span><i style="background:var(--c1)"></i>순자산</span><span><i style="background:var(--c2)"></i>예상 · 연 '+pc+'%</span><span><i style="background:var(--muted)"></i>다른 수익률</span><span><i style="background:'+FCC.stock+'"></i>주식</span><span><i style="background:'+FCC.cash+'"></i>현금·예적금</span><span><i style="background:'+FCC.loan+'"></i>대출 잔액</span></div>'+
     '<svg id="fcg" height="190" style="width:100%"></svg><div id="fcdet"></div>'+
     (S.low?'<div class="note" style="color:var(--neg)">⚠ '+S.low+'에 수시입출금이 마이너스가 돼요(나가는 돈이 더 많음). 그 뒤는 모자란 만큼 빚을 진다고 보고 계산했어요.</div>':'')+'</div>'+fc24(S)+'</div>';
   // 해마다 표(세 수익률)
@@ -1094,7 +1094,7 @@ function drawP6(){var el=document.getElementById('p6');
   el.querySelectorAll('.fsv').forEach(function(x){x.onclick=function(){var n=x.dataset.n,cur=(FC.savP||{})[n],v=prompt(n+' — 매달 넣는 돈(원). 비우면 어림으로 돌아가요',cur!==undefined?cur:'');if(v===null)return;
     run('homeSavSet',[n,v.replace(/[^\d]/g,'')],function(r){FC.savP=r;toast('적었어요');drawP6();},function(e){toast('저장 못 함: '+(e.message||e));});};});
   drawFcG(R3,st,yEnd);}
-var fcSel='';
+var fcSel='',FCC={stock:'#16a34a',cash:'#8b5cf6',loan:'#ec4647'};
 function fc24(S){var ms=S.months.slice(0,24);if(!ms.length)return '';if(!ms.some(function(m){return m.ym===fcSel;}))fcSel=ms[0].ym;
   var m=ms.filter(function(x){return x.ym===fcSel;})[0],i=ms.indexOf(m),pv=i?ms[i-1]:{nw:S.start.nw,chk:S.start.chk},pc=Math.round(FCR[fcR]*100);
   var ys=[];ms.forEach(function(x){var y=x.ym.slice(0,4);if(ys.indexOf(y)<0)ys.push(y);});var y0=fcSel.slice(0,4);
@@ -1124,7 +1124,12 @@ function drawFcG(R3,st,yEnd){var s=document.getElementById('fcg');if(!s)return;v
   var past=M.filter(function(m){return m.nw!==null&&ymIdx(m.ym)>=x0&&m.ym<=st.ym;}).map(function(m){return [ymIdx(m.ym),m.nw];});if(past.length)x0=Math.min(x0,past[0][0]);
   var fut=R3.map(function(R){return [[i0,R.start.nw]].concat(R.months.filter(function(m){return ymIdx(m.ym)<=x1;}).map(function(m){return [ymIdx(m.ym),m.nw];}));});
   x1=Math.max(x1,fut[0][fut[0].length-1][0]);
-  var vs=[];past.concat.apply(past,fut).forEach(function(p){vs.push(p[1]);});
+  // 주식·현금(수시입출금+예적금)·대출 잔액: 지난 달은 월말 자산, 앞으로는 고른 수익률
+  var sk=['stock','cash','loan'],ser={};sk.forEach(function(k){ser[k]={p:[],f:[]};});
+  M.forEach(function(m){var i=ymIdx(m.ym);if(i<x0||m.ym>st.ym)return;var a=maOf(m.ym);if(!Object.keys(a).length)return;
+    ser.stock.p.push([i,a['주식']||0]);ser.cash.p.push([i,(a['수시입출금']||0)+(a['정기예금']||0)]);ser.loan.p.push([i,Math.max(0,-(a['대출금']||0))]);});
+  var R=R3[fcR];sk.forEach(function(k){ser[k].f=[[i0,R.start[k]]].concat(R.months.filter(function(m){return ymIdx(m.ym)<=x1;}).map(function(m){return [ymIdx(m.ym),Math.max(k==='loan'?0:-1e15,m[k])];}));});
+  var vs=[];past.concat.apply(past,fut).forEach(function(p){vs.push(p[1]);});sk.forEach(function(k){ser[k].p.concat(ser[k].f).forEach(function(p){vs.push(p[1]);});});
   var lo=Math.min.apply(null,vs),hi=Math.max.apply(null,vs),step=nice(Math.max(hi-lo,1e7)/4),vmin=Math.floor(lo/step)*step,vmax=Math.ceil(hi/step)*step;if(vmax===vmin)vmax+=step;
   var X=function(i){return L+(W-L-Rr)*(i-x0)/(x1-x0);},Y=function(v){return T+(H-T-B)*(1-(v-vmin)/(vmax-vmin));},g='',dg=step>=1e8?0:step>=1e7?1:2;
   for(var v=vmin;v<=vmax+1;v+=step)g+='<line x1="'+L+'" x2="'+(W-Rr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--grid)"/><text x="'+(L-4)+'" y="'+(Y(v)+3)+'" font-size="9" fill="var(--t3)" text-anchor="end">'+(+(v/1e8).toFixed(dg))+'억</text>';
@@ -1133,6 +1138,8 @@ function drawFcG(R3,st,yEnd){var s=document.getElementById('fcg');if(!s)return;v
   g+='<line x1="'+X(i0)+'" x2="'+X(i0)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--t3)" stroke-dasharray="2,3"/><text x="'+(X(i0)-4)+'" y="'+(T+10)+'" font-size="9.5" fill="var(--t2)" text-anchor="end">출발</text>';
   var pl=function(arr){return arr.map(function(p){return X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1);}).join(' ');};
   if(past.length>1)g+='<polygon points="'+X(past[0][0])+','+Y(vmin)+' '+pl(past)+' '+X(past[past.length-1][0])+','+Y(vmin)+'" fill="var(--c1)" fill-opacity="0.10"/><polyline points="'+pl(past)+'" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="round"/>';
+  sk.forEach(function(k){var c=FCC[k];if(ser[k].p.length>1)g+='<polyline points="'+pl(ser[k].p)+'" fill="none" stroke="'+c+'" stroke-width="1.6" stroke-linejoin="round"/>';
+    g+='<polyline points="'+pl(ser[k].f)+'" fill="none" stroke="'+c+'" stroke-width="1.6" stroke-dasharray="4,3" stroke-linejoin="round"/>';});
   fut.forEach(function(f,i){if(i!==fcR)g+='<polyline points="'+pl(f)+'" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4,3"/>';});
   var fs=fut[fcR],le=fs[fs.length-1];g+='<polyline points="'+pl(fs)+'" fill="none" stroke="var(--c2)" stroke-width="2.2" stroke-dasharray="5,3" stroke-linejoin="round"/>';
   g+='<circle cx="'+X(le[0])+'" cy="'+Y(le[1])+'" r="4" fill="var(--c2)" stroke="var(--s)" stroke-width="2"/><line id="fcr2" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--t2)" visibility="hidden"/>';
