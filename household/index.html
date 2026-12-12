@@ -998,15 +998,17 @@ function fcAvg(list){var k=['sal','inc','finc','adj','lint','exp','fexp','mv'],s
 function fcBonus(ym){var y=Number(ym.slice(0,4)),m=Number(ym.slice(5));if(m===12)return 1;var s=(FC.seol||{})[y]||2,c=(FC.chu||{})[y]||9;return (m===7||m===s||m===c)?0.5:0;}
 // 적금·예금: 통장 탭에서 만기 날짜가 있는 내 통장(수시입출금·엔화·부모님·아이 통장 제외)
 function fcSav(){var A=D.accounts||{head:[],rows:[]},H=A.head,col=function(n){for(var i=0;i<H.length;i++)if(H[i]===n)return i;return -1;};
-  var cb=col('은행'),cm=col('자금'),ci=col('이자'),ct=col('만기'),ck=col('종류'),out=[];if(cm<0||ct<0)return out;
+  var cb=col('은행'),cm=col('자금'),ci=col('이자'),ct=col('만기'),ck=col('종류'),cp=col('지급'),cr=col('이율'),out=[];if(cm<0||ct<0)return out;
   A.rows.forEach(function(r){var mv=r[cm],mat=String(r[ct]||''),nm=String(r[0]||''),bk=cb>=0?String(r[cb]||''):'';
     if(typeof mv!=='number'||mv<=0||!/^\d{4}-\d{2}-\d{2}$/.test(mat))return;
     if(/[父母]|천우|민우/.test(nm+bk)||/유초|엔화|¥/.test(nm+bk)||(ck>=0&&String(r[ck]||'').trim()==='수시입출금'))return;
-    var it=ci>=0&&typeof r[ci]==='number'&&r[ci]>0&&r[ci]<mv*0.3?r[ci]:0;out.push({name:nm,bank:bk,amt:mv,mat:mat,ym:mat.slice(0,7),it:it});});
+    var it=ci>=0&&typeof r[ci]==='number'&&r[ci]>0&&r[ci]<mv*0.3?r[ci]:0,pv=cp>=0?Number(String(r[cp]).replace(/,/g,'')):NaN,rt=cr>=0&&typeof r[cr]==='number'&&r[cr]<30?r[cr]:null;
+    // 통장 탭 '지급' = 매달 넣는 돈(만원, 예: 20 → 20만원). 1만 이상이면 원으로 봄
+    out.push({name:nm,bank:bk,amt:mv,mat:mat,ym:mat.slice(0,7),it:it,rate:rt,pay:isFinite(pv)&&pv>0?(pv<1e4?pv*1e4:pv):null});});
   out.sort(function(a,b){return a.mat<b.mat?-1:a.mat>b.mat?1:0;});
   // 달마다 넣는 돈: 적은 값(설정 탭) 먼저, 없으면 어림 = 최근 6개월 월말 '정기예금'이 늘어난 달의 중앙값을 남은 적금에 잔액 비율로 나눔(이름이 '예금'인 통장은 0)
   var P=(FC&&FC.savP)||{},st=fcStartYm(),T=fcSavTotal(st),ent=0,est=[];
-  out.forEach(function(x){if(x.ym<=st){x.p=0;x.src='지남';return;}if(P[x.name]!==undefined){x.p=P[x.name];x.src='적음';ent+=x.p;}else if(/예금/.test(x.name)&&!/적금/.test(x.name)){x.p=0;x.src='예금';}else est.push(x);});
+  out.forEach(function(x){if(x.ym<=st){x.p=0;x.src='지남';return;}if(P[x.name]!==undefined){x.p=P[x.name];x.src='적음';ent+=x.p;}else if(x.pay!==null){x.p=x.pay;x.src='통장';ent+=x.p;}else if(/예금/.test(x.name)&&!/적금/.test(x.name)){x.p=0;x.src='예금';}else est.push(x);});
   var rest=Math.max(0,T-ent),bs=0;est.forEach(function(x){bs+=x.amt;});est.forEach(function(x){x.p=bs?Math.round(rest*x.amt/bs/1e4)*1e4:0;x.src='어림';});
   out.T=T;return out;}
 function fcSavTotal(st){var v=[];for(var i=6;i>=0;i--){var a=maOf(prevYm(st,i))['정기예금'];v.push(a===undefined?null:a);}
@@ -1079,8 +1081,8 @@ function drawP6(){var el=document.getElementById('p6');
     '<div class="kv"><span>고정 지출 (고정 탭 금액 그대로)</span><span class="a">'+man(m0.feT)+'/월</span><small>'+m0.fe.length+'개 · 아래 달마다 보기에서 항목별로</small></div>'+
     '<div class="kv"><span>생활비 평균 (고정·자산 이동 빼고)</span><span class="a">'+man(S.vexp)+'/월</span></div>'+
     ((L.rows||[]).length?'<div class="kv"><span>대출 (세로 '+esc(L.sero)+' · 금리 '+pct(L.rate)+')</span><span class="a">원금 '+man(prin1/12)+' + 이자 '+man(int1/12)+'/월</span><small>지금 잔액 '+money(L.bal)+' · 대출 탭 계산대로 매달 갚음'+(lastPay?' · 다 갚는 달 '+lastPay:'')+' · 금리는 지금 그대로</small></div>':'<div class="kv"><span>대출</span><span class="a">대출 탭 없음 · 월말 자산 값 그대로</span></div>')+
-    '<div class="kv"><span>적금·예금 '+sav.length+'개 (갱신 안 함)</span><span class="a">만기 때 수시입출금으로</span><small>누르면 그 적금에 매달 넣는 돈을 적어요 · 어림 = 최근 6개월 정기예금이 늘어난 달 중앙값 '+man(sav.T||0)+'을 잔액 비율로 나눔</small></div>'+
-    sav.map(function(x){return '<div class="kv fsv" data-n="'+esc(x.name)+'" style="cursor:pointer"><span>'+esc(x.name)+' <small style="display:inline;color:var(--t3)">만기 '+x.mat.slice(2).replace(/-/g,'.')+'</small></span><span class="a">월 '+man(x.p)+' <small style="display:inline;color:'+(x.src==='적음'?'var(--c1)':'var(--c2)')+'">'+x.src+'</small></span><small>지금 '+money(x.amt)+(x.it?' · 만기 이자 '+man(x.it):'')+'</small></div>';}).join('')+
+    '<div class="kv"><span>적금·예금 '+sav.length+'개 (갱신 안 함)</span><span class="a">만기 때 수시입출금으로</span><small>매달 넣는 돈 = 통장 탭 \'지급\'(만원) · 누르면 따로 고쳐 적을 수 있어요 · 지급이 빈 통장만 어림 = 최근 6개월 정기예금이 늘어난 달 중앙값 '+man(sav.T||0)+'을 잔액 비율로 나눔</small></div>'+
+    sav.map(function(x){return '<div class="kv fsv" data-n="'+esc(x.name)+'" style="cursor:pointer"><span>'+esc(x.name)+' <small style="display:inline;color:var(--t3)">만기 '+x.mat.slice(2).replace(/-/g,'.')+'</small></span><span class="a">월 '+man(x.p)+' <small style="display:inline;color:'+(x.src==='어림'?'var(--c2)':'var(--c1)')+'">'+x.src+'</small></span><small>'+esc(x.bank)+' · 지금 '+won(x.amt)+(x.rate!==null?' · 연 '+x.rate+'%':'')+(x.it?' · 이자 '+won(x.it):'')+' · 만기 '+x.mat+'</small></div>';}).join('')+
     '<div class="kv"><span>주식 (stock-score 규칙)</span><span class="a">지금 '+money(st.stock)+' + 매달 100만</span><small>연 10·12·15% 그대로 불어난다고 봄 (세금·비용 뺀 수익률로 가정, 달마다 복리)</small></div>'+
     '<div class="note">출발 = '+st.ym+' 말 월말 자산(주식은 최신 평가액) · 이번 달('+D.now+')부터 달마다 계산 · 남는 돈은 현금(이자 0)으로 쌓여요 · 자동차는 보험 기준가액대로 줄어요 · 그 밖 자산은 그대로 · 물가·급여 인상 없음 · 조정(금융수익 − 현금 등) 평균 '+man(b.adj)+'/월은 넣지 않았어요'+(nwA!==null?' · 참고: 같은 기간 실제 순자산은 월평균 '+sgn(nwA)+' 늘었어요(주식·자동차 변동 포함)':'')+'</div></div>';
   h+='</div></div>';
@@ -1109,7 +1111,7 @@ function fc24(S){var ms=S.months.slice(0,24);if(!ms.length)return '';if(!ms.some
     '<details class="grp" style="border:0"><summary><span>고정 지출 '+m.fe.length+'개</span><span class="a">'+won(m.feT)+'</span></summary>'+m.fe.slice().sort(function(a,b){return (a[2]||99)-(b[2]||99);}).map(function(x){return kv((x[2]?x[2]+'일 ':'')+esc(x[1])+(x[4]?' <small style="display:inline;color:var(--t3)">'+esc(x[4].replace('카드',''))+'</small>':''),won(x[3]));}).join('')+'</details>'+
     kv('생활비 <small style="display:inline;color:var(--t3)">평균</small>','약 '+won(Math.round(m.vexp/1e4)*1e4))+(m.int?kv('대출 이자',won(m.int)):'');
   h+='<div class="kv sec"><span>자산으로 옮기는 돈</span><span class="a">'+won(m.prin+FC_INV+m.depT-m.matT)+'</span></div>'+(m.prin?kv('대출 원금 갚기',won(m.prin)):'')+kv('주식 투자 (stock-score)',won(FC_INV))+
-    m.dep.map(function(x){return '<div class="kv fsv" data-n="'+esc(x[0])+'" style="cursor:pointer"><span>적금 넣기 · '+esc(x[0])+' <small style="display:inline;color:'+(x[2]==='적음'?'var(--c1)':'var(--c2)')+'">'+x[2]+' ✎</small></span><span class="a">'+won(x[1])+'</span></div>';}).join('')+(m.dep.length?'<div class="note" style="margin:2px 0 4px">적금 줄을 누르면 매달 넣는 돈을 고칠 수 있어요 (만기까지 달마다 같은 금액)</div>':'')+
+    m.dep.map(function(x){return '<div class="kv fsv" data-n="'+esc(x[0])+'" style="cursor:pointer"><span>적금 넣기 · '+esc(x[0])+' <small style="display:inline;color:'+(x[2]==='어림'?'var(--c2)':'var(--c1)')+'">'+x[2]+' ✎</small></span><span class="a">'+won(x[1])+'</span></div>';}).join('')+(m.dep.length?'<div class="note" style="margin:2px 0 4px">적금 줄을 누르면 매달 넣는 돈을 고칠 수 있어요 (만기까지 달마다 같은 금액)</div>':'')+
     m.mat.map(function(x){return kv('적금 만기 · '+esc(x[0]),'+'+won(x[1]),'color:var(--c1)',x[2]?'이자 '+won(x[2])+' 포함 · 수시입출금으로':'수시입출금으로');}).join('');
   h+='<div class="kv sum"><span>수시입출금 '+(m.left<0?'줄어듦':'늘어남')+'</span><span class="a'+(m.left<0?' ng':'')+'">'+(m.left<0?'':'+')+won(m.left)+'</span></div>';
   h+='<div class="kv sec"><span>'+Number(m.ym.slice(5))+'월 말 예상</span><span></span></div>'+kv('수시입출금',won(m.chk),m.chk<0?'color:var(--neg)':'')+kv('적금',won(m.sav))+kv('주식',won(m.stock))+kv('대출','−'+won(m.loan))+kv('자동차 · 그 밖',money(m.car)+' · '+money(m.other))+
