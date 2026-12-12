@@ -84,11 +84,14 @@ details.fold summary{list-style:none;font-size:12px;color:var(--t2);padding:8px 
 .impl{max-height:46vh;overflow:auto;border:1px solid var(--grid);border-radius:8px;padding:2px 10px}.impl div{padding:6px 0;border-bottom:1px solid var(--grid);font-size:13.5px}.impl div:last-child{border-bottom:0}.impl small{color:var(--t3);font-size:11px}.impl:empty{display:none}.impl .dup{color:var(--t3);text-decoration:line-through}
 .tile.pr b{color:var(--pr)}.tile.pr b.late{color:var(--neg)}
 .pmon{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:0 2px 8px}.pmon .c{display:flex;align-items:center;gap:6px}.pmon b{font-size:16px;white-space:nowrap}.pmon button{border:0;background:var(--bg);color:var(--t1);border-radius:16px;width:34px;height:30px;font-size:16px}.pmon .pt{justify-self:end;width:auto;padding:0 12px;font-size:12.5px;color:var(--t2)}
-.pcal .d{min-height:0;height:48px;padding:5px 0 0;display:flex;flex-direction:column;align-items:center;border-radius:0}.pcal .d:not(:nth-child(7n)){border-right:1px solid var(--grid)}
+.pcal .d{min-height:0;height:48px;padding:5px 0 0;display:flex;flex-direction:column;align-items:center;border-radius:0}.pcal .d:not(.sa){border-right:1px solid var(--grid)}
 .pcal .d .n{display:block;width:30px;height:30px;line-height:30px;border-radius:50%;font-size:13.5px;font-weight:500;color:var(--t1)}
 .pcal .d.pr .n{background:var(--pr);color:#fff}.pcal .d.pp .n{background:var(--prl);color:#fff}.pcal .d.fe .n{background:var(--fe);color:#fff}.pcal .d.ov .n{background:var(--ov);color:#fff}
 .pcal .d.ps{background:var(--prs)}.pcal .d.tdy{box-shadow:inset 0 0 0 2px var(--t3)}.pcal .d i{font-style:normal;font-size:9px;line-height:11px;color:var(--t2);white-space:nowrap}
 .plg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--t2);margin:10px 4px 0}.plg span{white-space:nowrap}.plg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.ppop{grid-column:1/-1;display:flex;justify-content:space-around;background:var(--s);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.18);margin:4px 2px 6px;padding:10px 4px 8px}
+.ppop button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--t2);padding:0;min-width:58px}.ppop button span{width:40px;height:40px;border-radius:50%;background:var(--grid);display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--t3)}
+.ppop button.on span{background:var(--pr);color:#fff}.ppop button.on{color:var(--t1);font-weight:600}.ppop button.mo span{background:#f5c95a;color:#fff;font-size:13px}.ppop button:disabled{opacity:.4}
 .plg .pr{background:var(--pr)}.plg .pp{background:var(--prl)}.plg .fe{background:var(--fe)}.plg .ov{background:var(--ov)}
 .pinf{border-top:1px solid var(--grid);margin-top:10px;padding:9px 4px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}.pinf b{font-size:13.5px}.pinf small{display:block;font-size:12px;color:var(--t2);margin-top:2px}.pinf button{flex:0 0 auto;font-size:12.5px;font-weight:600;border:1px solid var(--pr);color:var(--pr);background:var(--s);border-radius:14px;padding:6px 11px}
 .pbtn{display:flex;margin:0 0 10px}.pbtn button{flex:1;font-size:14px;font-weight:600;border:1px dashed var(--pr);color:var(--pr);background:var(--s);border-radius:10px;padding:10px}
@@ -291,7 +294,7 @@ function ddUp(){var out=[];DD.forEach(function(d){if(d.bad)return;var r=ddNext(d
 function ddPast(){return DD.filter(function(d){return !d.bad&&!d.yr&&d.base<TODAY;}).sort(function(a,b){return b.base-a.base;});}
 
 // ---------- 상태 ----------
-var PR=[],PSEL=null,PRCYC=+(LS.getItem('pr_cyc')||0)||0,B=null,TD=[],DD=[],HH={mats:[],fixed:[],plan:[],bills:{},loan:[],off:[]},STKD=null,TODAY=kstToday();
+var PR=[],LV={},PPOP=false,PSEL=null,PRCYC=+(LS.getItem('pr_cyc')||0)||0,B=null,TD=[],DD=[],HH={mats:[],fixed:[],plan:[],bills:{},loan:[],off:[]},STKD=null,TODAY=kstToday();
 var TAB='today',CY=0,CM=0,CSEL=null,DDF='all',LOADING=false,ERR='',LAST=0,PEND={},F=null,IMP=null;
 try{TAB=sessionStorage.getItem('td_tab')||'today';}catch(e){}
 try{var hm=/^#(?:dd|imp)=([A-Za-z0-9_\-]+)/.exec(location.hash);if(hm){var b64=hm[1].replace(/-/g,'+').replace(/_/g,'/');while(b64.length%4)b64+='=';
@@ -300,7 +303,8 @@ function setTd(rows){B.td=rows||[];TD=B.td.map(tdParse);}
 function setDd(rows){B.dd=rows||[];DD=B.dd.map(ddParse);}
 function prParse(r){var p={start:String(r[0]||''),end:String(r[1]||''),memo:String(r[2]||''),row:+r[3]||0};p.chk=[r[0],r[1]];p.s=parseD(p.start);p.e=parseD(p.end);if(p.e==null||p.e<p.s)p.e=p.s;return p;}
 function setPr(rows){B.pr=rows||[];PR=B.pr.map(prParse).filter(function(p){return p.s!=null;}).sort(function(a,b){return a.s-b.s;});}
-function apply(v){B=v;setTd(v.td);setDd(v.dd);setPr(v.pr);HH=v.hh||HH;['mats','fixed','plan','loan','off'].forEach(function(k){if(!Array.isArray(HH[k]))HH[k]=[];});HH.bills=HH.bills||{};
+function setLv(l){B.lv=l||[];LV={};B.lv.forEach(function(d){var x=parseD(d);if(x!=null)LV[x]=1;});}
+function apply(v){B=v;setTd(v.td);setDd(v.dd);setPr(v.pr);setLv(v.lv);HH=v.hh||HH;['mats','fixed','plan','loan','off'].forEach(function(k){if(!Array.isArray(HH[k]))HH[k]=[];});HH.bills=HH.bills||{};
   XOFF={};HH.off.forEach(function(s){var x=parseD(s);if(x!=null)XOFF[x]=1;});}
 function saveCache(){try{LS.setItem('td_boot',JSON.stringify(B));}catch(e){}}
 function call(fn,args){return fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:fn,args:args||[]})}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||'?');return j.v;});}
@@ -465,10 +469,26 @@ function prDays(a,b,S){var M={},put=function(x,t,k){if(x<a||x>b)return;var o=M[x
   PR.forEach(function(p,i){if(!i)return;var c=p.s-PR[i-1].s;if(c>=15&&c<=45)fert(p.s-14,PR[i-1].e);});
   if(S.last)for(var k2=0;k2<14;k2++){var P2=prPred(S,k2);if(P2-S.cyc-14>b)break;fert(P2-14,k2?P2-S.cyc+S.dur-1:S.last.e);}
   return M;}
+function prPop(x,S){var rec=prAt(x),q=null;PR.forEach(function(p){if(p.s<=x)q=p;});
+  var canEnd=q&&x-q.s<=14,isS=rec&&rec.s===x,isE=q&&q.e===x&&canEnd;
+  return '<div class="ppop"><button data-pa="s"'+(isS?' class="on"':'')+(rec&&!isS||(!rec&&x>TODAY+1)?' disabled':'')+'><span>💧</span>생리 시작</button>'+
+    '<button data-pa="e"'+(isE?' class="on"':'')+(canEnd?'':' disabled')+'><span>◌</span>생리 끝</button>'+
+    '<button data-pa="l"'+(LV[x]?' class="on"':'')+'><span>♥</span>사랑일</button>'+
+    '<button data-pa="m" class="mo"><span>•••</span>더보기</button></div>';}
+function prAct(k){var x=PSEL,S=prStat(),rec=prAt(x);if(x==null)return;
+  var done=function(r,msg){PPOP=false;if(r&&r.rows)setPr(r.rows);if(r&&r.lv)setLv(r.lv);saveCache();render();toast(msg);},fail=function(e){toast(errText(e));};
+  if(k==='m'){PPOP=false;render();if(rec)openPr(rec);else openPr(null,x);return;}
+  if(k==='l'){var on=!LV[x];call('loveSet',[ymd(x),on]).then(function(r){done(r,on?'사랑일 ♥':'사랑일을 지웠어요');}).catch(fail);return;}
+  if(k==='s'){if(rec&&rec.s===x){if(!confirm(fd8(rec.s)+' 기록을 지울까요?'))return;call('prDel',[rec.row,rec.chk]).then(function(r){done(r,'지웠어요');}).catch(fail);return;}
+    var nx=null;PR.forEach(function(p){if(p.s>x&&(!nx||p.s<nx.s))nx=p;});var e=x+S.dur-1;if(nx&&e>=nx.s)e=nx.s-1;
+    call('prSave',[{row:0,chk:null,v:{start:ymd(x),end:ymd(e),memo:''}}]).then(function(r){done(r,'생리 시작 '+md(x)+' (끝 '+md(e)+' 예상)');}).catch(fail);return;}
+  if(k==='e'){var q=null;PR.forEach(function(p){if(p.s<=x)q=p;});if(!q||x-q.s>14)return;
+    call('prSave',[{row:q.row,chk:q.chk,v:{start:q.start,end:ymd(x),memo:q.memo}}]).then(function(r){done(r,'생리 끝 '+md(x)+' ('+(x-q.s+1)+'일)');}).catch(fail);}}
 function prAt(x){var r=null;PR.forEach(function(p){if(p.s<=x&&x<=p.e)r=p;});return r;}
 function prDayText(x,S,M){var o=M[x],q=null;PR.forEach(function(p){if(p.s<=x)q=p;});
   var cd='';if(S.next!=null&&x>=S.next){var kk=Math.floor((x-S.next)/S.cyc);cd='주기 '+(x-S.next-kk*S.cyc+1)+'일째(예상)';}else if(q&&x-q.s<60)cd='주기 '+(x-q.s+1)+'일째';
-  if(o&&o.t==='pr')return '생리 '+o.k+'일째';if(o&&o.t==='pp')return '생리 예정 ('+o.k+'일째)';
+  if(LV[x])cd=(cd?cd+' · ':'')+'♥ 사랑일';
+  if(o&&o.t==='pr')return '생리 '+o.k+'일째'+(LV[x]?' · ♥ 사랑일':'');if(o&&o.t==='pp')return '생리 예정 ('+o.k+'일째)';
   if(o&&o.t==='ov')return '배란일(추정) · 임신 확률 높음'+(cd?' · '+cd:'');if(o&&o.t==='fe')return '가임기(추정) · 임신 확률 중간'+(cd?' · '+cd:'');
   return '임신 확률 낮음'+(cd?' · '+cd:'');}
 function fd8(x){var p=ymdP(x);return p[0]+'.'+pad(p[1])+'.'+pad(p[2]);}
@@ -482,9 +502,10 @@ function drawPr(){var S=prStat(),T=TODAY,y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=
   h+=ympk(y,m,PR.length?ymdP(PR[0].s)[0]:null)+'<div class="card calc"><div class="pmon"><span></span><div class="c"><button data-mv="-1" aria-label="이전 달">‹</button><b>'+y+'년 '+m+'월</b><button data-mv="1" aria-label="다음 달">›</button></div><button class="pt" data-act="prtoday">오늘</button></div><div class="cal pcal">';
   for(var i=0;i<7;i++)h+='<div class="wd'+(i===0?' sun':i===6?' sat':'')+'">'+WD[i]+'</div>';
   for(var x=a;x<=b;x++){var o=M[x],lb='';if(o&&o.k===1)lb=o.t==='pr'?'시작':'예정';else if(o&&o.t==='ov')lb='배란';
-    h+='<div class="d'+(o?' '+o.t:'')+(x<f||x>e?' out':'')+(x===T?' tdy':'')+(x===PSEL?' ps':'')+'" data-pd="'+x+'"><span class="n">'+ymdP(x)[2]+'</span>'+(lb?'<i>'+lb+'</i>':'')+'</div>';}
+    h+='<div class="d'+(o?' '+o.t:'')+(wd(x)===6?' sa':'')+(x<f||x>e?' out':'')+(x===T?' tdy':'')+(x===PSEL?' ps':'')+'" data-pd="'+x+'"><span class="n">'+ymdP(x)[2]+'</span>'+(lb||LV[x]?'<i>'+lb+(LV[x]?'<b style="color:var(--pr)">'+(lb?' ':'')+'♥</b>':'')+'</i>':'')+'</div>';
+    if(PPOP&&wd(x)===6&&PSEL>=x-6&&PSEL<=x)h+=prPop(PSEL,S);}
   var sp=ymdP(PSEL),rec=prAt(PSEL);
-  h+='</div><div class="plg"><span><i class="pr"></i>생리일</span><span><i class="pp"></i>생리 예정</span><span><i class="fe"></i>가임기</span><span><i class="ov"></i>배란일</span></div>'+
+  h+='</div><div class="plg"><span><i class="pr"></i>생리일</span><span><i class="pp"></i>생리 예정</span><span><i class="fe"></i>가임기</span><span><i class="ov"></i>배란일</span><span><b style="color:var(--pr)">♥</b> 사랑일</span></div>'+
     '<div class="pinf"><div><b>'+sp[1]+'월 '+sp[2]+'일 ('+WD[wd(PSEL)]+')</b><small>'+esc(prDayText(PSEL,S,M))+'</small></div>'+
     (rec?'<button data-pe="'+rec.row+'">기록 고치기</button>':PSEL<=T+1?'<button data-act="pron">이 날 시작</button>':'')+'</div></div>';
   // 앞으로
@@ -690,7 +711,7 @@ function act(a){
   else if(a==='prtoday'){var tp=ymdP(TODAY);CY=tp[0];CM=tp[1];PSEL=TODAY;render();}
   else if(a==='fsave')fSave();else if(a==='fdel')fDel();else if(a==='fclose'){if(F&&F.mode==='imp')clearHash();closeForm();}else if(a==='impgo')impGo();}
 document.addEventListener('click',function(e){var al=e.target.closest('a[href]');if(al&&!al.dataset.act)return;if(al)e.preventDefault();
-  var el=e.target.closest('[data-ck],[data-f],[data-act],[data-tab],[data-go],[data-ed],[data-dd],[data-day],[data-yy],[data-mm],[data-mv],[data-ddf],[data-bill],[data-pd],[data-pe]');
+  var el=e.target.closest('[data-ck],[data-f],[data-act],[data-tab],[data-go],[data-ed],[data-dd],[data-day],[data-yy],[data-mm],[data-mv],[data-ddf],[data-bill],[data-pd],[data-pe],[data-pa]');
   if(!el){if(e.target.id==='md'){if(F&&F.mode==='imp')clearHash();closeForm();}return;}
   var a=el.dataset,p;
   if(a.ck){p=a.ck.split('|');toggle(+p[0],p[1]);}
@@ -706,7 +727,8 @@ document.addEventListener('click',function(e){var al=e.target.closest('a[href]')
   else if(a.mv){var mi=CY*12+CM-1+(+a.mv);CY=Math.floor(mi/12);CM=mi-CY*12+1;CSEL=null;render();}
   else if(a.ddf){DDF=a.ddf;render();}
   else if(a.bill)billSet(a.bill);
-  else if(a.pd){PSEL=+a.pd;p=ymdP(PSEL);CY=p[0];CM=p[1];if(TAB!=='pr')setTab('pr');else render();}
+  else if(a.pa)prAct(a.pa);
+  else if(a.pd){var np=+a.pd;PPOP=el.closest('.pcal')?!(PPOP&&PSEL===np):false;PSEL=np;p=ymdP(PSEL);CY=p[0];CM=p[1];if(TAB!=='pr')setTab('pr');else render();}
   else if(a.pe){var q=PR.filter(function(z){return z.row===+a.pe;})[0];if(q)openPr(q);}});
 $('md').addEventListener('input',function(e){if(!F||F.mode==='imp')return;syncIn();if(e.target.id!=='f_date')upHint();});
 $('md').addEventListener('change',function(e){if(!F||F.mode==='imp')return;syncIn();var id=e.target.id;
