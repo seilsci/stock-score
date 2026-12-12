@@ -457,9 +457,11 @@ function drawCal(){var y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=dayOf(y,m,L),a=f-w
     '<div class="addb" style="margin:10px 0 0"><button data-act="addon">＋ 이 날에 추가</button></div></div>';
   return h;}
 function fLines(x){return (fHol(ymdP(x)[0])[x]||[]).map(function(q){return '<div class="mkl">'+FLAG[q[0]]+' '+CNM[q[0]]+' 증시 휴장 · '+esc(q[1])+'</div>';}).join('');}
-function drawAll(){var T=TODAY,list=TD.map(function(t){return {t:t,x:nextUndone(t,T)};}).sort(function(a,b){return (a.x==null?1e9:a.x)-(b.x==null?1e9:b.x)||(a.t.title<b.t.title?-1:1);}),h='';
+function drawAll(){var T=TODAY,list=TD.map(function(t){return {t:t,x:nextUndone(t,T)};}),h='',PS=PR.length?prStat():null;if(PS&&PS.next!=null)list.push({pr:1,S:PS,x:PS.next,t:{title:''}});   // 생리 예정(다음 시작 예상일)
+  list.sort(function(a,b){return (a.x==null?1e9:a.x)-(b.x==null?1e9:b.x)||(a.t.title<b.t.title?-1:1);});
   h+='<div class="addb"><button data-act="addtd">＋ 할 일 추가</button></div>';
   h+='<div class="card"><div class="hd"><b>할 일 '+TD.length+'</b><span>다음 날짜 순 · 눌러서 고치기</span></div>'+(list.length?list.map(function(o){var t=o.t;
+    if(o.pr){var S=o.S,late=o.x<T;return '<div class="it" data-tab="pr"><div class="dot"><i style="background:var(--pr)"></i></div><div><div class="tt">🩸 생리 예정</div><small><span class="src" style="background:var(--pr)">생리</span>평균 주기 '+S.cyc+'일 · 기간 약 '+S.dur+'일 · 누르면 생리 탭</small></div><div class="rt">'+md(o.x)+'<b>'+(o.x===T?'오늘':late?(T-o.x)+'일 지남':'D-'+(o.x-T))+'</b></div></div>';}
     return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t)+(t.lead?' · '+t.lead+'일 전부터 보임':'')+(t.carry?' · 놓치면 남김':''))+(t.memo?'<br><span class="memo">'+esc(t.memo)+'</span>':'')+'</small></div><div class="rt">'+(o.x!=null?md(o.x)+'<b>'+(o.x===T?'오늘':'D-'+(o.x-T))+'</b>':'끝남')+'</div></div>';}).join(''):'<div class="empty">할 일이 없어요</div>')+'</div>';
   h+='<div class="card"><div class="hd"><b>가계부에서 오는 것</b><span>가계부에서 고쳐요</span></div><div class="kv">통장 만기 '+HH.mats.length+'개 · 고정 '+HH.fixed.length+'개 · 대출 납부 '+HH.loan.length+'회 · 확정 안 한 예정 줄 '+HH.plan.length+'개</div>'+
     '<div class="note">증시 휴장: 공휴일·대체공휴일·근로자의날(노동절)·연말 휴장은 자동으로 셈. 임시공휴일·선거일이 새로 생기면 가계부 시트 \'설정\' 탭에 \'휴장일\' 줄(B칸에 날짜)을 적으면 함께 빠져요.</div></div>';
