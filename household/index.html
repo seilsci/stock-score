@@ -621,18 +621,25 @@ function drawForm(){var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.ki
    '<label>내용</label><input id="fText" autocomplete="off" placeholder="가게 이름 - 산 것" value="'+esc(e?e.text:'')+'"><div class="hint" id="fHint"></div>'+
    (k==='지출'?'<label>결제</label><div class="pick" id="fPay">'+FM.pays.map(function(x){var on=(e?e.pay:F.pay)===x;return '<button data-v="'+x+'"'+(on?' class="on"':'')+'>'+x.replace('카드','')+'</button>';}).join('')+'</div>':'')+
    (k==='수입'?'<label>누가</label><div class="pick" id="fWho">'+FM.whos.concat(['기타']).map(function(x){var on=(e?(e.who||'기타'):F.who)===x;return '<button data-v="'+x+'"'+(on?' class="on"':'')+'>'+x+'</button>';}).join('')+'</div>':'')+
-   (catOpts.length?'<div class="two"><div><label>분류</label><select id="fCat"><option value="__auto">자동</option>'+catOpts.map(function(o){return '<option value="'+esc(o[0])+'"'+(e&&String(curCat)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></div><div><label>소분류 (빈칸이면 자동)</label><input id="fSub" value="'+esc(e?e.sub:'')+'"></div></div><label class="chk"><input type="checkbox" id="fAll"> 같은 내용의 다른 날 거래도 모두 이 분류로 바꾸기</label>':'')+
+   (catOpts.length?'<div class="two"><div><label>분류</label><select id="fCat"><option value="__auto">자동</option>'+catOpts.map(function(o){return '<option value="'+esc(o[0])+'"'+(e&&String(curCat)===String(o[0])?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></div><div><label>소분류</label><select id="fSubSel"></select><input id="fSub" placeholder="소분류 직접 적기" style="display:none;margin-top:6px" value="'+esc(e?e.sub:'')+'"></div></div><label class="chk"><input type="checkbox" id="fAll"> 같은 내용의 다른 날 거래도 모두 이 분류로 바꾸기</label>':'')+
    '<label>메모</label><input id="fMemo" value="'+esc(e?e.memo:'')+'">'+
    (e?'<label class="chk"><input type="checkbox" id="fOk"'+(e.ok?' checked':'')+'> 확정 (체크해야 합계에 들어가요)</label>':'')+
    '<div class="btns"><button class="b-cancel" id="bCancel">닫기</button>'+(e?'<button class="b-del" id="bDel">삭제</button>':'')+'<button class="b-save" id="bSave">저장</button></div><div class="msg" id="fMsg"></div>';
   f.innerHTML=h;
   f.querySelectorAll('#fKind button').forEach(function(b){b.onclick=function(){var cur=readForm();if(ED){var a=String(cur.amt||'').replace(/,/g,'');cur.amt=a===''?'':Number(a);ED=Object.assign({},ED,cur,{kind:b.dataset.v,cat:''});drawForm();}else{F.kind=b.dataset.v;drawForm();restore(cur);}};});
   ['fPay','fWho'].forEach(function(id){var g=document.getElementById(id);if(g)g.querySelectorAll('button').forEach(function(b){b.onclick=function(){g.querySelectorAll('button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');if(!ED){if(id==='fPay')F.pay=b.dataset.v;else F.who=b.dataset.v;}nhHint();};});});
+  var fc=document.getElementById('fCat');if(fc){subOpts(k,fc.value,e?e.sub:'');fc.addEventListener('change',function(){subOpts(k,fc.value,'');});}
   commaIn(document.getElementById('fAmt'));document.getElementById('fAmt').addEventListener('input',nhHint);nhHint();
   var tx=document.getElementById('fText');tx.oninput=function(){clearTimeout(clsT);clsT=setTimeout(hint,450);};if(tx.value)hint();
   document.getElementById('bSave').onclick=save;document.getElementById('bCancel').onclick=closePop;
   if(e)document.getElementById('bDel').onclick=del;else setTimeout(function(){document.getElementById('fAmt').focus();},50);
 }
+// 소분류 고르기: 그 구분·분류에서 쓰인 소분류(많이 쓴 순) + 자동(빈칸) + 직접 적기
+function subOpts(kind,cat,cur){var sel=document.getElementById('fSubSel'),inp=document.getElementById('fSub');if(!sel)return;
+  var l=(cat&&cat!=='__auto'&&FM.subs&&FM.subs[kind+'|'+cat])||[];l=l.slice();if(cur&&l.indexOf(cur)<0)l.unshift(cur);
+  sel.innerHTML='<option value="">자동 (빈칸)</option>'+l.map(function(x){return '<option value="'+esc(x)+'"'+(x===cur?' selected':'')+'>'+esc(x)+'</option>';}).join('')+'<option value="__new">직접 적기…</option>';
+  inp.value=cur||'';inp.style.display='none';
+  sel.onchange=function(){if(sel.value==='__new'){inp.value='';inp.style.display='';inp.focus();}else{inp.value=sel.value;inp.style.display='none';}};}
 // 농협카드 할인(엑셀 농협 시트 C열과 같은 식): INT(금액×0.983+0.99). 새 거래만 적용(고치기는 이미 할인된 금액)
 function nhAmt(a){return Math.floor(a*0.983+0.99);}
 function nhApply(c){return !ED&&c.kind==='지출'&&c.pay==='농협카드'&&Number(String(c.amt).replace(/,/g,''))>0;}
