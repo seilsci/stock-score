@@ -992,8 +992,8 @@ function fcCarAt(p,ym){var x=ymIdx(ym);if(x<p[0][0])return 0;if(p.length===1)ret
 function fcWins(){var ms=(FC.months||[]).filter(function(m){return m.ym<D.now;}),o={'6':ms.slice(-6),'12':ms.slice(-12)},e=(D.events||[]).filter(function(x){return x[1]==='이사';})[0];
   if(e){var mv=ymAdd(e[0],1),x=ms.filter(function(m){return m.ym>=mv;});if(x.length>=3)o.mv=x;}
   return o;}
-function fcAvg(list){var k=['sal','inc','finc','adj','lint','exp','fexp','mv'],s={who:{},n:list.length},n=list.length||1;k.forEach(function(x){s[x]=0;});
-  list.forEach(function(m){k.forEach(function(x){s[x]+=m[x]||0;});for(var w in (m.who||{}))s.who[w]=(s.who[w]||0)+m.who[w];});
+function fcAvg(list){var k=['sal','inc','finc','adj','lint','exp','fexp','mv'],s={who:{},oi:{},n:list.length},n=list.length||1;k.forEach(function(x){s[x]=0;});
+  list.forEach(function(m){k.forEach(function(x){s[x]+=m[x]||0;});for(var w in (m.who||{}))s.who[w]=(s.who[w]||0)+m.who[w];for(var t in (m.oi||{})){var q=s.oi[t]||(s.oi[t]=[0,0]);q[0]+=m.oi[t];q[1]++;}});
   k.forEach(function(x){s[x]/=n;});for(var w in s.who)s.who[w]/=n;s.from=list.length?list[0].ym:'';s.to=list.length?list[list.length-1].ym:'';return s;}
 function fcBonus(ym){var y=Number(ym.slice(0,4)),m=Number(ym.slice(5));if(m===12)return 1;var s=(FC.seol||{})[y]||2,c=(FC.chu||{})[y]||9;return (m===7||m===s||m===c)?0.5:0;}
 // 적금·예금: 통장 탭에서 만기 날짜가 있는 내 통장(수시입출금·엔화·부모님·아이 통장 제외)
@@ -1077,7 +1077,7 @@ function drawP6(){var el=document.getElementById('p6');
     '<div class="kv"><span>수철 급여 (고정 탭)</span><span class="a">'+man(S.base)+' × 12</span><small>같은 기간 실제 급여·상여 월평균 '+man(b.sal)+' (가정은 상여 포함 '+man(S.base+bon/12)+')</small></div>'+
     '<div class="kv"><span>상여 (설·7월·추석 50%, 12월 100%)</span><span class="a">연 '+man(bon)+'</span></div>'+
     (m0.fi.length?'<div class="kv"><span>고정 수입 (고정 탭)</span><span class="a">'+man(m0.fiT)+'/월</span><small>'+m0.fi.map(function(x){return esc(x[1])+' '+man(x[3]);}).join(' · ')+'</small></div>':'')+
-    '<div class="kv foi" style="cursor:pointer"><span>그 밖 수입'+(S.oSet?' <small style="display:inline;color:var(--c1)">적음 ✎</small>':' 평균 <small style="display:inline;color:var(--t3)">✎</small>')+'</span><span class="a">'+man(S.oinc)+'/월</span><small>'+(whoT||'-')+' · '+b.from+'~'+b.to+' (고정 수입 빼고)</small></div>'+
+    '<div class="kv foi" style="cursor:pointer"><span>그 밖 수입'+(S.oSet?' <small style="display:inline;color:var(--c1)">적음 ✎</small>':' 평균 <small style="display:inline;color:var(--t3)">✎</small>')+'</span><span class="a">'+man(S.oinc)+'/월</span><small>'+(whoT||'-')+' · '+b.from+'~'+b.to+' (고정 수입 빼고)</small></div>'+fcOiList(b)+
     '<div class="kv"><span>고정 지출 (고정 탭 금액 그대로)</span><span class="a">'+man(m0.feT)+'/월</span><small>'+m0.fe.length+'개 · 아래 달마다 보기에서 항목별로</small></div>'+
     '<div class="kv"><span>생활비 평균 (고정·자산 이동 빼고)</span><span class="a">'+man(S.vexp)+'/월</span></div>'+
     ((L.rows||[]).length?'<div class="kv"><span>대출 (세로 '+esc(L.sero)+' · 금리 '+pct(L.rate)+')</span><span class="a">원금 '+man(prin1/12)+' + 이자 '+man(int1/12)+'/월</span><small>지금 잔액 '+money(L.bal)+' · 대출 탭 계산대로 매달 갚음'+(lastPay?' · 다 갚는 달 '+lastPay:'')+' · 금리는 지금 그대로</small></div>':'<div class="kv"><span>대출</span><span class="a">대출 탭 없음 · 월말 자산 값 그대로</span></div>')+
@@ -1096,6 +1096,9 @@ function drawP6(){var el=document.getElementById('p6');
   el.querySelectorAll('.fsv').forEach(function(x){x.onclick=function(){var n=x.dataset.n,cur=(FC.savP||{})[n],v=prompt(n+' — 매달 넣는 돈(원). 비우면 어림으로 돌아가요',cur!==undefined?cur:'');if(v===null)return;
     run('homeSavSet',[n,v.replace(/[^\d]/g,'')],function(r){FC.savP=r;toast('적었어요');drawP6();},function(e){toast('저장 못 함: '+(e.message||e));});};});
   drawFcG(R3,st,yEnd);}
+function fcOiList(b){var l=Object.keys(b.oi||{}).map(function(k){var p=k.indexOf('|');return [k.slice(0,p),k.slice(p+1),b.oi[k][0],b.oi[k][1]];}).sort(function(x,y){return y[2]-x[2];});if(!l.length)return '';
+  var tot=0;l.forEach(function(x){tot+=x[2];});
+  return '<details class="grp" style="border:0"><summary><span>그 밖 수입 내역 · '+b.n+'개월 합계</span><span class="a">'+won(tot)+'</span></summary>'+l.slice(0,30).map(function(x){return '<div class="kv"><span>'+esc(x[1])+' <small style="display:inline;color:var(--t3)">'+esc(x[0])+' · '+x[3]+'번</small></span><span class="a">'+won(x[2])+'</span><small>월평균 '+man(x[2]/(b.n||1))+'</small></div>';}).join('')+(l.length>30?'<div class="note">그 밖 '+(l.length-30)+'개 항목</div>':'')+'<div class="note">특별 수입·고정 탭 수입·수철 급여/상여는 빼고, 확정된 수입만. 기간은 위 \'평균 낼 기간\'</div></details>';}
 var fcSel='',FCC={stock:'#16a34a',cash:'#8b5cf6',loan:'#ec4647'};
 function fc24(S){var ms=S.months.slice(0,24);if(!ms.length)return '';if(!ms.some(function(m){return m.ym===fcSel;}))fcSel=ms[0].ym;
   var m=ms.filter(function(x){return x.ym===fcSel;})[0],i=ms.indexOf(m),pv=i?ms[i-1]:{nw:S.start.nw,chk:S.start.chk},pc=Math.round(FCR[fcR]*100);
