@@ -249,9 +249,9 @@ function matDay(r){var x=parseD(r[3]);return x==null?null:bizNext(x);}   // 통�
 function bizPrev(x){for(var g=0;g<15;g++){var h=holOf(x);if(wd(x)%6&&!(h&&!h[1]))return x;x--;}return x;}
 function tripAdj(x){   // '휴일이면 다음 평일' 할 일(세금 등)이 여러 날 디데이(여행 등) 기간에 걸리면 그 시작 전 영업일로 당김
   if(x==null)return x;for(var i=0;i<DD.length;i++){var d=DD[i];if(d.bad||!d.span||d.yr)continue;if(x>=d.base&&x<=d.base+d.span)return bizPrev(d.base-1);}return x;}
-var PAY_PREV=/아동수당/;   // 휴일이면 전 영업일에 들어오는 돈(나머지는 다음 영업일)
-function payDay(name,x){if(x==null)return x;return PAY_PREV.test(String(name||''))?bizPrev(x):bizNext(x);}
-function plDay(r){return payDay(r[2],parseD(r[0]));}
+var PAY_PREV=/아동수당|부모급여|양육수당|아동양육|기초연금|장애인연금|국민연금|공무원연금|근로장려금|자녀장려금|육아휴직|실업급여|구직급여|기초생활|생계급여|주거급여|청년|첫만남|출산|교육급여|보훈|정부|국가|지원금/;   // 나라에서 주는 돈(수입)은 휴일이면 전 영업일, 나머지는 다음 영업일
+function payDay(name,x,kind){if(x==null)return x;return kind==='수입'&&PAY_PREV.test(String(name||''))?bizPrev(x):bizNext(x);}
+function plDay(r){return payDay(r[2],parseD(r[0]),r[1]);}
 function bizNext(x){if(x==null)return x;for(var g=0;g<15;g++){var h=holOf(x);if(wd(x)%6&&!(h&&!h[1]))return x;x++;}return x;}
 function inYear(t,Y){return t.lu?luToSolar(Y,t.m,t.d):dayOf(Y,t.m,Math.min(t.d,mlen(Y,t.m)));}
 function addMon(y,m,d,k){var mi=y*12+m-1+k,Y=Math.floor(mi/12),M=mi-Y*12+1;return dayOf(Y,M,Math.min(d,mlen(Y,M)));}
@@ -372,7 +372,7 @@ function hhItems(a,b,withFix){var out=[];
     out.push({x:x,k:'plan',src:'hh',ref:r,pk:pk});});
   if(withFix){var c=ymdP(TODAY),cur=c[0]*12+c[1]-1,p=ymdP(a),q=ymdP(b);   // 다음 달부터는 고정 탭 항목(예정 줄은 그달 1일에 생김)
     for(var mi=p[0]*12+p[1]-1;mi<=q[0]*12+q[1]-1;mi++){if(mi<=cur)continue;var Y=Math.floor(mi/12),M=mi%12+1,ym=Y+'-'+pad(M);
-      HH.fixed.forEach(function(f){if((f[5]&&ym<f[5])||(f[6]&&ym>f[6]))return;var x=payDay(f[1],dayOf(Y,M,Math.min(+f[2]||1,mlen(Y,M))));if(x>=a&&x<=b)out.push({x:x,k:'fix',src:'hh',ref:f,info:1});});}}
+      HH.fixed.forEach(function(f){if((f[5]&&ym<f[5])||(f[6]&&ym>f[6]))return;var x=payDay(f[1],dayOf(Y,M,Math.min(+f[2]||1,mlen(Y,M))),f[0]);if(x>=a&&x<=b)out.push({x:x,k:'fix',src:'hh',ref:f,info:1});});}}
   return out;}
 var KORD={td:0,mk:1,dd:2,mat:3,plan:4,loan:5,fix:6};
 function byX(a,b){return a.x-b.x||(a.spL!=null?0:1)-(b.spL!=null?0:1)||KORD[a.k]-KORD[b.k]||(a.k==='plan'&&b.k==='plan'?a.pk-b.pk:0)||((a.ref.time||'99')<(b.ref.time||'99')?-1:(a.ref.time||'99')>(b.ref.time||'99')?1:0);}
