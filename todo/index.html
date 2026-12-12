@@ -3,8 +3,8 @@
 <meta name="robots" content="noindex,nofollow,noarchive"><title>할 일</title>
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com">
 <style>
-:root{--s:#fff;--bg:#f4f5f7;--t1:#191919;--t2:#666;--t3:#999;--grid:#ececec;--c1:#257de0;--neg:#ec4647;--muted:#c9d6e6;--st:#16a34a;--dd:#e5484d;--me:#8b5cf6;--ok:#1a7f5a;--sel:#eef4fd;--chi:#e7eefb;--chit:#3d6db3;--errb:#fdecec}
-@media (prefers-color-scheme:dark){:root{--s:#1d1f23;--bg:#121315;--t1:#f1f1f1;--t2:#a9a9a9;--t3:#777;--grid:#2c2f34;--c1:#4a95ea;--neg:#f0605f;--muted:#3a4452;--st:#2fb866;--dd:#f0605f;--me:#a283f8;--ok:#2a9d6f;--sel:#1f2b3a;--chi:#25344a;--chit:#a9c4ec;--errb:#3a2224}}
+:root{--s:#fff;--bg:#f4f5f7;--t1:#191919;--t2:#666;--t3:#999;--grid:#ececec;--c1:#257de0;--neg:#ec4647;--muted:#c9d6e6;--st:#16a34a;--dd:#e5484d;--me:#8b5cf6;--ok:#1a7f5a;--sel:#eef4fd;--chi:#e7eefb;--chit:#3d6db3;--errb:#fdecec;--mk:#e8731f;--tx:#a16207}
+@media (prefers-color-scheme:dark){:root{--s:#1d1f23;--bg:#121315;--t1:#f1f1f1;--t2:#a9a9a9;--t3:#777;--grid:#2c2f34;--c1:#4a95ea;--neg:#f0605f;--muted:#3a4452;--st:#2fb866;--dd:#f0605f;--me:#a283f8;--ok:#2a9d6f;--sel:#1f2b3a;--chi:#25344a;--chit:#a9c4ec;--errb:#3a2224;--mk:#f08a3c;--tx:#d59a2c}}
 body{margin:0;background:var(--bg);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--t1)}
 button{font-family:inherit;cursor:pointer}
 .wrap{max-width:560px;margin:0 auto;padding:14px 12px 28px;box-sizing:border-box}
@@ -31,7 +31,7 @@ button{font-family:inherit;cursor:pointer}
 .it .memo{color:var(--t3)}
 a.go{color:var(--c1);font-weight:600;white-space:nowrap;text-decoration:none}
 .src{font-style:normal;font-size:10px;font-weight:700;border-radius:5px;padding:1px 5px;margin-right:4px;color:#fff;vertical-align:1px}
-.src.st{background:var(--st)}.src.hh{background:var(--c1)}.src.dd{background:var(--dd)}.src.me{background:var(--me)}
+.src.mk{background:var(--mk)}.src.tx{background:var(--tx)}.dot.tx i{background:var(--tx)}.cal .e.tx{background:var(--tx)}.src.st{background:var(--st)}.src.hh{background:var(--c1)}.src.dd{background:var(--dd)}.src.me{background:var(--me)}
 .late{color:var(--neg)!important;font-weight:700}
 .pg{height:6px;background:var(--grid);border-radius:3px;margin:6px 0 4px;overflow:hidden}.pg i{display:block;height:6px;background:var(--ok);border-radius:3px}
 details.fold summary{list-style:none;font-size:12px;color:var(--t2);padding:8px 0 2px;cursor:pointer}details.fold summary::-webkit-details-marker{display:none}details.fold[open] summary{border-bottom:1px solid var(--grid);padding-bottom:6px}
@@ -56,7 +56,7 @@ details.fold summary{list-style:none;font-size:12px;color:var(--t2);padding:8px 
 .cal .hn{font-size:8.5px;color:var(--neg);display:inline-block;margin-left:1px;vertical-align:1px;white-space:nowrap;max-width:100%;overflow:hidden}
 .cal .e{display:block;font-size:9.5px;line-height:13px;border-radius:3px;padding:0 2px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:clip;color:#fff}
 .cal .e.st{background:var(--st)}.cal .e.hh{background:var(--c1)}.cal .e.dd{background:var(--dd)}.cal .e.me{background:var(--me)}
-.cal .e.i{background:var(--chi);color:var(--chit)}.cal .e.ok{opacity:.45;text-decoration:line-through}.cal .e.mo{background:transparent;color:var(--t2);padding:0}
+.cal .e.mk{background:var(--mk)}.cal .fl{display:block;font-size:9px;line-height:11px;white-space:nowrap;overflow:hidden}.dot.mk i{background:var(--mk)}.mkl{font-size:12px;color:var(--t2);margin:2px 0}.cal .e.i{background:var(--chi);color:var(--chit)}.cal .e.ok{opacity:.45;text-decoration:line-through}.cal .e.mo{background:transparent;color:var(--t2);padding:0}
 .lg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--t2);margin:6px 4px 0}.lg span{white-space:nowrap}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .note{font-size:11px;color:var(--t3);margin-top:8px;line-height:1.5}
 .kv{font-size:13px;line-height:1.6}
@@ -154,6 +154,41 @@ function holOf(x){return holYear(ymdP(x)[0])[x]||(XOFF[x]?['휴장',1]:null);}
 function offDay(x){var w=wd(x);return w===0||w===6||!!holOf(x);}
 function lastTrade(y,m){var x=dayOf(y,m+1,0);while(offDay(x))x--;return x;}
 function firstTrade(y,m){var x=dayOf(y,m,1);while(offDay(x))x++;return x;}
+// ---------- 해외 증시 휴장(미국 NYSE·일본 JPX·프랑스 Euronext Paris)·금리 결정일 ----------
+function easter(y){var a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31);return dayOf(y,mo,(h+l-7*m+114)%31+1);}
+function nthWd(y,m,n,w){if(n>0){var f=dayOf(y,m,1);return f+(w-wd(f)+7)%7+(n-1)*7;}var l=dayOf(y,m,mlen(y,m));return l-(wd(l)-w+7)%7;}
+var FHC={};
+function fHol(y){if(FHC[y])return FHC[y];var O={},add=function(x,c,n){if(wd(x)%6)(O[x]=O[x]||[]).push([c,n]);};
+  // 미국: 토요일 휴일은 금요일, 일요일은 월요일에 쉼(1/1이 토요일이면 쉬지 않음)
+  var us=function(x,n,ny){var w=wd(x);if(w===6){if(!ny)add(x-1,'us',n);}else if(w===0)add(x+1,'us',n);else add(x,'us',n);},E=easter(y);
+  us(dayOf(y,1,1),'신정',1);add(nthWd(y,1,3,1),'us','마틴 루서 킹 데이');add(nthWd(y,2,3,1),'us','대통령의 날');add(E-2,'us','성금요일');
+  add(nthWd(y,5,-1,1),'us','메모리얼 데이');if(y>=2022)us(dayOf(y,6,19),'준틴스');us(dayOf(y,7,4),'독립기념일');add(nthWd(y,9,1,1),'us','노동절');
+  add(nthWd(y,11,4,4),'us','추수감사절');us(dayOf(y,12,25),'성탄절');
+  // 프랑스(유로넥스트 파리)
+  add(dayOf(y,1,1),'fr','신정');add(E-2,'fr','성금요일');add(E+1,'fr','부활절 월요일');add(dayOf(y,5,1),'fr','노동절');add(dayOf(y,12,25),'fr','성탄절');add(dayOf(y,12,26),'fr','성탄절 다음 날');
+  // 일본(도쿄증권거래소): 국민 휴일 + 1/1~1/3·12/31
+  var J={},j=function(x,n){J[x]=n;},b=y-1980;
+  j(dayOf(y,1,1),'설날');j(nthWd(y,1,2,1),'성인의 날');j(dayOf(y,2,11),'건국기념일');j(dayOf(y,2,23),'일왕 생일');
+  j(dayOf(y,3,Math.floor(20.8431+0.242194*b-Math.floor(b/4))),'춘분');j(dayOf(y,4,29),'쇼와의 날');j(dayOf(y,5,3),'헌법기념일');j(dayOf(y,5,4),'녹색의 날');j(dayOf(y,5,5),'어린이날');
+  j(nthWd(y,7,3,1),'바다의 날');j(dayOf(y,8,11),'산의 날');j(nthWd(y,9,3,1),'경로의 날');j(dayOf(y,9,Math.floor(23.2488+0.242194*b-Math.floor(b/4))),'추분');
+  j(nthWd(y,10,2,1),'스포츠의 날');j(dayOf(y,11,3),'문화의 날');j(dayOf(y,11,23),'근로감사의 날');
+  Object.keys(J).map(Number).sort(function(p,q){return p-q;}).forEach(function(x){if(wd(x)===0){var t=x+1;while(J[t])t++;J[t]='대체휴일';}});
+  Object.keys(J).map(Number).forEach(function(x){if(J[x+2]!=null&&J[x+1]==null&&wd(x+1)!==0)J[x+1]='국민의 휴일';});
+  Object.keys(J).map(Number).forEach(function(x){add(x,'jp',J[x]);});
+  [2,3].forEach(function(d){if(!J[dayOf(y,1,d)])add(dayOf(y,1,d),'jp','연초 휴장');});if(!J[dayOf(y,12,31)])add(dayOf(y,12,31),'jp','연말 휴장');
+  return FHC[y]=O;}
+var FLAG={kr:'🇰🇷',us:'🇺🇸',jp:'🇯🇵',fr:'🇫🇷'},CNM={kr:'한국',us:'미국',jp:'일본',fr:'프랑스'};
+// 금리 결정일(한국 시각 날짜). 한국은행 금통위 통화정책방향 결정회의, 미국 FOMC는 둘째 날 오후 2시(미국 동부) = 한국 다음 날 새벽 3~4시
+var RATE={'2027-01-14':['kr','한국은행 금리 결정','10:00 무렵'],'2027-02-25':['kr','한국은행 금리 결정','10:00 무렵'],'2027-04-09':['kr','한국은행 금리 결정','10:00 무렵'],'2027-05-27':['kr','한국은행 금리 결정','10:00 무렵'],
+  '2027-07-15':['kr','한국은행 금리 결정','10:00 무렵'],'2027-08-26':['kr','한국은행 금리 결정','10:00 무렵'],'2027-10-15':['kr','한국은행 금리 결정','10:00 무렵'],'2027-11-25':['kr','한국은행 금리 결정','10:00 무렵'],
+  '2027-01-28':['us','FOMC 금리 결정','새벽 4:00'],'2027-03-18':['us','FOMC 금리 결정','새벽 3:00'],'2027-04-29':['us','FOMC 금리 결정','새벽 3:00'],'2027-06-10':['us','FOMC 금리 결정','새벽 3:00'],
+  '2027-07-29':['us','FOMC 금리 결정','새벽 3:00'],'2027-09-16':['us','FOMC 금리 결정','새벽 3:00'],'2027-11-18':['us','FOMC 금리 결정','새벽 4:00']};
+function mkItems(a,b,withKr){var out=[];
+  for(var x=a;x<=b;x++){var p=ymdP(x),F=fHol(p[0])[x]||[];
+    if(withKr){var h=holOf(x);if(h&&wd(x)%6)out.push({x:x,k:'mk',src:'mk',ref:{c:'kr',n:h[0]+(h[1]?' (증시만)':'')},info:1});}
+    F.forEach(function(q){out.push({x:x,k:'mk',src:'mk',ref:{c:q[0],n:q[1]},info:1});});
+    var r=RATE[ymd(x)];if(r)out.push({x:x,k:'mk',src:'mk',ref:{c:r[0],n:r[1],t:r[2],rate:1}});}
+  return out;}
 function holShort(h){if(h[1])return '휴장';var n=h[0];if(/^대체/.test(n))return '대체휴일';if(/선거/.test(n))return '선거';return n.replace('부처님오신날','부처님').replace('임시공휴일','임시').replace('국군의 날','국군의날');}
 
 // ---------- 할 일(반복 규칙) ----------
@@ -167,10 +202,11 @@ function tdParse(r){var t={title:String(r[0]),date:String(r[1]||''),time:String(
   if(p){t.y=+p[1];t.m=+p[2];t.d=+p[3];t.s=t.lu?luToSolar(t.y,t.m,t.d):dayOf(t.y,t.m,t.d);}else t.s=null;   // s = 첫 날(양력)
   var e=t.end.trim(),mm;t.endD=Infinity;t.endN=0;
   if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(e))t.endD=parseD(e);else if((mm=/^(\d+)\s*번?$/.exec(e)))t.endN=Math.min(+mm[1],1000);
+  t.shift=/휴일이면/.test(t.val);t.v0=t.val.replace(/[\s·,]*휴일이면\s*\S*/g,'').trim();
   t.mr=monthRule(t);t.wk=weekRule(t);t.ev=everyRule(t);
-  t.src=/거래일/.test(t.val)||/주식|매매/.test(t.title)?'st':'me';
+  t.src=/(소득세|부가가치세|부동산세|재산세|주민세|면허세|자동차세|원천세|양도세|중간예납|세금)/.test(t.title)?'tx':/거래일/.test(t.val)||/주식|매매/.test(t.title)?'st':'me';
   return t;}
-function monthRule(t){if(t.rep!=='매월')return null;var v=t.val.replace(/\s+/g,' ').trim(),m;
+function monthRule(t){if(t.rep!=='매월')return null;var v=t.v0.replace(/\s+/g,' ').trim(),m;
   if(/마지막\s*거래일/.test(v))return {k:'lt'};
   if(/첫\s*거래일/.test(v))return {k:'ft'};
   if(/말일/.test(v))return {k:'last'};
@@ -185,6 +221,7 @@ function inMonth(t,y,m){var r=t.mr,L=mlen(y,m);
   if(r.k==='last')return dayOf(y,m,L);if(r.k==='day')return dayOf(y,m,Math.min(r.n,L));
   if(r.n>0){var f=dayOf(y,m,1),x=f+(r.w-wd(f)+7)%7+(r.n-1)*7;return x<=dayOf(y,m,L)?x:null;}
   var l=dayOf(y,m,L);return l-(wd(l)-r.w+7)%7;}
+function bizNext(x){for(var g=0;g<15;g++){var h=holOf(x);if(wd(x)%6&&!(h&&!h[1]))return x;x++;}return x;}
 function inYear(t,Y){return t.lu?luToSolar(Y,t.m,t.d):dayOf(Y,t.m,Math.min(t.d,mlen(Y,t.m)));}
 function addMon(y,m,d,k){var mi=y*12+m-1+k,Y=Math.floor(mi/12),M=mi-Y*12+1;return dayOf(Y,M,Math.min(d,mlen(Y,M)));}
 function nextOcc(t,from){   // from 이후(그날 포함) 첫 번째 날. 시작 날 전은 없음
@@ -193,8 +230,8 @@ function nextOcc(t,from){   // from 이후(그날 포함) 첫 번째 날. 시작
     case '':return t.s>=from?t.s:null;
     case '매일':return F;
     case '매주':for(i=0;i<7;i++)if(t.wk.indexOf(wd(F+i))>=0)return F+i;return null;
-    case '매월':for(i=0;i<240;i++){var mi=p[0]*12+p[1]-1+i;x=inMonth(t,Math.floor(mi/12),mi%12+1);if(x!=null&&x>=F)return x;}return null;
-    case '매년':for(i=-1;i<200;i++){x=inYear(t,p[0]+i);if(x!=null&&x>=F)return x;if(x==null&&t.lu&&p[0]+i>2049)return null;}return null;
+    case '매월':for(i=0;i<240;i++){var mi=p[0]*12+p[1]-1+i;x=inMonth(t,Math.floor(mi/12),mi%12+1);if(x!=null&&t.shift)x=bizNext(x);if(x!=null&&x>=F)return x;}return null;
+    case '매년':for(i=-1;i<200;i++){x=inYear(t,p[0]+i);if(x!=null&&t.shift)x=bizNext(x);if(x!=null&&x>=F)return x;if(x==null&&t.lu&&p[0]+i>2049)return null;}return null;
     case '마다':var e=t.ev;
       if(e.u==='일'||e.u==='주'){var st=e.n*(e.u==='주'?7:1);return t.s+Math.ceil((F-t.s)/st)*st;}
       var km=e.n*(e.u==='년'?12:1),k0=Math.max(0,Math.floor(((p[0]-t.y)*12+p[1]-t.m)/km)-1);
@@ -219,6 +256,7 @@ function ruleText(t){var s;
   else if(t.rep==='매월')s='매월 '+monthText(t.mr);
   else if(t.rep==='매년')s='매년 '+(t.lu?'음력 ':'')+(t.m||'?')+'/'+(t.d||'?');
   else s=t.ev.n+t.ev.u+'마다';
+  if(t.shift&&(t.rep==='매월'||t.rep==='매년'))s+='(휴일이면 다음 평일)';
   if(t.rep&&t.endD!==Infinity)s+=' · '+md(t.endD)+'까지';else if(t.rep&&t.endN)s+=' · '+t.endN+'번';
   return s;}
 
@@ -245,8 +283,8 @@ function ddPast(){return DD.filter(function(d){return !d.bad&&!d.yr&&d.base<TODA
 var B=null,TD=[],DD=[],HH={mats:[],fixed:[],plan:[],bills:{},loan:[],off:[]},STKD=null,TODAY=kstToday();
 var TAB='today',CY=0,CM=0,CSEL=null,DDF='all',LOADING=false,ERR='',LAST=0,PEND={},F=null,IMP=null;
 try{TAB=sessionStorage.getItem('td_tab')||'today';}catch(e){}
-try{var hm=/^#dd=([A-Za-z0-9_\-]+)/.exec(location.hash);if(hm){var b64=hm[1].replace(/-/g,'+').replace(/_/g,'/');while(b64.length%4)b64+='=';
-  var bin=atob(b64),u8=new Uint8Array(bin.length);for(var bi=0;bi<bin.length;bi++)u8[bi]=bin.charCodeAt(bi);IMP=JSON.parse(new TextDecoder().decode(u8));if(!Array.isArray(IMP))IMP='bad';}}catch(e){IMP='bad';}
+try{var hm=/^#(?:dd|imp)=([A-Za-z0-9_\-]+)/.exec(location.hash);if(hm){var b64=hm[1].replace(/-/g,'+').replace(/_/g,'/');while(b64.length%4)b64+='=';
+  var bin=atob(b64),u8=new Uint8Array(bin.length);for(var bi=0;bi<bin.length;bi++)u8[bi]=bin.charCodeAt(bi);IMP=JSON.parse(new TextDecoder().decode(u8));if(Array.isArray(IMP))IMP={dd:IMP,td:[]};if(!IMP||typeof IMP!=='object')IMP='bad';else{IMP.dd=IMP.dd||[];IMP.td=IMP.td||[];}}}catch(e){IMP='bad';}
 function setTd(rows){B.td=rows||[];TD=B.td.map(tdParse);}
 function setDd(rows){B.dd=rows||[];DD=B.dd.map(ddParse);}
 function apply(v){B=v;setTd(v.td);setDd(v.dd);HH=v.hh||HH;['mats','fixed','plan','loan','off'].forEach(function(k){if(!Array.isArray(HH[k]))HH[k]=[];});HH.bills=HH.bills||{};
@@ -270,7 +308,7 @@ function hhItems(a,b,withFix){var out=[];
     for(var mi=p[0]*12+p[1]-1;mi<=q[0]*12+q[1]-1;mi++){if(mi<=cur)continue;var Y=Math.floor(mi/12),M=mi%12+1,ym=Y+'-'+pad(M);
       HH.fixed.forEach(function(f){if((f[5]&&ym<f[5])||(f[6]&&ym>f[6]))return;var x=dayOf(Y,M,Math.min(+f[2]||1,mlen(Y,M)));if(x>=a&&x<=b)out.push({x:x,k:'fix',src:'hh',ref:f,info:1});});}}
   return out;}
-var KORD={td:0,dd:1,mat:2,plan:3,loan:4,fix:5};
+var KORD={td:0,mk:1,dd:2,mat:3,plan:4,loan:5,fix:6};
 function byX(a,b){return a.x-b.x||KORD[a.k]-KORD[b.k]||((a.ref.time||'99')<(b.ref.time||'99')?-1:(a.ref.time||'99')>(b.ref.time||'99')?1:0);}
 function nextStock(){var best=null;   // 다음 주식 매매: '거래일' 규칙 할 일의 다음 안 한 날, 없으면 그달 마지막 거래일
   TD.forEach(function(t){if(!t.mr||(t.mr.k!=='lt'&&t.mr.k!=='ft'))return;var x=nextUndone(t,TODAY);if(x!=null&&(!best||x<best.x))best={x:x,time:t.time};});
@@ -282,7 +320,7 @@ function stockNote(t,x){var p=ymdP(x),y=p[0],m=p[1],nm=[],z,h;
   var s=nm.length?' · '+esc(nm.join(', ')):'';
   if(x>=TODAY&&x-TODAY<=40)s+='<br>장 마감 15:30'+(STKD?' · 구매 후보 '+STKD.n+'개'+(STKD.prov?'(잠정)':'')+(STKD.d?' · '+STKD.d+' 기준':''):'')+' <a class="go" href="../journal.html">매매일지 ›</a>';
   return s;}
-function srcTag(s){return '<i class="src '+s+'">'+{st:'주식',hh:'가계부',dd:'디데이',me:'내 일정'}[s]+'</i>';}
+function srcTag(s){return '<i class="src '+s+'">'+{st:'주식',hh:'가계부',dd:'디데이',me:'내 일정',mk:'증시',tx:'세금'}[s]+'</i>';}
 function rtOf(o,opt){if(opt.nodate)return '';var x=o.x,n=x-TODAY,lbl=n===0?'오늘':n>0?'D-'+n:(o.done||o.info?'':'<span class="late">'+(-n)+'일 지남</span>');
   return md(x)+(lbl?'<b>'+lbl+'</b>':'');}
 function itemRow(o,opt){opt=opt||{};var left,tt,sub,cls='it',at='',r=o.ref;
@@ -299,6 +337,8 @@ function itemRow(o,opt){opt=opt||{};var left,tt,sub,cls='it',at='',r=o.ref;
     sub=srcTag('hh')+'대출 탭 · 원금 '+man(r[1])+' + 이자 '+man(r[2])+(o.done?' · 냈어요':'');}
   else if(o.k==='plan'){left='<div class="dot hh"><i></i></div>';tt=esc(r[2])+' '+won(r[3]);
     sub=srcTag('hh')+esc((r[1]||'')+' 예정 줄'+(r[4]?' · '+r[4]:''))+' · 가계부에서 확정하면 사라져요';}
+  else if(o.k==='mk'){left='<div class="dot mk"><i></i></div>';tt=FLAG[r.c]+' '+esc(r.rate?r.n:CNM[r.c]+' 증시 휴장');if(!r.rate)cls+=' info';
+    sub=srcTag('mk')+esc(r.rate?(r.c==='us'?'한국 시각 '+r.t+' 발표':'발표 '+r.t):r.n);}
   else{left='<div class="dot hh"><i></i></div>';tt=esc(r[1])+' '+won(r[3]);cls+=' info';
     sub=srcTag('hh')+esc('고정 '+r[0]+(r[4]?' · '+r[4]:''))+' · 예정 줄은 그달 1일에 생겨요';}
   return '<div class="'+cls+'"'+at+'>'+left+'<div><div class="tt">'+tt+'</div><small>'+sub+'</small></div><div class="rt">'+rtOf(o,opt)+'</div></div>';}
@@ -323,10 +363,10 @@ function drawToday(){var T=TODAY,P=ymdP(T),y=P[0],m=P[1],M0=dayOf(y,m,1),M1=dayO
   if(over.length||oldPlan.length)h+='<div class="card"><div class="hd red"><b>놓친 일 '+(over.length+oldPlan.length)+'</b><span>할 때까지 남아요</span></div>'+over.map(function(o){return itemRow(o);}).join('')+
     (oldPlan.length?planGroup(oldPlan,'가계부에서 확정 안 한 예정 줄 '+oldPlan.length+'개'):'')+'</div>';
   // 오늘
-  var td=tdItems(T,T).concat(ddItems(T,T),hhItems(T,T,false)).sort(byX),lead=[],hol=holOf(T);
-  TD.forEach(function(t){if(!t.lead)return;occList(t,T+1,T+t.lead).forEach(function(x){if(!t.done[ymd(x)])lead.push({x:x,k:'td',src:t.src,ref:t,done:false});});});lead.sort(byX);
+  var td=tdItems(T,T).concat(ddItems(T,T),hhItems(T,T,false),mkItems(T,T,false).filter(function(o){return o.ref.rate;})).sort(byX),lead=[],hol=holOf(T);
+  TD.forEach(function(t){if(!t.lead)return;occList(t,T+1,T+t.lead).forEach(function(x){if(!t.done[ymd(x)])lead.push({x:x,k:'td',src:t.src,ref:t,done:false});});});mkItems(T+1,T+3,false).forEach(function(o){if(o.ref.rate)lead.push(o);});lead.sort(byX);
   h+='<div class="card"><div class="hd"><b>오늘 할 일</b><span>'+m+'월 '+P[2]+'일 ('+WD[wd(T)]+')</span></div>'+
-    (hol?'<div class="holn">'+esc(hol[0])+(hol[1]?' · 증시 휴장':' · 공휴일(증시 휴장)')+'</div>':'')+
+    (hol?'<div class="holn">'+esc(hol[0])+(hol[1]?' · 증시 휴장':' · 공휴일(증시 휴장)')+'</div>':'')+fLines(T)+
     (td.length||lead.length?td.map(function(o){return itemRow(o,{nodate:1});}).join('')+lead.map(function(o){return itemRow(o);}).join(''):'<div class="empty">오늘 할 일이 없어요</div>')+'</div>';
   h+=monthCard(y,m,M0,M1);
   h+='<div class="card"><div class="hd"><b>가까운 디데이</b><span>디데이 '+DD.filter(function(d){return !d.bad;}).length+'개</span></div>'+
@@ -338,16 +378,18 @@ function monthCard(y,m,M0,M1){var T=TODAY,rows=[],sums=[],tot=0,dn=0;
     L.forEach(function(x){if(x!==T)rows.push({x:x,k:'td',src:t.src,ref:t,done:!!t.done[ymd(x)]});});});
   ddItems(M0,M1).forEach(function(o){if(o.x!==T)rows.push(o);});
   hhItems(M0,M1,false).forEach(function(o){if(o.k!=='plan'&&o.x!==T)rows.push(o);});
+  var mks=mkItems(M0,M1,true);mks.forEach(function(o){if(o.ref.rate&&o.x!==T)rows.push(o);});mks=mks.filter(function(o){return !o.ref.rate;});
   rows.sort(byX);
-  var up=rows.filter(function(o){return o.x>T&&!o.done;}),past=rows.filter(function(o){return o.x<T||o.done;});
+  var up=rows.filter(function(o){return o.x>T&&!o.done;}),past=rows.filter(function(o){return (o.x<T||o.done)&&!(o.k==='mk');});
   var plans=HH.plan.filter(function(r){var x=parseD(r[0]);return x!=null&&x>T&&x<=M1;}),ym=y+'-'+pad(m),bill=!(ym in HH.bills);
   var h='<div class="card"><div class="hd"><b>'+m+'월 할 일</b><span>'+(tot?dn+'개 끝 / '+tot+'개':'')+'</span></div>'+(tot?'<div class="pg"><i style="width:'+Math.round(dn/tot*100)+'%"></i></div>':'');
   h+=sums.map(function(o){var t=o.t;return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t))+' · 이번 달 '+o.c+'/'+o.n+'번 함</small></div><div class="rt">'+(o.nx!=null?md(o.nx)+'<b>'+(o.nx===T?'오늘':'D-'+(o.nx-T))+'</b>':'')+'</div></div>';}).join('');
   h+=up.map(function(o){return itemRow(o);}).join('');
   if(bill)h+='<div class="it" data-bill="'+ym+'"><div class="dot hh"><i></i></div><div><div class="tt">카드값 적기 ('+m+'월 청구액)</div><small>'+srcTag('hh')+'아직 안 적었어요 · 눌러서 적기</small></div><div class="rt">이번 달</div></div>';
   if(plans.length)h+=planGroup(plans,'가계부 예정 줄 '+plans.length+'개 · 확정하면 사라져요');
+  if(mks.length)h+='<details class="fold"><summary>'+m+'월 증시 휴장 (한국·미국·일본·프랑스) '+mks.length+' ▾</summary>'+mks.map(function(o){return itemRow(o);}).join('')+'</details>';
   if(past.length)h+='<details class="fold"><summary>끝난 일·지난 일 '+past.length+' ▾</summary>'+past.map(function(o){return itemRow(o);}).join('')+'</details>';
-  if(!sums.length&&!up.length&&!bill&&!plans.length&&!past.length)h+='<div class="empty">이번 달 남은 일이 없어요</div>';
+  if(!sums.length&&!up.length&&!bill&&!plans.length&&!past.length&&!mks.length)h+='<div class="empty">이번 달 남은 일이 없어요</div>';
   return h+'</div>';}
 function ddUpRow(e){var d=e.d,tag=d.yr?'<span class="tg'+(d.lu?' lu':'')+'">'+(d.lu?'음력 매년':'매년')+'</span>':'';
   var base=d.lu?'음력 '+d.y+'.'+pad(d.m)+'.'+pad(d.d):fullD(d.base);
@@ -367,23 +409,24 @@ function drawDD(){var up=ddUp(),past=ddPast(),yr=up.filter(function(e){return e.
 function ympk(y,m){var Y0=ymdP(TODAY)[0],ys=[];for(var i=Math.min(Y0-1,y);i<=Math.max(Y0+2,y);i++)ys.push(i);
   return '<div class="ympk"><div class="yy">'+ys.map(function(v){return '<button data-yy="'+v+'"'+(v===y?' class="on"':'')+'>'+v+'</button>';}).join('')+'</div><div class="mm">'+
     [1,2,3,4,5,6,7,8,9,10,11,12].map(function(v){return '<button data-mm="'+v+'"'+(v===m?' class="on"':'')+'>'+v+'월</button>';}).join('')+'</div></div>';}
-function chipText(o){var r=o.ref;return o.k==='td'?r.title:o.k==='dd'?r.title:o.k==='mat'?r[0]+' 만기':o.k==='loan'?'대출 '+man((+r[1]||0)+(+r[2]||0)):o.k==='plan'?r[2]:r[1];}
+function chipText(o){var r=o.ref;return o.k==='td'?r.title:o.k==='dd'?r.title:o.k==='mat'?r[0]+' 만기':o.k==='loan'?'대출 '+man((+r[1]||0)+(+r[2]||0)):o.k==='plan'?r[2]:o.k==='mk'?FLAG[r.c]+(r.c==='us'?'FOMC':'금리'):r[1];}
 function drawCal(){var y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=dayOf(y,m,L),a=f-wd(f),b=e+6-wd(e),by={},h='';
-  tdItems(a,b).concat(ddItems(a,b),hhItems(a,b,true)).forEach(function(o){(by[o.x]=by[o.x]||[]).push(o);});
+  tdItems(a,b).concat(ddItems(a,b),hhItems(a,b,true),mkItems(a,b,false).filter(function(o){return o.ref.rate;})).forEach(function(o){(by[o.x]=by[o.x]||[]).push(o);});
   if(CSEL==null||CSEL<f||CSEL>e)CSEL=TODAY>=f&&TODAY<=e?TODAY:f;
   h+=ympk(y,m)+'<div class="card calc"><div class="mon"><button data-mv="-1" aria-label="이전 달">‹</button><b>'+y+'년 '+m+'월</b><button data-mv="1" aria-label="다음 달">›</button></div><div class="cal">';
   for(var i=0;i<7;i++)h+='<div class="wd'+(i===0?' sun':i===6?' sat':'')+'">'+WD[i]+'</div>';
   for(var x=a;x<=b;x++){var w=wd(x),hol=holOf(x),list=(by[x]||[]).sort(byX),out=x<f||x>e;
     h+='<div class="d'+(w===0?' sun':w===6?' sat':'')+(hol&&!hol[1]?' hol':'')+(out?' out':'')+(x===TODAY?' today':'')+(x===CSEL?' sel':'')+'" data-day="'+x+'"><span class="n">'+ymdP(x)[2]+'</span>'+
-      (hol?'<span class="hn">'+esc(holShort(hol))+'</span>':'')+
+      (hol?'<span class="hn">'+esc(holShort(hol))+'</span>':'')+(function(){var F=fHol(ymdP(x)[0])[x];return F&&F.length?'<span class="fl">'+F.map(function(q){return FLAG[q[0]];}).filter(function(v,i,a2){return a2.indexOf(v)===i;}).join('')+'</span>':'';})()+
       list.slice(0,4).map(function(o){return '<span class="e '+o.src+(o.info?' i':'')+(o.done?' ok':'')+'">'+esc(chipText(o))+'</span>';}).join('')+(list.length>4?'<span class="e mo">+'+(list.length-4)+'</span>':'')+'</div>';}
-  h+='</div><div class="lg"><span><i style="background:var(--st)"></i>주식</span><span><i style="background:var(--c1)"></i>가계부</span><span><i style="background:var(--dd)"></i>디데이</span><span><i style="background:var(--me)"></i>내 일정</span><span><i style="background:var(--chi)"></i>고정·대출(알림만)</span></div></div>';
+  h+='</div><div class="lg"><span><i style="background:var(--st)"></i>주식</span><span><i style="background:var(--c1)"></i>가계부</span><span><i style="background:var(--dd)"></i>디데이</span><span><i style="background:var(--me)"></i>내 일정</span><span><i style="background:var(--tx)"></i>세금</span><span><i style="background:var(--mk)"></i>금리 결정</span><span>🇺🇸🇯🇵🇫🇷 해외 증시 휴장</span><span><i style="background:var(--chi)"></i>고정·대출(알림만)</span></div></div>';
   var sel=(by[CSEL]||[]).slice().sort(byX),sh=holOf(CSEL),sp=ymdP(CSEL);
   h+='<div class="card"><div class="hd"><b>'+sp[1]+'월 '+sp[2]+'일 ('+WD[wd(CSEL)]+')</b><span>'+(CSEL===TODAY?'오늘':dl(CSEL))+'</span></div>'+
-    (sh?'<div class="holn">'+esc(sh[0])+(sh[1]?' · 증시 휴장':' · 공휴일(증시 휴장)')+'</div>':'')+
+    (sh?'<div class="holn">'+esc(sh[0])+(sh[1]?' · 증시 휴장':' · 공휴일(증시 휴장)')+'</div>':'')+fLines(CSEL)+
     (sel.length?sel.map(function(o){return itemRow(o,{nodate:1,memo:1});}).join(''):'<div class="empty">이 날은 일정이 없어요</div>')+
     '<div class="addb" style="margin:10px 0 0"><button data-act="addon">＋ 이 날에 추가</button></div></div>';
   return h;}
+function fLines(x){return (fHol(ymdP(x)[0])[x]||[]).map(function(q){return '<div class="mkl">'+FLAG[q[0]]+' '+CNM[q[0]]+' 증시 휴장 · '+esc(q[1])+'</div>';}).join('');}
 function drawAll(){var T=TODAY,list=TD.map(function(t){return {t:t,x:nextUndone(t,T)};}).sort(function(a,b){return (a.x==null?1e9:a.x)-(b.x==null?1e9:b.x)||(a.t.title<b.t.title?-1:1);}),h='';
   h+='<div class="addb"><button data-act="addtd">＋ 할 일 추가</button></div>';
   h+='<div class="card"><div class="hd"><b>할 일 '+TD.length+'</b><span>다음 날짜 순 · 눌러서 고치기</span></div>'+(list.length?list.map(function(o){var t=o.t;
@@ -408,13 +451,13 @@ function billSet(ym){var v=prompt((+ym.slice(5))+'월 카드값(실제 청구액
   call('homeBillSet',[ym,v]).then(function(b){HH.bills=b||{};B.hh.bills=HH.bills;saveCache();render();toast('카드값을 적었어요');}).catch(function(e){toast(errText(e));});}
 
 // ---------- 추가·고치기 창 ----------
-function newTd(x){return {mode:'td',row:0,chk:null,title:'',date:ymd(x),time:'',rep:'',val:'',end:'',lead:0,carry:true,memo:'',wk:[],ms:'d',mraw:'',lu:false,evN:1,evU:'개월',endK:'',endD:'',endN:''};}
+function newTd(x){return {mode:'td',row:0,chk:null,title:'',date:ymd(x),time:'',rep:'',val:'',end:'',lead:0,carry:true,memo:'',shift:false,wk:[],ms:'d',mraw:'',lu:false,evN:1,evU:'개월',endK:'',endD:'',endN:''};}
 function newDd(x){return {mode:'dd',row:0,chk:null,title:'',date:ymd(x),lu:false,yr:false,disp:'',memo:''};}
 function openTd(t,x){F=null;var f=newTd(x!=null?x:TODAY);
   if(t){f.row=t.row;f.chk=t.chk;f.title=t.title;f.date=t.date;f.time=t.time;f.rep=t.rep;f.lead=t.lead;f.carry=t.carry;f.memo=t.memo;
     if(t.rep==='매주')f.wk=t.wk.slice();
-    if(t.rep==='매월'){var o=monthOpts(parseD(t.date)).filter(function(q){return q[2]===t.val.trim();})[0];if(o)f.ms=o[0];else if(t.val.trim()){f.ms='raw';f.mraw=t.val.trim();}else f.ms='d';}
-    f.lu=t.lu;if(t.rep==='마다'){f.evN=t.ev.n;f.evU=t.ev.u;}
+    if(t.rep==='매월'){var o=monthOpts(parseD(t.date)).filter(function(q){return q[2]===t.v0;})[0];if(o)f.ms=o[0];else if(t.v0){f.ms='raw';f.mraw=t.v0;}else f.ms='d';}
+    f.lu=t.lu;f.shift=t.shift;if(t.rep==='마다'){f.evN=t.ev.n;f.evU=t.ev.u;}
     if(t.endD!==Infinity){f.endK='d';f.endD=ymd(t.endD);}else if(t.endN){f.endK='n';f.endN=String(t.endN);}}
   F=f;showForm();}
 function openDd(d,x){F=null;var f=newDd(x!=null?x:TODAY);if(d){f.row=d.row;f.chk=d.chk;f.title=d.title;f.date=d.date;f.lu=d.lu;f.yr=d.yr;f.disp=d.disp;f.memo=d.memo;}F=f;showForm();}
@@ -430,6 +473,7 @@ function fVals(){var f=F,val='',end='';
   else if(f.rep==='매월'){var o=monthOpts(parseD(f.date)).filter(function(q){return q[0]===f.ms;})[0];val=o?o[2]:'';}
   else if(f.rep==='매년')val=f.lu?'음력':'';
   else if(f.rep==='마다')val=Math.max(1,Math.round(+f.evN||1))+f.evU;
+  if(f.shift&&(f.rep==='매월'||f.rep==='매년'))val=(val?val+' ':'')+'휴일이면 다음날';
   if(f.rep){if(f.endK==='d')end=f.endD;else if(f.endK==='n'&&+f.endN>0)end=Math.round(+f.endN)+'번';}
   return {title:f.title.trim(),date:f.date,time:f.time,rep:f.rep,val:val,end:end,lead:f.lead,carry:f.carry,memo:f.memo};}
 function on(b){return b?' class="on"':'';}
@@ -442,6 +486,7 @@ function formHtml(){var f=F,x=parseD(f.date),h='';
     if(f.rep==='매주')h+='<label>요일</label><div class="wkd">'+[1,2,3,4,5,6,0].map(function(w){return '<button data-f="wk:'+w+'"'+on(f.wk.indexOf(w)>=0)+'>'+WD[w]+'</button>';}).join('')+'</div>';
     if(f.rep==='매월'&&x!=null)h+='<label>매월 어느 날</label><div class="pick sm">'+monthOpts(x).map(function(o){return '<button data-f="ms:'+o[0]+'"'+on(f.ms===o[0])+'>'+esc(o[1])+'</button>';}).join('')+'</div>';
     if(f.rep==='매년')h+='<div class="chk2"><label><input type="checkbox" id="f_lu"'+(f.lu?' checked':'')+'> 음력 (위 날짜를 음력으로 적기)</label></div>';
+    if(f.rep==='매월'||f.rep==='매년')h+='<div class="chk2"><label><input type="checkbox" id="f_shift"'+(f.shift?' checked':'')+'> 주말·공휴일이면 다음 평일로 (세금 납부일 등)</label></div>';
     if(f.rep==='마다')h+='<label for="f_evn">얼마마다</label><div class="evr"><input type="number" id="f_evn" min="1" max="999" inputmode="numeric" value="'+esc(f.evN)+'"><div class="pick sm">'+['일','주','개월','년'].map(function(u){return '<button data-f="evu:'+u+'"'+on(f.evU===u)+'>'+u+'</button>';}).join('')+'</div></div>';
     if(f.rep)h+='<label>끝</label><div class="pick sm"><button data-f="endk:"'+on(!f.endK)+'>계속</button><button data-f="endk:d"'+on(f.endK==='d')+'>날짜까지</button><button data-f="endk:n"'+on(f.endK==='n')+'>횟수만큼</button></div>'+
       (f.endK==='d'?'<input type="date" id="f_endd" class="mt6" value="'+esc(f.endD)+'">':f.endK==='n'?'<input type="number" id="f_endn" class="mt6" min="1" max="999" inputmode="numeric" placeholder="몇 번" value="'+esc(f.endN)+'">':'');
@@ -478,7 +523,7 @@ function reForm(){if(F&&F.mode!=='imp')$('mdb').innerHTML=formHtml();}
 function upHint(){var h=$('f_hint');if(h&&F)h.innerHTML=F.mode==='td'?tdHint():ddHint();}
 function syncIn(){if(!F||F.mode==='imp')return;var g=function(id){var e=$(id);return e?e.value:null;},c=function(id){var e=$(id);return e?e.checked:null;},v;
   if((v=g('f_title'))!=null)F.title=v;if((v=g('f_date'))!=null)F.date=v;if((v=g('f_memo'))!=null)F.memo=v;
-  if(F.mode==='td'){if((v=g('f_time'))!=null)F.time=v;if((v=g('f_evn'))!=null)F.evN=v;if((v=g('f_endd'))!=null)F.endD=v;if((v=g('f_endn'))!=null)F.endN=v;if((v=c('f_carry'))!=null)F.carry=v;if((v=c('f_lu'))!=null)F.lu=v;}
+  if(F.mode==='td'){if((v=g('f_time'))!=null)F.time=v;if((v=g('f_evn'))!=null)F.evN=v;if((v=g('f_endd'))!=null)F.endD=v;if((v=g('f_endn'))!=null)F.endN=v;if((v=c('f_carry'))!=null)F.carry=v;if((v=c('f_lu'))!=null)F.lu=v;if((v=c('f_shift'))!=null)F.shift=v;}
   else{if((v=c('f_lu'))!=null)F.lu=v;if((v=c('f_yr'))!=null)F.yr=v;}}
 function fixMs(){if(F.mode==='td'&&F.rep==='매월'){var ks=monthOpts(parseD(F.date)).map(function(o){return o[0];});if(ks.indexOf(F.ms)<0)F.ms='d';}}
 function fPick(s){var i=s.indexOf(':'),k=s.slice(0,i),v=s.slice(i+1),f=F;if(!f)return;syncIn();
@@ -507,17 +552,21 @@ function fDel(){var f=F;if(!f||!f.row||!confirm('\''+f.title+'\' 지울까요?')
 
 // ---------- 디데이 링크로 한꺼번에 넣기 (#dd=…, 채팅으로 받은 링크) ----------
 function impRows(a){return a.map(function(x){var d=String(x[1]||'').replace(/-/g,'');return [String(x[0]||''),d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8),x[2]?1:0,x[3]?'매년':'',['','D-day','며칠째','년월일'][x[4]|0]||'',String(x[5]||'')];});}
+function impTd(a){return a.map(function(x){var d=String(x[1]||'').replace(/-/g,'');return {title:String(x[0]||''),date:d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8),time:x[2]||'',rep:x[3]||'',val:x[4]||'',end:x[5]||'',lead:x[6]|0,carry:x[7]?1:0,memo:x[8]||''};});}
 function clearHash(){IMP=null;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}}
 function showImport(){if(IMP==='bad'){clearHash();toast('디데이 링크를 읽지 못했어요');return;}
-  var rows=impRows(IMP),have={};DD.forEach(function(d){have[d.title+'|'+d.date]=1;});
-  var nw=rows.filter(function(r){return !have[r[0]+'|'+r[1]];}).length;
-  F={mode:'imp',rows:rows};$('mdt').textContent='디데이 한꺼번에 넣기';
-  $('mdb').innerHTML='<p class="p">링크에 디데이 '+rows.length+'개가 있어요. 새로 넣을 것 <b>'+nw+'개</b> (같은 제목·날짜가 이미 있으면 건너뜀). 가계부 시트 \'디데이\' 탭에 들어가요.</p><div class="impl">'+
-    rows.map(function(r){var dup=have[r[0]+'|'+r[1]];return '<div'+(dup?' class="dup"':'')+'>'+esc(r[0])+' <small>'+(r[2]?'음력 ':'')+r[1].replace(/-/g,'.')+(r[3]?' · 매년':'')+(dup?' · 이미 있음':'')+'</small></div>';}).join('')+
+  var rows=impRows(IMP.dd),tds=impTd(IMP.td),have={},ht={};DD.forEach(function(d){have[d.title+'|'+d.date]=1;});TD.forEach(function(t){ht[t.title+'|'+t.date]=1;});
+  var nw=rows.filter(function(r){return !have[r[0]+'|'+r[1]];}).length+tds.filter(function(v){return !ht[v.title+'|'+v.date];}).length;
+  F={mode:'imp',rows:rows,tds:tds};$('mdt').textContent='한꺼번에 넣기';
+  $('mdb').innerHTML='<p class="p">링크에 할 일 '+tds.length+'개 · 디데이 '+rows.length+'개가 있어요. 새로 넣을 것 <b>'+nw+'개</b> (같은 제목·날짜가 이미 있으면 건너뜀). 가계부 시트 \'할일\'·\'디데이\' 탭에 들어가요.</p><div class="impl">'+
+    tds.map(function(v){var dup=ht[v.title+'|'+v.date],t=tdParse([v.title,v.date,v.time,v.rep,v.val,v.end,v.lead,v.carry,v.memo,'',0]);return '<div'+(dup?' class="dup"':'')+'>'+esc(v.title)+' <small>할 일 · '+esc(ruleText(t))+(v.rep?' · '+v.date.slice(5).replace('-','/')+'부터':' · '+v.date.replace(/-/g,'.'))+(v.time?' '+esc(v.time):'')+(dup?' · 이미 있음':'')+'</small></div>';}).join('')+
+    rows.map(function(r){var dup=have[r[0]+'|'+r[1]];return '<div'+(dup?' class="dup"':'')+'>'+esc(r[0])+' <small>디데이 · '+(r[2]?'음력 ':'')+r[1].replace(/-/g,'.')+(r[3]?' · 매년':'')+(dup?' · 이미 있음':'')+'</small></div>';}).join('')+
     '</div><div class="msg" id="f_msg"></div><div class="btns"><button class="b-cancel" data-act="fclose">취소</button><button class="b-save" data-act="impgo"'+(nw?'':' disabled')+'>'+nw+'개 넣기</button></div>';
   openModal();}
-function impGo(){var rows=F.rows;busy(true,'넣는 중…');
-  call('ddImport',[rows]).then(function(r){setDd(r.rows);saveCache();closeForm();clearHash();TAB='dd';DDF='all';render();window.scrollTo(0,0);toast(r.added+'개 넣었어요'+(r.skipped?' · '+r.skipped+'개는 이미 있어서 건너뜀':''));})
+function impGo(){var rows=F.rows,tds=F.tds,add=0,skip=0;busy(true,'넣는 중…');
+  (tds.length?call('todoImport',[tds]).then(function(r){setTd(r.rows);add+=r.added;skip+=r.skipped;}):Promise.resolve())
+  .then(function(){return rows.length?call('ddImport',[rows]).then(function(r){setDd(r.rows);add+=r.added;skip+=r.skipped;}):null;})
+  .then(function(){saveCache();closeForm();clearHash();TAB=tds.length?'today':'dd';DDF='all';render();window.scrollTo(0,0);toast(add+'개 넣었어요'+(skip?' · '+skip+'개는 이미 있어서 건너뜀':''));})
   .catch(function(e){busy(false,'다시 넣기');$('f_msg').textContent=errText(e);});}
 
 // ---------- 이벤트 ----------
@@ -544,7 +593,7 @@ document.addEventListener('click',function(e){if(e.target.closest('a[href]'))ret
   else if(a.ddf){DDF=a.ddf;render();}
   else if(a.bill)billSet(a.bill);});
 $('md').addEventListener('input',function(e){if(!F||F.mode==='imp')return;syncIn();if(e.target.id!=='f_date')upHint();});
-$('md').addEventListener('change',function(e){if(!F||F.mode==='imp')return;syncIn();var id=e.target.id;if(id==='f_date'||id==='f_lu'||id==='f_yr'){fixMs();reForm();}else upHint();});
+$('md').addEventListener('change',function(e){if(!F||F.mode==='imp')return;syncIn();var id=e.target.id;if(id==='f_date'||id==='f_lu'||id==='f_yr'||id==='f_shift'){fixMs();reForm();}else upHint();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&F){if(F.mode==='imp')clearHash();closeForm();}});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||!B)return;var t=kstToday();if(t!==TODAY){TODAY=t;render();}if(Date.now()-LAST>30*60e3&&!F)reload(false);});
 
