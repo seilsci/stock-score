@@ -36,7 +36,7 @@ svg text{font-family:inherit}.tip{position:fixed;pointer-events:none;background:
 .tx.pend .m,.tx.pend .a,.tx.pend .nm{color:var(--t3)!important}.tx.pend{background:var(--bg);border-radius:8px}.pact{display:inline-flex;gap:6px;margin-left:8px;vertical-align:middle}.pact button{border:0;background:var(--s);border-radius:50%;width:24px;height:24px;font-size:13px;padding:0;cursor:pointer;color:var(--t1)}.pst{font-size:11px;margin-left:6px}.pst.err{color:var(--neg)}#pend:empty{display:none}
 .tx{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}.tx .a{text-align:right;font-variant-numeric:tabular-nums}.tx .a.ng,.kv .a.ng{color:var(--neg)}.cdet{background:var(--bg);border-radius:12px;padding:8px 12px;margin-top:8px}.cdet b.t{display:block;font-size:14px;margin-bottom:2px}.cdet .kv:last-child{border-bottom:0}.cdet .a.ng{color:var(--neg)}@media (max-width:999px){#tinc2 .isp{display:none}#tinc2 .iw{display:inline-block;margin-right:8px;white-space:nowrap}}.tx small{grid-column:1/3;font-size:10.5px;color:var(--t3)}@media (max-width:999px){.tx .nm .pr,.mrow .ms{display:none}.mrow{white-space:nowrap}}
 .tx .m{font-size:10px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.tx>.a{font-size:12px;white-space:nowrap}.tx .nm{grid-column:1/3;font-size:13.5px;word-break:keep-all;overflow-wrap:anywhere}
-#hstk{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:2px;padding-bottom:6px;margin:0 -2px;padding-left:2px;padding-right:2px}
+#hstk,#fstk{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:2px;padding-bottom:6px;margin:0 -2px;padding-left:2px;padding-right:2px}
 .tabs{display:flex;gap:4px;overflow-x:auto;margin:10px -2px 10px;padding:0 2px;justify-content:safe center;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;font-size:13px;border:0;border-radius:16px;padding:7px 13px;background:var(--s);color:var(--t2)}.tabs button.on{background:var(--t1);color:var(--s);font-weight:600}
 .kv{display:grid;grid-template-columns:1fr auto;font-size:13px;border-bottom:1px solid var(--grid);padding:5px 0}.kv .a{text-align:right;font-variant-numeric:tabular-nums}.kv.neg .a{color:var(--t1)}.kv.sum{font-weight:700;border-bottom:0;border-top:2px solid var(--t1);margin-top:2px}.kv.sec{font-size:11px;color:var(--t3);border:0;padding:8px 0 0}
@@ -85,7 +85,7 @@ details.grp .tx{font-size:12.5px}
 </style></head>
 <body><div class="wrap">
 <div class="top"><h1>가계부</h1><span id="made"></span></div>
-<div class="tabs" id="tabs"><button data-p="0" class="on">한눈에</button><button data-p="1">월 가계부</button><button data-p="2">주간</button><button data-p="3">자산표</button><button data-p="4">통장</button><button data-p="5">대출</button></div>
+<div class="tabs" id="tabs"><button data-p="0" class="on">한눈에</button><button data-p="1">월 가계부</button><button data-p="2">주간</button><button data-p="3">자산표</button><button data-p="4">통장</button><button data-p="5">대출</button><button data-p="6">미래예측</button></div>
 <div id="pend"></div>
 <div id="p0">
 
@@ -109,7 +109,7 @@ details.grp .tx{font-size:12.5px}
 
 <div class="card"><h2>자산 구성</h2><p class="cap" id="ascap"></p><div id="as"></div></div>
 </div>
-<div id="p1" hidden></div><div id="p2" hidden></div><div id="p3" hidden></div><div id="p4" hidden></div><div id="p5" hidden></div>
+<div id="p1" hidden></div><div id="p2" hidden></div><div id="p3" hidden></div><div id="p4" hidden></div><div id="p5" hidden></div><div id="p6" hidden></div>
 <div class="stamp">시트 데이터로 그린 화면 · 확정(✔)된 거래만</div>
 </div><div class="tip" id="tip"></div><div class="toast" id="toast"></div>
 <div class="modal" id="modal"><div class="sheet"><div class="sh-h"><button class="x" id="mx">✕</button><b id="mt"></b><div class="sh-sum" id="ms"></div><div class="chips" id="mc"></div></div><div class="sh-b" id="mb"></div></div></div>
@@ -976,9 +976,177 @@ function openRate(rn){var q=LN.rates.filter(function(z){return z[0]===rn;})[0],f
   lnForm(q[1]+' 적용 금리','대출 탭 L'+rn+' · 이 날짜부터 다음 적용일 전까지','금리 (%)',typeof q[2]==='number'?+(q[2]*100).toFixed(3):'','예: 4.96',typeof q[2]==='number',
     function(v){run('homeLoanSet',[{row:rn,col:'L',val:v}],function(r){loanSaved(r,'금리를 넣고 다시 계산했어요');},fail);},
     function(){run('homeLoanSet',[{row:rn,col:'L',val:''}],function(r){loanSaved(r,'지웠어요');},fail);});}
-var DRAW={'1':drawP1,'2':drawP2,'3':drawP3,'4':drawP4,'5':drawP5};
+// ===== 미래예측 (2026-12-12 사용자): 지금처럼 벌고 쓰면 해마다 연말 순자산이 얼마쯤 될까 =====
+// 수철 급여 = 고정 탭 '급여' 매달 + 상여(설·7월·추석 50%, 12월 100%) · 그 밖 수입·지출 = 고른 기간의 달 평균(지출은 자산 이동 제외, 조정은 넣지 않음)
+// 대출 = 대출 탭 지금 세로대로 매달 원금+이자 · 적금 = 만기 때 현금으로(갱신 안 함, 통장 탭 '이자'를 만기 달에) · 주식 = 지금 평가액 + 매달 100만원, 연 10·12·15%(달마다 복리)
+// 남는 돈은 현금(이자 0) · 자동차 = 보험 기준가액 등차 · 그 밖 자산은 그대로 · 물가·급여 인상 없음
+var FC=null,FCR=[0.10,0.12,0.15],fcR=1,fcW='12',fcH=10,FC_INV=1e6,FC_MAXY=20;
+function ymIdx(ym){return Number(ym.slice(0,4))*12+Number(ym.slice(5))-1;}
+function ymOfIdx(i){var y=Math.floor(i/12),m=i%12+1;return y+'-'+(m<10?'0':'')+m;}
+function ymAdd(ym,n){return ymOfIdx(ymIdx(ym)+n);}
+function fcCarPts(){var p=(FC.car||[]).map(function(q){return [ymIdx(q[0]),q[1]];}).sort(function(a,b){return a[0]-b[0];});return p.length?p:null;}
+function fcCarAt(p,ym){var x=ymIdx(ym);if(x<p[0][0])return 0;if(p.length===1)return p[0][1];   // 서버 carInterp_와 같은 식
+  for(var i=1;i<p.length;i++)if(x<=p[i][0]){var a=p[i-1],b=p[i];return Math.round(a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]));}
+  var s=p[p.length-2],q=p[p.length-1];return Math.max(0,Math.round(q[1]+(q[1]-s[1])/(q[0]-s[0])*(x-q[0])));}
+function fcWins(){var ms=(FC.months||[]).filter(function(m){return m.ym<D.now;}),o={'6':ms.slice(-6),'12':ms.slice(-12)},e=(D.events||[]).filter(function(x){return x[1]==='이사';})[0];
+  if(e){var mv=ymAdd(e[0],1),x=ms.filter(function(m){return m.ym>=mv;});if(x.length>=3)o.mv=x;}
+  return o;}
+function fcAvg(list){var k=['sal','inc','finc','adj','lint','exp','fexp','mv'],s={who:{},n:list.length},n=list.length||1;k.forEach(function(x){s[x]=0;});
+  list.forEach(function(m){k.forEach(function(x){s[x]+=m[x]||0;});for(var w in (m.who||{}))s.who[w]=(s.who[w]||0)+m.who[w];});
+  k.forEach(function(x){s[x]/=n;});for(var w in s.who)s.who[w]/=n;s.from=list.length?list[0].ym:'';s.to=list.length?list[list.length-1].ym:'';return s;}
+function fcBonus(ym){var y=Number(ym.slice(0,4)),m=Number(ym.slice(5));if(m===12)return 1;var s=(FC.seol||{})[y]||2,c=(FC.chu||{})[y]||9;return (m===7||m===s||m===c)?0.5:0;}
+// 적금·예금: 통장 탭에서 만기 날짜가 있는 내 통장(수시입출금·엔화·부모님·아이 통장 제외)
+function fcSav(){var A=D.accounts||{head:[],rows:[]},H=A.head,col=function(n){for(var i=0;i<H.length;i++)if(H[i]===n)return i;return -1;};
+  var cb=col('은행'),cm=col('자금'),ci=col('이자'),ct=col('만기'),ck=col('종류'),out=[];if(cm<0||ct<0)return out;
+  A.rows.forEach(function(r){var mv=r[cm],mat=String(r[ct]||''),nm=String(r[0]||''),bk=cb>=0?String(r[cb]||''):'';
+    if(typeof mv!=='number'||mv<=0||!/^\d{4}-\d{2}-\d{2}$/.test(mat))return;
+    if(/[父母]|천우|민우/.test(nm+bk)||/유초|엔화|¥/.test(nm+bk)||(ck>=0&&String(r[ck]||'').trim()==='수시입출금'))return;
+    var it=ci>=0&&typeof r[ci]==='number'&&r[ci]>0&&r[ci]<mv*0.3?r[ci]:0;out.push({name:nm,bank:bk,amt:mv,mat:mat,ym:mat.slice(0,7),it:it});});
+  out.sort(function(a,b){return a.mat<b.mat?-1:a.mat>b.mat?1:0;});
+  // 달마다 넣는 돈: 적은 값(설정 탭) 먼저, 없으면 어림 = 최근 6개월 월말 '정기예금'이 늘어난 달의 중앙값을 남은 적금에 잔액 비율로 나눔(이름이 '예금'인 통장은 0)
+  var P=(FC&&FC.savP)||{},st=fcStartYm(),T=fcSavTotal(st),ent=0,est=[];
+  out.forEach(function(x){if(x.ym<=st){x.p=0;x.src='지남';return;}if(P[x.name]!==undefined){x.p=P[x.name];x.src='적음';ent+=x.p;}else if(/예금/.test(x.name)&&!/적금/.test(x.name)){x.p=0;x.src='예금';}else est.push(x);});
+  var rest=Math.max(0,T-ent),bs=0;est.forEach(function(x){bs+=x.amt;});est.forEach(function(x){x.p=bs?Math.round(rest*x.amt/bs/1e4)*1e4:0;x.src='어림';});
+  out.T=T;return out;}
+function fcSavTotal(st){var v=[];for(var i=6;i>=0;i--){var a=maOf(prevYm(st,i))['정기예금'];v.push(a===undefined?null:a);}
+  var d=[];for(var j=1;j<v.length;j++)if(v[j]!==null&&v[j-1]!==null&&v[j]-v[j-1]>0)d.push(v[j]-v[j-1]);if(!d.length)return 0;d.sort(function(a,b){return a-b;});return d[Math.floor(d.length/2)];}
+// 출발점 = 지난달 말 확정 자산(이번 달은 급여 등이 아직이라 이번 달부터 통째로 계산). 주식은 가장 최근 평가액, 대출은 대출 탭 회차로 그 달 말 잔액
+function fcStartYm(){var c=prevYm(D.now),best='';D.ma.forEach(function(r){if(r[0]<=c&&r[0]>best)best=r[0];});return best||D.assetYm;}
+function fcStart(){var ym=fcStartYm(),a=maOf(ym),lt=maOf(D.assetYm),s={ym:ym,stock:0,cash:0,car:0,other:0,loanMa:0,oth:{}};
+  for(var k in a){var v=a[k];if(k==='주식')continue;if(k==='수시입출금'||k==='정기예금')s.cash+=v;else if(k.indexOf('자동차')===0)s.car+=v;else if(k==='대출금')s.loanMa+=v;else{s.other+=v;s.oth[k]=v;}}
+  s.stock=lt['주식']!==undefined?lt['주식']:(a['주식']||0);
+  var L=FC.loan||{},R=L.rows||[];s.loan=-s.loanMa;
+  if(R.length&&L.first&&L.first[0]<=ym){s.loan=L.first[1];R.forEach(function(r){if(r[0]<=ym)s.loan=r[3];});}
+  return s;}
+function fcAct(x,ym){return (!x[5]||x[5]<=ym)&&(!x[6]||x[6]>=ym);}
+function fcRun(r){var st=fcStart(),b=fcAvg(fcWins()[fcW]||[]),L=FC.loan||{},base=FC.base||4500000,carP=fcCarPts(),fx=FC.fixed||[];
+  var oinc=b.inc-(b.finc||0),vexp=b.exp-(b.fexp||0),sv=fcSav().map(function(x){return {name:x.name,p:x.p,ym:x.ym,it:x.it,bal:x.ym>st.ym?x.amt:0,src:x.src};});
+  var rm=Math.pow(1+r,1/12)-1,svT=0;sv.forEach(function(x){svT+=x.bal;});
+  var chk=st.cash-svT,stock=st.stock,loan=st.loan,car=st.car,other=st.other,pay={};
+  (L.rows||[]).forEach(function(p){if(p[0]<=st.ym)return;var q=pay[p[0]]||(pay[p[0]]=[0,0]);q[0]+=p[1];q[1]+=p[2];});
+  var out={start:{ym:st.ym,nw:st.cash+stock+car+other-loan,stock:stock,cash:st.cash,chk:chk,sav:svT,loan:loan,car:car,other:other},months:[],low:null,b:b,base:base,st:st,oinc:oinc,vexp:vexp};
+  for(var t=1;t<=FC_MAXY*12;t++){var ym=ymAdd(st.ym,t),br=fcBonus(ym),q=pay[ym]||[0,0],prin=Math.min(q[0],Math.max(loan,0)),it=q[1];
+    var fi=fx.filter(function(x){return x[0]==='수입'&&x[1]!=='급여'&&x[1]!=='상여'&&fcAct(x,ym);}),fe=fx.filter(function(x){return x[0]==='지출'&&fcAct(x,ym);}),fiT=0,feT=0;
+    fi.forEach(function(x){fiT+=x[3];});fe.forEach(function(x){feT+=x[3];});
+    var dep=[],mat=[],depT=0,matT=0;sv.forEach(function(x){if(!x.bal)return;if(ym<x.ym){x.bal+=x.p;if(x.p){dep.push([x.name,x.p,x.src]);depT+=x.p;}}else if(ym===x.ym){var a=x.bal+x.it;mat.push([x.name,a,x.it]);matT+=a;x.bal=0;}});
+    var svB=0;sv.forEach(function(x){svB+=x.bal;});
+    var inc=base*(1+br)+oinc+fiT,exp=feT+vexp,left=inc-exp-it-prin-FC_INV-depT+matT;
+    stock=stock*(1+rm)+FC_INV;chk+=left;loan-=prin;if(carP)car=fcCarAt(carP,ym);
+    out.months.push({ym:ym,sal:base,br:br,bon:base*br,fi:fi,fiT:fiT,oinc:oinc,inc:inc,fe:fe,feT:feT,vexp:vexp,exp:exp,int:it,prin:prin,dep:dep,depT:depT,mat:mat,matT:matT,left:left,
+      chk:chk,sav:svB,cash:chk+svB,stock:stock,loan:loan,car:car,other:other,nw:chk+svB+stock+car+other-loan});
+    if(chk<0&&!out.low)out.low=ym;}
+  return out;}
+function sgn(v){return (v<0?'−':'+')+money(Math.abs(v));}
+function drawP6(){var el=document.getElementById('p6');
+  if(!FC){el.innerHTML='<div class="card"><div class="note">불러오는 중…</div></div>';
+    run('homeFc',[],function(r){FC=r;if(PAGE==='6')drawP6();},function(e){el.innerHTML='<div class="card"><div class="note">불러오기 실패: '+esc(e.message||e)+'</div></div>';});return;}
+  var wins=fcWins();if(!wins[fcW])fcW='12';
+  var R3=FCR.map(fcRun),S=R3[fcR],st=S.start,b=S.b,y0=Number(st.ym.slice(0,4)),yEnd=y0+fcH,pc=Math.round(FCR[fcR]*100);
+  var yr=function(R){return R.months.filter(function(m){return m.ym.slice(5)==='12'&&Number(m.ym.slice(0,4))<=yEnd;});},rows=R3.map(yr),sel=rows[fcR],last=sel[sel.length-1]||{nw:st.nw,ym:st.ym};
+  var f12=S.months.slice(0,12),bon=0,int1=0,prin1=0;f12.forEach(function(m){bon+=S.base*fcBonus(m.ym);int1+=m.int;prin1+=m.prin;});
+  var m0=S.months[0],inc1=S.base+S.oinc+m0.fiT,exp1=m0.exp,left=0;f12.forEach(function(m){left+=(m.inc-m.exp-m.int)/12;});var yrs=Math.max(1,(ymIdx(last.ym)-ymIdx(st.ym))/12);
+  var wl={'6':'최근 6개월','12':'최근 12개월','mv':'이사 이후'};
+  var h='<div id="fstk"><div class="vseg" id="fcr">'+FCR.map(function(x,i){return '<button data-i="'+i+'"'+(i===fcR?' class="on"':'')+'>주식 연 '+Math.round(x*100)+'%</button>';}).join('')+'</div>'+
+    '<div class="tiles" style="margin-top:10px"><div class="tile"><small>월 수입</small><b>'+man(inc1)+'</b><small>급여 '+Math.round(S.base/1e4)+' + 그 밖 '+Math.round((inc1-S.base)/1e4)+' (상여 따로)</small></div>'+
+    '<div class="tile"><small>월 지출</small><b>'+man(exp1)+'</b><small>고정 '+Math.round(m0.feT/1e4)+' + 생활비 '+Math.round(S.vexp/1e4)+'</small></div>'+
+    '<div class="tile"><small>월 남는 돈</small><b'+(left<0?' style="color:var(--neg)"':'')+'>'+man(left)+'</b><small>12개월 평균 · 상여 포함·대출 이자 뺀 값</small></div></div></div>';
+  h+='<div class="cols3"><div><div class="card" style="margin-top:10px"><div class="lbl">'+yEnd+'년 말 예상 순자산 · 주식 연 '+pc+'%</div><div class="hero">'+eok(last.nw)+'</div>'+
+    '<div class="delta">출발('+st.ym+' 말) '+eok(st.nw)+'보다 '+sgn(last.nw-st.nw)+' · 해마다 평균 '+sgn((last.nw-st.nw)/yrs)+'</div>'+
+    '<div class="seg" id="fch">'+[1,3,5,10,20].map(function(n){return '<button data-n="'+n+'"'+(n===fcH?' class="on"':'')+'>'+n+'년</button>';}).join('')+'</div>'+
+    '<div class="lg"><span><i style="background:var(--c1)"></i>지금까지</span><span><i style="background:var(--c2)"></i>예상 · 연 '+pc+'%</span><span><i style="background:var(--muted)"></i>다른 수익률</span></div>'+
+    '<svg id="fcg" height="190" style="width:100%"></svg><div id="fcdet"></div>'+
+    (S.low?'<div class="note" style="color:var(--neg)">⚠ '+S.low+'에 수시입출금이 마이너스가 돼요(나가는 돈이 더 많음). 그 뒤는 모자란 만큼 빚을 진다고 보고 계산했어요.</div>':'')+'</div>'+fc24(S)+'</div>';
+  // 해마다 표(세 수익률)
+  h+='<div><div class="card"><h2>해마다 연말 예상 순자산</h2><div class="tw"><table class="tb" style="width:100%"><tr><th>연말</th>'+FCR.map(function(x,i){return '<th'+(i===fcR?' style="color:var(--t1)"':'')+'>연 '+Math.round(x*100)+'%</th>';}).join('')+'<th>1년 증가</th></tr>'+
+    '<tr><td>출발 <small style="font-weight:400;color:var(--t3)">'+st.ym.slice(2).replace('-','.')+'</small></td>'+R3.map(function(R,i){return '<td'+(i===fcR?' style="font-weight:700"':'')+'>'+money(R.start.nw)+'</td>';}).join('')+'<td>-</td></tr>';
+  sel.forEach(function(m,j){var pv=j?sel[j-1].nw:st.nw;h+='<tr><td>'+m.ym.slice(0,4)+(m.ym.slice(0,4)===D.now.slice(0,4)?' <small style="font-weight:400;color:var(--t3)">올해</small>':'')+'</td>'+rows.map(function(rr,i){return '<td'+(i===fcR?' style="font-weight:700"':'')+'>'+money(rr[j].nw)+'</td>';}).join('')+'<td'+(m.nw-pv<0?' class="ng"':'')+'>'+sgn(m.nw-pv)+'</td></tr>';});
+  h+='</table></div><div class="note">1년 증가 = 고른 수익률(연 '+pc+'%) 기준</div></div>';
+  // 구성(고른 수익률)
+  var cell=function(v,neg){return '<td'+(neg&&v?' class="ng"':'')+'>'+(neg&&v?'−':'')+money(Math.abs(v))+'</td>';};
+  h+='<div class="card"><h2>구성 · 주식 연 '+pc+'%</h2><div class="tw"><table class="tb"><tr><th>연말</th><th>순자산</th><th>주식</th><th>현금·예적금</th><th>대출</th><th>자동차</th><th>그 밖</th></tr>'+
+    [{ym:'출발',nw:st.nw,stock:st.stock,cash:st.cash,loan:st.loan,car:st.car,other:st.other}].concat(sel).map(function(m){return '<tr><td>'+(m.ym==='출발'?'출발':m.ym.slice(0,4))+'</td><td><b>'+money(m.nw)+'</b></td>'+cell(m.stock)+'<td'+(m.cash<0?' class="ng"':'')+'>'+money(m.cash)+'</td>'+cell(m.loan,1)+cell(m.car)+cell(m.other)+'</tr>';}).join('')+
+    '</table></div><div class="note">표는 옆으로 밀어 보세요 · 그 밖 = '+(Object.keys(S.st.oth).map(function(k){return esc(k);}).join('·')||'없음')+' (그대로 둠)</div></div></div>';
+  // 가정
+  var L=FC.loan||{},sav=fcSav(),lastPay=(L.rows||[]).length?L.rows[L.rows.length-1][0]:'',wk=Object.keys(wins).filter(function(k){return wl[k];});
+  var whoT=Object.keys(b.who).filter(function(w){return Math.abs(b.who[w])>=5000;}).sort(function(p,q){return b.who[q]-b.who[p];}).map(function(w){return esc(w)+' '+Math.round(b.who[w]/1e4);}).join(' · ');
+  var nwA=null,mf=M.filter(function(m){return m.ym===prevYm(b.from);})[0],mt=M.filter(function(m){return m.ym===b.to;})[0];if(mf&&mt&&mf.nw!==null&&mt.nw!==null&&b.n)nwA=(mt.nw-mf.nw)/b.n;
+  h+='<div><div class="card"><h2>가정</h2><p class="cap" style="display:block">평균 낼 기간 (그 밖 수입·지출)</p><div class="seg" id="fcw" style="justify-content:center">'+wk.map(function(k){return '<button data-w="'+k+'"'+(k===fcW?' class="on"':'')+'>'+wl[k]+(k==='mv'?' '+wins[k].length+'개월':'')+'</button>';}).join('')+'</div>'+
+    '<div class="kv"><span>수철 급여 (고정 탭)</span><span class="a">'+man(S.base)+' × 12</span><small>같은 기간 실제 급여·상여 월평균 '+man(b.sal)+' (가정은 상여 포함 '+man(S.base+bon/12)+')</small></div>'+
+    '<div class="kv"><span>상여 (설·7월·추석 50%, 12월 100%)</span><span class="a">연 '+man(bon)+'</span></div>'+
+    (m0.fi.length?'<div class="kv"><span>고정 수입 (고정 탭)</span><span class="a">'+man(m0.fiT)+'/월</span><small>'+m0.fi.map(function(x){return esc(x[1])+' '+man(x[3]);}).join(' · ')+'</small></div>':'')+
+    '<div class="kv"><span>그 밖 수입 평균</span><span class="a">'+man(S.oinc)+'/월</span><small>'+(whoT||'-')+' · '+b.from+'~'+b.to+' (고정 수입 빼고)</small></div>'+
+    '<div class="kv"><span>고정 지출 (고정 탭 금액 그대로)</span><span class="a">'+man(m0.feT)+'/월</span><small>'+m0.fe.length+'개 · 아래 달마다 보기에서 항목별로</small></div>'+
+    '<div class="kv"><span>생활비 평균 (고정·자산 이동 빼고)</span><span class="a">'+man(S.vexp)+'/월</span></div>'+
+    ((L.rows||[]).length?'<div class="kv"><span>대출 (세로 '+esc(L.sero)+' · 금리 '+pct(L.rate)+')</span><span class="a">원금 '+man(prin1/12)+' + 이자 '+man(int1/12)+'/월</span><small>지금 잔액 '+money(L.bal)+' · 대출 탭 계산대로 매달 갚음'+(lastPay?' · 다 갚는 달 '+lastPay:'')+' · 금리는 지금 그대로</small></div>':'<div class="kv"><span>대출</span><span class="a">대출 탭 없음 · 월말 자산 값 그대로</span></div>')+
+    '<div class="kv"><span>적금·예금 '+sav.length+'개 (갱신 안 함)</span><span class="a">만기 때 수시입출금으로</span><small>누르면 그 적금에 매달 넣는 돈을 적어요 · 어림 = 최근 6개월 정기예금이 늘어난 달 중앙값 '+man(sav.T||0)+'을 잔액 비율로 나눔</small></div>'+
+    sav.map(function(x){return '<div class="kv fsv" data-n="'+esc(x.name)+'" style="cursor:pointer"><span>'+esc(x.name)+' <small style="display:inline;color:var(--t3)">만기 '+x.mat.slice(2).replace(/-/g,'.')+'</small></span><span class="a">월 '+man(x.p)+' <small style="display:inline;color:'+(x.src==='적음'?'var(--c1)':'var(--c2)')+'">'+x.src+'</small></span><small>지금 '+money(x.amt)+(x.it?' · 만기 이자 '+man(x.it):'')+'</small></div>';}).join('')+
+    '<div class="kv"><span>주식 (stock-score 규칙)</span><span class="a">지금 '+money(st.stock)+' + 매달 100만</span><small>연 10·12·15% 그대로 불어난다고 봄 (세금·비용 뺀 수익률로 가정, 달마다 복리)</small></div>'+
+    '<div class="note">출발 = '+st.ym+' 말 월말 자산(주식은 최신 평가액) · 이번 달('+D.now+')부터 달마다 계산 · 남는 돈은 현금(이자 0)으로 쌓여요 · 자동차는 보험 기준가액대로 줄어요 · 그 밖 자산은 그대로 · 물가·급여 인상 없음 · 조정(금융수익 − 현금 등) 평균 '+man(b.adj)+'/월은 넣지 않았어요'+(nwA!==null?' · 참고: 같은 기간 실제 순자산은 월평균 '+sgn(nwA)+' 늘었어요(주식·자동차 변동 포함)':'')+'</div></div>';
+  h+='</div></div>';
+  el.innerHTML=h;
+  el.querySelectorAll('#fcr button').forEach(function(x){x.onclick=function(){fcR=Number(x.dataset.i);drawP6();};});
+  el.querySelectorAll('#fch button').forEach(function(x){x.onclick=function(){fcH=Number(x.dataset.n);drawP6();};});
+  el.querySelectorAll('#fcw button').forEach(function(x){x.onclick=function(){fcW=x.dataset.w;drawP6();};});
+  el.querySelectorAll('[data-fm]').forEach(function(x){x.onclick=function(){fcSel=x.dataset.fm;drawP6();};});
+  el.querySelectorAll('.fsv').forEach(function(x){x.onclick=function(){var n=x.dataset.n,cur=(FC.savP||{})[n],v=prompt(n+' — 매달 넣는 돈(원). 비우면 어림으로 돌아가요',cur!==undefined?cur:'');if(v===null)return;
+    run('homeSavSet',[n,v.replace(/[^\d]/g,'')],function(r){FC.savP=r;toast('적었어요');drawP6();},function(e){toast('저장 못 함: '+(e.message||e));});};});
+  drawFcG(R3,st,yEnd);}
+var fcSel='';
+function fc24(S){var ms=S.months.slice(0,24);if(!ms.length)return '';if(!ms.some(function(m){return m.ym===fcSel;}))fcSel=ms[0].ym;
+  var m=ms.filter(function(x){return x.ym===fcSel;})[0],i=ms.indexOf(m),pv=i?ms[i-1]:{nw:S.start.nw,chk:S.start.chk},pc=Math.round(FCR[fcR]*100);
+  var ys=[];ms.forEach(function(x){var y=x.ym.slice(0,4);if(ys.indexOf(y)<0)ys.push(y);});var y0=fcSel.slice(0,4);
+  var h='<div class="card"><h2>가까운 24개월 · 달마다 돈의 흐름</h2><p class="cap">주식 연 '+pc+'% · 달을 고르거나 아래 표를 누르세요</p><div class="ympk"><div class="yy">'+
+    ys.map(function(y){var f=ms.filter(function(x){return x.ym.slice(0,4)===y;});var k=f.some(function(x){return x.ym.slice(5)===fcSel.slice(5);})?y+'-'+fcSel.slice(5):(y<y0?f[f.length-1].ym:f[0].ym);return '<button type="button" data-fm="'+k+'"'+(y===y0?' class="on"':'')+'>'+y+'</button>';}).join('')+'</div><div class="mm">';
+  for(var q=1;q<=12;q++){var k=y0+'-'+(q<10?'0':'')+q,ok=ms.some(function(x){return x.ym===k;});h+='<button type="button" data-fm="'+k+'"'+(k===fcSel?' class="on"':'')+(ok?'':' disabled')+'>'+q+'</button>';}
+  h+='</div></div>';
+  var tag=[];if(m.br)tag.push('상여 '+Math.round(m.br*100)+'%');if(m.mat.length)tag.push('적금 만기 '+m.mat.length+'개');
+  var kv=function(t,v,cls,sm){return '<div class="kv"'+(cls?' style="'+cls+'"':'')+'><span>'+t+'</span><span class="a">'+v+'</span>'+(sm?'<small>'+sm+'</small>':'')+'</div>';};
+  h+='<div class="cdet"><b class="t">'+Number(m.ym.slice(0,4))+'년 '+Number(m.ym.slice(5))+'월 (예상)'+(tag.length?' · <span style="color:var(--c1)">'+tag.join(' · ')+'</span>':'')+'</b>';
+  h+='<div class="kv sec"><span>들어오는 돈</span><span class="a">'+won(m.inc)+'</span></div>'+kv('수철 급여',won(m.sal))+(m.bon?kv('상여 '+Math.round(m.br*100)+'%',won(m.bon)):'')+
+    m.fi.map(function(x){return kv(esc(x[1])+' <small style="display:inline;color:var(--t3)">고정</small>',won(x[3]));}).join('')+kv('그 밖 수입 <small style="display:inline;color:var(--t3)">평균</small>','약 '+won(Math.round(m.oinc/1e4)*1e4));
+  h+='<div class="kv sec"><span>나가는 돈</span><span class="a">'+won(m.exp+m.int)+'</span></div>'+
+    '<details class="grp" style="border:0"><summary><span>고정 지출 '+m.fe.length+'개</span><span class="a">'+won(m.feT)+'</span></summary>'+m.fe.slice().sort(function(a,b){return (a[2]||99)-(b[2]||99);}).map(function(x){return kv((x[2]?x[2]+'일 ':'')+esc(x[1])+(x[4]?' <small style="display:inline;color:var(--t3)">'+esc(x[4].replace('카드',''))+'</small>':''),won(x[3]));}).join('')+'</details>'+
+    kv('생활비 <small style="display:inline;color:var(--t3)">평균</small>','약 '+won(Math.round(m.vexp/1e4)*1e4))+(m.int?kv('대출 이자',won(m.int)):'');
+  h+='<div class="kv sec"><span>자산으로 옮기는 돈</span><span class="a">'+won(m.prin+FC_INV+m.depT-m.matT)+'</span></div>'+(m.prin?kv('대출 원금 갚기',won(m.prin)):'')+kv('주식 투자 (stock-score)',won(FC_INV))+
+    m.dep.map(function(x){return kv('적금 넣기 · '+esc(x[0])+(x[2]==='어림'?' <small style="display:inline;color:var(--c2)">어림</small>':''),won(x[1]));}).join('')+
+    m.mat.map(function(x){return kv('적금 만기 · '+esc(x[0]),'+'+won(x[1]),'color:var(--c1)',x[2]?'이자 '+won(x[2])+' 포함 · 수시입출금으로':'수시입출금으로');}).join('');
+  h+='<div class="kv sum"><span>수시입출금 '+(m.left<0?'줄어듦':'늘어남')+'</span><span class="a'+(m.left<0?' ng':'')+'">'+(m.left<0?'':'+')+won(m.left)+'</span></div>';
+  h+='<div class="kv sec"><span>'+Number(m.ym.slice(5))+'월 말 예상</span><span></span></div>'+kv('수시입출금',won(m.chk),m.chk<0?'color:var(--neg)':'')+kv('적금',won(m.sav))+kv('주식',won(m.stock))+kv('대출','−'+won(m.loan))+kv('자동차 · 그 밖',money(m.car)+' · '+money(m.other))+
+    '<div class="kv sum"><span>순자산</span><span class="a">'+money(m.nw)+'</span><small>전달보다 '+sgn(m.nw-pv.nw)+'</small></div></div>';
+  h+='<div class="tw" style="margin-top:10px"><table class="tb" style="width:100%"><tr><th>월</th><th>수입</th><th>지출</th><th>대출</th><th>적금</th><th>남음</th><th>수시입출금</th><th>순자산</th></tr>'+
+    ms.map(function(x){var sv=x.depT-x.matT;return '<tr data-fm="'+x.ym+'" style="cursor:pointer'+(x.ym===fcSel?';background:var(--grid)':'')+'"><td>'+x.ym.slice(2).replace('-','.')+(x.br?'<small style="color:var(--c1)">★</small>':'')+(x.mat.length?'<small style="color:var(--c1)">◆</small>':'')+'</td><td>'+man(x.inc)+'</td><td>'+man(x.exp)+'</td><td>'+man(x.int+x.prin)+'</td><td'+(sv<0?' style="color:var(--c1)"':'')+'>'+(sv?(sv<0?'−':'')+man(Math.abs(sv)):'-')+'</td><td'+(x.left<0?' class="ng"':'')+'>'+man(x.left)+'</td><td'+(x.chk<0?' class="ng"':'')+'>'+money(x.chk)+'</td><td>'+money(x.nw)+'</td></tr>';}).join('')+
+    '</table></div><div class="note">★ 상여 · ◆ 적금 만기(적금 칸 − = 찾음) · 남음 = 수입 − 지출 − 대출 − 주식 100만 − 적금 + 만기 · 지출은 쓴 달 기준(카드값은 다음 달에 빠짐) · 옆으로 밀어 보세요</div></div>';
+  return h;}
+function drawFcG(R3,st,yEnd){var s=document.getElementById('fcg');if(!s)return;var W=s.clientWidth||360,H=190,L=38,Rr=10,T=14,B=20,i0=ymIdx(st.ym),x0=i0-36,x1=yEnd*12+11;
+  var past=M.filter(function(m){return m.nw!==null&&ymIdx(m.ym)>=x0&&m.ym<=st.ym;}).map(function(m){return [ymIdx(m.ym),m.nw];});if(past.length)x0=Math.min(x0,past[0][0]);
+  var fut=R3.map(function(R){return [[i0,R.start.nw]].concat(R.months.filter(function(m){return ymIdx(m.ym)<=x1;}).map(function(m){return [ymIdx(m.ym),m.nw];}));});
+  x1=Math.max(x1,fut[0][fut[0].length-1][0]);
+  var vs=[];past.concat.apply(past,fut).forEach(function(p){vs.push(p[1]);});
+  var lo=Math.min.apply(null,vs),hi=Math.max.apply(null,vs),step=nice(Math.max(hi-lo,1e7)/4),vmin=Math.floor(lo/step)*step,vmax=Math.ceil(hi/step)*step;if(vmax===vmin)vmax+=step;
+  var X=function(i){return L+(W-L-Rr)*(i-x0)/(x1-x0);},Y=function(v){return T+(H-T-B)*(1-(v-vmin)/(vmax-vmin));},g='',dg=step>=1e8?0:step>=1e7?1:2;
+  for(var v=vmin;v<=vmax+1;v+=step)g+='<line x1="'+L+'" x2="'+(W-Rr)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="var(--grid)"/><text x="'+(L-4)+'" y="'+(Y(v)+3)+'" font-size="9" fill="var(--t3)" text-anchor="end">'+(+(v/1e8).toFixed(dg))+'억</text>';
+  var ny=(x1-x0)/12,ev=ny>16?5:ny>8?2:1;
+  for(var y=Math.ceil(x0/12);y*12<=x1;y++)if(y%ev===0)g+='<text x="'+X(y*12)+'" y="'+(H-5)+'" font-size="9" fill="var(--t3)" text-anchor="middle">'+(ny>8?"'"+String(y).slice(2):y)+'</text>';
+  g+='<line x1="'+X(i0)+'" x2="'+X(i0)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--t3)" stroke-dasharray="2,3"/><text x="'+(X(i0)-4)+'" y="'+(T+10)+'" font-size="9.5" fill="var(--t2)" text-anchor="end">출발</text>';
+  var pl=function(arr){return arr.map(function(p){return X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1);}).join(' ');};
+  if(past.length>1)g+='<polygon points="'+X(past[0][0])+','+Y(vmin)+' '+pl(past)+' '+X(past[past.length-1][0])+','+Y(vmin)+'" fill="var(--c1)" fill-opacity="0.10"/><polyline points="'+pl(past)+'" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="round"/>';
+  fut.forEach(function(f,i){if(i!==fcR)g+='<polyline points="'+pl(f)+'" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4,3"/>';});
+  var fs=fut[fcR],le=fs[fs.length-1];g+='<polyline points="'+pl(fs)+'" fill="none" stroke="var(--c2)" stroke-width="2.2" stroke-dasharray="5,3" stroke-linejoin="round"/>';
+  g+='<circle cx="'+X(le[0])+'" cy="'+Y(le[1])+'" r="4" fill="var(--c2)" stroke="var(--s)" stroke-width="2"/><line id="fcr2" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--t2)" visibility="hidden"/>';
+  s.innerHTML=g;
+  var show=function(e){var r=s.getBoundingClientRect(),cx=(e.touches?e.touches[0]:e).clientX-r.left,i=Math.max(x0,Math.min(x1,Math.round(x0+(cx-L)/(W-L-Rr)*(x1-x0))));
+    var cr=s.querySelector('#fcr2');cr.setAttribute('x1',X(i));cr.setAttribute('x2',X(i));cr.setAttribute('visibility','visible');var ym=ymOfIdx(i),h;
+    if(i<=i0){var pm=M.filter(function(m){return m.ym===ym;})[0];h='<div class="cdet"><b class="t">'+ym+' 말 (실제)</b><div class="kv"><span>순자산</span><span class="a">'+(pm&&pm.nw!==null?money(pm.nw):'-')+'</span></div></div>';}
+    else{var t=i-i0-1,m=R3[fcR].months[t];
+      h='<div class="cdet"><b class="t">'+ym+' 말 (예상)</b>'+R3.map(function(R,k){return '<div class="kv"'+(k===fcR?' style="font-weight:700"':'')+'><span>순자산 · 연 '+Math.round(FCR[k]*100)+'%</span><span class="a">'+money(R.months[t].nw)+'</span></div>';}).join('')+
+        '<div class="kv sec"><span>연 '+Math.round(FCR[fcR]*100)+'% 구성</span><span></span></div><div class="kv"><span>주식</span><span class="a">'+money(m.stock)+'</span></div><div class="kv"><span>현금·예적금</span><span class="a'+(m.cash<0?' ng':'')+'">'+money(m.cash)+'</span></div>'+
+        '<div class="kv"><span>대출</span><span class="a ng">'+(m.loan>0?'−'+money(m.loan):'0')+'</span></div><div class="kv"><span>자동차 · 그 밖</span><span class="a">'+money(m.car)+' · '+money(m.other)+'</span></div></div>';}
+    document.getElementById('fcdet').innerHTML=h;};
+  s.onclick=show;s.ontouchmove=show;s.ontouchstart=show;s.style.cursor='pointer';
+  document.getElementById('fcdet').innerHTML='<div class="note" style="margin-top:6px">그래프를 누르면 그때 값이 아래에 나와요</div>';}
+var DRAW={'1':drawP1,'2':drawP2,'3':drawP3,'4':drawP4,'5':drawP5,'6':drawP6};
 document.querySelectorAll('#tabs button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#tabs button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');PAGE=b.dataset.p;
-  for(var i=0;i<6;i++)document.getElementById('p'+i).hidden=String(i)!==PAGE;if(DRAW[PAGE]&&PAGE!=='1')DRAW[PAGE]();else if(!DRAW[PAGE]){drawNw(curY);drawEx();}if(PEND.length||document.getElementById('pend').innerHTML)pendDraw();else if(PAGE==='1')DRAW['1']();window.scrollTo(0,0);centerYr();};});
+  for(var i=0;i<7;i++)document.getElementById('p'+i).hidden=String(i)!==PAGE;if(DRAW[PAGE]&&PAGE!=='1')DRAW[PAGE]();else if(!DRAW[PAGE]){drawNw(curY);drawEx();}if(PEND.length||document.getElementById('pend').innerHTML)pendDraw();else if(PAGE==='1')DRAW['1']();window.scrollTo(0,0);centerYr();};});
 document.querySelector('#tabs button[data-p="1"]').click();   // 첫 화면 = 월 가계부
 
 var P0=document.getElementById('p0'),P0K=Array.prototype.slice.call(P0.children),P0W=null;
@@ -998,6 +1166,7 @@ setTimeout(function(){var n=mOpts.length,i0=Math.max(0,n-12),from=prevYm(prevYm(
     var put=function(f,t){var k=f+t;if(TXC[k])return;TXC[k]=all.filter(function(x){var m=x[0].slice(0,7);return m>=f&&m<=t;});};
     for(var i=i0;i<n;i++){var ym=mOpts[i];put(prevYm(ym),ym);put(prevYm(ym),nextYm(ym));put(ym,ym);put(prevYm(prevYm(ym)),ym);}},function(){});
   run('homeLoan',[],function(r){if(!LN)LN=r;},function(){});
+  run('homeFc',[],function(r){if(!FC){FC=r;if(PAGE==='6')drawP6();}},function(){});
   // 그 전(12개월보다 오래된) 달은 기기에 없는 것만 이어서 한 번 받아 저장
   // (달이 바뀌면 12개월 창이 한 달 밀려, 창 밖으로 나간 그 한 달만 기기에 없으므로 그 한 달만 받음)
   // 12개월 이전 자료는 최근 → 오래된 순으로 1년(12개월)씩 이어서 받아 저장
