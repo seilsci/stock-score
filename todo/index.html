@@ -81,7 +81,7 @@ details.fold summary{list-style:none;font-size:12px;color:var(--t2);padding:8px 
 .btns{display:flex;gap:8px;margin-top:10px}.btns button{flex:1;font-size:15px;border:0;border-radius:10px;padding:12px;font-weight:600}.btns button:disabled{opacity:.5}
 .b-save{background:var(--ok);color:#fff}.b-cancel{background:var(--grid);color:var(--t1);flex:0 0 76px!important}.b-del{background:transparent;color:var(--neg);border:1px solid var(--grid)!important;flex:0 0 64px!important}
 .p{font-size:13px;line-height:1.5;margin:10px 0 8px}
-.impl{max-height:46vh;overflow:auto;border:1px solid var(--grid);border-radius:8px;padding:2px 10px}.impl div{padding:6px 0;border-bottom:1px solid var(--grid);font-size:13.5px}.impl div:last-child{border-bottom:0}.impl small{color:var(--t3);font-size:11px}.impl .dup{color:var(--t3);text-decoration:line-through}
+.impl{max-height:46vh;overflow:auto;border:1px solid var(--grid);border-radius:8px;padding:2px 10px}.impl div{padding:6px 0;border-bottom:1px solid var(--grid);font-size:13.5px}.impl div:last-child{border-bottom:0}.impl small{color:var(--t3);font-size:11px}.impl:empty{display:none}.impl .dup{color:var(--t3);text-decoration:line-through}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--t1);color:var(--s);font-size:13px;padding:8px 14px;border-radius:18px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:88vw;text-align:center}.toast.on{opacity:.93}
 </style></head><body>
 <div class="wrap" id="app"></div>
@@ -284,7 +284,7 @@ var B=null,TD=[],DD=[],HH={mats:[],fixed:[],plan:[],bills:{},loan:[],off:[]},STK
 var TAB='today',CY=0,CM=0,CSEL=null,DDF='all',LOADING=false,ERR='',LAST=0,PEND={},F=null,IMP=null;
 try{TAB=sessionStorage.getItem('td_tab')||'today';}catch(e){}
 try{var hm=/^#(?:dd|imp)=([A-Za-z0-9_\-]+)/.exec(location.hash);if(hm){var b64=hm[1].replace(/-/g,'+').replace(/_/g,'/');while(b64.length%4)b64+='=';
-  var bin=atob(b64),u8=new Uint8Array(bin.length);for(var bi=0;bi<bin.length;bi++)u8[bi]=bin.charCodeAt(bi);IMP=JSON.parse(new TextDecoder().decode(u8));if(Array.isArray(IMP))IMP={dd:IMP,td:[]};if(!IMP||typeof IMP!=='object')IMP='bad';else{IMP.dd=IMP.dd||[];IMP.td=IMP.td||[];}}}catch(e){IMP='bad';}
+  var bin=atob(b64),u8=new Uint8Array(bin.length);for(var bi=0;bi<bin.length;bi++)u8[bi]=bin.charCodeAt(bi);IMP=JSON.parse(new TextDecoder().decode(u8));if(Array.isArray(IMP))IMP={dd:IMP,td:[]};if(!IMP||typeof IMP!=='object')IMP='bad';else{IMP.dd=IMP.dd||[];IMP.td=IMP.td||[];IMP.del=IMP.del||[];IMP.memo=IMP.memo||[];}}}catch(e){IMP='bad';}
 function setTd(rows){B.td=rows||[];TD=B.td.map(tdParse);}
 function setDd(rows){B.dd=rows||[];DD=B.dd.map(ddParse);}
 function apply(v){B=v;setTd(v.td);setDd(v.dd);HH=v.hh||HH;['mats','fixed','plan','loan','off'].forEach(function(k){if(!Array.isArray(HH[k]))HH[k]=[];});HH.bills=HH.bills||{};
@@ -556,17 +556,28 @@ function impTd(a){return a.map(function(x){var d=String(x[1]||'').replace(/-/g,'
 function clearHash(){IMP=null;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}}
 function showImport(){if(IMP==='bad'){clearHash();toast('디데이 링크를 읽지 못했어요');return;}
   var rows=impRows(IMP.dd),tds=impTd(IMP.td),have={},ht={};DD.forEach(function(d){have[d.title+'|'+d.date]=1;});TD.forEach(function(t){ht[t.title+'|'+t.date]=1;});
-  var nw=rows.filter(function(r){return !have[r[0]+'|'+r[1]];}).length+tds.filter(function(v){return !ht[v.title+'|'+v.date];}).length;
-  F={mode:'imp',rows:rows,tds:tds};$('mdt').textContent='한꺼번에 넣기';
-  $('mdb').innerHTML='<p class="p">링크에 할 일 '+tds.length+'개 · 디데이 '+rows.length+'개가 있어요. 새로 넣을 것 <b>'+nw+'개</b> (같은 제목·날짜가 이미 있으면 건너뜀). 가계부 시트 \'할일\'·\'디데이\' 탭에 들어가요.</p><div class="impl">'+
+  var dt=function(x){x=String(x||'').replace(/-/g,'');return x.slice(0,4)+'-'+x.slice(4,6)+'-'+x.slice(6,8);};
+  var dels=IMP.del.map(function(x){return {title:String(x[0]||''),date:dt(x[1])};}).filter(function(v){return ht[v.title+'|'+v.date];});
+  var mems=IMP.memo.map(function(x){return {title:String(x[0]||''),date:dt(x[1]),memo:String(x[2]||'')};}).filter(function(v){return have[v.title+'|'+v.date]&&v.memo;});
+  var nw=rows.filter(function(r){return !have[r[0]+'|'+r[1]];}).length+tds.filter(function(v){return !ht[v.title+'|'+v.date];}).length,nAll=nw+dels.length+mems.length;
+  F={mode:'imp',rows:rows,tds:tds,dels:dels,mems:mems};$('mdt').textContent='한꺼번에 넣기';
+  $('mdb').innerHTML=(tds.length+rows.length?'<p class="p">링크에 할 일 '+tds.length+'개 · 디데이 '+rows.length+'개가 있어요. 새로 넣을 것 <b>'+nw+'개</b> (같은 제목·날짜가 이미 있으면 건너뜀). 가계부 시트 \'할일\'·\'디데이\' 탭에 들어가요.</p>':'')+
+    (dels.length?'<p class="p">지울 할 일 <b>'+dels.length+'개</b></p><div class="impl">'+dels.map(function(v){return '<div>'+esc(v.title)+' <small>'+v.date.replace(/-/g,'.')+'</small></div>';}).join('')+'</div>':'')+
+    (mems.length?'<p class="p">디데이 메모 <b>'+mems.length+'개</b></p><div class="impl">'+mems.map(function(v){return '<div>'+esc(v.title)+' <small>'+esc(v.memo)+'</small></div>';}).join('')+'</div>':'')+'<div class="impl">'+
     tds.map(function(v){var dup=ht[v.title+'|'+v.date],t=tdParse([v.title,v.date,v.time,v.rep,v.val,v.end,v.lead,v.carry,v.memo,'',0]);return '<div'+(dup?' class="dup"':'')+'>'+esc(v.title)+' <small>할 일 · '+esc(ruleText(t))+(v.rep?' · '+v.date.slice(5).replace('-','/')+'부터':' · '+v.date.replace(/-/g,'.'))+(v.time?' '+esc(v.time):'')+(dup?' · 이미 있음':'')+'</small></div>';}).join('')+
     rows.map(function(r){var dup=have[r[0]+'|'+r[1]];return '<div'+(dup?' class="dup"':'')+'>'+esc(r[0])+' <small>디데이 · '+(r[2]?'음력 ':'')+r[1].replace(/-/g,'.')+(r[3]?' · 매년':'')+(dup?' · 이미 있음':'')+'</small></div>';}).join('')+
-    '</div><div class="msg" id="f_msg"></div><div class="btns"><button class="b-cancel" data-act="fclose">취소</button><button class="b-save" data-act="impgo"'+(nw?'':' disabled')+'>'+nw+'개 넣기</button></div>';
+    '</div><div class="msg" id="f_msg"></div><div class="btns"><button class="b-cancel" data-act="fclose">취소</button><button class="b-save" data-act="impgo"'+(nAll?'':' disabled')+'>'+(nw?nw+'개 넣기':'적용')+'</button></div>';
   openModal();}
-function impGo(){var rows=F.rows,tds=F.tds,add=0,skip=0;busy(true,'넣는 중…');
-  (tds.length?call('todoImport',[tds]).then(function(r){setTd(r.rows);add+=r.added;skip+=r.skipped;}):Promise.resolve())
+function impGo(){var rows=F.rows,tds=F.tds,dels=F.dels||[],mems=F.mems||[],add=0,skip=0,nd=0,nm=0;busy(true,'넣는 중…');
+  var find=function(L,v){for(var i=0;i<L.length;i++)if(L[i].title===v.title&&L[i].date===v.date)return L[i];return null;};
+  var pr=Promise.resolve();
+  dels.forEach(function(v){pr=pr.then(function(){var t=find(TD,v);if(!t)return;return call('todoDel',[t.row,t.chk]).then(function(r){setTd(r.rows);nd++;});});});
+  mems.forEach(function(v){pr=pr.then(function(){var d=find(DD,v);if(!d||d.memo===v.memo)return;
+    return call('ddSave',[{row:d.row,chk:d.chk,v:{title:d.title,date:d.date,lunar:d.lu?1:0,rep:d.yr?'매년':'',disp:d.disp,memo:v.memo}}]).then(function(r){setDd(r.rows);nm++;});});});
+  pr.then(function(){return tds.length?call('todoImport',[tds]).then(function(r){setTd(r.rows);add+=r.added;skip+=r.skipped;}):null;})
   .then(function(){return rows.length?call('ddImport',[rows]).then(function(r){setDd(r.rows);add+=r.added;skip+=r.skipped;}):null;})
-  .then(function(){saveCache();closeForm();clearHash();TAB=tds.length?'today':'dd';DDF='all';render();window.scrollTo(0,0);toast(add+'개 넣었어요'+(skip?' · '+skip+'개는 이미 있어서 건너뜀':''));})
+  .then(function(){saveCache();closeForm();clearHash();TAB=tds.length||dels.length?'today':'dd';DDF='all';render();window.scrollTo(0,0);
+    toast([add?add+'개 넣었어요':'',nd?nd+'개 지웠어요':'',nm?'메모 '+nm+'개 고쳤어요':'',skip?skip+'개는 이미 있어서 건너뜀':''].filter(Boolean).join(' · ')||'바뀐 것 없어요');})
   .catch(function(e){busy(false,'다시 넣기');$('f_msg').textContent=errText(e);});}
 
 // ---------- 이벤트 ----------
