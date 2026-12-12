@@ -89,6 +89,7 @@ details.fold summary{list-style:none;font-size:12px;color:var(--t2);padding:8px 
 .pcal .d.pr .n{background:var(--pr);color:#fff}.pcal .d.pp .n{background:var(--prl);color:#fff}.pcal .d.fe .n{background:var(--fe);color:#fff}.pcal .d.ov .n{background:var(--ov);color:#fff}
 .pcal .d.ps{background:var(--prs)}.pcal .d.tdy{box-shadow:inset 0 0 0 2px var(--t3)}.pcal .d i{font-style:normal;font-size:9px;line-height:11px;color:var(--t2);white-space:nowrap}
 .plg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--t2);margin:10px 4px 0}.plg span{white-space:nowrap}.plg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#lvq{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}#lvq .lvb{background:var(--s);border-radius:22px;padding:22px 24px 14px;width:min(84vw,340px);box-shadow:0 6px 24px rgba(0,0,0,.25)}#lvq b{font-size:19px;color:var(--t1)}#lvq p{margin:14px 0 22px;font-size:14px;color:var(--t2)}#lvq div div{display:flex;justify-content:flex-end;gap:8px}#lvq button{border:0;background:none;font-size:15px;font-weight:600;color:var(--t2);padding:8px 14px}#lvq button.y{color:var(--pr)}
 .ppop{grid-column:1/-1;display:flex;justify-content:space-around;background:var(--s);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.18);margin:4px 2px 6px;padding:10px 4px 8px}
 .ppop button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--t2);padding:0;min-width:58px}.ppop button span{width:40px;height:40px;border-radius:50%;background:var(--grid);display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--t3)}
 .ppop button.on span{background:var(--pr);color:#fff}.ppop button.on{color:var(--t1);font-weight:600}.ppop button.mo span{background:#f5c95a;color:#fff;font-size:13px}.ppop button:disabled{opacity:.4}
@@ -312,7 +313,10 @@ function setTd(rows){B.td=rows||[];TD=B.td.map(tdParse);}
 function setDd(rows){B.dd=rows||[];DD=B.dd.map(ddParse);}
 function prParse(r){var p={start:String(r[0]||''),end:String(r[1]||''),memo:String(r[2]||''),row:+r[3]||0};p.chk=[r[0],r[1]];p.s=parseD(p.start);p.e=parseD(p.end);if(p.e==null||p.e<p.s)p.e=p.s;return p;}
 function setPr(rows){B.pr=rows||[];PR=B.pr.map(prParse).filter(function(p){return p.s!=null;}).sort(function(a,b){return a.s-b.s;});}
-function setLv(l){B.lv=l||[];LV={};B.lv.forEach(function(d){var x=parseD(d);if(x!=null)LV[x]=1;});}
+function setLv(l){B.lv=l||[];LV={};B.lv.forEach(function(d){d=String(d);var x=parseD(d.slice(0,10));if(x!=null)LV[x]=d.slice(11)||1;});}   // 값: 1 · 'y'(피임 함) · 'n'(안 함)
+function lvTxt(x){return '♥ 사랑일'+(LV[x]==='y'?' (피임 함)':LV[x]==='n'?' (피임 안 함)':'');}
+function lvAsk(cb){var w=document.createElement('div');w.id='lvq';w.innerHTML='<div class="lvb"><b>사랑일 입력</b><p>피임 하셨나요?</p><div><button data-v="n">아니요</button><button data-v="y" class="y">네</button></div></div>';document.body.appendChild(w);
+  w.addEventListener('click',function(e){e.stopPropagation();var b=e.target.closest('button');if(!b&&e.target!==w)return;w.remove();if(b)cb(b.dataset.v);});}
 function apply(v){B=v;setTd(v.td);setDd(v.dd);setPr(v.pr);setLv(v.lv);HH=v.hh||HH;['mats','fixed','plan','loan','off'].forEach(function(k){if(!Array.isArray(HH[k]))HH[k]=[];});HH.bills=HH.bills||{};
   XOFF={};HH.off.forEach(function(s){var x=parseD(s);if(x!=null)XOFF[x]=1;});}
 function saveCache(){try{LS.setItem('td_boot',JSON.stringify(B));}catch(e){}}
@@ -503,8 +507,8 @@ function prAct(k){prAct0(k);if(SV&&!pqSaving())SV=null;}
 function prAct0(k){var x=PSEL,S=prStat(),rec=prAt(x);if(x==null)return;
   if(k==='m'){PPOP=false;render();if(rec)openPr(rec);else openPr(null,x);return;}
   svBegin();
-  if(k==='l'){var on=!LV[x],d=ymd(x);B.lv=(B.lv||[]).filter(function(v){return v!==d;});if(on)B.lv.push(d);
-    pqPush(function(){return call('loveSet',[d,on]);},on?'사랑일 ♥':'사랑일을 지웠어요');return;}
+  if(k==='l'){var d=ymd(x);if(LV[x]){B.lv=(B.lv||[]).filter(function(v){return String(v).slice(0,10)!==d;});pqPush(function(){return call('loveSet',[d,false]);});return;}
+    if(!SV||!pqSaving())SV=null;lvAsk(function(bc){svBegin();B.lv=(B.lv||[]).filter(function(v){return String(v).slice(0,10)!==d;});B.lv.push(d+':'+bc);pqPush(function(){return call('loveSet',[d,true,bc]);});});return;}
   if(k==='s'){if(rec&&rec.s===x){var st=rec.start,en=rec.end;
       B.pr=B.pr.filter(function(r){return String(r[0])!==st;});
       pqPush(function(){var r=svFind(st);if(!r)return null;return call('prDel',[+r[3],[r[0],r[1]]]);},'지웠어요');return;}
@@ -517,8 +521,8 @@ function prAct0(k){var x=PSEL,S=prStat(),rec=prAt(x);if(x==null)return;
 function prAt(x){var r=null;PR.forEach(function(p){if(p.s<=x&&x<=p.e)r=p;});return r;}
 function prDayText(x,S,M){var o=M[x],q=null;PR.forEach(function(p){if(p.s<=x)q=p;});
   var cd='';if(S.next!=null&&x>=S.next){var kk=Math.floor((x-S.next)/S.cyc);cd='주기 '+(x-S.next-kk*S.cyc+1)+'일째(예상)';}else if(q&&x-q.s<60)cd='주기 '+(x-q.s+1)+'일째';
-  if(LV[x])cd=(cd?cd+' · ':'')+'♥ 사랑일';
-  if(o&&o.t==='pr')return '생리 '+o.k+'일째'+(LV[x]?' · ♥ 사랑일':'');if(o&&o.t==='pp')return '생리 예정 ('+o.k+'일째)';
+  if(LV[x])cd=(cd?cd+' · ':'')+lvTxt(x);
+  if(o&&o.t==='pr')return '생리 '+o.k+'일째'+(LV[x]?' · '+lvTxt(x):'');if(o&&o.t==='pp')return '생리 예정 ('+o.k+'일째)';
   if(o&&o.t==='ov')return '배란일(추정) · 임신 확률 높음'+(cd?' · '+cd:'');if(o&&o.t==='fe')return '가임기(추정) · 임신 확률 중간'+(cd?' · '+cd:'');
   return '임신 확률 낮음'+(cd?' · '+cd:'');}
 function fd8(x){var p=ymdP(x);return p[0]+'.'+pad(p[1])+'.'+pad(p[2]);}
