@@ -334,7 +334,8 @@ function oldGet(from,to){var out=[],m=from,first=mOpts[0];if(!first)return null;
   for(var g=0;g<400&&m<=to;g++,m=nextYm(m)){if(m<first)continue;if(!OLD[m])return null;out=out.concat(OLD[m]);}
   return out;}
 // 처음 열 때 서버가 지난달~이번 달 거래를 같이 보냄(tx0) → 월 가계부·주간 첫 화면이 다시 부르지 않고 바로 그림
-if(D.tx0&&D.tx0.rows){orderTx(D.tx0.rows);TXC[D.tx0.from+D.tx0.to]=D.tx0.rows;if(D.tx0.to===D.now)TXC[D.now+D.now]=D.tx0.rows.filter(function(t){return t[0].slice(0,7)===D.now;});}
+if(D.tx0&&D.tx0.rows){orderTx(D.tx0.rows);(function(){var ms=[],m=D.tx0.from;while(m<=D.tx0.to&&ms.length<12){ms.push(m);m=nextYm(m);}   // 받은 범위 안의 모든 (시작, 끝) 달 조합을 미리 채움
+  ms.forEach(function(a,i){ms.slice(i).forEach(function(b){TXC[a+b]=D.tx0.rows.filter(function(t){var y=t[0].slice(0,7);return y>=a&&y<=b;});});});})();}
 function closePop(){modal.style.display='none';document.body.style.overflow='';}
 document.getElementById('mx').onclick=closePop;modal.onclick=function(e){if(e.target===modal)closePop();};
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
