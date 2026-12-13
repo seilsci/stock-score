@@ -722,7 +722,7 @@ function drawCal(){var y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=dayOf(y,m,L),a=f-w
     '<div class="addb" style="margin:10px 0 0"><button data-act="addon">＋ 이 날에 추가</button></div></div>';
   return h;}
 function fLines(x){return (fHol(ymdP(x)[0])[x]||[]).map(function(q){return '<div class="mkl">'+FLAG[q[0]]+' '+CNM[q[0]]+' 증시 휴장 · '+esc(q[1])+'</div>';}).join('');}
-function drawAll(){var T=TODAY,list=TD.map(function(t){return {t:t,x:t.aft&&lastMiss(t)!=null?lastMiss(t):nextUndone(t,T)};}),h='',PS=PR.length?prStat():null;if(PS&&PS.next!=null)list.push({pr:1,S:PS,x:PS.next,t:{title:''}});   // 생리 예정(다음 시작 예상일)
+function drawAll(){var T=TODAY,list=TD.map(function(t){var lm=lastMiss(t);return {t:t,x:lm!=null?lm:nextUndone(t,T)};}),h='',PS=PR.length?prStat():null;if(PS&&PS.next!=null)list.push({pr:1,S:PS,x:PS.next,t:{title:''}});   // 생리 예정(다음 시작 예상일)
   list.sort(function(a,b){return (a.x==null?1e9:a.x)-(b.x==null?1e9:b.x)||(a.t.title<b.t.title?-1:1);});
   h+='<div class="addb"><button data-act="addtd">＋ 할 일 추가</button></div>';
   h+='<div class="card"><div class="hd"><b>할 일 '+TD.length+'</b><span>다음 날짜 순 · 눌러서 고치기</span></div>'+(list.length?list.map(function(o){var t=o.t;
