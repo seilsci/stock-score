@@ -219,7 +219,7 @@ function tdParse(r){var t={title:String(r[0]),date:String(r[1]||''),time:String(
   if(p){t.y=+p[1];t.m=+p[2];t.d=+p[3];t.s=t.lu?luToSolar(t.y,t.m,t.d):dayOf(t.y,t.m,t.d);}else t.s=null;   // s = 첫 날(양력)
   var e=t.end.trim(),mm;t.endD=Infinity;t.endN=0;
   if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(e))t.endD=parseD(e);else if((mm=/^(\d+)\s*번?$/.exec(e)))t.endN=Math.min(+mm[1],1000);
-  t.shift=/휴일이면\s*(전날|전 영업일|이전)/.test(t.val)?'prev':/휴일이면/.test(t.val)?'next':false;t.stk=/(^|\s)주식(\s|$)/.test(t.val);t.v0=t.val.replace(/[\s·,]*휴일이면\s*\S*/g,'').replace(/(^|\s)주식(?=\s|$)/g,' ').trim();
+  t.shift=/휴일이면\s*(전날|전 영업일|이전)/.test(t.val)?'prev':/휴일이면/.test(t.val)?'next':false;t.stk=/(^|\s)주식(\s|$)/.test(t.val);t.aft=t.rep==='마다'&&/한 날부터/.test(t.val);t.v0=t.val.replace(/[\s·,]*휴일이면\s*\S*/g,'').replace(/(^|\s)주식(?=\s|$)/g,' ').replace(/한 날부터/g,' ').trim();
   t.mr=monthRule(t);t.wk=weekRule(t);t.ev=everyRule(t);
   t.src=/(소득세|부가가치세|부동산세|재산세|주민세|면허세|자동차세|원천세|양도세|중간예납|세금)/.test(t.title)?'tx':t.stk||/주식|매매/.test(t.title)?'st':'me';   // 거래일 규칙만으로는 주식 아님(제목에 주식·매매가 있을 때만)
   return t;}
@@ -256,7 +256,11 @@ function bizNext(x){if(x==null)return x;for(var g=0;g<15;g++){var h=holOf(x);if(
 function inYear(t,Y){return t.lu?luToSolar(Y,t.m,t.d):dayOf(Y,t.m,Math.min(t.d,mlen(Y,t.m)));}
 function addMon(y,m,d,k){var mi=y*12+m-1+k,Y=Math.floor(mi/12),M=mi-Y*12+1;return dayOf(Y,M,Math.min(d,mlen(Y,M)));}
 function shDay(t,x){if(x==null||!t.shift)return x;return tripAdj(t.shift==='prev'?bizPrev(x):bizNext(x));}   // 휴일이면 다음/전 영업일(+여행 전 당김)
-function nextOcc(t,from){if(!t.shift||t.rep==='매일'||t.rep==='매주')return rawOcc(t,from);
+function aftPend(t){var ds=aftDone(t),L=ds.length?ds[ds.length-1]:null;if(L==null)return shDay(t,t.s);var e=t.ev,q=ymdP(L),x;   // '한 날부터': 마지막으로 한 날 + N
+  if(e.u==='일'||e.u==='주')x=L+e.n*(e.u==='주'?7:1);else{x=addMon(q[0],q[1],q[2],e.n*(e.u==='년'?12:1));if(e.nth.length)x=evSnap(e,x);}return shDay(t,x);}
+function aftDone(t){return Object.keys(t.done).filter(function(k){return t.done[k];}).map(parseD).filter(function(x){return x!=null;}).sort(function(a,b){return a-b;});}
+function nextOcc(t,from){if(t.aft){var ds=aftDone(t);for(var i=0;i<ds.length;i++)if(ds[i]>=from)return ds[i];var pn=aftPend(t);return pn>=from&&!t.done[ymd(pn)]?pn:null;}
+  if(!t.shift||t.rep==='매일'||t.rep==='매주')return rawOcc(t,from);
   for(var x=rawOcc(t,from-20),g=0;x!=null&&g<400;x=rawOcc(t,x+1),g++){var y=shDay(t,x);if(y>=from)return y;}return null;}
 function rawOcc(t,from){   // from 이후(그날 포함) 첫 번째 날(휴일 옮기기 전). 시작 날 전은 없음
   if(t.s==null)return null;var F=Math.max(from,t.s),p=ymdP(F),i,x;
@@ -281,6 +285,7 @@ function occList(t,a,b){   // a~b 사이의 날들(끝 날짜·횟수 반영)
 function okEnd(t,x){if(x>t.endD)return false;if(!t.endN)return true;var L=occList(t,t.s,x);return L.length>0&&L[L.length-1]===x;}
 function nextUndone(t,from){for(var x=nextOcc(t,from),g=0;x!=null&&g<400;x=nextOcc(t,x+1),g++){if(!okEnd(t,x))return null;if(!t.done[ymd(x)])return x;}return null;}
 function lastMiss(t){   // '놓치면 남김'인 할 일의 가장 최근 지난 날(안 했으면). 한 번짜리는 기간 제한 없음, 반복은 최근 60일
+  if(t.aft&&t.s!=null){var pa=aftPend(t);return pa<TODAY?pa:null;}   // '체크한 날부터': 다음 할 날이 지났으면 체크할 때까지 남김(놓치면 남김과 상관없이)
   if(!t.carry||t.s==null)return null;
   if(!t.rep){var s1=shDay(t,t.s);return s1<TODAY&&!t.done[ymd(s1)]?s1:null;}
   var L=occList(t,TODAY-60,TODAY-1),x=L[L.length-1];return x!=null&&!t.done[ymd(x)]?x:null;}
@@ -293,6 +298,7 @@ function ruleText(t){var s;
   else if(t.rep==='매년')s='매년 '+(t.lu?'음력 ':'')+(t.m||'?')+'/'+(t.d||'?');
   else{s=t.ev.n+t.ev.u+'마다';if(t.ev.nth.length)s+=' 그 뒤 '+t.ev.nth.slice().sort(function(a,b){return (a<0?9:a)-(b<0?9:b);}).map(function(n){return n>0?NTH[n-1]:'마지막';}).join('·')+' '+WD[t.ev.w]+'요일';}
   if(t.shift&&t.rep!=='매일'&&t.rep!=='매주')s+=t.shift==='prev'?'(휴일이면 전 영업일)':'(휴일이면 다음 영업일)';
+  if(t.aft)s+=' (체크한 날부터)';
   if(t.rep&&t.endD!==Infinity)s+=' · '+md(t.endD)+'까지';else if(t.rep&&t.endN)s+=' · '+t.endN+'번';
   return s;}
 
@@ -401,7 +407,7 @@ function srcTag(s){return '<i class="src '+s+'">'+{st:'주식',hh:'가계부',dd
 function rtOf(o,opt){if(opt.nodate)return '';var x=o.x,n=x-TODAY,lbl=n===0?'오늘':n>0?'D-'+n:(o.done||o.info?'':'<span class="late">'+(-n)+'일 지남</span>');
   return md(x)+(lbl?'<b>'+lbl+'</b>':'');}
 function itemRow(o,opt){opt=opt||{};var left,tt,sub,cls='it',at='',r=o.ref;
-  if(o.k==='td'){var key=r.row+'|'+ymd(o.x);
+  if(o.k==='td'){var key=r.row+'|'+ymd(r.aft&&!o.done?TODAY:o.x);   // '한 날부터'는 체크한 날(오늘)을 기록
     left='<button class="ck'+(PEND[key]?' wait':o.done?' on':'')+'" data-ck="'+key+'" aria-label="했어요">'+(o.done&&!PEND[key]?'✔':'')+'</button>';
     tt=esc(r.title)+(r.time?'<span class="tm">'+esc(r.time)+'</span>':'');
     var trp=r.shift?DD.filter(function(d){return !d.bad&&d.span&&!d.yr&&bizPrev(d.base-1)===o.x;})[0]:null;
@@ -508,12 +514,12 @@ function drawCal(){var y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=dayOf(y,m,L),a=f-w
     '<div class="addb" style="margin:10px 0 0"><button data-act="addon">＋ 이 날에 추가</button></div></div>';
   return h;}
 function fLines(x){return (fHol(ymdP(x)[0])[x]||[]).map(function(q){return '<div class="mkl">'+FLAG[q[0]]+' '+CNM[q[0]]+' 증시 휴장 · '+esc(q[1])+'</div>';}).join('');}
-function drawAll(){var T=TODAY,list=TD.map(function(t){return {t:t,x:nextUndone(t,T)};}),h='',PS=PR.length?prStat():null;if(PS&&PS.next!=null)list.push({pr:1,S:PS,x:PS.next,t:{title:''}});   // 생리 예정(다음 시작 예상일)
+function drawAll(){var T=TODAY,list=TD.map(function(t){return {t:t,x:t.aft&&lastMiss(t)!=null?lastMiss(t):nextUndone(t,T)};}),h='',PS=PR.length?prStat():null;if(PS&&PS.next!=null)list.push({pr:1,S:PS,x:PS.next,t:{title:''}});   // 생리 예정(다음 시작 예상일)
   list.sort(function(a,b){return (a.x==null?1e9:a.x)-(b.x==null?1e9:b.x)||(a.t.title<b.t.title?-1:1);});
   h+='<div class="addb"><button data-act="addtd">＋ 할 일 추가</button></div>';
   h+='<div class="card"><div class="hd"><b>할 일 '+TD.length+'</b><span>다음 날짜 순 · 눌러서 고치기</span></div>'+(list.length?list.map(function(o){var t=o.t;
     if(o.pr){var S=o.S,late=o.x<T;return '<div class="it" data-tab="pr"><div class="dot"><i style="background:var(--pr)"></i></div><div><div class="tt">🩸 생리 예정</div><small><span class="src" style="background:var(--pr)">생리</span>평균 주기 '+S.cyc+'일 · 기간 약 '+S.dur+'일 · 누르면 생리 탭</small></div><div class="rt">'+md(o.x)+'<b>'+(o.x===T?'오늘':late?(T-o.x)+'일 지남':'D-'+(o.x-T))+'</b></div></div>';}
-    return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t)+(t.lead?' · '+t.lead+'일 전부터 보임':'')+(t.carry?' · 놓치면 남김':''))+(t.memo?'<br><span class="memo">'+memoHtml(t.memo)+'</span>':'')+'</small></div><div class="rt">'+(o.x!=null?md(o.x)+'<b>'+(o.x===T?'오늘':'D-'+(o.x-T))+'</b>':'끝남')+'</div></div>';}).join(''):'<div class="empty">할 일이 없어요</div>')+'</div>';
+    return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t)+(t.lead?' · '+t.lead+'일 전부터 보임':'')+(t.carry?' · 놓치면 남김':''))+(t.memo?'<br><span class="memo">'+memoHtml(t.memo)+'</span>':'')+'</small></div><div class="rt">'+(o.x!=null?md(o.x)+'<b>'+(o.x===T?'오늘':o.x<T?(T-o.x)+'일 지남':'D-'+(o.x-T))+'</b>':'끝남')+'</div></div>';}).join(''):'<div class="empty">할 일이 없어요</div>')+'</div>';
   h+='<div class="card"><div class="hd"><b>가계부에서 오는 것</b><span>가계부에서 고쳐요</span></div><div class="kv">통장 만기 '+HH.mats.length+'개 · 고정 '+HH.fixed.length+'개 · 대출 납부 '+HH.loan.length+'회 · 확정 안 한 예정 줄 '+HH.plan.length+'개</div>'+
     '<div class="note">증시 휴장: 공휴일·대체공휴일·근로자의날(노동절)·연말 휴장은 자동으로 셈. 임시공휴일·선거일이 새로 생기면 가계부 시트 \'설정\' 탭에 \'휴장일\' 줄(B칸에 날짜)을 적으면 함께 빠져요.</div></div>';
   h+='<div class="foot"><button data-act="reload">새로 불러오기</button><button data-act="rekey">주소·키 다시 입력</button><div class="note">자료: 가계부 시트 \'할일\'·\'디데이\'·\'생리\' 탭 (시트에서 직접 고쳐도 돼요)'+(B&&B.build?' · 서버 '+esc(B.build):'')+'</div></div>';
@@ -636,7 +642,7 @@ function openTd(t,x){F=null;var f=newTd(x!=null?x:TODAY);
   if(t){f.row=t.row;f.chk=t.chk;f.title=t.title;f.date=t.date;f.time=t.time;f.rep=t.rep;f.lead=t.lead;f.carry=t.carry;f.memo=t.memo;
     if(t.rep==='매주')f.wk=t.wk.slice();
     if(t.rep==='매월'){var o=monthOpts(parseD(t.date)).filter(function(q){return q[2]===t.v0;})[0];if(o)f.ms=o[0];else if(t.v0){f.ms='raw';f.mraw=t.v0;}else f.ms='d';}
-    f.lu=t.lu;f.shift=t.shift;f.stk=!!t.stk;if(t.rep==='마다'){f.evN=t.ev.n;f.evU=t.ev.u;f.evNth=t.ev.nth.slice();if(t.ev.w>=0)f.evW=t.ev.w;}
+    f.lu=t.lu;f.shift=t.shift;f.stk=!!t.stk;f.aft=!!t.aft;if(t.rep==='마다'){f.evN=t.ev.n;f.evU=t.ev.u;f.evNth=t.ev.nth.slice();if(t.ev.w>=0)f.evW=t.ev.w;}
     if(t.endD!==Infinity){f.endK='d';f.endD=ymd(t.endD);}else if(t.endN){f.endK='n';f.endN=String(t.endN);}}
   F=f;showForm();}
 function openDd(d,x){F=null;var f=newDd(x!=null?x:TODAY);if(d){f.row=d.row;f.chk=d.chk;f.title=d.title;f.date=d.date;f.lu=d.lu;f.yr=d.yr;f.disp=d.disp;f.memo=d.memo;f.end=d.end;}F=f;showForm();}
@@ -653,6 +659,7 @@ function fVals(){var f=F,val='',end='';
   else if(f.rep==='매년')val=f.lu?'음력':'';
   else if(f.rep==='마다'){val=Math.max(1,Math.round(+f.evN||1))+f.evU;if(f.evNth.length&&f.evU!=='일'&&f.evU!=='주')val+=' '+f.evNth.slice().sort(function(a,b){return (a<0?9:a)-(b<0?9:b);}).map(function(n){return n>0?NTH[n-1]:'마지막';}).join('·')+' '+WD[f.evW]+'요일';}
   if(f.shift&&f.rep!=='매일'&&f.rep!=='매주')val=(val?val+' ':'')+(f.shift==='prev'?'휴일이면 전날':'휴일이면 다음날');
+  if(f.aft&&f.rep==='마다')val=(val?val+' ':'')+'한 날부터';
   if(f.stk)val=(val?val+' ':'')+'주식';   // 주식 할 일(초록·구매 후보 안내)
   if(f.rep){if(f.endK==='d')end=f.endD;else if(f.endK==='n'&&+f.endN>0)end=Math.round(+f.endN)+'번';}
   return {title:f.title.trim(),date:f.date,time:f.time,rep:f.rep,val:val,end:end,lead:f.lead,carry:f.carry,memo:f.memo};}
@@ -671,6 +678,7 @@ function formHtml(){if(F.mode==='pr')return prForm();var f=F,x=parseD(f.date),h=
     if(f.rep==='매년')h+='<div class="chk2"><label><input type="checkbox" id="f_lu"'+(f.lu?' checked':'')+'> 음력 (위 날짜를 음력으로 적기)</label></div>';
     if(f.rep!=='매일'&&f.rep!=='매주')h+='<label>주말·공휴일이면</label><div class="pick sm">'+[['no','그대로'],['next','다음 영업일'],['prev','이전 영업일']].map(function(o){return '<button data-f="shift:'+o[0]+'"'+on((f.shift||'no')===o[0])+'>'+o[1]+'</button>';}).join('')+'</div>';
     h+='<div class="chk2"><label><input type="checkbox" id="f_stk"'+(f.stk?' checked':'')+'> 주식 (초록 · 구매 후보 안내, 안 고르면 제목에 주식·매매가 있을 때만)</label></div>';
+    if(f.rep==='마다')h+='<label>다음 날짜 기준</label><div class="pick sm"><button data-f="aft:0"'+on(!f.aft)+'>시작 날짜부터 정해진 날</button><button data-f="aft:1"'+on(f.aft)+'>체크한 날부터</button></div>';
     if(f.rep==='마다')h+='<label for="f_evn">얼마마다</label><div class="evr"><input type="number" id="f_evn" min="1" max="999" inputmode="numeric" value="'+esc(f.evN)+'"><div class="pick sm">'+['일','주','개월','년'].map(function(u){return '<button data-f="evu:'+u+'"'+on(f.evU===u)+'>'+u+'</button>';}).join('')+'</div></div>'+
       ((f.evU==='개월'||f.evU==='년')?'<label>그 뒤 처음 오는 N째 요일로 (안 고르면 같은 날짜)</label><div class="wkd">'+[1,2,3,4,5,-1].map(function(n){return '<button data-f="evnth:'+n+'"'+on(f.evNth.indexOf(n)>=0)+'>'+(n>0?NTH[n-1]:'마지막')+'</button>';}).join('')+'</div>'+
         (f.evNth.length?'<div class="wkd mt6">'+[1,2,3,4,5,6,0].map(function(w){return '<button data-f="evw:'+w+'"'+on(f.evW===w)+'>'+WD[w]+'</button>';}).join('')+'</div>':''):'');
@@ -717,6 +725,7 @@ function tdHint(){var v=fVals(),t=tdParse([v.title,v.date,v.time,v.rep,v.val,v.e
   if(t.s==null)return t.lu?'음력 날짜를 확인해 주세요 (1900~2049년)':'날짜를 골라 주세요';
   if(!v.rep){var s0=shDay(t,t.s),n=s0-TODAY;return md(s0)+(s0!==t.s?' (휴일이라 옮김)':'')+' · '+(n===0?'오늘':n>0?'D-'+n:(-n)+'일 전');}
   if(v.rep==='매주'&&!t.wk.length)return '요일을 골라 주세요';
+  if(t.aft){var pa=aftPend(t),na=pa-TODAY;return '다음: '+md(pa)+' · '+(na===0?'오늘':na>0?'D-'+na:(-na)+'일 지남, 할 때까지 남아요')+'<br>체크한 날부터 '+t.ev.n+t.ev.u+' 뒤가 그다음 날짜';}
   var out=[];for(var x=nextOcc(t,TODAY),g=0;x!=null&&out.length<4&&g<60;x=nextOcc(t,x+1),g++){if(!okEnd(t,x))break;out.push(x);}
   var Y0=ymdP(TODAY)[0],s=out.length?'다음: '+out.map(function(x){var y=ymdP(x)[0];return (y!==Y0?String(y).slice(2)+'.':'')+md(x);}).join(' · '):'앞으로 없어요';
   if(t.mr&&(t.mr.k==='lt'||t.mr.k==='ft'))s+='<br>한국 증시 휴장일(공휴일·연말 휴장 등)을 빼고 셈';
@@ -743,7 +752,7 @@ function fPick(s){var i=s.indexOf(':'),k=s.slice(0,i),v=s.slice(i+1),f=F;if(!f)r
   if(k==='mode'){if(v!==f.mode){var x=parseD(f.date),t=f.title;F=v==='td'?newTd(x!=null?x:TODAY):newDd(x!=null?x:TODAY);F.title=t;showForm();}return;}
   if(k==='rep'){f.rep=v;var x2=parseD(f.date);if(v==='매주'&&!f.wk.length&&x2!=null)f.wk=[wd(x2)];if(v==='매월')fixMs();}
   else if(k==='wk'){var w=+v,j=f.wk.indexOf(w);if(j>=0)f.wk.splice(j,1);else f.wk.push(w);}
-  else if(k==='ms')f.ms=v;else if(k==='shift')f.shift=v==='no'?false:v;else if(k==='evu')f.evU=v;else if(k==='evw')f.evW=+v;else if(k==='evnth'){var n=+v,j2=f.evNth.indexOf(n);if(j2>=0)f.evNth.splice(j2,1);else f.evNth.push(n);}else if(k==='endk')f.endK=v;else if(k==='lead')f.lead=+v;else if(k==='disp')f.disp=v;
+  else if(k==='ms')f.ms=v;else if(k==='shift')f.shift=v==='no'?false:v;else if(k==='aft')f.aft=v==='1';else if(k==='evu')f.evU=v;else if(k==='evw')f.evW=+v;else if(k==='evnth'){var n=+v,j2=f.evNth.indexOf(n);if(j2>=0)f.evNth.splice(j2,1);else f.evNth.push(n);}else if(k==='endk')f.endK=v;else if(k==='lead')f.lead=+v;else if(k==='disp')f.disp=v;
   reForm();}
 function busy(b,label){[].forEach.call(document.querySelectorAll('#md .btns button'),function(x){x.disabled=b;});var s=document.querySelector('#md .b-save');if(s&&label)s.textContent=label;}
 function fSave(){syncIn();var f=F,msg=$('f_msg');if(!f)return;if(f.mode==='pr')return prSaveF(f,msg);
