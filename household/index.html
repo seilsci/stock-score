@@ -661,7 +661,7 @@ function patchTx(t){var yk=t[0].slice(0,7);for(var om in OLD)if(om===yk||OLD[om]
 function dropTx(row){row=Number(row);for(var om in OLD)if(OLD[om].some(function(x){return x[10]>=row;}))oldDrop(om);
   for(var k in TXC)TXC[k]=TXC[k].filter(function(x){return x[10]!==row;}).map(function(x){if(x[10]>row){x=x.slice();x[10]--;}return x;});
   TXV++;if(DRAW[PAGE])DRAW[PAGE]();}
-function commaIn(el){el.oninput=function(){var n=el.value.replace(/[^\d-]/g,'');el.value=n&&n!=='-'?Number(n).toLocaleString():n;};}
+function commaIn(el){el.oninput=null;el.onblur=function(){var n=el.value.replace(/[^\d-]/g,'');el.value=n&&n!=='-'?Number(n).toLocaleString():n;};}   // 입력 중에는 글자 그대로(커서가 끝으로 튀지 않게), 칸을 벗어날 때만 쉼표
 function openTx(ed,defDate){if(ed&&ed.row<0){toast('자동 계산 줄이에요 (월말 자산 주식 증감)');return;}ED=ed?Object.assign({},ed,{chk:{date:ed.date,text:ed.text,amt:ed.amt}}):null;if(defDate)F.date=defDate;openPop(ed?'거래 고치기':'거래 추가');
   document.getElementById('ms').textContent=ed?('시트 '+ed.row+'행'+(ed.ok?'':' · 예정(확정 전)')):'시트 거래 탭 맨 아래에 한 줄 추가돼요';
   document.getElementById('mb').innerHTML='<div class="fm" id="inForm"></div>';drawForm();}
