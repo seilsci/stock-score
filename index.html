@@ -451,7 +451,7 @@ function chartTip(cv, ev, i) {
   var G = cv._g, x = G.bars[i], prev = i > 0 ? G.bars[i - 1] : null, m = G.mas[i], kr = G.kr;
   var fm = function (v) { return kr ? Math.round(v).toLocaleString() + '원' : '$' + (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var cc = function (v) { return '<span style="color:' + (v >= 0 ? 'var(--buy)' : 'var(--sell)') + '">' + (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%</span>'; };
-  var ym = String(x[0]), tags = [];
+  var ym = String(x[0]);
   if (!CTIP) { CTIP = true; document.addEventListener('pointerdown', function (e) { if (e.target.tagName !== 'CANVAS' && e.pointerType !== 'touch') hideTip(); }); }
   if (!cv._info) { cv._info = document.createElement('div'); cv._info.className = 'cinfo'; cv.insertAdjacentElement('afterend', cv._info); }       // 그래프를 가리지 않게 그래프 바로 아래 2열 칸에 표시(폰·PC 공통)
   var C2 = function (l, a, p) { return '<div><span>' + l + '</span><span>' + a + (p ? ' ' + p : '') + '</span></div>'; };

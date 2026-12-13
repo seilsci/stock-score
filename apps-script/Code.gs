@@ -162,7 +162,7 @@ function updateUS() {
   t = new Date();
   var list = naverUSTop_(CFG.US_N);                                      // 후보(시총 순)
   T.lap('목록', t);
-  var now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
+  var now = new Date(), y = now.getFullYear();
   var start = CFG.CHART_FROM + '010000', end = (y + 1) + '01010000';
   t = new Date();
   var bodies = fetchAll_(list.map(function (s) {
@@ -316,7 +316,7 @@ function scoreMonthly_(mon, s) {
   var mm = avg_(lr), volat = Math.sqrt(lr.reduce(function (t, x) { return t + (x - mm) * (x - mm); }, 0) / 12);
   var ma12 = avg_(c.slice(i - 11, i + 1)), ma24 = avg_(c.slice(i - 23, i + 1));
   var ma60 = n >= 60 ? avg_(c.slice(i - 59, i + 1)) : ma12;
-  var last = mon[i], prev = mon[i - 1];
+  var last = mon[i];
   var cross = 0, ab = 0, below = 0;
   for (var k = i - 24; k < i; k++) { if (above[k] !== above[k - 1]) cross++; if (above[k]) ab++; }
   for (var k = i - 1; k >= 0 && above[k] === false; k--) below++;
@@ -433,7 +433,6 @@ function buildLiq_(mons, n) {
  * (익절 트레일 2배·유예 2달(금리 상승 중이면 1달)로 안 팔린 채) 이번 달 최근 종가 기준 +10% 이상이고 5>10>20 정배열이 "처음" 된 달이면 후보.
  * 점수 = 돌파 달 시점의 점수. 후보가 여러 돌파에서 나오면 점수가 가장 높은 것 하나. 돌려주는 값: 'YYYYMM|점수' 또는 ''
  * tools/learn/7_backtest.js confirmTrig와 같은 규칙으로 유지할 것 */
-function confirmInfo_(s, mon, liq) { return confirmInfo2_(s, mon, liq).c; }
 // 반환 {c: 확인 후보 '돌파월|점수' 또는 '', nr: 근접 후보 '돌파월|점수' 또는 ''}
 // 근접 = 돌파 뒤 판매·익절 조건에 안 걸리고 아직 조건(+10%·정배열)을 못 채웠지만 이번 달 가격이 다음 달 시가보다 +6% 이상인 종목(마감 직전 확인 화면용: 지금 가격이 월말 종가가 되면 후보가 될 수 있음)
 function confirmInfo2_(s, mon, liq) {
@@ -513,7 +512,6 @@ function makeRow_(s, monFull, liq) {
   var cur = c[n - 1], prev = c[n - 2];
   var ma = n >= M ? avg_(c.slice(n - M)) : '';
   var pma = n >= M + 1 ? avg_(c.slice(n - M - 1, n - 1)) : '';
-  var pma2 = n >= M + 2 ? avg_(c.slice(n - M - 2, n - 2)) : '';
   var sig = '';
   var XN = s.market === 'US' ? M : 6;                                         // 판매 기준 이평 길이: 미국 10이평 · 한국 6이평 (매수 돌파·익절 2배 기준은 모두 10이평 그대로)
   var xma = n >= XN ? avg_(c.slice(n - XN)) : '';
@@ -757,7 +755,7 @@ function addDiv_(rows, sheetName) {
     return s.market === 'US' ? 'https://api.stock.naver.com/stock/' + encodeURIComponent(s.reuters || s.code) + '/basic'
                              : 'https://m.stock.naver.com/api/stock/' + r[1] + '/integration';
   });
-  var bodies = fetchAll_(urls), n = 0;
+  var bodies = fetchAll_(urls);
   need.forEach(function (i, k) {
     var r = rows[i], p = prev[String(r[1])], y = p !== undefined ? p : '';        // 받기 실패하면 이전 값 유지(없으면 빈칸)
     if (bodies[k]) {

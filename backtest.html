@@ -636,7 +636,6 @@ a14:{t:'미리 확보한 세금 몫은 4월 말 구매에 쓰지 않는다',w:'2
           h+='<text x="'+X(i)+'" y="'+ty+'" text-anchor="middle" stroke="var(--card)" stroke-width="3.2" paint-order="stroke" style="font-weight:700;fill:'+(v>=0?'var(--buy)':'var(--sell)')+'">'+fmt0(v)+'</text>'; } });
     });
     sv.innerHTML=h;
-    var tot=function(r){ return mode==='yr'?null:r[3][N]; };
     lg.innerHTML=S.map(function(r){ var e=r[3][N]; return '<span><i style="background:'+r[1]+'"></i>'+r[0]+'<b style="color:'+col(e)+'">'+fmt(e)+'</b></span>'; }).join('')+'<span style="color:var(--mut);margin-left:auto">2005~2011 누적</span>';
     document.getElementById('oy-title').textContent=mode==='yr'?'2005~2011 해마다 수익률':'2005~2011 누적 수익률';
     if(cur>0) mark(cur);
