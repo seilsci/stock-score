@@ -29,7 +29,7 @@ svg text{font-family:inherit}.tip{position:fixed;pointer-events:none;background:
 .tile.tap{cursor:pointer}.tile .go{float:right;color:var(--t3)}
 .lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--t2);margin:2px 0 4px}.lg span{white-space:nowrap}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
-.sheet{background:var(--s);width:100%;max-width:560px;max-height:86vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column}
+.sheet{background:var(--s);width:100%;max-width:560px;max-height:86vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column}.sheet.full{height:100vh;height:100dvh;max-height:none;border-radius:0}
 .sh-h{padding:12px 14px 8px;border-bottom:1px solid var(--grid)}.sh-h b{font-size:15px}.sh-h .x{float:right;border:0;background:var(--grid);color:var(--t1);border-radius:14px;width:28px;height:28px;font-size:14px}
 .sh-sum{font-size:12px;color:var(--t2);margin-top:3px}
 .clipb{display:block;width:100%;margin:6px 0 2px;padding:9px;border:1px dashed var(--c1);border-radius:10px;background:transparent;color:var(--c1);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
@@ -344,7 +344,7 @@ if(D.tx0&&D.tx0.rows){orderTx(D.tx0.rows);(function(){var ms=[],m=D.tx0.from;whi
 function closePop(){modal.style.display='none';document.body.style.overflow='';}
 document.getElementById('mx').onclick=closePop;modal.onclick=function(e){if(e.target===modal)closePop();};
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-function openPop(title){document.getElementById('mt').textContent=title;document.getElementById('ms').textContent='';document.getElementById('ms').style.cssText='';document.getElementById('mc').innerHTML='';
+function openPop(title){modal.firstElementChild.classList.remove('full');document.getElementById('mt').textContent=title;document.getElementById('ms').textContent='';document.getElementById('ms').style.cssText='';document.getElementById('mc').innerHTML='';
   document.getElementById('mb').innerHTML='<div class="note">불러오는 중…</div>';modal.style.display='flex';document.body.style.overflow='hidden';}
 function getTx(from,to,cb){var k=from+to;if(TXC[k])return cb(TXC[k]);var og=oldGet(from,to);if(og){TXC[k]=og;return cb(og);}
   run('homeTxns',[from,to,D.made+'#'+TXV],function(str){TXC[k]=orderTx(JSON.parse(str));cb(TXC[k]);},function(err){document.getElementById('mb').innerHTML='<div class="note">불러오기 실패: '+esc(err.message||err)+'</div>';});}
@@ -573,7 +573,7 @@ function drawP2(){var el=document.getElementById('p2'),ym=mOpts[tIdx];
     el.querySelector('#imgWk').onclick=function(){openWeek(ym===D.now?monOf(today):(weeks[0]?weeks[0].a:monOf(ym+'-01')));};
     el.querySelectorAll('.wkh').forEach(function(x){x.onclick=function(){openWeek(x.getAttribute('data-d'));};});
     el.querySelectorAll('.wkt').forEach(function(x){x.onclick=function(){var i=Number(x.dataset.i),w=weeks[i],s3=0;w.t.forEach(function(t){s3+=t[3];});   // 거래 목록은 팝업에 2단(위→아래, 왼쪽→오른쪽)
-      openPop((i+1)+'주 거래 · '+md(w.a)+'~'+md(w.b));document.getElementById('ms').textContent=w.t.length+'건 · 합계 ₩'+won(s3);
+      openPop((i+1)+'주 거래 · '+md(w.a)+'~'+md(w.b));modal.firstElementChild.classList.add('full');document.getElementById('ms').textContent=w.t.length+'건 · 합계 ₩'+won(s3);
       var mb=document.getElementById('mb');mb.innerHTML='<div class="wtx">'+w.t.map(function(t){return txRow(t,true);}).join('')+'</div>';bindTx(mb,all);};});});
 }
 
