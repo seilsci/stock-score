@@ -535,8 +535,10 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     el.querySelectorAll('.hhrow').forEach(function(r){var d=r.nextElementSibling;if(d&&d.classList.contains('hhdet'))r.onclick=function(){d.hidden=!d.hidden;};});
     var ph=el.querySelector('#planH');if(ph)ph.onclick=function(){var b=el.querySelector('#planB');b.hidden=!b.hidden;};
     el.querySelectorAll('[data-cw]').forEach(function(b){b.onclick=function(){openCardPay(ym,Number(b.dataset.cw)||0);};});
-    el.querySelectorAll('[data-pd]').forEach(function(b){b.onclick=function(){var fx={};(D.fixed.items||[]).forEach(function(x){if(x[0]==='수입')fx[x[1]]=1;});
-      openCardPay(ym,0,{pay:1,i12:Number(b.dataset.pd)||0,sal:all.filter(function(t){return t[1]==='수입'&&!t[11]&&(fx[t[2]]||/상여/.test(t[2]));})});};});
+    // 급여 넣고 인출: 내용이 정확히 '급여'·'상여'인 확정 전 예정 줄만(서버 isSalary_·isBonus_와 같음). 강사료·아동수당 등 다른 고정 수입은 따로 확정(넣으면 이중 집계·미리 집계, 2026-12-14 사용자)
+    // plan = 같은 내용이 이미 확정된 예정 줄을 뺀 목록
+    el.querySelectorAll('[data-pd]').forEach(function(b){b.onclick=function(){
+      openCardPay(ym,0,{pay:1,i12:Number(b.dataset.pd)||0,sal:plan.filter(function(t){var x=String(t[2]).trim();return t[1]==='수입'&&(x==='급여'||x==='상여');})});};});
     el.querySelectorAll('.billSet').forEach(function(bs){bs.onclick=function(e){e.preventDefault();var cur=(D.bills||{})[ym],v=prompt(ym.slice(0,4)+'년 '+Number(ym.slice(5))+'월에 빠져나간 카드값(신한+농협 실제 청구액). 비우면 지난달 사용 합계로 어림해요.',cur!==undefined?cur:'');
       if(v===null)return;var old=Object.assign({},D.bills||{}),nb=Object.assign({},old),vv=v.trim()===''?null:v.replace(/[^\d-]/g,'');if(vv===null)delete nb[ym];else nb[ym]=Number(vv);D.bills=nb;drawP1();
       bqAdd({key:'bill',fn:'homeBillSet',args:[ym,vv],undo:function(){D.bills=old;drawP1();},ok:function(r,last){if(last){D.bills=r;drawP1();}}});};});
