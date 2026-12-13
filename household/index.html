@@ -25,7 +25,7 @@ h2{font-size:14px;margin:0 0 2px;text-align:center}.cap{font-size:11px;color:var
 .sub{margin:-2px 0 6px 10px;border-left:2px solid var(--grid);padding-left:8px}.sub .row{grid-template-columns:90px 1fr 58px;font-size:11.5px;color:var(--t2);margin:3px 0}.sub .bar i{background:var(--c1l)}
 .arw{font-size:10px;color:var(--t3);margin-left:3px}
 .note{font-size:11px;color:var(--t3);margin-top:6px;line-height:1.4}
-svg text{font-family:inherit}.tip{position:fixed;pointer-events:none;background:var(--t1);color:var(--s);font-size:11px;padding:4px 7px;border-radius:6px;display:none;white-space:nowrap}
+svg text{font-family:inherit}
 .tile.tap{cursor:pointer}.tile .go{float:right;color:var(--t3)}
 .lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--t2);margin:2px 0 4px}.lg span{white-space:nowrap}.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
@@ -117,7 +117,7 @@ details.grp .tx{font-size:12.5px}
 </div>
 <div id="p1" hidden></div><div id="p2" hidden></div><div id="p3" hidden></div><div id="p4" hidden></div><div id="p5" hidden></div><div id="p6" hidden></div>
 <div class="stamp">시트 데이터로 그린 화면 · 확정(✔)된 거래만</div>
-</div><div class="tip" id="tip"></div><div class="toast" id="toast"></div>
+</div><div class="toast" id="toast"></div>
 <div class="modal" id="modal"><div class="sheet"><div class="sh-h"><button class="x" id="mx">✕</button><b id="mt"></b><div class="sh-sum" id="ms"></div><div class="chips" id="mc"></div></div><div class="sh-b" id="mb"></div></div></div>
 <script>
 (function(){
@@ -170,9 +170,6 @@ function money(v){return Math.abs(v)>=1e8?eok(v):man(v);}
 function drawMade(){var e=document.getElementById('made');e.textContent=D.made+' 기준'+(D.tz?' '+D.tz:'')+' · v'+(D.build||'옛')+(D.diag?' · '+D.diag:'');
   var a=document.createElement('a');a.textContent=' · 옛 자료 지우기';a.href='#';a.style.cssText='color:inherit;text-decoration:underline';a.onclick=function(ev){ev.preventDefault();oldClear();TXC={};TXV++;toast('이 기기에 저장한 옛 거래를 지웠어요. 다음에 다시 받아요');};e.appendChild(a);}
 drawMade();
-var tip=document.getElementById('tip');
-function showTip(e,t){tip.textContent=t;tip.style.display='block';var x=(e.touches?e.touches[0]:e).clientX,y=(e.touches?e.touches[0]:e).clientY;tip.style.left=Math.min(x+10,innerWidth-tip.offsetWidth-6)+'px';tip.style.top=(y-30)+'px';}
-function hideTip(){tip.style.display='none';}
 
 // ----- 순자산 -----
 var NW=[];
@@ -193,7 +190,7 @@ function drawNw(from){
   var x=function(i){return L+(W-L-R)*i/(n-1);},y=function(v){return T+(H-T-B)*(1-(v-vmin)/(max-vmin));};
   var g='';
   for(var v=vmin;v<=max+1;v+=step)g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="var(--grid)"/><text x="'+(L-4)+'" y="'+(y(v)+3)+'" font-size="9" fill="var(--t3)" text-anchor="end">'+(v%1e8===0?(v/1e8):(v/1e8).toFixed(step<5e7?2:1))+'억</text>';
-  var yrs={},every=n>120?4:n>60?2:n>24?1:0;
+  var every=n>120?4:n>60?2:n>24?1:0;
   data.forEach(function(p,i){var yy=Number(p[0].slice(0,4)),mm=p[0].slice(5);
     if(every&&mm==='01'&&yy%every===0)g+='<text x="'+x(i)+'" y="'+(H-5)+'" font-size="9" fill="var(--t3)" text-anchor="middle">'+yy+'</text>';
     if(!every&&(i%(n>12?6:3)===0))g+='<text x="'+x(i)+'" y="'+(H-5)+'" font-size="9" fill="var(--t3)" text-anchor="middle">'+Number(mm)+'월</text>';});
@@ -216,7 +213,6 @@ var curY='';document.querySelectorAll('#rng button').forEach(function(b){b.oncli
 var mOpts=M.filter(function(m){return m.ym>='2011-10'&&m.ym<=D.now;}).map(function(m){return m.ym;});
 var yOpts=[];mOpts.forEach(function(ym){var y=ym.slice(0,4);if(yOpts.indexOf(y)<0)yOpts.push(y);});
 var view='m',mIdx=mOpts.indexOf(D.now)>=0?mOpts.indexOf(D.now):mOpts.length-1,yIdx=yOpts.length-1;
-var open={};
 function emptyDet(){return {sub:{},who:{},moves:[],specials:[]};}
 // 연도 합치기: 그해 달을 모두 더함
 function yearOf(y){
@@ -417,7 +413,7 @@ function scrFree(el){el.style.minHeight='';}
 function loadTx(el,from,to,fn){el.querySelector('.body').innerHTML='<div class="card"><div class="note">불러오는 중…</div></div>';
   var k=from+to,ym=mOpts[tIdx];if(TXC[k]){fn(TXC[k]);scrFree(el);return;}var og=oldGet(from,to);if(og){TXC[k]=og;fn(og);scrFree(el);return;}
   run('homeTxns',[from,to,D.made+'#'+TXV],function(str){TXC[k]=orderTx(JSON.parse(str));if(mOpts[tIdx]===ym){fn(TXC[k]);scrFree(el);}},function(e){el.querySelector('.body').innerHTML='<div class="card"><div class="note">불러오기 실패: '+esc(e.message||e)+'</div></div>';scrFree(el);});}
-function addBar(ym){return '<div class="addb"><button id="addTx">＋ 거래 추가</button><button id="addPaste">📋 엑셀에서 붙여넣기</button></div>';}
+function addBar(){return '<div class="addb"><button id="addTx">＋ 거래 추가</button><button id="addPaste">📋 엑셀에서 붙여넣기</button></div>';}
 function bindAdd(el,ym){var b=el.querySelector('#addTx');if(b)b.onclick=function(){openTx(null,ym===D.now?today():ym+'-01');};
   var p=el.querySelector('#addPaste');if(p)p.onclick=function(){openPaste(ym);};}
 function maOf(ym){var o={};D.ma.forEach(function(r){if(r[0]===ym)o[r[1]]=(o[r[1]]||0)+r[2];});return o;}
@@ -427,7 +423,7 @@ function prevYm(ym,n){var y=Number(ym.slice(0,4)),m=Number(ym.slice(5))-(n||1);w
 // --- 월 가계부 ---
 var ZX=(D.cfg||{}).zx||[];   // 엑셀 I4·I5: 고정 이체 중 먼저 빠지는 돈
 var CARDS=['신한카드','농협카드'];   // 다음 달에 카드값으로 빠져나가는 카드(구리는 충전식이라 뺌)
-function diagHtml(am,ap,both,ym,bl){   // 차이가 있는 달: 카드값(bl=[금액, 실제 청구액인가]) · 자산 항목별 증감 · 같은 줄 중복 · 최근에 시트 맨 아래에 붙은 줄(행 번호가 큰 줄) · 엑셀 보정 파일
+function diagHtml(am,ap,both){   // 차이가 있는 달: 자산 항목별 증감 · 같은 줄 중복 · 최근에 시트 맨 아래에 붙은 줄(행 번호가 큰 줄) · 엑셀 보정 파일
   var L=[],ks={};Object.keys(am).concat(Object.keys(ap)).forEach(function(k){ks[k]=1;});
   Object.keys(ks).forEach(function(k){var d=(am[k]||0)-(ap[k]||0);if(d&&k.indexOf('자동차')!==0)L.push(esc(k)+' '+won(d));});
   var seen={},dup=[],late=[];
@@ -497,7 +493,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     var h='<div class="top3"><div class="card"><h2>맞춤 확인</h2>'+(stg?stg:pre?'<div class="note">2016년 전은 월 합계(급여·카드값·세금 등)만 옮겨 와서 현금 지출이 없어 맞춤 확인을 하지 않아요. 엑셀 가계부는 2016년 1월부터예요.</div>':'<div class="rec">'+
       '<div>가계부 합계<b>'+won(flow)+'</b></div><div>총자산 지난달 대비<b>'+(dA===null?'-':won(dA))+'</b></div>'+
       '<div class="'+(diff===null?'':Math.abs(diff)<1?'good':'bad')+'">'+(diff===null?'차이<b>-</b>':Math.abs(diff)<1?'맞음<b>✔ 0</b>':'차이<b>'+won(diff)+'</b>')+'</div></div>')+
-      (!az&&!pre&&diff!==null&&Math.abs(diff)>=1?diagHtml(am,ap,both,ym,ym===D.now?null:[bill,bills[ym]!==undefined]):'')+'</div>'+'<div class="card" id="cu"><h2>카드 사용액 · 최근 3개월</h2><div class="note">불러오는 중…</div></div>'+addBar(ym)+'</div>';
+      (!az&&!pre&&diff!==null&&Math.abs(diff)>=1?diagHtml(am,ap,both):'')+'</div>'+'<div class="card" id="cu"><h2>카드 사용액 · 최근 3개월</h2><div class="note">불러오는 중…</div></div>'+addBar()+'</div>';
     h+='<div class="cols3 cols2"><div><div class="card"><h2>'+ym.slice(0,4)+'년 '+ym.slice(5)+'월 가계부</h2><p class="cap">엑셀 월 시트와 같은 줄 · 확정(✔) 거래'+(ym<D.now?'':' · 고정 이체는 확정 전이면 고정 금액')+'</p>';
     h+='<div class="addb"><button id="imgHH">가계부</button><button id="imgCard">카드내역</button></div>';
     var HC=hhCalc(ym,both);HC.L.forEach(function(r,i){var last=i===HC.L.length-1,dl=r[2]||[];h+='<div class="kv hhrow"'+(dl.length?' style="cursor:pointer"':'')+(last&&!HC.billSet?' title="지난달 신한·농협 사용 합계"':'')+'><span>'+esc(r[0])+(last&&HC.billSet?' <small style="color:var(--t3)">(실제 청구액)</small>':'')+(dl.length?' <small style="color:var(--t3)">▾</small>':'')+'</span><span class="a">'+won(r[1])+'</span></div>'+(dl.length?'<div class="hhdet" hidden style="background:var(--bg,#f6f7f9);border-radius:8px;padding:2px 10px;margin:2px 0 6px">'+dl.map(function(d){return d.t?txRow(d.t,true):'<div class="kv" style="font-size:'+(d.sub?'12px;color:var(--t2);padding-left:10px':'13px')+'"><span>'+(d.sub?'└ ':'')+esc(d[1])+'</span><span class="a">'+won(d[2])+'</span></div>';}).join('')+'</div>':'');});
@@ -556,7 +552,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
 // --- 주간 ---
 function drawP2(){var el=document.getElementById('p2'),ym=mOpts[tIdx];
   scrKeep(el,ym);
-  el.innerHTML=monSel(1)+addBar(ym)+'<div class="body"></div>';bindSel(el,drawP2);bindAdd(el,ym);
+  el.innerHTML=monSel(1)+addBar()+'<div class="body"></div>';bindSel(el,drawP2);bindAdd(el,ym);
   // 주간 이미지와 같은 규칙: 월~일 한 주 · 주는 목요일이 속한 달 · 신한·농협·구리·현금 지출(이체 제외) · 앞뒤 달 거래도 포함
   loadTx(el,prevYm(ym),nextYm(ym),function(all){
     var ok=function(t){return t[11]&&t[1]==='지출'&&WKPAY.indexOf(t[4])>=0;},m=Number(ym.slice(5));
@@ -848,7 +844,7 @@ function save(){var c=readForm();
   bqAdd({key:'tx'+(o.row||''),fn:'homeSave',args:[o],undo:function(){if(orig)patchTx(orig);else refresh();},
     ok:function(r){accsApply(r);if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);
       if(r.same){oldClear();refresh();}else if(r.tuple)patchTx(adjT(r.tuple));else refresh();}});}
-var PEND=[],PID=0,PSEND=false;
+var PEND=[],PID=0;
 function pendDraw(focus){var t=document.getElementById('pend'),on1=PAGE==='1',cm=mOpts[tIdx];
   var tray=PEND.filter(function(it){return !on1||it.tuple[0].slice(0,7)!==cm;});
   t.innerHTML=tray.length?'<div class="card" style="margin-top:0"><h2 style="font-size:13px;color:var(--t2)">저장 대기</h2>'+tray.map(function(it){var x=it.tuple;x.pend=it;return txRow(x,true);}).join('')+'</div>':'';
@@ -1058,14 +1054,14 @@ function openAsset(ym,item){var a=maOf(ym),v=item?a[item]:'';
   document.getElementById('mb').innerHTML='<div class="fm"><label>항목</label><input id="aItem" value="'+esc(item||'')+'" placeholder="예: 수시입출금"><label>금액</label><input class="amt" id="aVal" inputmode="numeric" value="'+(item?Number(v).toLocaleString():'')+'">'+
     '<div class="btns"><button class="b-cancel" id="bCancel">닫기</button>'+(item?'<button class="b-del" id="bDel">삭제</button>':'')+'<button class="b-save" id="bSave">저장</button></div><div class="msg" id="fMsg"></div></div>';
   commaIn(document.getElementById('aVal'));document.getElementById('bCancel').onclick=closePop;
-  var orig=D.ma.filter(function(r){return r[0]===ym;}),go=function(it,val,t){
+  var orig=D.ma.filter(function(r){return r[0]===ym;}),go=function(it,val){
     var rows=orig.filter(function(r){return r[1]!==(item||it);}).map(function(r){return r.slice();});
     if(val!==null){var base=null;orig.forEach(function(r){if(r[1]===(item||it))base=r;});var c=base?base.slice():[ym,it,0];c[0]=ym;c[1]=it;c[2]=Number(val)||0;rows.push(c);}
     setMa(ym,rows);closePop();if(DRAW[PAGE])DRAW[PAGE]();
     bqAdd({key:'ma'+ym,fn:'homeAssetSave',args:[ym,it,val,val===null?'':(item||'')],undo:function(){setMa(ym,orig);if(DRAW[PAGE])DRAW[PAGE]();},ok:function(r,last){if(last){setMa(ym,r);refresh();}}});};
   document.getElementById('bSave').onclick=function(){var it=document.getElementById('aItem').value.trim(),val=document.getElementById('aVal').value.replace(/,/g,'');
-    if(!it||val===''){msg('항목과 금액을 적어 주세요.');return;}go(it,val,'저장했어요');};
-  if(item)document.getElementById('bDel').onclick=function(){if(!confirm(ym+' '+item+' 항목을 지울까요?'))return;go(item,null,'지웠어요');};
+    if(!it||val===''){msg('항목과 금액을 적어 주세요.');return;}go(it,val);};
+  if(item)document.getElementById('bDel').onclick=function(){if(!confirm(ym+' '+item+' 항목을 지울까요?'))return;go(item,null);};
   setTimeout(function(){document.getElementById(item?'aVal':'aItem').focus();},50);
 }
 
@@ -1128,9 +1124,8 @@ function drawP5(){var el=document.getElementById('p5');
   el.querySelectorAll('[data-lr]').forEach(function(d){d.onclick=function(){openRate(Number(d.dataset.lr));};});
   var nb=el.querySelector('#lnNext');if(nb)nb.onclick=function(){openLoan(next[0]);};
 }
-function loanSaved(r,t){LN=r;for(var ym in (r.ma||{}))setMa(ym,r.ma[ym]);TXC={};TXV++;closePop();drawP5();toast(t);}
 // 대출: 화면에 어림값을 먼저 보이고(잔액 = 남은 개월 × 세로 × 1만원) 계산·시트 저장은 뒤에서
-function loanBg(set,local,t){var snap=JSON.stringify(LN);local();closePop();drawP5();
+function loanBg(set,local){var snap=JSON.stringify(LN);local();closePop();drawP5();
   bqAdd({key:'loan',fn:'homeLoanSet',args:[set],undo:function(){LN=JSON.parse(snap);drawP5();},ok:function(r,last){if(!last)return;LN=r;for(var ym in (r.ma||{}))setMa(ym,r.ma[ym]);TXC={};TXV++;if(PAGE==='5')drawP5();}});}
 function lnForm(title,sub,label,val,hint,canDel,onSave,onDel){openPop(title);document.getElementById('ms').textContent=sub;
   document.getElementById('mb').innerHTML='<div class="fm"><label>'+label+'</label><input class="amt" id="lnV" inputmode="decimal" value="'+esc(val)+'"><div class="hint" id="lnH">'+hint+'</div>'+
@@ -1139,14 +1134,13 @@ function lnForm(title,sub,label,val,hint,canDel,onSave,onDel){openPop(title);doc
   if(canDel)document.getElementById('bDel').onclick=function(){busy('bDel','…');onDel();};
   setTimeout(function(){document.getElementById('lnV').focus();},50);}
 function openLoan(rn){var R=LN.rows,i=R.findIndex(function(x){return x[0]===rn;}),x=R[i],p=R[i-1],isLast=!R[i+1]||R[i+1][3]===''||R[i+1][3]===null,has=x[3]!==''&&x[3]!==null;
-  var fail=function(e){busy('bSave');busy('bDel');msg('못 함: '+(e.message||e));};
   lnForm(x[1]+' 회차',('남은 '+x[2]+'개월 · 앞 회차 잔액 '+won(p[4]||0)+' · 세로 '+esc(p[3])),'세로 (원금 단위, 만원)',has?x[3]:p[3],
     '잔액 = 남은 개월 × 세로 × 1만원 (예: 88 → '+won(x[2]*88*1e4)+')<br>세로를 줄이면 그만큼 더 갚은 것(중도상환)으로 계산해요.',has&&isLast,
     function(v){loanBg({row:rn,col:'C',val:v},function(){var c=Number(v);x[3]=v;if(c>0){x[4]=x[2]*c*1e4;x[5]=Math.max(0,(p[4]||0)-x[4]);}},'저장했어요 — 원금·이자는 계산되는 대로 바뀌어요');},
     function(){if(!confirm(x[1]+' 회차 입력을 지울까요?')){busy('bDel');return;}loanBg({row:rn,col:'C',val:''},function(){x[3]='';},'지웠어요');});
   var inp=document.getElementById('lnV'),hh=document.getElementById('lnH'),base=hh.innerHTML;
   inp.oninput=function(){var c=Number(inp.value);hh.innerHTML=c>0?('잔액 '+won(x[2]*c*1e4)+' · 원금 약 '+won(Math.max(0,(p[4]||0)-x[2]*c*1e4))):base;};inp.oninput();}
-function openRate(rn){var q=LN.rates.filter(function(z){return z[0]===rn;})[0],fail=function(e){busy('bSave');busy('bDel');msg('못 함: '+(e.message||e));};
+function openRate(rn){var q=LN.rates.filter(function(z){return z[0]===rn;})[0];
   lnForm(q[1]+' 적용 금리','대출 탭 L'+rn+' · 이 날짜부터 다음 적용일 전까지','금리 (%)',typeof q[2]==='number'?+(q[2]*100).toFixed(3):'','예: 4.96',typeof q[2]==='number',
     function(v){loanBg({row:rn,col:'L',val:v},function(){var n=Number(String(v).replace('%',''));q[2]=isNaN(n)||v===''?'':n/100;},'금리를 넣었어요 — 다시 계산되는 대로 바뀌어요');},
     function(){loanBg({row:rn,col:'L',val:''},function(){q[2]='';},'지웠어요');});}

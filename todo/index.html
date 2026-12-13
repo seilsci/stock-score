@@ -687,7 +687,7 @@ function monthCard(y,m,M0,M1){var T=TODAY,rows=[],sums=[],tot=0,dn=0;
   var cur=M0<=T&&T<=M1,lead=[];if(cur){TD.forEach(function(t){if(!t.lead)return;occList(t,M1+1,T+t.lead).forEach(function(x){if(!t.done[ymd(x)])lead.push({x:x,k:'td',src:t.src,ref:t,done:false});});});mkItems(Math.max(T+1,M1+1),T+3,false).forEach(function(o){if(o.ref.rate)lead.push(o);});lead.sort(byX);}   // 미리 보이는 다음 달 일
   up=miss.concat(up,lead);
   var oldPlan=cur?HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x<T;}):[],hol=cur?holOf(T):null;
-  var plans=HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x>=T&&x<=M1;}),ym=y+'-'+pad(m),bill=false;   // 카드값 적기 줄은 뺌(카드값 = 지난달 신한+농협 사용 합)
+  var plans=HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x>=T&&x<=M1;}),bill=false;   // 카드값 적기 줄은 뺌(카드값 = 지난달 신한+농협 사용 합)
   var h='<div class="card"><div class="hd"><b>'+m+'월 할 일</b><span>'+(tot?dn+'개 끝 / '+tot+'개':'')+'</span></div>'+(tot?'<div class="pg"><i style="width:'+Math.round(dn/tot*100)+'%"></i></div>':'');
   h+=sums.map(function(o){var t=o.t;return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t))+' · 이번 달 '+o.c+'/'+o.n+'번 함</small></div><div class="rt">'+(o.nx!=null?md(o.nx)+'<b>'+(o.nx===T?'오늘':'D-'+(o.nx-T))+'</b>':'')+'</div></div>';}).join('');
   if(past.length)h+='<div class="subh">끝난 일·지난 일 '+past.length+'</div>'+past.map(function(o){return itemRow(o);}).join('')+(up.length||plans.length||oldPlan.length?'<div class="subh">남은 일</div>':'');   // 항상 펼쳐서 맨 위에(2026-12-13 사용자)
@@ -762,7 +762,7 @@ function prDays(a,b,S){var M={},put=function(x,t,k){if(x<a||x>b)return;var o=M[x
   PR.forEach(function(p,i){if(!i)return;var c=p.s-PR[i-1].s;if(c>=15&&c<=45)fert(p.s-14,PR[i-1].e);});
   if(S.next!=null)for(var k2=0;k2<14;k2++){var P2=prPred(S,k2);if(P2-S.cyc-14>b)break;fert(P2-14,k2?P2-S.cyc+S.dur-1:S.last.e);}
   return M;}
-function prPop(x,S){var rec=prAt(x),q=null;PR.forEach(function(p){if(p.s<=x)q=p;});
+function prPop(x){var rec=prAt(x),q=null;PR.forEach(function(p){if(p.s<=x)q=p;});
   var canEnd=q&&x-q.s<=14,isS=rec&&rec.s===x,isE=q&&q.e===x&&canEnd;
   return '<div class="ppop"><button data-pa="s"'+(isS?' class="on"':'')+(rec&&!isS||(!rec&&x>TODAY+1)?' disabled':'')+'><span>💧</span>생리 시작</button>'+
     '<button data-pa="e"'+(isE?' class="on"':'')+(canEnd?'':' disabled')+'><span>◌</span>생리 끝</button>'+
@@ -777,7 +777,7 @@ function svRow(k,chk){var r=null;if(!chk)return null;(SV[k]||[]).forEach(functio
 function svRn(k,chk){var r=svRow(k,chk);if(!r)throw new Error('그 사이 시트가 바뀌었어요. 새로 불러온 뒤 다시 해 주세요.');return +r[k==='td'?10:k==='dd'?6:3];}
 function pqShow(src){setTd(src.td);setDd(src.dd);setPr(src.pr);setLv(src.lv);setDy(src.dy);setMo(src.mo);HH.bills=src.bills||{};if(src.plan)HH.plan=src.plan;if(src.pdone)HH.pdone=src.pdone;if(B.hh){B.hh.bills=HH.bills;B.hh.plan=HH.plan;B.hh.pdone=HH.pdone;}}
 function pqCur(){var o={bills:HH.bills,plan:HH.plan,pdone:HH.pdone};PQK.forEach(function(k){o[k]=B[k];});return o;}
-function pqPush(job,msg){PQ.push(job);PPOP=false;pqShow(pqCur());saveCache();render();pqRun();}   // 잘 된 저장은 알리지 않음(실패만 토스트)
+function pqPush(job){PQ.push(job);PPOP=false;pqShow(pqCur());saveCache();render();pqRun();}   // 잘 된 저장은 알리지 않음(실패만 토스트)
 function pqRun(){if(PQrun||!PQ.length)return;PQrun=true;var job=PQ.shift();
   Promise.resolve().then(job).then(function(r){if(r){if(r.rows&&r.k)SV[r.k]=r.rows;else if(r.rows)SV.pr=r.rows;if(r.lv)SV.lv=r.lv;if(r.bills)SV.bills=r.bills;if(r.fn)r.fn(SV);}PQrun=false;
       if(!PQ.length){pqShow(SV);SV=null;saveCache();render();}else pqRun();})
@@ -790,15 +790,15 @@ function prAct0(k){var x=PSEL,S=prStat(),rec=prAt(x);if(x==null)return;
   svBegin();
   if(k==='l'){var d=ymd(x);if(LV[x]){B.lv=(B.lv||[]).filter(function(v){return String(v).slice(0,10)!==d;});pqPush(function(){return call('loveSet',[d,false]);});return;}
     if(!SV||!pqSaving())SV=null;lvAsk(function(bc){svBegin();B.lv=(B.lv||[]).filter(function(v){return String(v).slice(0,10)!==d;});B.lv.push(d+':'+bc);pqPush(function(){return call('loveSet',[d,true,bc]);});});return;}
-  if(k==='s'){if(rec&&rec.s===x){var st=rec.start,en=rec.end;
+  if(k==='s'){if(rec&&rec.s===x){var st=rec.start;
       B.pr=B.pr.filter(function(r){return String(r[0])!==st;});
-      pqPush(function(){var r=svFind(st);if(!r)return null;return call('prDel',[+r[3],[r[0],r[1]]]);},'지웠어요');return;}
+      pqPush(function(){var r=svFind(st);if(!r)return null;return call('prDel',[+r[3],[r[0],r[1]]]);});return;}
     var nx=null;PR.forEach(function(p){if(p.s>x&&(!nx||p.s<nx.s))nx=p;});var e=x+S.dur-1;if(nx&&e>=nx.s)e=nx.s-1;var v={start:ymd(x),end:ymd(e),memo:''};
     B.pr=B.pr.concat([[v.start,v.end,'',--TMPID]]);
-    pqPush(function(){return call('prSave',[{row:0,chk:null,v:v}]);},'생리 시작 '+md(x)+' (끝 '+md(e)+' 예상)');return;}
+    pqPush(function(){return call('prSave',[{row:0,chk:null,v:v}]);});return;}
   if(k==='e'){var q=null;PR.forEach(function(p){if(p.s<=x)q=p;});if(!q||x-q.s>14)return;var st2=q.start,ne=ymd(x);
     B.pr=B.pr.map(function(r){return String(r[0])===st2?[r[0],ne,r[2],r[3]]:r;});
-    pqPush(function(){var r=svFind(st2);if(!r)throw new Error('기록을 못 찾았어요');return call('prSave',[{row:+r[3],chk:[r[0],r[1]],v:{start:st2,end:ne,memo:String(r[2]||'')}}]);},'생리 끝 '+md(x)+' ('+(x-q.s+1)+'일)');}}
+    pqPush(function(){var r=svFind(st2);if(!r)throw new Error('기록을 못 찾았어요');return call('prSave',[{row:+r[3],chk:[r[0],r[1]],v:{start:st2,end:ne,memo:String(r[2]||'')}}]);});}}
 function prAt(x){var r=null;PR.forEach(function(p){if(p.s<=x&&x<=p.e)r=p;});return r;}
 function prDayText(x,S,M){var o=M[x],q=null;PR.forEach(function(p){if(p.s<=x)q=p;});
   var cd='';if(S.next!=null&&x>=S.next){var kk=Math.floor((x-S.next)/S.cyc);cd='주기 '+(x-S.next-kk*S.cyc+1)+'일째(예상)';}else if(q&&x-q.s<60)cd='주기 '+(x-q.s+1)+'일째';
@@ -821,7 +821,7 @@ function drawPr(){var S=prStat(),T=TODAY,y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=
   for(var i=0;i<7;i++)h+='<div class="wd'+(i===0?' sun':i===6?' sat':'')+'">'+WD[i]+'</div>';
   for(var x=a;x<=b;x++){var o=M[x],lb='';if(o&&o.k===1)lb=o.t==='pr'?'시작':'예정';else if(o&&o.t==='ov')lb='배란';
     h+='<div class="d'+(o?' '+o.t:'')+(wd(x)===6?' sa':'')+(x<f||x>e?' out':'')+(x===T?' tdy':'')+(x===PSEL?' ps':'')+'" data-pd="'+x+'"><span class="n">'+ymdP(x)[2]+'</span>'+(lb||LV[x]?'<i>'+lb+(LV[x]?'<b style="color:var(--pr)">'+(lb?' ':'')+lvIc(x)+'</b>':'')+'</i>':'')+'</div>';
-    if(PPOP&&wd(x)===6&&PSEL>=x-6&&PSEL<=x)h+=prPop(PSEL,S);}
+    if(PPOP&&wd(x)===6&&PSEL>=x-6&&PSEL<=x)h+=prPop(PSEL);}
   var sp=ymdP(PSEL),rec=prAt(PSEL);
   h+='</div><div class="plg"><span><i class="pr"></i>생리일</span><span><i class="pp"></i>생리 예정</span><span><i class="fe"></i>가임기</span><span><i class="ov"></i>배란일</span><span><b style="color:var(--pr)">♥</b> 사랑일</span><span><b style="color:var(--pr)">♡</b> 피임</span></div>'+
     '<div class="pinf"><div><b>'+sp[1]+'월 '+sp[2]+'일 ('+WD[wd(PSEL)]+')</b><small>'+esc(prDayText(PSEL,S,M))+'</small></div>'+
@@ -860,10 +860,10 @@ function toggle(row,date){var t=TD.filter(function(z){return z.row===row;})[0];i
   var mark=function(rows){return rows.map(function(r){if(String(r[0])!==String(chk[0])||String(r[1])!==String(chk[1]))return r;var set={};String(r[9]||'').split(/[,\s]+/).forEach(function(x){if(/^\d{4}-\d{2}-\d{2}$/.test(x))set[x]=1;});
     if(on)set[date]=1;else delete set[date];var c=r.slice();c[9]=Object.keys(set).sort().join(',');return c;});};
   B.td=mark(B.td);
-  pqPush(function(){return call('todoDone',[svRn('td',chk),chk,date,on]).then(function(){return {fn:function(S){S.td=mark(S.td);}};});},on?'했어요 ✔':'');}
+  pqPush(function(){return call('todoDone',[svRn('td',chk),chk,date,on]).then(function(){return {fn:function(S){S.td=mark(S.td);}};});});}
 function billSet(ym){var v=prompt((+ym.slice(5))+'월 카드값(실제 청구액)을 적어 주세요');if(v==null)return;v=String(v).replace(/[^\d]/g,'');if(!v)return;
   svBegin();var nb={};for(var q in HH.bills)nb[q]=HH.bills[q];nb[ym]=+v;HH.bills=nb;if(B.hh)B.hh.bills=nb;
-  pqPush(function(){return call('homeBillSet',[ym,v]).then(function(b){return {bills:b||{}};});},'카드값을 적었어요');}
+  pqPush(function(){return call('homeBillSet',[ym,v]).then(function(b){return {bills:b||{}};});});}
 
 // ---------- 추가·고치기 창 ----------
 function newTd(x){return {mode:'td',row:0,chk:null,title:'',date:ymd(x),time:'',rep:'',val:'',end:'',lead:0,carry:true,memo:'',shift:false,wk:[],ms:'d',mraw:'',lu:false,evN:1,evU:'개월',evNth:[],evW:6,endK:'',endD:'',endN:''};}
@@ -955,7 +955,7 @@ function prSaveF(f,msg){var s0=parseD(f.start),e0=parseD(f.end);
   var chk=f.row?f.chk.slice():null,v={start:f.start,end:f.end,memo:f.memo};svBegin();
   if(chk)B.pr=B.pr.map(function(r){return String(r[0])===String(chk[0])&&String(r[1])===String(chk[1])?[v.start,v.end,v.memo,r[3]]:r;});else B.pr=B.pr.concat([[v.start,v.end,v.memo,--TMPID]]);
   closeForm();PSEL=s0;var p=ymdP(s0);CY=p[0];CM=p[1];
-  pqPush(function(){return call('prSave',[{row:chk?svRn('pr',chk):0,chk:chk,v:v}]).then(function(r){return {k:'pr',rows:r.rows};});},'저장했어요');}
+  pqPush(function(){return call('prSave',[{row:chk?svRn('pr',chk):0,chk:chk,v:v}]).then(function(r){return {k:'pr',rows:r.rows};});});}
 function tdHint(){var v=fVals(),t=tdParse([v.title,v.date,v.time,v.rep,v.val,v.end,v.lead,v.carry?1:0,'','',0]);
   if(t.s==null)return t.lu?'음력 날짜를 확인해 주세요 (1900~2049년)':'날짜를 골라 주세요';
   if(!v.rep){var s0=shDay(t,t.s),n=s0-TODAY;return md(s0)+(s0!==t.s?' (휴일이라 옮김)':'')+' · '+(n===0?'오늘':n>0?'D-'+n:(-n)+'일 전');}
@@ -1005,11 +1005,11 @@ function fSave(){syncIn();var f=F,msg=$('f_msg');if(!f)return;if(f.mode==='pr')r
   var k=f.mode,chk=f.row?f.chk.slice():null,lr;svBegin();
   if(k==='td'){var v2=arg.v;lr=[v2.title,v2.date,v2.time,v2.rep,v2.val,v2.end,v2.lead,v2.carry?1:0,v2.memo,'',--TMPID];}
   else{var w=arg.v;lr=[w.title,w.date,w.lunar,w.rep,w.disp,w.memo,--TMPID,w.end];}
-  if(chk){var old=null;B[k]=B[k].map(function(r){if(String(r[0])===String(chk[0])&&String(r[1])===String(chk[1])){old=r;var c=lr.slice();if(k==='td'){c[9]=r[9];c[10]=r[10];}else c[6]=r[6];return c;}return r;});}
+  if(chk){B[k]=B[k].map(function(r){if(String(r[0])===String(chk[0])&&String(r[1])===String(chk[1])){var c=lr.slice();if(k==='td'){c[9]=r[9];c[10]=r[10];}else c[6]=r[6];return c;}return r;});}
   else B[k]=B[k].concat([lr]);
   var fd=f.fromDd;if(fd)B.dd=B.dd.filter(function(r){return !(String(r[0])===String(fd.chk[0])&&String(r[1])===String(fd.chk[1]));});
-  closeForm();pqPush(function(){var a2={row:chk?svRn(k,chk):0,chk:chk,v:arg.v};return call(fn,[a2]).then(function(r){return {k:k,rows:r.rows};});},fd?null:'저장했어요');
-  if(fd)pqPush(function(){return call('ddDel',[svRn('dd',fd.chk),fd.chk]).then(function(r){return {k:'dd',rows:r.rows};});},'할 일로 바꿨어요');}
+  closeForm();pqPush(function(){var a2={row:chk?svRn(k,chk):0,chk:chk,v:arg.v};return call(fn,[a2]).then(function(r){return {k:k,rows:r.rows};});});
+  if(fd)pqPush(function(){return call('ddDel',[svRn('dd',fd.chk),fd.chk]).then(function(r){return {k:'dd',rows:r.rows};});});}
 function dd2td(){syncIn();var f=F;if(!f||f.mode!=='dd'||!f.row)return;   // 디데이 → 할 일: 할 일 창을 채워 열고, 저장하면 디데이를 지움
   var d=ddParse([f.title||'-',f.date,f.lu?1:0,f.yr?'매년':'',f.disp,'',0]),t=newTd(TODAY);t.title=f.title;t.memo=f.memo||'';
   if(f.yr){t.date=f.date;t.rep='매년';t.lu=!!f.lu;}else t.date=d.bad?f.date:ymd(d.base);
@@ -1017,7 +1017,7 @@ function dd2td(){syncIn();var f=F;if(!f||f.mode!=='dd'||!f.row)return;   // 디�
 function fDel(){var f=F;if(!f||!f.row||!confirm('\''+f.title+'\' 지울까요?'))return;
   var k=f.mode,chk=f.chk.slice(),fn=k==='td'?'todoDel':k==='pr'?'prDel':'ddDel';svBegin();
   B[k]=B[k].filter(function(r){return !(String(r[0])===String(chk[0])&&String(r[1])===String(chk[1]));});
-  closeForm();pqPush(function(){return call(fn,[svRn(k,chk),chk]).then(function(r){return {k:k,rows:r.rows};});},'지웠어요');}
+  closeForm();pqPush(function(){return call(fn,[svRn(k,chk),chk]).then(function(r){return {k:k,rows:r.rows};});});}
 
 // ---------- 디데이 링크로 한꺼번에 넣기 (#dd=…, 채팅으로 받은 링크) ----------
 function impRows(a){return a.map(function(x){var d=String(x[1]||'').replace(/-/g,'');return [String(x[0]||''),d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8),x[2]?1:0,x[3]?'매년':'',['','D-day','며칠째','년월일'][x[4]|0]||'',String(x[5]||'')];});}
