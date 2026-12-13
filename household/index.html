@@ -131,6 +131,7 @@ details.grp .tx{font-size:12.5px}
   var T0=performance.now(),T1=0,SZ=0,old=null,touched=false;
   try{old=JSON.parse(ls.getItem('hh_boot')||'null');}catch(e){old=null;}
   var sig=function(v){var o={};for(var k in v)if(k!=='made'&&k!=='stockDue')o[k]=v[k];return JSON.stringify(o);};
+  var oldSig=old?sig(old):'';   // 그리기 전에 지문을 떠 둠(화면 코드가 받은 자료를 고쳐 쓰므로 그린 뒤엔 늘 달라 보였음, 2026-12-13)
   var f=function(x){return (x/1000).toFixed(1)+'초';};
   function stamp(t){window.HHT=t;var st=document.querySelector('.stamp'),e=document.getElementById('hhT');if(!st)return;if(e)e.textContent=t;else st.insertAdjacentHTML('beforeend','<br><span id="hhT" style="font-size:11px">'+t+'</span>');}
   function pill(t,click){var e=document.getElementById('hhPill');if(!t){if(e)e.remove();return;}
@@ -145,7 +146,7 @@ details.grp .tx{font-size:12.5px}
     var l=document.getElementById('hhLoad');if(l)l.remove();
     if(!j||!j.ok){pill('');if(old){stamp('지난 자료 · 최신 자료를 못 받음: '+String(j&&j.err||'?'));if(j&&j.err==='badkey')msg('키가 맞지 않아요.',true);return;}msg('불러오지 못했어요: '+String(j&&j.err||'?').replace(/</g,'&lt;'),true);return;}
     var sv=j.ms||0,why=' · 서버 계산 '+f(sv)+' · 오가는 시간 '+f(T1-T0-sv)+' · 자료 '+Math.round(SZ/1024)+'KB';
-    var same=old&&sig(old)===sig(j.v);
+    var same=!!old&&oldSig===sig(j.v);
     try{ls.setItem('hh_boot',JSON.stringify(j.v));}catch(e){try{ls.removeItem('hh_boot');}catch(z){}}
     if(!old){var T2=performance.now();run(j.v);stamp('열기 '+f(performance.now())+' = 페이지 '+f(T0)+why+' · 그리기 '+f(performance.now()-T2));return;}
     if(same){pill('');stamp('지난 자료로 '+f(Tr)+'에 띄움 · 최신과 같음(확인 '+f(T1)+')'+why);return;}
