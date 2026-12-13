@@ -609,8 +609,8 @@ function drawP4(){var el=document.getElementById('p4'),A=D.accounts||{head:[],ro
   if(pl.length){var pt=0;pl.forEach(function(r){if(!yen(r))pt+=g(r,'m');});h+='<div class="card"><details class="grp" style="border:0"><summary><span>부모님·아이 통장 '+pl.length+'개 (합계 제외)</span><span class="a">'+won(pt)+'</span></summary>'+'<div class="accs">'+pl.map(card).join('')+'</div></details></div>';}
   if(zero.length)h+='<div class="card"><details class="grp" style="border:0"><summary><span>잔액 0·빈 통장 '+zero.length+'개</span><span class="a"></span></summary>'+'<div class="accs">'+zero.map(card).join('')+'</div></details></div>';
   if(!H.length)h='<div class="card"><div class="note">자산·부채 탭을 읽지 못했어요.</div></div>';
-  h+='<div class="card"><h2>현금</h2><p class="cap">계좌가 아닌 지갑 · 엔화는 원화로 바꾸지 않고 엔끼리만 계산 · 누르면 잔액을 고쳐요(환전해서 넣었을 때)</p><div class="accs"><div class="acc" id="jpyW"><b>엔화 현금 <span style="font-weight:400;color:var(--t2);font-size:12px">지갑</span></b><span class="a">¥'+won(jpyW())+'</span><small>엔화 지출은 저장할 때 자동으로 빠져요</small></div></div></div>';
-  el.innerHTML=h;var jw=el.querySelector('#jpyW');if(jw)jw.onclick=jpyWEdit;
+  h+='<div class="card"><h2>현금</h2><p class="cap">계좌가 아닌 지갑 · 엔화는 원화로 바꾸지 않고 엔끼리만 계산 · 누르면 잔액을 고쳐요(환전해서 넣었을 때)</p><div class="accs"><div class="acc" id="jpyW"><b>엔화 현금 <span style="font-weight:400;color:var(--t2);font-size:12px">지갑</span></b><span class="a">¥'+won(jpyW())+'</span><small>엔화 지출은 저장할 때 자동으로 빠져요</small></div><div class="acc" id="usdW"><b>달러 현금 <span style="font-weight:400;color:var(--t2);font-size:12px">지갑</span></b><span class="a">$'+(jpyD().usd||0).toLocaleString()+'</span><small>잔액만 적어 둬요(지출 기록 없음)</small></div></div></div>';
+  el.innerHTML=h;var jw=el.querySelector('#jpyW');if(jw)jw.onclick=jpyWEdit;var uw=el.querySelector('#usdW');if(uw)uw.onclick=usdWEdit;
   el.querySelectorAll('.acc[data-a]').forEach(function(d){d.onclick=function(e){e.preventDefault();openAcc(Number(d.dataset.a));};});
   var ad=el.querySelector('#addAcc');if(ad)ad.onclick=function(){openAcc(0);};
 }
@@ -777,6 +777,8 @@ function bindJpy(el,ym){var b=el.querySelector('#addJpy');if(b)b.onclick=functio
   el.querySelectorAll('[data-jr]').forEach(function(d){d.onclick=function(){if(Number(d.dataset.jr)<0){toast('아직 시트에 저장하는 중이에요. 잠시 뒤 다시 눌러 주세요.');return;}var r=jpyD().rows.filter(function(x){return x[6]===Number(d.dataset.jr);})[0];if(r)openJpy(r);};});}
 function jpyWEdit(){var cur=jpyW(),v=prompt('엔화 현금 지갑 잔액(엔). 환전해서 넣은 뒤 지갑에 있는 엔화 전부를 적어 주세요.',cur);if(v===null)return;var n=Number(String(v).replace(/[^\d-]/g,''));if(!isFinite(n)||String(v).trim()===''){toast('엔 금액을 적어 주세요.');return;}
   var snap=JSON.stringify(jpyD());D.jpy.wallet=n;jpyRedraw();bqAdd({key:'jpyw',fn:'jpyWalletSet',args:[n],undo:function(){D.jpy=JSON.parse(snap);jpyRedraw();},ok:function(r,last){if(last){D.jpy=r;jpyRedraw();}}});}
+function usdWEdit(){var cur=jpyD().usd||0,v=prompt('달러 현금 지갑 잔액(달러)',cur);if(v===null)return;var n=Number(String(v).replace(/[^\d.-]/g,''));if(!isFinite(n)||String(v).trim()===''){toast('달러 금액을 적어 주세요.');return;}
+  var snap=JSON.stringify(jpyD());D.jpy.usd=n;jpyRedraw();bqAdd({key:'usdw',fn:'usdWalletSet',args:[n],undo:function(){D.jpy=JSON.parse(snap);jpyRedraw();},ok:function(r,last){if(last){D.jpy=r;jpyRedraw();}}});}
 function openJpy(r,defDate){var k=r?r[1]:'지출';openPop(r?'엔화 거래 고치기':'엔화 거래 추가');document.getElementById('ms').textContent='엔화 현금 지갑 ¥'+won(jpyW())+' · 원화로 바꾸지 않아요';
   var cats=Object.keys(D.catNames||{}).map(function(c){return '<option value="'+esc(c)+'"'+(r&&String(r[4])===String(c)?' selected':'')+'>'+esc(c+' '+D.catNames[c])+'</option>';}).join('');
   document.getElementById('mb').innerHTML='<div class="fm"><div class="pick" id="jKind">'+['지출','수입'].map(function(x){return '<button type="button" data-v="'+x+'"'+(x===k?' class="on"':'')+'>'+x+'</button>';}).join('')+'</div>'+
