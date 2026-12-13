@@ -402,7 +402,6 @@ function diagHtml(am,ap,both,ym,bl){   // 차이가 있는 달: 카드값(bl=[�
   both.forEach(function(t){if(!t[11])return;var key=[t[0],t[1],t[2],t[3],t[4]].join('|');if(seen[key])dup.push(t);else seen[key]=1;if(t[10]>=15800)late.push(t);});
   var f=function(t){return esc(t[0].slice(5)+' '+t[2]+' '+won(t[3])+' ['+(t[4]||'-')+'] #'+t[10]);};
   return '<details style="margin-top:8px;font-size:12px;color:var(--t2)"><summary style="cursor:pointer">원인 찾기</summary>'+
-    (bl?'<div style="margin-bottom:4px"><b>이달 카드값</b> '+won(bl[0])+(bl[1]?' (실제 청구액)':' (지난달 신한·농협 사용 합계로 어림 — 엑셀 \'카드값\' 줄과 다르면 차이가 남)')+' <a href="#" class="billSet">'+(bl[1]?'고치기':'실제 청구액 적기')+'</a></div>':'')+
     '<div><b>자산 항목 증감(지난달 대비)</b><br>'+(L.join('<br>')||'-')+'</div>'+
     '<div style="margin-top:4px"><b>같은 줄 중복 '+dup.length+'건</b><br>'+(dup.slice(0,12).map(f).join('<br>')||'-')+'</div>'+
     '<div style="margin-top:4px"><b>시트 맨 아래(행 15800~)에 붙은 줄 '+late.length+'건</b><br>'+(late.slice(0,15).map(f).join('<br>')||'-')+'</div>'+
@@ -461,7 +460,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
         cell('카드결제 전',i10,'카드값·고정 이체 전')+cell('카드결제 후',i11,'급여일 전')+cell('급여 후',i12,'다 빠져나간 뒤')+'</div>'+
         '<div class="kv cardrow" data-c="농협카드" style="margin:2px 0 8px;cursor:pointer"><span>농협카드 (지난달 사용 → 이달 카드값) ▾</span><span class="a">'+won(cardBy['농협카드']||0)+'</span></div>'+cardDet('농협카드')+
         '<div class="kv cardrow" data-c="신한카드" style="margin:0 0 8px;cursor:pointer"><span>신한카드 (지난달 사용 → 이달 카드값) ▾</span><span class="a">'+won(cardBy['신한카드']||0)+'</span></div>'+cardDet('신한카드')+
-        (az?'':'<div class="note" style="margin-bottom:6px">이달 카드값 <a href="#" class="billSet">'+won(bill)+(bills[ym]!==undefined?' (실제 청구액)':' (지난달 사용 합계 · 청구액이 다르면 눌러서 적기)')+'</a></div>');}
+        '');}   // 카드값 적기 안내는 뺌(카드값 = 지난달 신한+농협 사용 합, 2026-12-13 사용자)
     var h='<div class="top3"><div class="card"><h2>맞춤 확인</h2>'+(stg?stg:pre?'<div class="note">2016년 전은 월 합계(급여·카드값·세금 등)만 옮겨 와서 현금 지출이 없어 맞춤 확인을 하지 않아요. 엑셀 가계부는 2016년 1월부터예요.</div>':'<div class="rec">'+
       '<div>가계부 합계<b>'+won(flow)+'</b></div><div>총자산 지난달 대비<b>'+(dA===null?'-':won(dA))+'</b></div>'+
       '<div class="'+(diff===null?'':Math.abs(diff)<1?'good':'bad')+'">'+(diff===null?'차이<b>-</b>':Math.abs(diff)<1?'맞음<b>✔ 0</b>':'차이<b>'+won(diff)+'</b>')+'</div></div>')+

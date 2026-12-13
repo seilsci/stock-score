@@ -460,11 +460,10 @@ function monthCard(y,m,M0,M1){var T=TODAY,rows=[],sums=[],tot=0,dn=0;
   var mks=mkItems(M0,M1,true);mks.forEach(function(o){if(o.ref.rate&&o.x!==T)rows.push(o);});mks=mks.filter(function(o){return !o.ref.rate;});
   rows.sort(byX);
   var up=rows.filter(function(o){return o.x>T&&!o.done;}),past=rows.filter(function(o){return (o.x<T||o.done)&&!(o.k==='mk');});
-  var plans=HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x>T&&x<=M1;}),ym=y+'-'+pad(m),bill=!(ym in HH.bills);
+  var plans=HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x>T&&x<=M1;}),ym=y+'-'+pad(m),bill=false;   // 카드값 적기 줄은 뺌(카드값 = 지난달 신한+농협 사용 합)
   var h='<div class="card"><div class="hd"><b>'+m+'월 할 일</b><span>'+(tot?dn+'개 끝 / '+tot+'개':'')+'</span></div>'+(tot?'<div class="pg"><i style="width:'+Math.round(dn/tot*100)+'%"></i></div>':'');
   h+=sums.map(function(o){var t=o.t;return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t))+' · 이번 달 '+o.c+'/'+o.n+'번 함</small></div><div class="rt">'+(o.nx!=null?md(o.nx)+'<b>'+(o.nx===T?'오늘':'D-'+(o.nx-T))+'</b>':'')+'</div></div>';}).join('');
   h+=up.map(function(o){return itemRow(o);}).join('');
-  if(bill)h+='<div class="it" data-bill="'+ym+'"><div class="dot hh"><i></i></div><div><div class="tt">카드값 적기 ('+m+'월 청구액)</div><small>'+srcTag('hh')+'아직 안 적었어요 · 눌러서 적기</small></div><div class="rt">이번 달</div></div>';
   if(plans.length)h+=planGroup(plans,'가계부 예정 줄 '+plans.length+'개 · 확정하면 사라져요');
   if(mks.length)h+='<details class="fold"><summary>'+m+'월 증시 휴장 (한국·미국·일본·프랑스) '+mks.length+' ▾</summary>'+mks.map(function(o){return itemRow(o);}).join('')+'</details>';
   if(past.length)h+='<details class="fold"><summary>끝난 일·지난 일 '+past.length+' ▾</summary>'+past.map(function(o){return itemRow(o);}).join('')+'</details>';
