@@ -130,7 +130,7 @@ details.fold summary{list-style:none;font-size:12px;color:var(--t2);padding:8px 
 'use strict';
 // 할 일·디데이 페이지 (seilsci.github.io/stock-score/todo/). 원본: household-ledger 저장소 tools/pages/todo.html
 // → python3 tools/pages/build.py --todo 로 stock-score 저장소 todo/index.html에 복사.
-// 자료 = 가계부 시트 '할일'·'디데이' 탭 + 가계부 자료(통장 만기·고정·예정 줄·대출·카드값). 가계부 웹 앱 API(todoBoot 등)를 부르고,
+// 자료 = 가계부 시트 '할일'·'디데이'·'생리'·'사랑일'·'일기'·'메모' 탭 + 가계부 자료(통장 만기·고정·예정 줄·대출·카드값). 가계부 웹 앱 API(todoBoot 등)를 부르고,
 // 주소·키는 가계부 화면과 같은 브라우저 저장값(hh_u·hh_k)을 씀. 이 파일에는 개인 자료(디데이·금액)를 넣지 않음.
 var STK='https://script.google.com/macros/s/AKfycbwneUZ409vUCsLONb7sBwv7zeVeo0CGtxXfMsou-bAm6OOW4q4l1RGzQ89ZKVHQ2jyS/exec';   // stock-score 웹 앱(공개, index.html과 같은 주소): 이번 달 구매 후보 수
 var LS=window.localStorage,U=LS.getItem('hh_u'),K=LS.getItem('hh_k'),app=document.getElementById('app');
@@ -292,7 +292,7 @@ function aftPend(t){var ds=aftDone(t),L=ds.length?ds[ds.length-1]:null;if(L==nul
   if(e.u==='일'||e.u==='주')x=L+e.n*(e.u==='주'?7:1);else{x=addMon(q[0],q[1],q[2],e.n*(e.u==='년'?12:1));if(e.nth.length)x=evSnap(e,x);}return shDay(t,x);}
 function aftDone(t){return Object.keys(t.done).filter(function(k){return t.done[k];}).map(parseD).filter(function(x){return x!=null;}).sort(function(a,b){return a-b;});}
 function nextOcc(t,from){if(t.aft){var ds=aftDone(t);for(var i=0;i<ds.length;i++)if(ds[i]>=from)return ds[i];var pn=aftPend(t);return pn>=from&&!t.done[ymd(pn)]?pn:null;}
-  if(t.seil&&(t.rep==='매일'||t.rep==='매주')){for(var z=rawOcc(t,from),gz=0;z!=null&&gz<400;z=rawOcc(t,z+1),gz++)if(seilDay(z))return z;return null;}   // 매일·매주: 세일과학 영업일이 아닌 날은 건너뜀
+  if(t.seil&&(t.rep==='매일'||t.rep==='매주')){for(var z=rawOcc(t,from),gz=0;z!=null&&gz<400;z=rawOcc(t,z+1),gz++)if(seilDay(z))return z;return null;}   // '세일과학 영업일만'인 매일·매주: 영업일이 아닌 날은 건너뜀
   if(!t.seil&&(!t.shift||t.rep==='매일'||t.rep==='매주'))return rawOcc(t,from);
   for(var x=rawOcc(t,from-20),g=0;x!=null&&g<400;x=rawOcc(t,x+1),g++){var y=shDay(t,x);if(y>=from)return y;}return null;}
 function rawOcc(t,from){   // from 이후(그날 포함) 첫 번째 날(휴일 옮기기 전). 시작 날 전은 없음
@@ -336,7 +336,7 @@ function ruleText(t){var s;
   return s;}
 
 // ---------- 디데이 ----------
-// 시트 줄 [제목, 날짜, 음력(1/0), 반복, 표시, 메모, 시트 행]
+// 시트 줄 [제목, 날짜, 음력(1/0), 반복, 표시, 메모, 시트 행, 끝]
 function ddParse(r){var d={title:String(r[0]),date:String(r[1]||''),lu:!!r[2],rep:String(r[3]||''),disp:String(r[4]||''),memo:String(r[5]||''),row:+r[6]||0,end:String(r[7]||'')};d.chk=[r[0],r[1]];
   var p=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(d.date);d.yr=/매년/.test(d.rep);d.vac=/휴가/.test(d.rep);
   if(!p){d.bad=1;return d;}d.y=+p[1];d.m=+p[2];d.d=+p[3];
@@ -593,7 +593,7 @@ function errText(e){var m=String(e&&e.message||e);return m==='badkey'?'키가 �
 var TT=null;function toast(s){var t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(TT);TT=setTimeout(function(){t.classList.remove('on');},2600);}
 
 // ---------- 날짜별 항목 ----------
-// {x: 날, k: 'td'|'dd'|'mat'|'loan'|'plan'|'fix', src: 'st'|'me'|'dd'|'hh', ref, done, info, n(디데이 몇 번째)}
+// {x: 날, k: 'td'|'mk'|'dd'|'mat'|'plan'|'pd'|'card'|'loan'|'fix', src: 'st'|'me'|'tx'|'mk'|'dd'|'hh', ref, done, info, n(디데이 몇 번째)}
 function tdItems(a,b){var out=[];TD.forEach(function(t){occList(t,a,b).forEach(function(x){out.push({x:x,k:'td',src:t.src,ref:t,done:!!t.done[ymd(x)]});});});return out;}
 function ddItems(a,b,span){var out=[];DD.forEach(function(d){if(d.bad)return;var sp=span&&d.span?d.span:0;   // span: 달력에서는 끝 날짜까지 날마다
   var put=function(x0,n){for(var j=0;j<=sp;j++){var x=x0+j;if(x>=a&&x<=b)out.push(sp?{x:x,k:'dd',src:'dd',ref:d,n:n,sp:j,spL:sp}:{x:x,k:'dd',src:'dd',ref:d,n:n});}};
@@ -602,7 +602,7 @@ function ddItems(a,b,span){var out=[];DD.forEach(function(d){if(d.bad)return;var
 function hhItems(a,b,withFix){var out=[];
   HH.mats.forEach(function(r){var x=matDay(r);if(x!=null&&x>=a&&x<=b)out.push({x:x,k:'mat',src:'hh',ref:r});});
   HH.loan.forEach(function(r){var x=parseD(r[0]);if(x!=null)x=bizNext(x);if(x!=null&&x>=a&&x<=b)out.push({x:x,k:'loan',src:'hh',ref:r,done:!!r[3],info:1});});
-  HH.plan.forEach(function(r,i){var x=plDay(r);if(x==null||x<a||x>b)return;var pk=i;   /* 돈 나가고 들어오는 날: 주말·공휴일이면 다음 영업일 */   // 같은 날 상여는 급여 바로 다음
+  HH.plan.forEach(function(r,i){var x=plDay(r);if(x==null||x<a||x>b)return;var pk=i;   /* 돈 나가고 들어오는 날(payDay): 주말·공휴일이면 다음 영업일, 나라에서 주는 수입이나 다음 달로 넘어가면 전 영업일 */   // 같은 날 상여는 급여 바로 다음
     if(String(r[2]).trim()==='상여')HH.plan.forEach(function(q,j){if(q[0]===r[0]&&String(q[2]).trim()==='급여')pk=j+0.5;});
     out.push({x:x,k:'plan',src:'hh',ref:r,pk:pk});});
   (function(){var c=ymdP(TODAY),cur=c[0]*12+c[1]-1,p=ymdP(a),q=ymdP(b),CD=HH.card||{};   // 카드값: 매월 14일(휴일이면 다음 영업일)에 지난달 사용분, 이번 달부터 앞으로만
@@ -745,7 +745,7 @@ function drawAll(){var T=TODAY,list=TD.map(function(t){var lm=lastMiss(t);return
   h+='<div class="foot"><button data-act="reload">새로 불러오기</button><button data-act="rekey">주소·키 다시 입력</button><div class="note">자료: 가계부 시트 \'할일\'·\'디데이\'·\'생리\'·\'일기\'·\'메모\' 탭 (시트에서 직접 고쳐도 돼요)'+(B&&B.build?' · 서버 '+esc(B.build):'')+'</div></div>';
   return h;}
 // ---------- 생리 ----------
-// 예상 = 마지막 시작일 + 평균 주기(최근 6번, 15~45일인 주기만 = 임신 등 긴 공백 뺌, 반올림). 기간 = 최근 6번 평균.
+// 예상 = 마지막 시작일 + 주기(직접 적은 값, 없으면 최근 6번 평균: 15~45일인 주기만 = 임신 등 긴 공백 뺌, 반올림, 기록 없으면 28일). 기간 = 최근 6번 평균(없으면 5일).
 // 배란일(추정) = 다음 시작일 − 14일, 가임기 = 배란일 3일 전 ~ 2일 뒤. 지난 주기도 실제 다음 시작일로 같은 계산.
 function prStat(){var n=PR.length,cs=[],ds=[],c12=[],call=[];
   for(var i=n-1;i>0;i--){var c=PR[i].s-PR[i-1].s;if(c<15||c>45)continue;if(cs.length<6)cs.push(c);if(c12.length<12)c12.push(c);call.push(c);}
@@ -841,7 +841,7 @@ function drawPr(){var S=prStat(),T=TODAY,y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=
   if(S.cs.length)h+='<div class="card"><div class="hd"><b>평균</b><span><a class="go" data-act="prcyc" href="#">예상 주기 바꾸기</a></span></div><div class="kv">주기 최근 6번 '+S.avg.toFixed(1)+'일 ('+S.min+'~'+S.max+'일) · 최근 12번 '+S.avg12.toFixed(1)+'일 · 전체 '+S.avgAll.toFixed(1)+'일 · 기간 '+S.dur+'일</div>'+
     '<div class="note">예상은 '+(S.auto?'최근 6번 평균을 반올림한 '+S.cyc+'일':'직접 정한 '+S.cyc+'일')+' 기준. 45일 넘는 주기(임신 등)는 평균에서 뺌. 배란일 = 다음 생리 시작 14일 전, 가임기 = 배란일 3일 전~2일 뒤(추정이라 피임·임신 판단에 쓰지 마세요).</div></div>';
   return h;}
-function pregSet(){var S0=prStat(),on=S0.preg!=null,old=String(B.preg||''),v=on?'':ymd(S0.last?S0.last.s:TODAY);   // 저장값 = 켤 때 마지막 생리 시작일(그 뒤 시작 기록이 생기면 저절로 꺼짐)   // 임신 중 켜기·끄기(가계부 시트 '설정' 탭 '임신 중' 줄)
+function pregSet(){var S0=prStat(),on=S0.preg!=null,old=String(B.preg||''),v=on?'':ymd(S0.last?S0.last.s:TODAY);   // 임신 중 켜기·끄기(가계부 시트 '설정' 탭 '임신 중' 줄). 저장값 = 켤 때 마지막 생리 시작일(기록 없으면 오늘, 그 뒤 시작 기록이 생기면 저절로 꺼짐)
   if(on&&!confirm('임신 중을 끌까요? 생리 예정일을 다시 보여 줘요.'))return;
   svBegin();B.preg=v;pqPush(function(){return call('prPregSet',[v]).catch(function(e){B.preg=old;throw e;});});toast(v?'임신 중으로 바꿨어요':'임신 중을 껐어요');}
 function prCycSet(){var v=prompt('예상에 쓸 주기(일). 비우면 자동(최근 6번 평균)',PRCYC||'');if(v==null)return;v=Math.round(+String(v).replace(/[^\d]/g,''))||0;
