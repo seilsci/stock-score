@@ -847,7 +847,7 @@ function pendDraw(focus){var t=document.getElementById('pend'),on1=PAGE==='1',cm
   var tray=PEND.filter(function(it){return !on1||it.tuple[0].slice(0,7)!==cm;});
   t.innerHTML=tray.length?'<div class="card" style="margin-top:0"><h2 style="font-size:13px;color:var(--t2)">저장 대기</h2>'+tray.map(function(it){var x=it.tuple;x.pend=it;return txRow(x,true);}).join('')+'</div>':'';
   if(on1&&DRAW['1'])DRAW['1']();
-  if(focus)setTimeout(function(){var e=document.querySelector('.tx.pend');if(e)e.scrollIntoView({block:'center',behavior:'smooth'});},60);}
+  if(focus)setTimeout(function(){var c=[].filter.call(document.querySelectorAll('.tx.pend'),function(x){return !x.closest('[hidden]')&&x.getClientRects().length;}),e=c.filter(function(x){return x.closest('details.grp');})[0]||c[0];if(e)e.scrollIntoView({block:'center',behavior:'smooth'});},60);}
 function pendPump(){PEND.forEach(function(it){if(it.state!=='wait'||it.q)return;it.q=1;
   bqAdd({add:1,fn:'homeSave',args:[it.o],ok:function(r){accsApply(r);PEND=PEND.filter(function(x){return x!==it;});
       if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);var at=adjT(r.tuple);if(at)patchTx(at);else refresh();pendDraw();if(at)focusTx(at[10]);},
