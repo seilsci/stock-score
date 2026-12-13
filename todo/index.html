@@ -373,12 +373,16 @@ function hhItems(a,b,withFix){var out=[];
   HH.plan.forEach(function(r,i){var x=plDay(r);if(x==null||x<a||x>b)return;var pk=i;   /* 돈 나가고 들어오는 날: 주말·공휴일이면 다음 영업일 */   // 같은 날 상여는 급여 바로 다음
     if(String(r[2]).trim()==='상여')HH.plan.forEach(function(q,j){if(q[0]===r[0]&&String(q[2]).trim()==='급여')pk=j+0.5;});
     out.push({x:x,k:'plan',src:'hh',ref:r,pk:pk});});
+  (function(){var c=ymdP(TODAY),cur=c[0]*12+c[1]-1,p=ymdP(a),q=ymdP(b),CD=HH.card||{};   // 카드값: 매월 14일(휴일이면 다음 영업일)에 지난달 사용분, 이번 달부터 앞으로만
+    for(var mi=Math.max(cur,p[0]*12+p[1]-1);mi<=q[0]*12+q[1]-1;mi++){var Y=Math.floor(mi/12),M=mi%12+1,x=bizNext(dayOf(Y,M,14));if(x<a||x>b)continue;
+      var u=mi-1,uy=Math.floor(u/12),um=u%12+1,uym=uy+'-'+pad(um),d=CD[uym],run=u===cur,unk=u>cur;
+      [['nh','농협'],['sh','신한']].forEach(function(k){var v=d?(+d[k[0]]||0):0;if(!unk&&!v)return;out.push({x:x,k:'card',src:'hh',ref:{c:k[1],v:v,um:um,run:run,unk:unk,x14:dayOf(Y,M,14)},info:1,done:x<TODAY});});}})();
   HH.pdone.forEach(function(r){var x=plDay(r);if(x!=null&&x>=a&&x<=b)out.push({x:x,k:'pd',src:'hh',ref:r,done:1,info:1});});   /* 확정한 고정 거래: 그날 흐리게 */
   if(withFix){var c=ymdP(TODAY),cur=c[0]*12+c[1]-1,p=ymdP(a),q=ymdP(b);   // 다음 달부터는 고정 탭 항목(예정 줄은 그달 1일에 생김)
     for(var mi=p[0]*12+p[1]-1;mi<=q[0]*12+q[1]-1;mi++){if(mi<=cur)continue;var Y=Math.floor(mi/12),M=mi%12+1,ym=Y+'-'+pad(M);
       HH.fixed.forEach(function(f){if((f[5]&&ym<f[5])||(f[6]&&ym>f[6]))return;var x=payDay(f[1],dayOf(Y,M,Math.min(+f[2]||1,mlen(Y,M))),f[0]);if(x>=a&&x<=b)out.push({x:x,k:'fix',src:'hh',ref:f,info:1});});}}
   return out;}
-var KORD={td:0,mk:1,dd:2,mat:3,plan:4,pd:4.5,loan:5,fix:6};
+var KORD={td:0,mk:1,dd:2,mat:3,plan:4,pd:4.5,card:4.7,loan:5,fix:6};
 function byX(a,b){return a.x-b.x||(a.spL!=null?0:1)-(b.spL!=null?0:1)||KORD[a.k]-KORD[b.k]||(a.k==='plan'&&b.k==='plan'?a.pk-b.pk:0)||((a.ref.time||'99')<(b.ref.time||'99')?-1:(a.ref.time||'99')>(b.ref.time||'99')?1:0);}
 function nextStock(){var best=null;   // 다음 주식 매매: '거래일' 규칙 할 일의 다음 안 한 날, 없으면 그달 마지막 거래일
   TD.forEach(function(t){if(!t.mr||(t.mr.k!=='lt'&&t.mr.k!=='ft'))return;var x=nextUndone(t,TODAY);if(x!=null&&(!best||x<best.x))best={x:x,time:t.time};});
@@ -408,6 +412,8 @@ function itemRow(o,opt){opt=opt||{};var left,tt,sub,cls='it',at='',r=o.ref;
     sub=srcTag('hh')+'대출 탭 · 원금 '+man(r[1])+' + 이자 '+man(r[2])+(o.done?' · 냈어요':'');}
   else if(o.k==='plan'){left='<div class="dot hh"><i></i></div>';tt=esc(r[2])+' '+won(r[3]);at=' data-pl="'+r[6]+'"';
     sub=srcTag('hh')+esc((r[1]||'')+' 예정 줄'+(r[4]?' · '+r[4]:'')+(parseD(r[0])!==o.x?' · 시트 날짜 '+md(parseD(r[0]))+(o.x<parseD(r[0])?' → 전 영업일':' → 다음 영업일'):''))+' · 눌러서 고치기·확정·지우기';}
+  else if(o.k==='card'){left='<div class="dot hh"><i></i></div>';tt=r.c+'카드 카드값'+(r.unk?'':' '+won(r.v));cls+=' info'+(o.done?' done':'');
+    sub=srcTag('hh')+esc(r.um+'월 사용분'+(r.unk?' · 금액은 그달이 지나야 나와요':r.run?' · '+r.um+'월 사용 중(지금까지 확정분)':'')+(r.x14!==o.x?' · 14일 휴일 → 다음 영업일':''));}
   else if(o.k==='pd'){left='<div class="dot hh"><i></i></div>';tt=esc(r[2])+' '+won(r[3]);cls+=' info done';
     sub=srcTag('hh')+esc((r[1]||'')+' 가계부 확정 ✔'+(r[4]?' · '+r[4]:'')+(parseD(r[0])!==o.x?' · 시트 날짜 '+md(parseD(r[0])).replace(/<[^>]*>/g,'')+(o.x<parseD(r[0])?' → 전 영업일':' → 다음 영업일'):''));}
   else if(o.k==='mk'){left='<div class="dot mk"><i></i></div>';tt=FLAG[r.c]+' '+esc(r.rate?r.n:CNM[r.c]+' 증시 휴장')+(r.rate?'<span class="tm">'+r.t+'</span>':'');if(!r.rate)cls+=' info';
@@ -482,7 +488,7 @@ function drawDD(){var up=ddUp(),past=ddPast(),yr=up.filter(function(e){return e.
 function ympk(y,m,y0){var Y0=ymdP(TODAY)[0],ys=[];for(var i=Math.min(y0!=null?y0:Y0,y);i<=Math.max(Y0+(y0!=null?1:2),y);i++)ys.push(i);
   return '<div class="ympk"><div class="yy">'+ys.map(function(v){return '<button data-yy="'+v+'"'+(v===y?' class="on"':'')+'>'+v+'</button>';}).join('')+'</div><div class="mm">'+
     [1,2,3,4,5,6,7,8,9,10,11,12].map(function(v){return '<button data-mm="'+v+'"'+(v===m?' class="on"':'')+'>'+v+'월</button>';}).join('')+'</div></div>';}
-function chipText(o){var r=o.ref;return o.k==='td'?r.title:o.k==='dd'?r.title:o.k==='mat'?r[0]+' 만기':o.k==='loan'?'대출 '+man((+r[1]||0)+(+r[2]||0)):o.k==='plan'||o.k==='pd'?r[2]:o.k==='mk'?FLAG[r.c]+(r.c==='us'?'FOMC':'금리'):r[1];}
+function chipText(o){var r=o.ref;return o.k==='td'?r.title:o.k==='dd'?r.title:o.k==='mat'?r[0]+' 만기':o.k==='loan'?'대출 '+man((+r[1]||0)+(+r[2]||0)):o.k==='plan'||o.k==='pd'?r[2]:o.k==='card'?r.c+(r.unk?' 카드값':' '+man(r.v)):o.k==='mk'?FLAG[r.c]+(r.c==='us'?'FOMC':'금리'):r[1];}
 function drawCal(){var y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=dayOf(y,m,L),a=f-wd(f),b=e+6-wd(e),by={},h='';
   tdItems(a,b).concat(ddItems(a,b,1),hhItems(a,b,true),mkItems(a,b,false).filter(function(o){return o.ref.rate;})).forEach(function(o){(by[o.x]=by[o.x]||[]).push(o);});
   if(CSEL==null||CSEL<f||CSEL>e)CSEL=TODAY>=f&&TODAY<=e?TODAY:f;
