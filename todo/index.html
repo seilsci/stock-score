@@ -468,7 +468,10 @@ function monthCard(y,m,M0,M1){var T=TODAY,rows=[],sums=[],tot=0,dn=0;
   hhItems(M0,M1,false).forEach(function(o){if(o.k!=='plan'&&o.k!=='pd'&&o.x!==T)rows.push(o);});
   var mks=mkItems(M0,M1,true);mks.forEach(function(o){if(o.ref.rate&&o.x!==T)rows.push(o);});mks=mks.filter(function(o){return !o.ref.rate;});
   rows.sort(byX);
-  var up=rows.filter(function(o){return o.x>T&&!o.done;}),past=rows.filter(function(o){return (o.x<T||o.done)&&!(o.k==='mk');});
+  var miss=[];if(M0<=T&&T<=M1)TD.forEach(function(t){var x=lastMiss(t);if(x==null)return;miss.push({x:x,k:'td',src:t.src,ref:t,done:false});if(x<M0)tot++;});miss.sort(byX);   // 이번 달 카드엔 놓친 일(지난달 것 포함)도 맨 위에
+  var isMiss=function(o){return o.k==='td'&&miss.some(function(q){return q.ref===o.ref&&q.x===o.x;});};
+  var up=rows.filter(function(o){return o.x>T&&!o.done;}),past=rows.filter(function(o){return (o.x<T||o.done)&&!(o.k==='mk')&&!isMiss(o);});
+  up=miss.concat(up);
   var plans=HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x>T&&x<=M1;}),ym=y+'-'+pad(m),bill=false;   // 카드값 적기 줄은 뺌(카드값 = 지난달 신한+농협 사용 합)
   var h='<div class="card"><div class="hd"><b>'+m+'월 할 일</b><span>'+(tot?dn+'개 끝 / '+tot+'개':'')+'</span></div>'+(tot?'<div class="pg"><i style="width:'+Math.round(dn/tot*100)+'%"></i></div>':'');
   h+=sums.map(function(o){var t=o.t;return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t))+' · 이번 달 '+o.c+'/'+o.n+'번 함</small></div><div class="rt">'+(o.nx!=null?md(o.nx)+'<b>'+(o.nx===T?'오늘':'D-'+(o.nx-T))+'</b>':'')+'</div></div>';}).join('');
