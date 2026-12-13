@@ -421,6 +421,7 @@ function sumO(o){var t=0;for(var k in o)t+=o[k];return t;}
 function prevYm(ym,n){var y=Number(ym.slice(0,4)),m=Number(ym.slice(5))-(n||1);while(m<1){m+=12;y--;}return y+'-'+(m<10?'0':'')+m;}
 
 // --- 월 가계부 ---
+function isPar(t){var p=(D&&D.cfg&&D.cfg.par)||'[父母]';try{return new RegExp(p).test(t);}catch(e){return /[父母]/.test(t);}}   // 부모님·아이 통장(이름 규칙은 Code.gs HH_CFG_.par, 키 확인 뒤에만 받음)
 var ZX=(D.cfg||{}).zx||[];   // 엑셀 I4·I5: 고정 이체 중 먼저 빠지는 돈
 var CARDS=['신한카드','농협카드'];   // 다음 달에 카드값으로 빠져나가는 카드(구리는 충전식이라 뺌)
 function diagHtml(am,ap,both){   // 차이가 있는 달: 자산 항목별 증감 · 같은 줄 중복 · 최근에 시트 맨 아래에 붙은 줄(행 번호가 큰 줄) · 엑셀 보정 파일
@@ -605,7 +606,7 @@ function drawP4(){var el=document.getElementById('p4'),A=D.accounts||{head:[],ro
   var col=function(n){for(var i=0;i<H.length;i++)if(H[i]===n)return i;return -1;},ci={n:0,b:col('은행'),m:col('자금'),r:col('이율'),re:col('실'),it:col('이자'),lim:col('한도'),mat:col('만기'),pay:col('지급')};
   var g=function(r,k){return ci[k]>=0?r[ci[k]]:'';},today=new Date(kstDay()+'T00:00:00');
   var yen=function(r){return /유초|엔화|¥/.test(String(g(r,'b'))+String(r[0]));};
-  var par=function(r){return /[父母]|천우|민우/.test(String(r[0])+String(g(r,'b')));},pl=[];
+  var par=function(r){return isPar(String(r[0])+String(g(r,'b')));},pl=[];
   var live=[],zero=[];A.rows.forEach(function(r){var mv=g(r,'m');if(par(r)&&typeof mv==='number'&&mv!==0){pl.push(r);return;}(typeof mv==='number'&&mv!==0?live:zero).push(r);});
   var dday=function(r){var v=String(g(r,'mat'));return /^\d{4}-\d{2}-\d{2}$/.test(v)?Math.round((new Date(v+'T00:00:00')-today)/864e5):null;};
   var kcol=col('종류'),isCash=function(r){return (kcol>=0&&String(r[kcol]||'').trim()==='수시입출금')||String(g(r,'mat')||'').trim()==='수시입출금';};
@@ -615,7 +616,7 @@ function drawP4(){var el=document.getElementById('p4'),A=D.accounts||{head:[],ro
     var sub=[rate!==''&&rate!==null?('연 '+rate+'%'+(typeof g(r,'re')==='number'?' (세후 '+(+Number(g(r,'re')).toFixed(2))+'%)':'')):'',g(r,'it')!==''&&g(r,'it')!==null?'이자 '+won(g(r,'it')):'',g(r,'lim')!==''?'한도 '+esc(g(r,'lim')):'',g(r,'pay')!==''?'지급 '+esc(g(r,'pay')):''].filter(function(x){return x;}).join(' · ');
     return '<div class="acc" data-a="'+r[H.length]+'"><b>'+esc(r[0])+' <span style="font-weight:400;color:var(--t2);font-size:12px">'+esc(g(r,'b'))+'</span></b><span class="a">'+(typeof g(r,'m')==='number'?(yen(r)?'¥'+won(g(r,'m')):won(g(r,'m'))):esc(g(r,'m')))+'</span>'+
       '<small>'+sub+'</small><small class="dd'+(dd!==null&&dd<=90?' soon':'')+'">'+(dd!==null?('만기 '+mat+' · '+(dd>=0?'D-'+dd:'지남')):esc(mat))+'</small></div>';};
-  var h='<div class="card"><h2>통장</h2><p class="cap">자산·부채 탭 · 수시입출금 먼저, 그다음 만기 가까운 순 · 90일 안은 주황 · 누르면 고치거나 지울 수 있어요</p><div class="addb"><button id="addAcc">＋ 통장 추가</button></div>'+'<div class="accs">'+live.map(card).join('')+'</div>'+'<div class="kv"><span>수시입출금 합계</span><span class="a">'+won(tc)+'</span></div><div class="kv"><span>적금 합계 (만기 있는 통장)</span><span class="a">'+won(tsv)+'</span></div>'+'<div class="kv sum"><span>합계 (원화)</span><span class="a">'+won(tot)+'</span></div>'+(ty?'<div class="kv"><span>엔화 통장(유초) 합계</span><span class="a">¥'+won(ty)+'</span></div>':'')+'<div class="note">부모님(父·母)·천우·민우 통장은 합계에서 빼요. 수시입출금 합계·적금 합계는 월말 자산의 가장 최근 달 수시입출금·정기예금에 자동으로 들어가요.</div></div>';
+  var h='<div class="card"><h2>통장</h2><p class="cap">자산·부채 탭 · 수시입출금 먼저, 그다음 만기 가까운 순 · 90일 안은 주황 · 누르면 고치거나 지울 수 있어요</p><div class="addb"><button id="addAcc">＋ 통장 추가</button></div>'+'<div class="accs">'+live.map(card).join('')+'</div>'+'<div class="kv"><span>수시입출금 합계</span><span class="a">'+won(tc)+'</span></div><div class="kv"><span>적금 합계 (만기 있는 통장)</span><span class="a">'+won(tsv)+'</span></div>'+'<div class="kv sum"><span>합계 (원화)</span><span class="a">'+won(tot)+'</span></div>'+(ty?'<div class="kv"><span>엔화 통장(유초) 합계</span><span class="a">¥'+won(ty)+'</span></div>':'')+'<div class="note">부모님·아이 통장은 합계에서 빼요. 수시입출금 합계·적금 합계는 월말 자산의 가장 최근 달 수시입출금·정기예금에 자동으로 들어가요.</div></div>';
   if(pl.length){var pt=0;pl.forEach(function(r){if(!yen(r))pt+=g(r,'m');});h+='<div class="card"><details class="grp" style="border:0"><summary><span>부모님·아이 통장 '+pl.length+'개 (합계 제외)</span><span class="a">'+won(pt)+'</span></summary>'+'<div class="accs">'+pl.map(card).join('')+'</div></details></div>';}
   if(zero.length)h+='<div class="card"><details class="grp" style="border:0"><summary><span>잔액 0·빈 통장 '+zero.length+'개</span><span class="a"></span></summary>'+'<div class="accs">'+zero.map(card).join('')+'</div></details></div>';
   if(!H.length)h='<div class="card"><div class="note">자산·부채 탭을 읽지 못했어요.</div></div>';
@@ -738,7 +739,7 @@ function nhHint(){var h=document.getElementById('fNh');if(!h)return;var c=readFo
 function restore(c){if(c.text)document.getElementById('fText').value=c.text;if(c.amt)document.getElementById('fAmt').value=c.amt;if(c.date)document.getElementById('fDate').value=c.date;if(c.memo)document.getElementById('fMemo').value=c.memo;if(c.text)hint();}
 // 현금 거래 ↔ 수시입출금 통장(메모 끝 '통장: 이름', 서버 accTagOf_와 같은 규칙)
 function cashAccs(){var A=D.accounts;if(!A||!A.head)return[];var H=A.head,ck=H.indexOf('종류'),cx=H.indexOf('만기'),cm=H.indexOf('자금');
-  return A.rows.filter(function(r){var t=String(r[0])+String(r[1]),c=(ck>=0&&String(r[ck]).trim()==='수시입출금')||(cx>=0&&String(r[cx]).trim()==='수시입출금');return c&&!/[父母]|천우|민우/.test(t)&&!/유초|엔화|¥/.test(t);})
+  return A.rows.filter(function(r){var t=String(r[0])+String(r[1]),c=(ck>=0&&String(r[ck]).trim()==='수시입출금')||(cx>=0&&String(r[cx]).trim()==='수시입출금');return c&&!isPar(t)&&!/유초|엔화|¥/.test(t);})
     .map(function(r){return {name:String(r[0]).trim(),bal:typeof r[cm]==='number'?r[cm]:0,row:r[H.length]};});}
 function accTag(m){var x=String(m||'').match(/(?:^|\s)통장:\s*(.+?)\s*$/);return x?x[1]:'';}
 function accStrip(m){return String(m||'').replace(/\s*(?:^|\s)통장:\s*.+$/,'').trim();}
@@ -1170,7 +1171,7 @@ function fcSav(){var A=D.accounts||{head:[],rows:[]},H=A.head,col=function(n){fo
   var cb=col('은행'),cm=col('자금'),ci=col('이자'),ct=col('만기'),ck=col('종류'),cp=col('지급'),cr=col('이율'),out=[];if(cm<0||ct<0)return out;
   A.rows.forEach(function(r){var mv=r[cm],mat=String(r[ct]||''),nm=String(r[0]||''),bk=cb>=0?String(r[cb]||''):'';
     if(typeof mv!=='number'||mv<=0||!/^\d{4}-\d{2}-\d{2}$/.test(mat))return;
-    if(/[父母]|천우|민우/.test(nm+bk)||/유초|엔화|¥/.test(nm+bk)||(ck>=0&&String(r[ck]||'').trim()==='수시입출금'))return;
+    if(isPar(nm+bk)||/유초|엔화|¥/.test(nm+bk)||(ck>=0&&String(r[ck]||'').trim()==='수시입출금'))return;
     var it=ci>=0&&typeof r[ci]==='number'&&r[ci]>0&&r[ci]<mv*0.3?r[ci]:0,pv=cp>=0?Number(String(r[cp]).replace(/,/g,'')):NaN,rt=cr>=0&&typeof r[cr]==='number'&&r[cr]<30?r[cr]:null;
     // 통장 탭 '지급' = 매달 넣는 돈(만원, 예: 20 → 20만원). 1만 이상이면 원으로 봄
     out.push({name:nm,bank:bk,amt:mv,mat:mat,ym:mat.slice(0,7),it:it,rate:rt,pay:isFinite(pv)&&pv>0?(pv<1e4?pv*1e4:pv):null});});
