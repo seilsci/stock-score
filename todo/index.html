@@ -137,8 +137,8 @@ function luBuild(){if(LUC)return LUC;var a=[],s=LU0;for(var i=0;i*5<LUD.length;i
 function luToSolar(y,m,d,leap){var Y=luBuild()[y-LUY0];if(!Y||!(d>=1&&d<=30))return null;for(var i=0;i<Y.ms.length;i++){var q=Y.ms[i];if(q[0]===m&&!!q[1]===!!leap)return q[2]+Math.min(d,q[3])-1;}return leap?luToSolar(y,m,d,0):null;}
 
 // ---------- 공휴일·대체공휴일·증시 휴장일 ----------
-var ELECT={'2022-03-09':'대통령선거','2022-06-01':'지방선거','2024-04-10':'국회의원선거','2025-06-03':'대통령선거','2026-06-03':'지방선거','2028-04-12':'국회의원선거'};
-var TEMP={'2023-10-02':'임시공휴일','2024-10-01':'국군의 날','2025-01-27':'임시공휴일'};
+var ELECT={'2012-04-11':'국회의원선거','2012-12-19':'대통령선거','2014-06-04':'지방선거','2016-04-13':'국회의원선거','2017-05-09':'대통령선거','2018-06-13':'지방선거','2020-04-15':'국회의원선거','2022-03-09':'대통령선거','2022-06-01':'지방선거','2024-04-10':'국회의원선거','2025-06-03':'대통령선거','2026-06-03':'지방선거','2028-04-12':'국회의원선거'};
+var TEMP={'2015-08-14':'임시공휴일','2016-05-06':'임시공휴일','2017-10-02':'임시공휴일','2020-08-17':'임시공휴일','2023-10-02':'임시공휴일','2024-10-01':'국군의 날','2025-01-27':'임시공휴일'};
 var HOLC={},XOFF={};   // XOFF = 가계부 설정 탭 '휴장일' 줄(새로 생긴 임시공휴일·선거일 등)
 function holYear(y){if(HOLC[y])return HOLC[y];var H={},inst=[];
   function add(x,nm,kind){inst.push([x,nm,kind]);(H[x]=H[x]||[]).push(nm);}
@@ -250,7 +250,7 @@ function bizPrev(x){for(var g=0;g<15;g++){var h=holOf(x);if(wd(x)%6&&!(h&&!h[1])
 function tripAdj(x){   // '휴일이면 다음 평일' 할 일(세금 등)이 여러 날 디데이(여행 등) 기간에 걸리면 그 시작 전 영업일로 당김
   if(x==null)return x;for(var i=0;i<DD.length;i++){var d=DD[i];if(d.bad||!d.span||d.yr)continue;if(x>=d.base&&x<=d.base+d.span)return bizPrev(d.base-1);}return x;}
 var PAY_PREV=/아동수당|부모급여|양육수당|아동양육|기초연금|장애인연금|국민연금|공무원연금|근로장려금|자녀장려금|육아휴직|실업급여|구직급여|기초생활|생계급여|주거급여|청년|첫만남|출산|교육급여|보훈|정부|국가|지원금/;   // 나라에서 주는 돈(수입)은 휴일이면 전 영업일, 나머지는 다음 영업일
-function payDay(name,x,kind){if(x==null)return x;return kind==='수입'&&PAY_PREV.test(String(name||''))?bizPrev(x):bizNext(x);}
+function payDay(name,x,kind){if(x==null)return x;if(kind==='수입'&&PAY_PREV.test(String(name||'')))return bizPrev(x);var y=bizNext(x);return ymdP(y)[1]!==ymdP(x)[1]?bizPrev(x):y;}   // 다음 영업일이 다음 달이면 전 영업일
 function plDay(r){return payDay(r[2],parseD(r[0]),r[1]);}
 function bizNext(x){if(x==null)return x;for(var g=0;g<15;g++){var h=holOf(x);if(wd(x)%6&&!(h&&!h[1]))return x;x++;}return x;}
 function inYear(t,Y){return t.lu?luToSolar(Y,t.m,t.d):dayOf(Y,t.m,Math.min(t.d,mlen(Y,t.m)));}
@@ -352,6 +352,9 @@ function lvAsk(cb){var w=document.createElement('div');w.id='lvq';w.innerHTML='<
   w.addEventListener('click',function(e){e.stopPropagation();var b=e.target.closest('button');if(!b&&e.target!==w)return;w.remove();if(b)cb(b.dataset.v);});}
 function apply(v){B=v;setTd(v.td);setDd(v.dd);setPr(v.pr);setLv(v.lv);HH=v.hh||HH;['mats','fixed','plan','pdone','loan','off'].forEach(function(k){if(!Array.isArray(HH[k]))HH[k]=[];});HH.bills=HH.bills||{};
   XOFF={};HH.off.forEach(function(s){var x=parseD(s);if(x!=null)XOFF[x]=1;});}
+var BFX=0;function bizFixRun(){var L=HH.bizfix;if(!Array.isArray(L)||BFX||SV)return;BFX=1;var ch=[];   // 한 번만: 가계부의 지난 고정 거래 날짜를 영업일로(서버가 BIZFIX1 깃발로 막음)
+  L.forEach(function(r){var x=parseD(r[1]);if(x==null)return;var y=payDay(r[3],x,r[2]);if(y!==x)ch.push([r[0],r[1],r[3],r[4],ymd(y)]);});
+  call('bizFixApply',[ch]).then(function(v){if(v&&v.n)toast('가계부 지난 고정 거래 '+v.n+'건을 영업일로 옮겼어요');HH.bizfix=null;BFX=0;if(v&&v.n)reload();}).catch(function(){BFX=0;});}
 function saveCache(){try{LS.setItem('td_boot',JSON.stringify(B));}catch(e){}}
 function call(fn,args){return fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:fn,args:args||[]})}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||'?');return j.v;});}
 function errText(e){var m=String(e&&e.message||e);return m==='badkey'?'키가 맞지 않아요':/Failed to fetch|NetworkError|Load failed/i.test(m)?'연결하지 못했어요':m;}
@@ -827,7 +830,7 @@ window.addEventListener('pageshow',function(e){if(e.persisted&&B&&!F&&Date.now()
 
 // ---------- 불러오기 ----------
 function reload(first){if(LOADING||SV)return;LOADING=true;ERR='';render();
-  call('todoBoot',[]).then(function(v){LOADING=false;LAST=Date.now();TODAY=kstToday();apply(v);saveCache();render();if(first&&IMP)showImport();})
+  call('todoBoot',[]).then(function(v){LOADING=false;LAST=Date.now();TODAY=kstToday();apply(v);saveCache();render();if(first&&IMP)showImport();bizFixRun();})
   .catch(function(e){LOADING=false;ERR=(B?'새로 불러오지 못했어요(지난 자료를 보여 줘요): ':'불러오지 못했어요: ')+errText(e);render();});}
 function loadStock(){fetch(STK+'?lite=1').then(function(r){return r.json();}).then(function(d){if(!d||!d.rows)return;var n=0,mx='';
   d.rows.forEach(function(r){if(r['신호']==='확인'){n++;var b=String(r['기준일']||'').slice(0,10);if(b>mx)mx=b;}});
