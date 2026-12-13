@@ -13,6 +13,7 @@ body{margin:0;background:var(--bg);font-family:-apple-system,"Apple SD Gothic Ne
 .tot{border-top:1px solid var(--grid);padding-top:6px;font-weight:700}.tot .v{color:var(--t1)}
 .mon{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 8px}.mon b{font-size:16px}.mon button{border:0;background:var(--s);color:var(--t1);border-radius:16px;width:34px;height:30px;font-size:16px}.mon button:disabled{opacity:.3}
 .cprow{display:flex;gap:6px;align-items:center}.cprow input{flex:1;min-width:0}.cprow button{border:1px solid var(--grid);border-radius:8px;background:var(--bg);color:var(--t1);font:inherit;font-size:13px;padding:7px 10px;cursor:pointer;white-space:nowrap}
+.wkg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.wkg>.card{margin:0;padding:10px 7px;min-width:0}.wct{width:100%;border-collapse:collapse;font-size:min(12px,2.9vw);margin-top:6px;letter-spacing:-.02em}.wct td{border:1px solid var(--t2);padding:3px 3px;white-space:nowrap}.wct td.n{text-align:center;width:1.2em}.wct td.a{text-align:right}.wct tr.sum td{font-weight:700;border-top:3px double var(--t1)}
 .excb{display:inline-block;margin:6px 0 2px;border:1px dashed var(--line,#ccc);border-radius:999px;background:transparent;color:var(--t2);font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
 .excb.on{border-style:solid;border-color:var(--c2);color:var(--c2);font-weight:700}
 .ympk{display:flex;flex-direction:column;gap:5px;margin:0 0 8px}.ympk .yy,.ympk .mm{display:flex;gap:4px}.ympk .yy{overflow-x:auto;scrollbar-width:none}.ympk .yy::-webkit-scrollbar{display:none}.ympk button{border:0;border-radius:999px;background:var(--grid);color:var(--t2);font:inherit;font-size:12px;font-weight:700;padding:4px 0;white-space:nowrap;cursor:pointer}.ympk .yy button{flex:0 0 auto;padding:4px 12px}.ympk .mm button{flex:1 1 0;min-width:0;background:var(--s)}.ympk button.on{background:var(--t1);color:var(--s)}.ympk button:disabled{opacity:.3;cursor:default}
@@ -560,11 +561,13 @@ function drawP2(){var el=document.getElementById('p2'),ym=mOpts[tIdx];
     var today=kstDay(),md=function(d){return Number(d.slice(5,7))+'/'+Number(d.slice(8));};
     var h='<div class="card"><h2>'+m+'월 주간 정리</h2><p class="cap">월~일 한 주 · 주는 목요일이 속한 달 · 신한·농협·구리·현금 지출(이체 제외) · 고정 = 0번, 식비 = 1 내식·2 외식 · 주 제목(🖼)을 누르면 그 주 이미지 (주간 이미지와 같은 값)</p>';
     h+='<div class="wk"><div>고정비용<b>'+man(tot[0])+'</b></div><div>식비<b>'+man(tot[1])+'</b></div><div>나머지<b>'+man(tot[2])+'</b></div></div><div class="kv sum"><span>합계</span><span class="a">'+won(tot[0]+tot[1]+tot[2])+'</span></div></div>';
-    weeks.forEach(function(w,i){var g=[0,0,0];w.t.forEach(function(t){g[grp(t)]+=t[3];});var s2=g[0]+g[1]+g[2];
-      var isNow=today>=w.a&&today<=w.b;
-      h+='<div class="card"'+(isNow?' style="box-shadow:inset 0 0 0 2px var(--c1)"':'')+'><div class="kv wkh" data-d="'+w.a+'" style="border:0;padding-top:0;cursor:pointer"><span><b>'+(i+1)+'주</b> <span style="color:var(--t3)">'+md(w.a)+'~'+md(w.b)+(isNow?' · 이번 주':'')+'</span></span><span class="a"><b>'+won(s2)+'</b> <span style="font-size:12px;color:var(--c1)">🖼</span></span></div>'+
-        '<div class="wk"><div>고정<b>'+man(g[0])+'</b></div><div>식비<b>'+man(g[1])+'</b></div><div>나머지<b>'+man(g[2])+'</b></div></div>'+
+    h+='<div class="wkg">';   // 2단: 1주|2주, 3주|4주 … · 주마다 분류별(0~9) 표 = 주간 이미지의 '이번 주 분류별'
+    weeks.forEach(function(w,i){var c={},s2=0;w.t.forEach(function(t){var k=/^[0-9]$/.test(String(t[6]))?String(t[6]):'기타';c[k]=(c[k]||0)+t[3];s2+=t[3];});
+      var isNow=today>=w.a&&today<=w.b,ks=['0','1','2','3','4','5','6','7','8','9'];if(c['기타'])ks.push('기타');
+      h+='<div class="card"'+(isNow?' style="box-shadow:inset 0 0 0 2px var(--c1)"':'')+'><div class="wkh" data-d="'+w.a+'" style="cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:13px"><span><b>'+(i+1)+'주</b> <span style="color:var(--t3);font-size:11px">'+md(w.a)+'~'+md(w.b)+(isNow?' · 이번 주':'')+'</span></span><span style="font-size:12px;color:var(--c1)">🖼</span></div>'+
+        '<table class="wct">'+ks.map(function(k){return '<tr><td class="n">'+(k==='기타'?'':k)+'</td><td>'+esc(k==='기타'?'기타':((D.catNames||{})[k]||''))+'</td><td class="a">'+won(c[k]||0)+'</td></tr>';}).join('')+'<tr class="sum"><td class="n"></td><td>합계</td><td class="a">₩'+won(s2)+'</td></tr></table>'+
         (w.t.length?'<details class="grp" style="border:0"><summary><span style="color:var(--t2);font-size:12px">거래 '+w.t.length+'건 보기</span><span class="a"></span></summary>'+w.t.map(function(t){return txRow(t,true);}).join('')+'</details>':'')+'</div>';});
+    h+='</div>';
     el.querySelector('.body').innerHTML='<div class="addb"><button id="imgWk">🖼 주간 이미지 (월~일)</button><button id="imgCard">🖼 이달 카드내역 이미지</button></div>'+h;bindTx(el,all);el.querySelector('#imgCard').onclick=function(){openImg('card',ym,all.filter(function(t){return t[0].slice(0,7)===ym;}));};
     el.querySelector('#imgWk').onclick=function(){openWeek(ym===D.now?monOf(today):(weeks[0]?weeks[0].a:monOf(ym+'-01')));};
     el.querySelectorAll('.wkh').forEach(function(x){x.onclick=function(){openWeek(x.getAttribute('data-d'));};});});
