@@ -9,7 +9,7 @@ body{margin:0;background:var(--bg);font-family:-apple-system,"Apple SD Gothic Ne
 button{font-family:inherit;cursor:pointer}
 .wrap{max-width:560px;margin:0 auto;padding:14px 12px 28px;box-sizing:border-box}
 .top{display:flex;justify-content:space-between;align-items:flex-start}.top h1{font-size:19px;margin:0;white-space:nowrap}
-.top .r{text-align:right}.top .r span{font-size:11px;color:var(--t2)}
+.top{align-items:center;gap:8px}.top .r{text-align:right;display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;min-width:0}.top .r>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.top .lk{font-size:11.5px;color:var(--c1);text-decoration:none;background:var(--s);border-radius:12px;padding:3px 8px;font-weight:600;margin-left:5px;white-space:nowrap;flex:0 0 auto}.top .rf{flex:0 0 auto}.top .r span{font-size:11px;color:var(--t2)}
 .rf{border:0;background:var(--s);color:var(--t2);border-radius:12px;width:26px;height:22px;font-size:13px;margin-left:6px;padding:0;vertical-align:middle}.rf.spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .lnk{display:flex;gap:5px;justify-content:flex-end;margin-top:4px}.lnk a{font-size:11.5px;color:var(--c1);text-decoration:none;background:var(--s);border-radius:12px;padding:3px 9px;font-weight:600}
 .err{background:var(--errb);color:var(--neg);font-size:12px;border-radius:8px;padding:8px 10px;margin:8px 0 0;line-height:1.45}.err button{margin-left:6px;font-size:12px;border:0;border-radius:10px;padding:3px 9px;background:var(--s);color:var(--t1)}
@@ -645,8 +645,8 @@ function planGroup(list,label){return '<details class="fold"><summary>'+esc(labe
 
 // ---------- 화면 ----------
 function head(){var p=ymdP(TODAY),tz=B&&B.tz&&B.tz!=='KST'?B.tz:'KST';
-  return '<div class="top"><h1>할 일</h1><div class="r"><span>'+p[1]+'월 '+p[2]+'일 ('+WD[wd(TODAY)]+') · '+esc(tz)+'</span><button class="rf" data-act="srch" aria-label="검색">🔍</button><button class="rf'+(LOADING?' spin':'')+'" data-act="reload" aria-label="새로 불러오기">↻</button>'+
-    '<div class="lnk"><a href="../household/">📒 가계부</a><a href="../journal.html">📈 매매일지</a></div></div></div>'+
+  return '<div class="top"><h1>할 일</h1><div class="r"><span>'+p[1]+'월 '+p[2]+'일 ('+WD[wd(TODAY)]+') · '+esc(tz)+'</span><a class="lk" href="../household/">📒 가계부</a><a class="lk" href="../journal.html">📈 매매일지</a><button class="rf" data-act="srch" aria-label="검색">🔍</button><button class="rf'+(LOADING?' spin':'')+'" data-act="reload" aria-label="새로 불러오기">↻</button>'+
+    '</div></div>'+
     (ERR?'<div class="err">'+esc(ERR)+(/키/.test(ERR)?'<button data-act="rekey">주소·키 다시 입력</button>':'')+'</div>':'')+
     '<div class="tabs">'+[['today','오늘'],['cal','달력'],['dd','디데이'],['pr','생리'],['dy','일기'],['mo','메모'],['all','전체']].map(function(t){return '<button data-tab="'+t[0]+'"'+(TAB===t[0]?' class="on"':'')+'>'+t[1]+'</button>';}).join('')+'</div>';}
 function tile(cls,lab,big,sub,at){return '<div class="tile '+cls+'" '+at+'><small>'+lab+'</small><b>'+big+'</b><span class="x">'+esc(sub)+'</span></div>';}
