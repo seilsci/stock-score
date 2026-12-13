@@ -126,16 +126,33 @@ details.grp .tx{font-size:12.5px}
   }
   window.HHAPI={u:U,k:K};
   window.addEventListener('error',function(ev){var t=String(ev.message||'')+(ev.lineno?' (줄 '+ev.lineno+')':'');if(document.getElementById('hhErr'))return;document.body.insertAdjacentHTML('afterbegin','<div id="hhErr" style="font:13px sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318">화면 오류: '+t.replace(/</g,'&lt;')+'<br>이 글을 캡처해서 보내 주세요.</div>');});
-  document.body.insertAdjacentHTML('afterbegin','<div id="hhLoad" style="font:14px sans-serif;padding:16px;text-align:center;color:#888">불러오는 중…</div>');
-  var T0=performance.now(),T1=0,SZ=0;
+  // 지난 자료 먼저 띄우기(2026-12-13 사용자): 기기에 둔 지난 자료(hh_boot)로 바로 그리고, 최신 자료는 뒤에서 받아
+  // 같으면 그대로, 다르면 아직 아무것도 안 눌렀을 때만 새로고침(새 자료로 바로 뜸), 눌렀으면 '새 자료' 띠를 띄움
+  var T0=performance.now(),T1=0,SZ=0,old=null,touched=false;
+  try{old=JSON.parse(ls.getItem('hh_boot')||'null');}catch(e){old=null;}
+  var sig=function(v){var o={};for(var k in v)if(k!=='made'&&k!=='stockDue')o[k]=v[k];return JSON.stringify(o);};
+  var f=function(x){return (x/1000).toFixed(1)+'초';};
+  function stamp(t){window.HHT=t;var st=document.querySelector('.stamp'),e=document.getElementById('hhT');if(!st)return;if(e)e.textContent=t;else st.insertAdjacentHTML('beforeend','<br><span id="hhT" style="font-size:11px">'+t+'</span>');}
+  function pill(t,click){var e=document.getElementById('hhPill');if(!t){if(e)e.remove();return;}
+    if(!e){document.body.insertAdjacentHTML('beforeend','<div id="hhPill" style="position:fixed;top:8px;right:8px;z-index:50;font:12px sans-serif;padding:6px 10px;border-radius:14px;background:rgba(40,40,40,.82);color:#fff"></div>');e=document.getElementById('hhPill');}
+    e.textContent=t;e.style.cursor=click?'pointer':'';e.onclick=click?function(){location.reload();}:null;}
+  function run(v){window.__D=v;var m=document.getElementById('hhMain');if(!m){document.addEventListener('DOMContentLoaded',function(){run(v);},{once:true});return;}var s=document.createElement('script');s.text=m.textContent;document.body.appendChild(s);}
+  var Tr=0;
+  if(old){run(old);Tr=performance.now();var Ts=function(){stamp('지난 자료로 '+f(Tr)+'에 띄움 · 최신 확인 중…');};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){Tr=performance.now();Ts();},{once:true});else Ts();pill('↻ 최신 확인 중');
+    ['pointerdown','keydown'].forEach(function(n){document.addEventListener(n,function(){touched=true;},{capture:true,once:true});});}
+  else document.body.insertAdjacentHTML('afterbegin','<div id="hhLoad" style="font:14px sans-serif;padding:16px;text-align:center;color:#888">불러오는 중…</div>');
   fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:'homeBoot',args:[]})}).then(function(r){return r.text();}).then(function(t){T1=performance.now();SZ=t.length;return JSON.parse(t);}).then(function(j){
     var l=document.getElementById('hhLoad');if(l)l.remove();
-    if(!j||!j.ok){msg('불러오지 못했어요: '+String(j&&j.err||'?').replace(/</g,'&lt;'),true);return;}
-    window.__D=j.v;var T2=performance.now(),s=document.createElement('script');s.text=document.getElementById('hhMain').textContent;document.body.appendChild(s);
-    var T3=performance.now(),f=function(x){return (x/1000).toFixed(1)+'초';},sv=j.ms||0,st=document.querySelector('.stamp');   // 여는 시간 내역(병목 찾기)
-    window.HHT='열기 '+f(T3)+' = 페이지 '+f(T0)+' · 서버 계산 '+f(sv)+' · 오가는 시간 '+f(T1-T0-sv)+' · 자료 '+Math.round(SZ/1024)+'KB · 그리기 '+f(T3-T2);
-    if(st)st.insertAdjacentHTML('beforeend','<br><span style="font-size:11px">'+window.HHT+'</span>');
-  }).catch(function(e){var l=document.getElementById('hhLoad');if(l)l.remove();msg('연결하지 못했어요: '+String(e&&e.message||e).replace(/</g,'&lt;'),true);});
+    if(!j||!j.ok){pill('');if(old){stamp('지난 자료 · 최신 자료를 못 받음: '+String(j&&j.err||'?'));if(j&&j.err==='badkey')msg('키가 맞지 않아요.',true);return;}msg('불러오지 못했어요: '+String(j&&j.err||'?').replace(/</g,'&lt;'),true);return;}
+    var sv=j.ms||0,why=' · 서버 계산 '+f(sv)+' · 오가는 시간 '+f(T1-T0-sv)+' · 자료 '+Math.round(SZ/1024)+'KB';
+    var same=old&&sig(old)===sig(j.v);
+    try{ls.setItem('hh_boot',JSON.stringify(j.v));}catch(e){try{ls.removeItem('hh_boot');}catch(z){}}
+    if(!old){var T2=performance.now();run(j.v);stamp('열기 '+f(performance.now())+' = 페이지 '+f(T0)+why+' · 그리기 '+f(performance.now()-T2));return;}
+    if(same){pill('');stamp('지난 자료로 '+f(Tr)+'에 띄움 · 최신과 같음(확인 '+f(T1)+')'+why);return;}
+    var last=+(sessionStorage.getItem('hh_rl')||0),busy=window.BQ&&window.BQ.length||window.BQrun;
+    if(!touched&&!busy&&Date.now()-last>60000){sessionStorage.setItem('hh_rl',String(Date.now()));location.reload();return;}
+    pill('새 자료가 있어요 · 눌러서 새로고침',true);stamp('지난 자료로 띄움 · 최신 자료가 달라요(확인 '+f(T1)+')'+why);
+  }).catch(function(e){var l=document.getElementById('hhLoad');if(l)l.remove();if(old){pill('');stamp('지난 자료 · 연결하지 못했어요: '+String(e&&e.message||e));return;}msg('연결하지 못했어요: '+String(e&&e.message||e).replace(/</g,'&lt;'),true);});
 })();
 </script>
 <script type="text/plain" id="hhMain">
