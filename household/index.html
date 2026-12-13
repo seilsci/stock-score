@@ -484,7 +484,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
       var cell=function(lb,v,sub){var g=v!==null&&Math.abs(v)<1;return '<div class="'+(v===null?'':g?'good':'')+'">'+lb+'<b>'+(v===null?'-':g?'✔ 0':won(v))+'</b><small style="display:block;font-size:10px;color:var(--t3)">'+sub+'</small></div>';};
       var i12=dA===null?null:b12-dA,i11=dA===null?null:dA-fxAll+zx-b12,i10=i11===null?null:i11-bill;az=[i10,i11,i12].some(function(v){return v!==null&&Math.abs(v)<1;});   // 세 칸 중 하나라도 0이면 아래 안내(이달 카드값 줄·원인 찾기)를 숨김
       stg='<div class="rec">'+
-        cell('카드결제 전',i10,'카드값·고정 이체 전')+cell('카드결제 후',i11,(D.cardPay||{})[ym]?'인출함 · 눌러서 고치기':'눌러서 통장에서 인출').replace('<div class="','<div data-cw="'+bill+'" style="cursor:pointer" class="')+cell('급여 후',i12,'다 빠져나간 뒤')+'</div>'+
+        cell('카드결제 전',i10,'카드값·고정 이체 전')+cell('카드결제 후',i11,(D.cardPay||{})[ym]?'인출함 · 눌러서 고치기':'눌러서 통장에서 인출').replace('<div class="','<div data-cw="'+bill+'" style="cursor:pointer" class="')+cell('급여 후',i12,(D.payOut||{})[ym]?'인출함 · 눌러서 고치기':'눌러서 급여 넣고 인출').replace('<div class="','<div data-pd="'+(i12===null?0:i12)+'" style="cursor:pointer" class="')+'</div>'+
         '<div class="kv cardrow" data-c="농협카드" style="margin:2px 0 8px;cursor:pointer"><span>농협카드 (지난달 사용 → 이달 카드값) ▾</span><span class="a">'+won(cardBy['농협카드']||0)+'</span></div>'+cardDet('농협카드')+
         '<div class="kv cardrow" data-c="신한카드" style="margin:0 0 8px;cursor:pointer"><span>신한카드 (지난달 사용 → 이달 카드값) ▾</span><span class="a">'+won(cardBy['신한카드']||0)+'</span></div>'+cardDet('신한카드')+
         '';}   // 카드값 적기 안내는 뺌(카드값 = 지난달 신한+농협 사용 합, 2026-12-13 사용자)
@@ -533,6 +533,8 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     el.querySelectorAll('.hhrow').forEach(function(r){var d=r.nextElementSibling;if(d&&d.classList.contains('hhdet'))r.onclick=function(){d.hidden=!d.hidden;};});
     var ph=el.querySelector('#planH');if(ph)ph.onclick=function(){var b=el.querySelector('#planB');b.hidden=!b.hidden;};
     el.querySelectorAll('[data-cw]').forEach(function(b){b.onclick=function(){openCardPay(ym,Number(b.dataset.cw)||0);};});
+    el.querySelectorAll('[data-pd]').forEach(function(b){b.onclick=function(){var fx={};(D.fixed.items||[]).forEach(function(x){if(x[0]==='수입')fx[x[1]]=1;});
+      openCardPay(ym,0,{pay:1,i12:Number(b.dataset.pd)||0,sal:all.filter(function(t){return t[1]==='수입'&&!t[11]&&(fx[t[2]]||/상여/.test(t[2]));})});};});
     el.querySelectorAll('.billSet').forEach(function(bs){bs.onclick=function(e){e.preventDefault();var cur=(D.bills||{})[ym],v=prompt(ym.slice(0,4)+'년 '+Number(ym.slice(5))+'월에 빠져나간 카드값(신한+농협 실제 청구액). 비우면 지난달 사용 합계로 어림해요.',cur!==undefined?cur:'');
       if(v===null)return;var old=Object.assign({},D.bills||{}),nb=Object.assign({},old),vv=v.trim()===''?null:v.replace(/[^\d-]/g,'');if(vv===null)delete nb[ym];else nb[ym]=Number(vv);D.bills=nb;drawP1();
       bqAdd({key:'bill',fn:'homeBillSet',args:[ym,vv],undo:function(){D.bills=old;drawP1();},ok:function(r,last){if(last){D.bills=r;drawP1();}}});};});
@@ -729,29 +731,37 @@ function accsApply(r){if(r&&r.accs&&D.accounts){var H=D.accounts.head,cm=H.index
   if(r&&r.warn)toast(r.warn);}
 function cpParse(s){return String(s||'').split('|').map(function(x){var i=x.lastIndexOf(':');return i>0?{name:x.slice(0,i).trim(),amt:Number(x.slice(i+1))||0}:null;}).filter(function(x){return x&&x.amt;});}
 // 맞춤 확인 '카드결제 후' → 카드값을 어느 수시입출금 통장(여럿 가능)에서 뺄지
-function openCardPay(ym,bill){var L=cashAccs(),cur=cpParse((D.cardPay||{})[ym]),had={};cur.forEach(function(c){had[c.name]=c.amt;});
-  openPop('카드값 인출');document.getElementById('ms').textContent=Number(ym.slice(5))+'월 카드값 '+won(bill)+'원 · 어느 통장에서 인출할까요';
+function openCardPay(ym,bill,pd){var PK=pd?'payOut':'cardPay',L=cashAccs(),cur=cpParse((D[PK]||{})[ym]),had={},hadT=0;cur.forEach(function(c){had[c.name]=c.amt;hadT+=c.amt;});
+  var sal=pd?pd.sal:[];if(pd)bill=Math.max(0,hadT-pd.i12);   // 급여 후: 지금 마이너스(이미 인출한 몫 포함)만큼 인출하면 0
+  openPop(pd?'급여 넣고 인출':'카드값 인출');document.getElementById('ms').textContent=pd?(Number(ym.slice(5))+'월 급여 후 '+won(-bill)+' · 급여·상여를 넣고 나머지를 인출해요'):(Number(ym.slice(5))+'월 카드값 '+won(bill)+'원 · 어느 통장에서 인출할까요');
   if(!L.length){document.getElementById('mb').innerHTML='<div class="fm"><div class="note">통장 탭에 수시입출금 통장이 없어요.</div></div>';return;}
-  document.getElementById('mb').innerHTML='<div class="fm">'+(cur.length?'<div class="note">이미 인출함: '+cur.map(function(c){return esc(c.name)+' '+won(c.amt);}).join(' · ')+' · 고쳐서 저장하면 차이만 맞춰요</div>':'')+
+  var dep=accDef(),salH=pd?(sal.length?'<h3 style="font-size:14px;margin:4px 0">① 급여·상여 들어온 금액</h3>'+sal.map(function(t,i){return '<label>'+esc(t[0].slice(5).replace('-','/')+' '+t[2])+'</label><input class="amt" id="sl'+i+'" inputmode="numeric" value="'+Number(t[3]).toLocaleString()+'">';}).join('')+
+      '<label>넣을 통장</label><div class="pick" id="slAcc">'+L.map(function(a){return '<button type="button" data-v="'+esc(a.name)+'"'+(a.name===dep?' class="on"':'')+'>'+esc(a.name)+'</button>';}).join('')+'</div><h3 style="font-size:14px;margin:14px 0 4px">② 나머지 인출 '+won(bill)+'</h3>'
+      :'<div class="note">이번 달 확정 안 한 급여·상여 예정 줄이 없어요(이미 넣었으면 그대로 인출만).</div>'):'';
+  document.getElementById('mb').innerHTML='<div class="fm">'+salH+(cur.length?'<div class="note">이미 인출함: '+cur.map(function(c){return esc(c.name)+' '+won(c.amt);}).join(' · ')+' · 고쳐서 저장하면 차이만 맞춰요</div>':'')+
     L.map(function(a,i){return '<label>'+esc(a.name)+' <span style="color:var(--t3);font-weight:400">· 지금 잔액 '+won(a.bal)+'</span></label><div class="cprow"><input class="amt" id="cp'+i+'" inputmode="numeric" placeholder="0" value="'+(had[a.name]?had[a.name].toLocaleString():'')+'"><button type="button" data-cf="'+i+'">전액</button><button type="button" data-cr="'+i+'">나머지</button></div>';}).join('')+
     '<div class="note" id="cpSum" style="margin-top:8px"></div><div class="btns"><button class="b-cancel" id="bCancel">닫기</button>'+(cur.length?'<button class="b-del" id="bDel">되돌리기</button>':'')+'<button class="b-save" id="bSave">인출</button></div><div class="msg" id="fMsg"></div></div>';
   var val=function(i){return Number(String(document.getElementById('cp'+i).value).replace(/[^\d]/g,''))||0;},put=function(i,v){document.getElementById('cp'+i).value=v?Math.max(0,v).toLocaleString():'';},
-    sum=function(){var t=0;L.forEach(function(a,i){t+=val(i);});var r=bill-t;document.getElementById('cpSum').textContent='합계 '+won(t)+' / 카드값 '+won(bill)+(r?(r>0?' · 남음 '+won(r):' · 초과 '+won(-r)):' · 딱 맞음');};
+    sum=function(){var t=0;L.forEach(function(a,i){t+=val(i);});var r=bill-t;document.getElementById('cpSum').textContent='합계 '+won(t)+' / '+(pd?'인출할 금액 ':'카드값 ')+won(bill)+(r?(r>0?' · 남음 '+won(r):' · 초과 '+won(-r)):' · 딱 맞음');};
   L.forEach(function(a,i){var x=document.getElementById('cp'+i);commaIn(x);x.addEventListener('input',sum);});
   document.querySelectorAll('[data-cf]').forEach(function(b){b.onclick=function(){var k=Number(b.dataset.cf);L.forEach(function(a,i){put(i,i===k?bill:0);});sum();};});
   document.querySelectorAll('[data-cr]').forEach(function(b){b.onclick=function(){var k=Number(b.dataset.cr),o=0;L.forEach(function(a,i){if(i!==k)o+=val(i);});put(k,bill-o);sum();};});
+  var sa=document.getElementById('slAcc');if(sa)sa.querySelectorAll('button').forEach(function(b){b.onclick=function(){sa.querySelectorAll('button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');dep=b.dataset.v;};});
   document.getElementById('bCancel').onclick=closePop;sum();
-  var go=function(list){var snapA=JSON.stringify(D.accounts),snapC=Object.assign({},D.cardPay||{}),snapM=D.ma.slice(),now={};
+  var go=function(list){if(pd)salSave();var snapA=JSON.stringify(D.accounts),snapC=Object.assign({},D[PK]||{}),snapM=D.ma.slice(),now={};
     list.forEach(function(c){now[c.name]=c.amt;});var H=D.accounts.head,cm=H.indexOf('자금'),tot=0;
     L.forEach(function(a){var d=(had[a.name]||0)-(now[a.name]||0);if(!d)return;tot+=d;D.accounts.rows.forEach(function(r){if(r[H.length]===a.row)r[cm]=(Number(r[cm])||0)+d;});});
     var cy='',nm=today().slice(0,7);D.ma.forEach(function(r){if(r[0]<=nm&&r[0]>cy)cy=r[0];});
     if(tot&&cy)D.ma=D.ma.map(function(r){return r[0]===cy&&r[1]==='수시입출금'?[r[0],r[1],(Number(r[2])||0)+tot].concat(r.slice(3)):r;});
-    var nc=Object.assign({},snapC);if(list.length)nc[ym]=list.map(function(c){return c.name+':'+c.amt;}).join('|');else delete nc[ym];D.cardPay=nc;
+    var nc=Object.assign({},snapC);if(list.length)nc[ym]=list.map(function(c){return c.name+':'+c.amt;}).join('|');else delete nc[ym];D[PK]=nc;
     closePop();if(cy)maSync(cy);drawP1();
-    bqAdd({key:'cp'+ym,fn:'homeCardPay',args:[ym,list],undo:function(){D.accounts=JSON.parse(snapA);D.cardPay=snapC;D.ma=snapM;drawP1();},
-      ok:function(r,last){if(!last)return;accsApply(r);if(r.maYm&&r.ma)setMa(r.maYm,r.ma);var c2=Object.assign({},D.cardPay||{});if(r.val)c2[ym]=r.val;else delete c2[ym];D.cardPay=c2;drawP1();}});};
+    bqAdd({key:PK+ym,fn:'homeCardPay',args:[ym,list,pd?'pay':'card'],undo:function(){D.accounts=JSON.parse(snapA);D[PK]=snapC;D.ma=snapM;drawP1();},
+      ok:function(r,last){if(!last)return;accsApply(r);if(r.maYm&&r.ma)setMa(r.maYm,r.ma);var c2=Object.assign({},D[PK]||{});if(r.val)c2[ym]=r.val;else delete c2[ym];D[PK]=c2;drawP1();}});};
+  var salSave=function(){sal.forEach(function(t,i){var a=Number(String(document.getElementById('sl'+i).value).replace(/[^\d]/g,''))||0;if(!a)return;   // 예정 줄을 확정 + 고른 통장에 넣음(서버 homeSave acc)
+    var o={row:t[10],chk:{date:t[0],text:t[2],amt:t[3]},date:t[0],kind:'수입',text:t[2],amt:String(a),who:t[5]||'',catSet:t[6]!=='',cat:t[6]||'',sub:t[7]||'',memo:'',ok:true,acc:dep},lt=t.slice();lt[3]=a;lt[11]=1;lt[12]=accSet('',dep);patchTx(lt);
+    bqAdd({key:'tx'+t[10],fn:'homeSave',args:[o],undo:function(){patchTx(t);},ok:function(r){accsApply(r);if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);if(r.tuple)patchTx(adjT(r.tuple));}});});};
   document.getElementById('bSave').onclick=function(){var list=[];L.forEach(function(a,i){if(val(i)>0)list.push({name:a.name,amt:val(i)});});
-    if(!list.length){msg('뺄 금액을 적어 주세요.');return;}go(list);};
+    if(!list.length&&!(pd&&sal.length)){msg('뺄 금액을 적어 주세요.');return;}go(list);};
   var bd=document.getElementById('bDel');if(bd)bd.onclick=function(){if(!confirm('인출을 되돌려 통장 잔액을 원래대로 할까요?'))return;go([]);};}
 function readForm(){var g=function(id){var x=document.getElementById(id);return x?x.value:'';},on=function(id){var x=document.querySelector('#'+id+' button.on');return x?x.dataset.v:'';};
   return {kind:on('fKind')||'지출',date:g('fDate'),text:g('fText').trim(),amt:g('fAmt'),pay:on('fPay'),who:on('fWho')==='기타'?'':on('fWho'),catSel:g('fCat'),sub:g('fSub').trim(),memo:g('fMemo').trim(),acc:(function(){var w=document.getElementById('fAccW');return w&&w.innerHTML?(w.dataset.v||''):'';})(),all:!!(document.getElementById('fAll')&&document.getElementById('fAll').checked),ok:document.getElementById('fOk')?document.getElementById('fOk').checked:true};}
