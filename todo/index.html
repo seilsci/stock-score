@@ -476,7 +476,7 @@ function drawDD(){var up=ddUp(),past=ddPast(),yr=up.filter(function(e){return e.
       return '<div class="ddr nc"><div><b>'+esc(r[0])+(r[6]?'<span class="tg">부모님·아이</span>':'')+'</b><small>'+esc([r[1],r[2]?'잔액 '+man(r[2]):'',r[4]?'만기 이자 '+man(r[4]):''].filter(Boolean).join(' · '))+' · 만기 '+fullD(o.x)+'</small></div><div class="v hh">'+dl(o.x)+'</div></div>';}).join('')+'</div>';}
   if(bad.length)h+='<div class="card"><div class="hd red"><b>날짜를 못 읽은 줄 '+bad.length+'</b><span>눌러서 고치기</span></div>'+bad.map(function(d){return '<div class="ddr" data-dd="'+d.row+'"><div><b>'+esc(d.title)+'</b><small>'+esc(d.date||'(빈칸)')+(d.lu?' · 음력':'')+'</small></div><div class="v">?</div></div>';}).join('')+'</div>';
   return h;}
-function ympk(y,m,y0){var Y0=ymdP(TODAY)[0],ys=[];for(var i=Math.min(y0!=null?y0:Y0-1,y);i<=Math.max(Y0+(y0!=null?1:2),y);i++)ys.push(i);
+function ympk(y,m,y0){var Y0=ymdP(TODAY)[0],ys=[];for(var i=Math.min(y0!=null?y0:Y0,y);i<=Math.max(Y0+(y0!=null?1:2),y);i++)ys.push(i);
   return '<div class="ympk"><div class="yy">'+ys.map(function(v){return '<button data-yy="'+v+'"'+(v===y?' class="on"':'')+'>'+v+'</button>';}).join('')+'</div><div class="mm">'+
     [1,2,3,4,5,6,7,8,9,10,11,12].map(function(v){return '<button data-mm="'+v+'"'+(v===m?' class="on"':'')+'>'+v+'월</button>';}).join('')+'</div></div>';}
 function chipText(o){var r=o.ref;return o.k==='td'?r.title:o.k==='dd'?r.title:o.k==='mat'?r[0]+' 만기':o.k==='loan'?'대출 '+man((+r[1]||0)+(+r[2]||0)):o.k==='plan'||o.k==='pd'?r[2]:o.k==='mk'?FLAG[r.c]+(r.c==='us'?'FOMC':'금리'):r[1];}
