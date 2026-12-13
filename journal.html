@@ -2339,22 +2339,27 @@ function myNeedBars(list){                       // 월봉이 없는 보유 종�
 }
 var MY_ETF={'TIGER 반도체TOP10레버리지':'488080.KS','TIGER 삼성전자단일종목레버리지':'0195R0.KS','TIGER SK하이닉스단일종목레버리지':'0195S0.KS'};   // 이 사이트 종목 목록에 없는 내가 샀던 ETF(코드가 숫자 6자리가 아닌 것 포함): 차트용 월봉만 따로 받음
 function myChartKey(t){ var k=myBarKey(t.code||''); if(k) return k; if(MY_ETF[t.name]) return MY_ETF[t.name]; var c=String(t.code||'').toUpperCase(); return /^[0-9A-Z]{6}$/.test(c)?c+'.KS':null; }      // 사이트 목록에 월봉이 없으면 코드로 시트에서 받아 봄(코스피 .KS → 없으면 코스닥 .KQ)
-function myEnsureBars(key,cb){                   // 월봉 자료가 없는 내 종목은 시트(Apps Script ?hold=)에서 월봉을 받아 BARS에 넣음. cb(성공여부, 실제 키)
+function myHoldBars(k,done){                    // 시트(Apps Script ?hold=)에서 k의 월봉을 받아 done([달, 시가, 고가, 저가, 종가, 거래량, …]), 없거나 실패하면 done(null)(한 번만 부름)
+  var fin=false, end=function(a){ if(!fin){ fin=true; done(a); } };
+  fetch(API+(API.indexOf('?')>=0?'&':'?')+'hold='+encodeURIComponent(k)).then(function(r){ return r.json(); }).then(function(o){
+    var r=o&&o.rows&&o.rows[0], ch=r&&r['차트']; if(!ch||ch.length<2){ end(null); return; }
+    var a=[]; ch.forEach(function(x){ var c=+x[4], op=+x[1]||c; a.push(+x[0],op,Math.max(+x[2]||0,op,c),Math.min(+x[3]||Infinity,op,c),c,+x[5]||0); });
+    end(a);
+  }).catch(function(){ end(null); });
+}
+var MYBARS_REF={};                               // 이번 접속에서 이미 새로 받아 본 내 종목(하루 지난 저장본은 접속마다 한 번만 다시 받음)
+function myEnsureBars(key,cb){                   // 월봉 자료가 없는 내 종목은 시트(?hold=)에서 월봉을 받아 BARS에 넣음. cb(성공여부, 실제 키)
   if(!BARS){ loadBars(function(){ myEnsureBars(key,cb); }); return; }      // bars.json이 먼저 올라온 뒤에 덧붙임(먼저 빈 BARS를 만들면 loadBars가 '이미 로드됨'으로 착각해 bars.json을 안 받는 문제 방지)
   if(barsOf(key)){ cb(true,key); return; }
-  var MC={}; try{ MC=JSON.parse(localStorage.getItem('jmybars')||'{}')||{}; }catch(e){}      // 한 번 받은 내 종목 월봉은 이 기기에 기억해 다음엔 안 받음(하루가 지나면 저장 시각만 새로 적고 다시 받지는 않음)
-  var hit=[key,key.replace(/\.KS$/,'.KQ')].filter(function(k){ return MC[k]&&MC[k].a&&MC[k].a.length>=12; })[0];
-  if(hit){ if(!BARS) BARS={_s:6}; BARS[hit]=MC[hit].a; if(typeof BARS_U!=='undefined'&&BARS_U) delete BARS_U[hit]; cb(true,hit);
-    if(Date.now()-(MC[hit].t||0)>864e5){ MC[hit].t=Date.now(); try{ localStorage.setItem('jmybars',JSON.stringify(MC)); }catch(e){} } return; }
-  var tryKey=function(k,next){
-    fetch(API+(API.indexOf('?')>=0?'&':'?')+'hold='+encodeURIComponent(k)).then(function(r){ return r.json(); }).then(function(o){
-      var r=o&&o.rows&&o.rows[0], ch=r&&r['차트']; if(!ch||ch.length<2){ next(); return; }
-      var a=[]; ch.forEach(function(x){ var c=+x[4], op=+x[1]||c; a.push(+x[0],op,Math.max(+x[2]||0,op,c),Math.min(+x[3]||Infinity,op,c),c,+x[5]||0); });
-      if(!BARS) BARS={_s:6}; BARS[k]=a; if(typeof BARS_U!=='undefined'&&BARS_U) delete BARS_U[k];
-      try{ MC[k]={t:Date.now(),a:a}; localStorage.setItem('jmybars',JSON.stringify(MC)); }catch(e){}
-      cb(true,k);
-    }).catch(function(){ next(); });
-  };
+  var load=function(){ try{ return JSON.parse(localStorage.getItem('jmybars')||'{}')||{}; }catch(e){ return {}; } };      // 받은 내 종목 월봉은 이 기기에 기억(저장 시각 t, 월봉 a)
+  var put=function(k,a,save){ if(!BARS) BARS={_s:6}; BARS[k]=a; if(typeof BARS_U!=='undefined'&&BARS_U) delete BARS_U[k];
+    if(save){ var M=load(); M[k]={t:Date.now(),a:a}; try{ localStorage.setItem('jmybars',JSON.stringify(M)); }catch(e){} } };      // 저장 직전에 다시 읽어 동시에 받은 다른 종목을 덮어쓰지 않음
+  var MC=load(), hit=[key,key.replace(/\.KS$/,'.KQ')].filter(function(k){ return MC[k]&&MC[k].a&&MC[k].a.length>=12; })[0];
+  if(hit){ put(hit,MC[hit].a,false); cb(true,hit);
+    if(Date.now()-(MC[hit].t||0)>864e5&&!MYBARS_REF[hit]){ MYBARS_REF[hit]=1;      // 하루 지난 저장본: 먼저 그것으로 그리고, 뒤에서 새로 받아 다시 그림(못 받으면 저장본 그대로, 다음 접속 때 다시)
+      myHoldBars(hit,function(a){ if(a){ put(hit,a,true); cb(true,hit); } }); }
+    return; }
+  var tryKey=function(k,next){ myHoldBars(k,function(a){ if(!a){ next(); return; } put(k,a,true); cb(true,k); }); };
   tryKey(key,function(){ if(/\.KS$/.test(key)) tryKey(key.replace(/\.KS$/,'.KQ'),function(){ cb(false,key); }); else cb(false,key); });
 }
 function myChartOpen(box,t){                     // 내 체결 t가 속한 종목의 월봉 차트를 box 안에 그림(내 체결을 시간순 번호로, t는 진하게). 월봉이 없으면 시트에서 받음
