@@ -97,7 +97,7 @@ details.fold summary{list-style:none;font-size:12px;color:var(--t2);padding:8px 
 .ppop button.on span{background:var(--pr);color:#fff}.ppop button.on{color:var(--t1);font-weight:600}.ppop button.mo span{background:#f5c95a;color:#fff;font-size:13px}.ppop button:disabled{opacity:.4}
 .plg .pr{background:var(--pr)}.plg .pp{background:var(--prl)}.plg .fe{background:var(--fe)}.plg .ov{background:var(--ov)}
 .pinf{border-top:1px solid var(--grid);margin-top:10px;padding:9px 4px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}.pinf b{font-size:13.5px}.pinf small{display:block;font-size:12px;color:var(--t2);margin-top:2px}.pinf button{flex:0 0 auto;font-size:12.5px;font-weight:600;border:1px solid var(--pr);color:var(--pr);background:var(--s);border-radius:14px;padding:6px 11px}
-.pbtn{display:flex;margin:0 0 10px}.pbtn button{flex:1;font-size:14px;font-weight:600;border:1px dashed var(--pr);color:var(--pr);background:var(--s);border-radius:10px;padding:10px}
+.pbtn{display:flex;gap:8px;margin:0 0 10px;align-items:stretch}.pbtn button.pgt{flex:0 0 auto;white-space:nowrap;font-size:13px;padding:10px 12px}.pbtn button.pgt.on{background:var(--prs);border-style:solid}.pnote{font-size:13px;line-height:1.6;color:var(--t2);background:var(--prs)}.pbtn button{flex:1;font-size:14px;font-weight:600;border:1px dashed var(--pr);color:var(--pr);background:var(--s);border-radius:10px;padding:10px}
 .prr{display:grid;grid-template-columns:1.35fr 1.35fr .6fr .6fr;align-items:center;padding:8px 2px;border-bottom:1px solid var(--grid);font-size:13px;text-align:center;cursor:pointer;font-variant-numeric:tabular-nums}.prr:last-child{border-bottom:0}.prr.h{font-size:11.5px;color:var(--t2);cursor:default;background:var(--bg);border-radius:6px;border-bottom:0;padding:6px 2px}.prr .gap{color:var(--t3)}.prr .mm{grid-column:1/-1;font-size:11px;color:var(--t3);text-align:left;padding:2px 6px 0}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--t1);color:var(--s);font-size:13px;padding:8px 14px;border-radius:18px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:88vw;text-align:center}.toast.on{opacity:.93}
 .subh{font-size:12px;color:var(--t2);margin:12px 0 2px;font-weight:600}
@@ -740,14 +740,15 @@ function prStat(){var n=PR.length,cs=[],ds=[],c12=[],call=[];
   for(var j=n-1;j>=0&&ds.length<6;j--)ds.push(PR[j].e-PR[j].s+1);
   var mean=function(a){return a.length?a.reduce(function(x,y){return x+y;},0)/a.length:0;},avg=mean(cs);
   var cyc=PRCYC||(avg?Math.round(avg):28),dur=ds.length?Math.round(mean(ds)):5,last=n?PR[n-1]:null;
-  return {cs:cs,avg:avg,avg12:mean(c12),avgAll:mean(call),nAll:call.length,cyc:cyc,auto:!PRCYC,dur:dur,min:cs.length?Math.min.apply(null,cs):0,max:cs.length?Math.max.apply(null,cs):0,last:last,next:last?last.s+cyc:null};}
+  var P=parseD(String(B&&B.preg||'')),pg=P!=null&&!(last&&last.s>P)?P:null,stop=!pg&&!!last&&TODAY-last.s>2*cyc;   // 임신 중(켠 뒤 생리 기록이 생기면 저절로 꺼짐) · 마지막 시작에서 주기 두 배가 지나면 예상 멈춤
+  return {cs:cs,avg:avg,avg12:mean(c12),avgAll:mean(call),nAll:call.length,cyc:cyc,auto:!PRCYC,dur:dur,min:cs.length?Math.min.apply(null,cs):0,max:cs.length?Math.max.apply(null,cs):0,last:last,preg:pg,stop:stop,next:last&&!pg&&!stop?last.s+cyc:null};}
 function prPred(S,k){return S.next+k*S.cyc;}   // k번째(0부터) 예상 시작일
 function prDays(a,b,S){var M={},put=function(x,t,k){if(x<a||x>b)return;var o=M[x];if(o&&(o.t==='pr'||o.t==='pp'))return;if(o&&o.t==='ov'&&t==='fe')return;M[x]={t:t,k:k};};
   var fert=function(ov,lo){if(ov<=lo)return;for(var d=-3;d<=2;d++)if(ov+d>lo)put(ov+d,d===0?'ov':'fe');};
   PR.forEach(function(p){for(var x=p.s;x<=p.e;x++)put(x,'pr',x-p.s+1);});
-  if(S.last)for(var k=0;k<14;k++){var P=prPred(S,k);if(P-S.cyc>b)break;for(var x=P;x<P+S.dur;x++)put(x,'pp',x-P+1);}
+  if(S.next!=null)for(var k=0;k<14;k++){var P=prPred(S,k);if(P-S.cyc>b)break;for(var x=P;x<P+S.dur;x++)put(x,'pp',x-P+1);}
   PR.forEach(function(p,i){if(!i)return;var c=p.s-PR[i-1].s;if(c>=15&&c<=45)fert(p.s-14,PR[i-1].e);});
-  if(S.last)for(var k2=0;k2<14;k2++){var P2=prPred(S,k2);if(P2-S.cyc-14>b)break;fert(P2-14,k2?P2-S.cyc+S.dur-1:S.last.e);}
+  if(S.next!=null)for(var k2=0;k2<14;k2++){var P2=prPred(S,k2);if(P2-S.cyc-14>b)break;fert(P2-14,k2?P2-S.cyc+S.dur-1:S.last.e);}
   return M;}
 function prPop(x,S){var rec=prAt(x),q=null;PR.forEach(function(p){if(p.s<=x)q=p;});
   var canEnd=q&&x-q.s<=14,isS=rec&&rec.s===x,isE=q&&q.e===x&&canEnd;
@@ -797,10 +798,13 @@ function fd8(x){var p=ymdP(x);return p[0]+'.'+pad(p[1])+'.'+pad(p[2]);}
 function drawPr(){var S=prStat(),T=TODAY,y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=dayOf(y,m,L),a=f-wd(f),b=e+6-wd(e),M=prDays(a,b,S),h='';
   if(PSEL==null||PSEL<a||PSEL>b)PSEL=T>=f&&T<=e?T:f;
   var cur=S.last?T-S.last.s+1:0,inP=S.last&&T<=S.last.e,nx=S.next,late=nx!=null&&nx<T;
-  h+='<div class="tiles">'+tile('pr','다음 생리 예정',nx==null?'—':late?'<span class="late">'+(T-nx)+'일 지남</span>':dl(nx),nx==null?'기록 없음':md(nx),nx==null?'':'data-pd="'+nx+'"')+
+  var gw=S.preg!=null&&S.last?T-S.preg:null;
+  h+='<div class="tiles">'+(S.preg!=null?tile('pr','임신 중',gw!=null?Math.floor(gw/7)+'주 '+gw%7+'일':'—',gw!=null?'출산 예정 '+md(S.preg+280):'마지막 생리 기록 없음','data-act="preg"'):S.stop?tile('pr','다음 생리 예정','—','예상 멈춤','data-act="preg"'):tile('pr','다음 생리 예정',nx==null?'—':late?'<span class="late">'+(T-nx)+'일 지남</span>':dl(nx),nx==null?'기록 없음':md(nx),nx==null?'':'data-pd="'+nx+'"'))+
     tile('pr','지금',S.last?(inP?'생리 '+cur+'일째':cur+'일째'):'—',S.last?md(S.last.s)+' 시작':'기록 없음',S.last?'data-pd="'+T+'"':'')+
     tile('pr',S.auto?'평균 주기':'예상 주기',S.cs.length||!S.auto?S.cyc+'일':'—',S.auto?'최근 '+S.cs.length+'번 평균':'직접 정함','data-act="prcyc"')+'</div>';
-  h+='<div class="pbtn"><button data-act="pradd">＋ 생리 시작 기록</button></div>';
+  h+='<div class="pbtn"><button data-act="pradd">＋ 생리 시작 기록</button><button data-act="preg" class="pgt'+(S.preg!=null?' on':'')+'">'+(S.preg!=null?'🤰 임신 중 끄기':'🤰 임신 중')+'</button></div>';
+  if(S.preg!=null)h+='<div class="card pnote">🤰 임신 중이라 생리 예정일·가임기·배란일을 숨겼어요'+(gw!=null?' · 마지막 생리 시작 '+md(S.preg)+' 기준 '+Math.floor(gw/7)+'주 '+gw%7+'일 · 출산 예정 '+md(S.preg+280):'')+'. 다시 생리 기록을 넣으면 저절로 꺼져요.</div>';
+  else if(S.stop)h+='<div class="card pnote">마지막 생리 시작('+md(S.last.s)+')에서 '+(T-S.last.s)+'일 동안 기록이 없어 예상을 멈췄어요(예상 주기 '+S.cyc+'일의 두 배가 지남). 새 기록을 넣으면 다시 예상해요. 임신이면 🤰 임신 중을 눌러 주세요.</div>';
   h+=ympk(y,m,PR.length?ymdP(PR[0].s)[0]:null)+'<div class="card calc"><div class="pmon"><span></span><div class="c"><button data-mv="-1" aria-label="이전 달">‹</button><b>'+y+'년 '+m+'월</b><button data-mv="1" aria-label="다음 달">›</button></div><button class="pt" data-act="prtoday">오늘</button></div><div class="cal pcal">';
   for(var i=0;i<7;i++)h+='<div class="wd'+(i===0?' sun':i===6?' sat':'')+'">'+WD[i]+'</div>';
   for(var x=a;x<=b;x++){var o=M[x],lb='';if(o&&o.k===1)lb=o.t==='pr'?'시작':'예정';else if(o&&o.t==='ov')lb='배란';
@@ -811,7 +815,7 @@ function drawPr(){var S=prStat(),T=TODAY,y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=
     '<div class="pinf"><div><b>'+sp[1]+'월 '+sp[2]+'일 ('+WD[wd(PSEL)]+')</b><small>'+esc(prDayText(PSEL,S,M))+'</small></div>'+
     (rec?'<button data-pe="'+rec.row+'">기록 고치기</button>':PSEL<=T+1?'<button data-act="pron">이 날 시작</button>':'')+'</div></div>';
   // 앞으로
-  if(S.last){var up=[];for(var k=0;k<4;k++){var P=prPred(S,k),ov=P-14;
+  if(S.next!=null){var up=[];for(var k=0;k<4;k++){var P=prPred(S,k),ov=P-14;
       if(ov+2>=T&&ov-3>(k?prPred(S,k-1)+S.dur-1:S.last.e))up.push({t:'가임기 '+md(ov-3)+' ~ '+md(ov+2),s:'배란일(추정) '+md(ov),c:'fe',d:ov-3,r:ov-3<=T?'가임기':dl(ov-3)});
       if(P+S.dur-1>=T)up.push({t:'생리 예정 '+md(P)+' ~ '+md(P+S.dur-1),s:k===0&&S.cs.length&&!late?'빠르면 '+md(S.last.s+S.min)+' · 늦으면 '+md(S.last.s+S.max):'',c:'pp',d:P,r:P<=T?'예정일 지남':dl(P)});}
     up=up.slice(0,5);
@@ -825,6 +829,9 @@ function drawPr(){var S=prStat(),T=TODAY,y=CY,m=CM,f=dayOf(y,m,1),L=mlen(y,m),e=
   if(S.cs.length)h+='<div class="card"><div class="hd"><b>평균</b><span><a class="go" data-act="prcyc" href="#">예상 주기 바꾸기</a></span></div><div class="kv">주기 최근 6번 '+S.avg.toFixed(1)+'일 ('+S.min+'~'+S.max+'일) · 최근 12번 '+S.avg12.toFixed(1)+'일 · 전체 '+S.avgAll.toFixed(1)+'일 · 기간 '+S.dur+'일</div>'+
     '<div class="note">예상은 '+(S.auto?'최근 6번 평균을 반올림한 '+S.cyc+'일':'직접 정한 '+S.cyc+'일')+' 기준. 45일 넘는 주기(임신 등)는 평균에서 뺌. 배란일 = 다음 생리 시작 14일 전, 가임기 = 배란일 3일 전~2일 뒤(추정이라 피임·임신 판단에 쓰지 마세요).</div></div>';
   return h;}
+function pregSet(){var S0=prStat(),on=S0.preg!=null,old=String(B.preg||''),v=on?'':ymd(S0.last?S0.last.s:TODAY);   // 저장값 = 켤 때 마지막 생리 시작일(그 뒤 시작 기록이 생기면 저절로 꺼짐)   // 임신 중 켜기·끄기(가계부 시트 '설정' 탭 '임신 중' 줄)
+  if(on&&!confirm('임신 중을 끌까요? 생리 예정일을 다시 보여 줘요.'))return;
+  svBegin();B.preg=v;pqPush(function(){return call('prPregSet',[v]).catch(function(e){B.preg=old;throw e;});});toast(v?'임신 중으로 바꿨어요':'임신 중을 껐어요');}
 function prCycSet(){var v=prompt('예상에 쓸 주기(일). 비우면 자동(최근 6번 평균)',PRCYC||'');if(v==null)return;v=Math.round(+String(v).replace(/[^\d]/g,''))||0;
   if(v&&(v<15||v>60)){toast('15~60일로 적어 주세요');return;}PRCYC=v;if(v)LS.setItem('pr_cyc',String(v));else LS.removeItem('pr_cyc');render();toast(v?v+'일 주기로 예상해요':'자동(최근 6번 평균)으로 예상해요');}
 function render(){if(!B){app.innerHTML=head()+'<div class="card empty">'+(LOADING?'불러오는 중…':'자료가 없어요')+'</div>';return;}
@@ -876,7 +883,7 @@ function memoSplit(m){m=String(m||'');var i=m.indexOf('\n');if(i<0){var j=m.inde
 function memoHtml(m){var q=memoSplit(m);return esc(q[0])+(q[1]?'<br>'+esc(q[1]):'');}
 function on(b){return b?' class="on"':'';}
 function formHtml(){if(F.mode==='pr')return prForm();var f=F,x=parseD(f.date),h='';
-  if(!f.row)h+='<div class="pick top2"><button data-f="mode:td"'+on(f.mode==='td')+'>할 일</button><button data-f="mode:dd"'+on(f.mode==='dd')+'>디데이</button></div>';
+  if(!f.row&&!f.fromDd)h+='<div class="pick top2"><button data-f="mode:td"'+on(f.mode==='td')+'>할 일</button><button data-f="mode:dd"'+on(f.mode==='dd')+'>디데이</button></div>';
   h+='<label for="f_title">제목</label><input id="f_title" maxlength="120" autocomplete="off" value="'+esc(f.title)+'" placeholder="'+(f.mode==='td'?'예: 분리수거':'예: 결혼기념일')+'">';
   if(f.mode==='td'){
     h+='<div class="two"><div><label for="f_date">'+(f.rep?'시작 날짜':'날짜')+(f.rep==='매년'&&f.lu?' (음력)':'')+'</label><input type="date" id="f_date" value="'+esc(f.date)+'"></div><div><label for="f_time">시각 (안 적어도 됨)</label><input type="time" id="f_time" value="'+esc(f.time)+'"></div></div>';
@@ -903,7 +910,8 @@ function formHtml(){if(F.mode==='pr')return prForm();var f=F,x=parseD(f.date),h=
     h+='<div class="hint" id="f_hint">'+ddHint()+'</div>';
   }
   var mm=memoSplit(f.memo);h+='<label for="f_memo">메모 1</label><input id="f_memo" maxlength="250" autocomplete="off" value="'+esc(mm[0])+'"><label for="f_memo2">메모 2</label><input id="f_memo2" maxlength="250" autocomplete="off" value="'+esc(mm[1])+'">';
-  h+='<div class="msg" id="f_msg"></div><div class="btns">'+(f.row?'<button class="b-del" data-act="fdel">삭제</button>':'')+'<button class="b-cancel" data-act="fclose">취소</button><button class="b-save" data-act="fsave">저장</button></div>';
+  if(f.fromDd)h+='<div class="hint">저장하면 디데이 \''+esc(f.fromDd.title)+'\'는 지워지고 할 일로 남아요</div>';
+  h+='<div class="msg" id="f_msg"></div><div class="btns">'+(f.row?'<button class="b-del" data-act="fdel">삭제</button>':'')+(f.mode==='dd'&&f.row?'<button class="b-cancel" data-act="dd2td">할 일로</button>':'')+'<button class="b-cancel" data-act="fclose">취소</button><button class="b-save" data-act="fsave">저장</button></div>';
   return h;}
 function openPr(p,x){var S=prStat();F={mode:'pr',row:0,chk:null,start:'',end:'',memo:'',title:''};
   if(p){F.row=p.row;F.chk=p.chk;F.start=ymd(p.s);F.end=ymd(p.e);F.memo=p.memo;F.title=fd8(p.s)+' 기록';}
@@ -944,7 +952,7 @@ function ddHint(){var f=F,d=ddParse([f.title||'-',f.date,f.lu?1:0,f.yr?'매년':
   if(d.yr){var r=ddNext(d,TODAY);return r?'다음 '+(d.lu?'양력 ':'')+fullD(r.x)+' · '+dl(r.x)+(r.n?' · '+r.n+'번째':''):'';}
   if(d.base>=TODAY)return (d.lu?'양력 ':'')+fullD(d.base)+' · '+dl(d.base);
   return (d.lu?'양력 ':'')+fullD(d.base)+' · 오늘까지 '+pastLabel(d,TODAY);}
-function showForm(){$('mdt').textContent=({td:'할 일',dd:'디데이',pr:'생리 기록'}[F.mode]||'')+(F.row?' 고치기':' 추가');$('mdb').innerHTML=formHtml();openModal();}
+function showForm(){$('mdt').textContent=F.fromDd?'할 일로 바꾸기':({td:'할 일',dd:'디데이',pr:'생리 기록'}[F.mode]||'')+(F.row?' 고치기':' 추가');$('mdb').innerHTML=formHtml();openModal();}
 function openModal(){$('md').classList.add('on');document.body.style.overflow='hidden';}
 function closeForm(){F=null;$('md').classList.remove('on');document.body.style.overflow='';}
 function reForm(){if(F&&F.mode!=='imp')$('mdb').innerHTML=formHtml();}
@@ -979,7 +987,13 @@ function fSave(){syncIn();var f=F,msg=$('f_msg');if(!f)return;if(f.mode==='pr')r
   else{var w=arg.v;lr=[w.title,w.date,w.lunar,w.rep,w.disp,w.memo,--TMPID,w.end];}
   if(chk){var old=null;B[k]=B[k].map(function(r){if(String(r[0])===String(chk[0])&&String(r[1])===String(chk[1])){old=r;var c=lr.slice();if(k==='td'){c[9]=r[9];c[10]=r[10];}else c[6]=r[6];return c;}return r;});}
   else B[k]=B[k].concat([lr]);
-  closeForm();pqPush(function(){var a2={row:chk?svRn(k,chk):0,chk:chk,v:arg.v};return call(fn,[a2]).then(function(r){return {k:k,rows:r.rows};});},'저장했어요');}
+  var fd=f.fromDd;if(fd)B.dd=B.dd.filter(function(r){return !(String(r[0])===String(fd.chk[0])&&String(r[1])===String(fd.chk[1]));});
+  closeForm();pqPush(function(){var a2={row:chk?svRn(k,chk):0,chk:chk,v:arg.v};return call(fn,[a2]).then(function(r){return {k:k,rows:r.rows};});},fd?null:'저장했어요');
+  if(fd)pqPush(function(){return call('ddDel',[svRn('dd',fd.chk),fd.chk]).then(function(r){return {k:'dd',rows:r.rows};});},'할 일로 바꿨어요');}
+function dd2td(){syncIn();var f=F;if(!f||f.mode!=='dd'||!f.row)return;   // 디데이 → 할 일: 할 일 창을 채워 열고, 저장하면 디데이를 지움
+  var d=ddParse([f.title||'-',f.date,f.lu?1:0,f.yr?'매년':'',f.disp,'',0]),t=newTd(TODAY);t.title=f.title;t.memo=f.memo||'';
+  if(f.yr){t.date=f.date;t.rep='매년';t.lu=!!f.lu;}else t.date=d.bad?f.date:ymd(d.base);
+  t.fromDd={chk:f.chk.slice(),title:f.title};F=t;showForm();}
 function fDel(){var f=F;if(!f||!f.row||!confirm('\''+f.title+'\' 지울까요?'))return;
   var k=f.mode,chk=f.chk.slice(),fn=k==='td'?'todoDel':k==='pr'?'prDel':'ddDel';svBegin();
   B[k]=B[k].filter(function(r){return !(String(r[0])===String(chk[0])&&String(r[1])===String(chk[1]));});
@@ -1027,6 +1041,8 @@ function act(a){
   else if(a==='reload')reload(false);
   else if(a==='rekey'){if(confirm('가계부 웹 앱 주소와 키를 다시 입력할까요?')){LS.removeItem('hh_u');LS.removeItem('hh_k');LS.removeItem('td_boot');location.reload();}}
   else if(a==='addtd')openTd(null);else if(a==='adddd')openDd(null);else if(a==='addon')openTd(null,CSEL);
+  else if(a==='preg')pregSet();
+  else if(a==='dd2td')dd2td();
   else if(a==='pradd')openPr(null);else if(a==='pron')openPr(null,PSEL);else if(a==='prcyc')prCycSet();
   else if(a==='prtoday'){var tp=ymdP(TODAY);CY=tp[0];CM=tp[1];PSEL=TODAY;render();}
   else if(a==='fsave')fSave();else if(a==='fdel')fDel();else if(a==='fclose'){if(F&&F.mode==='imp')clearHash();closeForm();}else if(a==='impgo')impGo();}
