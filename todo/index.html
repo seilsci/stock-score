@@ -408,8 +408,8 @@ function itemRow(o,opt){opt=opt||{};var left,tt,sub,cls='it',at='',r=o.ref;
     sub=srcTag('dd')+(r.yr?(r.lu?'음력 매년 · 음력 '+r.m+'/'+r.d:'매년'):'디데이')+(opt.memo&&r.memo?'<br><span class="memo">'+esc(r.memo)+'</span>':'');at=' data-dd="'+r.row+'"';}
   else if(o.k==='mat'){left='<div class="dot hh"><i></i></div>';tt=esc(r[0])+' 만기';
     sub=srcTag('hh')+esc([r[1],r[2]?'잔액 '+man(r[2]):'',r[4]?'만기 이자 '+man(r[4]):'',r[6]?'부모님·아이 통장':'',parseD(r[3])!==o.x?'만기일 '+md(parseD(r[3])).replace(/<[^>]*>/g,'')+' 휴일 → 다음 영업일':''].filter(Boolean).join(' · '))+' · 찾아서 옮기기';}
-  else if(o.k==='loan'){left='<div class="dot hh"><i></i></div>';tt='대출 원리금 '+man((+r[1]||0)+(+r[2]||0));cls+=' info'+(o.done?' done':'');
-    sub=srcTag('hh')+'대출 탭 · 원금 '+man(r[1])+' + 이자 '+man(r[2])+(o.done?' · 냈어요':'');}
+  else if(o.k==='loan'){left='<div class="dot hh"><i></i></div>';tt='대출 원리금 '+won(Math.round((+r[1]||0)+(+r[2]||0)))+'원';cls+=' info'+(o.done?' done':'');
+    sub=srcTag('hh')+'대출 탭 · 원금 '+won(Math.round(+r[1]||0))+'원 + 이자 '+won(Math.round(+r[2]||0))+'원'+(o.done?' · 냈어요':'');}
   else if(o.k==='plan'){left='<div class="dot hh"><i></i></div>';tt=esc(r[2])+' '+won(r[3]);at=' data-pl="'+r[6]+'"';
     sub=srcTag('hh')+esc((r[1]||'')+' 예정 줄'+(r[4]?' · '+r[4]:'')+(parseD(r[0])!==o.x?' · 시트 날짜 '+md(parseD(r[0]))+(o.x<parseD(r[0])?' → 전 영업일':' → 다음 영업일'):''))+' · 눌러서 고치기·확정·지우기';}
   else if(o.k==='card'){left='<div class="dot hh"><i></i></div>';tt=r.c+'카드 카드값'+(r.unk?'':' '+won(r.v));cls+=' info'+(o.done?' done':'');
