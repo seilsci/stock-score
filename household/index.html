@@ -38,6 +38,7 @@ svg text{font-family:inherit}.tip{position:fixed;pointer-events:none;background:
 .sh-b{overflow-y:auto;padding:4px 14px 18px}
 .dh{font-size:11px;color:var(--t3);margin:10px 0 2px}
 .tx.pend .m,.tx.pend .a,.tx.pend .nm{color:var(--t3)!important}.tx.pend{background:var(--bg);border-radius:8px}.pact{display:inline-flex;gap:6px;margin-left:8px;vertical-align:middle}.pact button{border:0;background:var(--s);border-radius:50%;width:24px;height:24px;font-size:13px;padding:0;cursor:pointer;color:var(--t1)}.pst{font-size:11px;margin-left:6px}.pst.err{color:var(--neg)}#pend:empty{display:none}
+.wkt{display:block;width:100%;margin-top:8px;border:0;background:var(--bg);border-radius:8px;padding:8px;font-size:12px;color:var(--t2);cursor:pointer}.wtx{column-count:2;column-gap:14px}.wtx .tx{break-inside:avoid;font-size:12px}.wtx .tx .nm{font-size:12.5px}
 .tx{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--grid);font-size:13px}.tx .a{text-align:right;font-variant-numeric:tabular-nums}.tx .a.ng,.kv .a.ng{color:var(--neg)}.cdet{background:var(--bg);border-radius:12px;padding:8px 12px;margin-top:8px}.cdet b.t{display:block;font-size:14px;margin-bottom:2px}.cdet .kv:last-child{border-bottom:0}.cdet .a.ng{color:var(--neg)}@media (max-width:999px){#tinc2 .isp{display:none}#tinc2 .iw{display:inline-block;margin-right:8px;white-space:nowrap}}.tx small{grid-column:1/3;font-size:10.5px;color:var(--t3)}@media (max-width:999px){.tx .nm .pr,.mrow .ms{display:none}.mrow{white-space:nowrap}}
 .tx .m{font-size:10px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.tx>.a{font-size:12px;white-space:nowrap}.tx .nm{grid-column:1/3;font-size:13.5px;word-break:keep-all;overflow-wrap:anywhere}
 #hstk,#fstk{position:sticky;top:0;z-index:5;background:var(--bg);padding-top:2px;padding-bottom:6px;margin:0 -2px;padding-left:2px;padding-right:2px}
@@ -566,11 +567,14 @@ function drawP2(){var el=document.getElementById('p2'),ym=mOpts[tIdx];
       var isNow=today>=w.a&&today<=w.b,ks=['0','1','2','3','4','5','6','7','8','9'];if(c['기타'])ks.push('기타');
       h+='<div class="card"'+(isNow?' style="box-shadow:inset 0 0 0 2px var(--c1)"':'')+'><div class="wkh" data-d="'+w.a+'" style="cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:4px;font-size:13px"><span><b>'+(i+1)+'주</b> <span style="color:var(--t3);font-size:11px">'+md(w.a)+'~'+md(w.b)+(isNow?' · 이번 주':'')+'</span></span><span style="font-size:12px;color:var(--c1)">🖼</span></div>'+
         '<table class="wct">'+ks.map(function(k){return '<tr><td class="n">'+(k==='기타'?'':k)+'</td><td>'+esc(k==='기타'?'기타':((D.catNames||{})[k]||''))+'</td><td class="a">'+won(c[k]||0)+'</td></tr>';}).join('')+'<tr class="sum"><td class="n"></td><td>합계</td><td class="a">₩'+won(s2)+'</td></tr></table>'+
-        (w.t.length?'<details class="grp" style="border:0"><summary><span style="color:var(--t2);font-size:12px">거래 '+w.t.length+'건 보기</span><span class="a"></span></summary>'+w.t.map(function(t){return txRow(t,true);}).join('')+'</details>':'')+'</div>';});
+        (w.t.length?'<button class="wkt" data-i="'+i+'">거래 '+w.t.length+'건 보기 ›</button>':'')+'</div>';});
     h+='</div>';
     el.querySelector('.body').innerHTML='<div class="addb"><button id="imgWk">🖼 주간 이미지 (월~일)</button><button id="imgCard">🖼 이달 카드내역 이미지</button></div>'+h;bindTx(el,all);el.querySelector('#imgCard').onclick=function(){openImg('card',ym,all.filter(function(t){return t[0].slice(0,7)===ym;}));};
     el.querySelector('#imgWk').onclick=function(){openWeek(ym===D.now?monOf(today):(weeks[0]?weeks[0].a:monOf(ym+'-01')));};
-    el.querySelectorAll('.wkh').forEach(function(x){x.onclick=function(){openWeek(x.getAttribute('data-d'));};});});
+    el.querySelectorAll('.wkh').forEach(function(x){x.onclick=function(){openWeek(x.getAttribute('data-d'));};});
+    el.querySelectorAll('.wkt').forEach(function(x){x.onclick=function(){var i=Number(x.dataset.i),w=weeks[i],s3=0;w.t.forEach(function(t){s3+=t[3];});   // 거래 목록은 팝업에 2단(위→아래, 왼쪽→오른쪽)
+      openPop((i+1)+'주 거래 · '+md(w.a)+'~'+md(w.b));document.getElementById('ms').textContent=w.t.length+'건 · 합계 ₩'+won(s3);
+      var mb=document.getElementById('mb');mb.innerHTML='<div class="wtx">'+w.t.map(function(t){return txRow(t,true);}).join('')+'</div>';bindTx(mb,all);};});});
 }
 
 // --- 자산표 (자본관리처럼) ---
