@@ -221,7 +221,7 @@ function tdParse(r){var t={title:String(r[0]),date:String(r[1]||''),time:String(
   if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(e))t.endD=parseD(e);else if((mm=/^(\d+)\s*번?$/.exec(e)))t.endN=Math.min(+mm[1],1000);
   t.shift=/휴일이면/.test(t.val);t.v0=t.val.replace(/[\s·,]*휴일이면\s*\S*/g,'').trim();
   t.mr=monthRule(t);t.wk=weekRule(t);t.ev=everyRule(t);
-  t.src=/(소득세|부가가치세|부동산세|재산세|주민세|면허세|자동차세|원천세|양도세|중간예납|세금)/.test(t.title)?'tx':/거래일/.test(t.val)||/주식|매매/.test(t.title)?'st':'me';
+  t.src=/(소득세|부가가치세|부동산세|재산세|주민세|면허세|자동차세|원천세|양도세|중간예납|세금)/.test(t.title)?'tx':/주식|매매/.test(t.title)?'st':'me';   // 거래일 규칙만으로는 주식 아님(제목에 주식·매매가 있을 때만)
   return t;}
 function monthRule(t){if(t.rep!=='매월')return null;var v=t.v0.replace(/\s+/g,' ').trim(),m;
   if(/마지막\s*거래일/.test(v))return {k:'lt'};
@@ -402,7 +402,7 @@ function itemRow(o,opt){opt=opt||{};var left,tt,sub,cls='it',at='',r=o.ref;
     left='<button class="ck'+(PEND[key]?' wait':o.done?' on':'')+'" data-ck="'+key+'" aria-label="했어요">'+(o.done&&!PEND[key]?'✔':'')+'</button>';
     tt=esc(r.title)+(r.time?'<span class="tm">'+esc(r.time)+'</span>':'');
     var trp=r.shift?DD.filter(function(d){return !d.bad&&d.span&&!d.yr&&bizPrev(d.base-1)===o.x;})[0]:null;
-    sub=srcTag(r.src)+esc(ruleText(r)+(trp?' · '+trp.title+' 전이라 당김':''))+(r.mr&&(r.mr.k==='lt'||r.mr.k==='ft')?stockNote(r,o.x):'')+(opt.memo&&r.memo?'<br><span class="memo">'+esc(r.memo)+'</span>':'');
+    sub=srcTag(r.src)+esc(ruleText(r)+(trp?' · '+trp.title+' 전이라 당김':''))+(r.src==='st'&&r.mr&&(r.mr.k==='lt'||r.mr.k==='ft')?stockNote(r,o.x):'')+(opt.memo&&r.memo?'<br><span class="memo">'+esc(r.memo)+'</span>':'');
     at=' data-ed="'+r.row+'"';if(o.done)cls+=' done';}
   else if(o.k==='dd'){left='<div class="dot dd"><i></i></div>';tt=esc(r.title)+(r.yr&&o.n?'<span class="tg">'+o.n+'번째</span>':'');
     sub=srcTag('dd')+(r.yr?(r.lu?'음력 매년 · 음력 '+r.m+'/'+r.d:'매년'):'디데이')+(opt.memo&&r.memo?'<br><span class="memo">'+esc(r.memo)+'</span>':'');at=' data-dd="'+r.row+'"';}
