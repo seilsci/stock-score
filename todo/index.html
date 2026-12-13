@@ -1112,4 +1112,13 @@ function loadStock(){fetch(STK+'?lite=1').then(function(r){return r.json();}).th
   try{STKD=JSON.parse(LS.getItem('td_stk')||'null');}catch(e){}
   reload(true);loadStock();})();
 })();
-</script></body></html>
+</script>
+<style>#fab-ud{position:fixed;right:12px;bottom:14px;z-index:45;display:none;flex-direction:column;gap:8px}#fab-ud button{width:40px;height:40px;border-radius:50%;border:1px solid var(--grid,#ddd);background:var(--s,#fff);color:var(--t1,#191919);font-size:15px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.18);opacity:.92;padding:0;cursor:pointer}#fab-ud button.off{opacity:.35}@media (max-width:999px){#fab-ud{display:flex}}</style>
+<script>/* 오른쪽 아래 ▲(맨 위로)·▼(맨 아래로) — 모바일(폭 999px 이하)에만, 매매일지와 같은 모양(2026-12-13 사용자) */(function(){
+  var box=document.createElement('div');box.id='fab-ud';box.innerHTML='<button type="button" aria-label="맨 위로" data-d="up">▲</button><button type="button" aria-label="맨 아래로" data-d="down">▼</button>';document.body.appendChild(box);
+  var up=box.children[0],dn=box.children[1],R=document.documentElement;
+  function place(){var b=document.getElementById('bqb'),off=b&&b.style.display!=='none'?b.offsetHeight+8:0;box.style.bottom=(14+off)+'px';
+    var y=window.pageYOffset||0,max=R.scrollHeight-window.innerHeight;up.classList.toggle('off',y<40);dn.classList.toggle('off',y>max-40);}
+  box.addEventListener('click',function(e){var d=e.target.getAttribute&&e.target.getAttribute('data-d');if(!d)return;window.scrollTo({top:d==='up'?0:R.scrollHeight,behavior:'smooth'});});
+  window.addEventListener('scroll',place,{passive:true});window.addEventListener('resize',place);setInterval(place,800);place();})();</script>
+</body></html>
