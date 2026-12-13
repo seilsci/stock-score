@@ -445,17 +445,7 @@ function drawToday(){var T=TODAY,P=ymdP(T),y=P[0],m=P[1],M0=dayOf(y,m,1),M1=dayO
     tile('hh','가까운 만기',mat?dl(mat.x):'—',mat?mat.r[0]:'만기 있는 통장 없음','data-tab="dd"')+
     tile('dd','가까운 디데이',up[0]?dl(up[0].x):'—',up[0]?up[0].d.title:'디데이 없음','data-tab="dd"')+'</div>';
   h+='<div class="addb"><button data-act="addtd">＋ 할 일 추가</button><button data-act="adddd">＋ 디데이 추가</button></div>';
-  // 놓친 일
-  var over=[];TD.forEach(function(t){var x=lastMiss(t);if(x!=null)over.push({x:x,k:'td',src:t.src,ref:t,done:false});});over.sort(byX);
-  var oldPlan=HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x<T;});
-  if(over.length||oldPlan.length)h+='<div class="card"><div class="hd red"><b>놓친 일 '+(over.length+oldPlan.length)+'</b><span>할 때까지 남아요</span></div>'+over.map(function(o){return itemRow(o);}).join('')+
-    (oldPlan.length?planGroup(oldPlan,'가계부에서 확정 안 한 예정 줄 '+oldPlan.length+'개'):'')+'</div>';
-  // 오늘
-  var td=tdItems(T,T).concat(ddItems(T,T),hhItems(T,T,false),mkItems(T,T,false).filter(function(o){return o.ref.rate;})).sort(byX),lead=[],hol=holOf(T);
-  TD.forEach(function(t){if(!t.lead)return;occList(t,T+1,T+t.lead).forEach(function(x){if(!t.done[ymd(x)])lead.push({x:x,k:'td',src:t.src,ref:t,done:false});});});mkItems(T+1,T+3,false).forEach(function(o){if(o.ref.rate)lead.push(o);});lead.sort(byX);
-  h+='<div class="card"><div class="hd"><b>오늘 할 일</b><span>'+m+'월 '+P[2]+'일 ('+WD[wd(T)]+')</span></div>'+
-    (hol?'<div class="holn">'+esc(hol[0])+(hol[1]?' · 증시 휴장':' · 공휴일(증시 휴장)')+'</div>':'')+fLines(T)+
-    (td.length||lead.length?td.map(function(o){return itemRow(o,{nodate:1});}).join('')+lead.map(function(o){return itemRow(o);}).join(''):'<div class="empty">오늘 할 일이 없어요</div>')+'</div>';
+  // 놓친 일·오늘 할 일은 따로 두지 않고 이번 달 카드에 모두(2026-12-13 사용자)
   h+=monthCard(y,m,M0,M1);
   h+='<div class="card"><div class="hd"><b>가까운 디데이</b><span>디데이 '+DD.filter(function(d){return !d.bad;}).length+'개</span></div>'+
     (up.length?up.slice(0,4).map(ddUpRow).join('')+'<a class="more" data-tab="dd">디데이 전체 ›</a>':'<div class="empty">다가오는 디데이가 없어요</div>')+'</div>';
@@ -463,23 +453,27 @@ function drawToday(){var T=TODAY,P=ymdP(T),y=P[0],m=P[1],M0=dayOf(y,m,1),M1=dayO
 function monthCard(y,m,M0,M1){var T=TODAY,rows=[],sums=[],tot=0,dn=0;
   TD.forEach(function(t){var L=occList(t,M0,M1);if(!L.length)return;var c=0;L.forEach(function(x){tot++;if(t.done[ymd(x)]){dn++;c++;}});
     if(frequent(t)){sums.push({t:t,c:c,n:L.length,nx:nextUndone(t,T)});return;}
-    L.forEach(function(x){if(x!==T)rows.push({x:x,k:'td',src:t.src,ref:t,done:!!t.done[ymd(x)]});});});
-  ddItems(M0,M1).forEach(function(o){if(o.x!==T)rows.push(o);});
-  hhItems(M0,M1,false).forEach(function(o){if(o.k!=='plan'&&o.k!=='pd'&&o.x!==T)rows.push(o);});
-  var mks=mkItems(M0,M1,true);mks.forEach(function(o){if(o.ref.rate&&o.x!==T)rows.push(o);});mks=mks.filter(function(o){return !o.ref.rate;});
+    L.forEach(function(x){rows.push({x:x,k:'td',src:t.src,ref:t,done:!!t.done[ymd(x)]});});});
+  ddItems(M0,M1).forEach(function(o){rows.push(o);});
+  hhItems(M0,M1,false).forEach(function(o){if(o.k!=='plan'&&o.k!=='pd')rows.push(o);});
+  var mks=mkItems(M0,M1,true);mks.forEach(function(o){if(o.ref.rate)rows.push(o);});mks=mks.filter(function(o){return !o.ref.rate;});
   rows.sort(byX);
   var miss=[];if(M0<=T&&T<=M1)TD.forEach(function(t){var x=lastMiss(t);if(x==null)return;miss.push({x:x,k:'td',src:t.src,ref:t,done:false});if(x<M0)tot++;});miss.sort(byX);   // 이번 달 카드엔 놓친 일(지난달 것 포함)도 맨 위에
   var isMiss=function(o){return o.k==='td'&&miss.some(function(q){return q.ref===o.ref&&q.x===o.x;});};
-  var up=rows.filter(function(o){return o.x>T&&!o.done;}),past=rows.filter(function(o){return (o.x<T||o.done)&&!(o.k==='mk')&&!isMiss(o);});
-  up=miss.concat(up);
-  var plans=HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x>T&&x<=M1;}),ym=y+'-'+pad(m),bill=false;   // 카드값 적기 줄은 뺌(카드값 = 지난달 신한+농협 사용 합)
+  var up=rows.filter(function(o){return o.x>=T&&!o.done;}),past=rows.filter(function(o){return (o.x<T||o.done)&&!(o.k==='mk')&&!isMiss(o);});
+  var cur=M0<=T&&T<=M1,lead=[];if(cur){TD.forEach(function(t){if(!t.lead)return;occList(t,M1+1,T+t.lead).forEach(function(x){if(!t.done[ymd(x)])lead.push({x:x,k:'td',src:t.src,ref:t,done:false});});});mkItems(Math.max(T+1,M1+1),T+3,false).forEach(function(o){if(o.ref.rate)lead.push(o);});lead.sort(byX);}   // 미리 보이는 다음 달 일
+  up=miss.concat(up,lead);
+  var oldPlan=cur?HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x<T;}):[],hol=cur?holOf(T):null;
+  var plans=HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x>=T&&x<=M1;}),ym=y+'-'+pad(m),bill=false;   // 카드값 적기 줄은 뺌(카드값 = 지난달 신한+농협 사용 합)
   var h='<div class="card"><div class="hd"><b>'+m+'월 할 일</b><span>'+(tot?dn+'개 끝 / '+tot+'개':'')+'</span></div>'+(tot?'<div class="pg"><i style="width:'+Math.round(dn/tot*100)+'%"></i></div>':'');
   h+=sums.map(function(o){var t=o.t;return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t))+' · 이번 달 '+o.c+'/'+o.n+'번 함</small></div><div class="rt">'+(o.nx!=null?md(o.nx)+'<b>'+(o.nx===T?'오늘':'D-'+(o.nx-T))+'</b>':'')+'</div></div>';}).join('');
+  if(cur)h+=(hol?'<div class="holn">오늘 '+esc(hol[0])+(hol[1]?' · 증시 휴장':' · 공휴일(증시 휴장)')+'</div>':'')+fLines(T);
   h+=up.map(function(o){return itemRow(o);}).join('');
+  if(oldPlan.length)h+=planGroup(oldPlan,'가계부에서 확정 안 한 지난 예정 줄 '+oldPlan.length+'개');
   if(plans.length)h+=planGroup(plans,'가계부 예정 줄 '+plans.length+'개 · 확정하면 사라져요');
   if(mks.length)h+='<details class="fold"><summary>'+m+'월 증시 휴장 (한국·미국·일본·프랑스) '+mks.length+' ▾</summary>'+mks.map(function(o){return itemRow(o);}).join('')+'</details>';
   if(past.length)h+='<details class="fold"><summary>끝난 일·지난 일 '+past.length+' ▾</summary>'+past.map(function(o){return itemRow(o);}).join('')+'</details>';
-  if(!sums.length&&!up.length&&!bill&&!plans.length&&!past.length&&!mks.length)h+='<div class="empty">이번 달 남은 일이 없어요</div>';
+  if(!sums.length&&!up.length&&!bill&&!plans.length&&!oldPlan.length&&!past.length&&!mks.length)h+='<div class="empty">이번 달 남은 일이 없어요</div>';
   return h+'</div>';}
 function ddUpRow(e){var d=e.d,tag=d.yr?'<span class="tg'+(d.lu?' lu':'')+'">'+(d.lu?'음력 매년':'매년')+'</span>':'';
   var base=d.lu?'음력 '+d.y+'.'+pad(d.m)+'.'+pad(d.d):fullD(d.base);
