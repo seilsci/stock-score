@@ -100,6 +100,7 @@ details.fold summary{list-style:none;font-size:12px;color:var(--t2);padding:8px 
 .pbtn{display:flex;margin:0 0 10px}.pbtn button{flex:1;font-size:14px;font-weight:600;border:1px dashed var(--pr);color:var(--pr);background:var(--s);border-radius:10px;padding:10px}
 .prr{display:grid;grid-template-columns:1.35fr 1.35fr .6fr .6fr;align-items:center;padding:8px 2px;border-bottom:1px solid var(--grid);font-size:13px;text-align:center;cursor:pointer;font-variant-numeric:tabular-nums}.prr:last-child{border-bottom:0}.prr.h{font-size:11.5px;color:var(--t2);cursor:default;background:var(--bg);border-radius:6px;border-bottom:0;padding:6px 2px}.prr .gap{color:var(--t3)}.prr .mm{grid-column:1/-1;font-size:11px;color:var(--t3);text-align:left;padding:2px 6px 0}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--t1);color:var(--s);font-size:13px;padding:8px 14px;border-radius:18px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:88vw;text-align:center}.toast.on{opacity:.93}
+.subh{font-size:12px;color:var(--t2);margin:12px 0 2px;font-weight:600}
 </style></head><body>
 <div class="wrap" id="app"></div>
 <div class="modal" id="md"><div class="sheet"><div class="sh-h"><button class="x" data-act="fclose" aria-label="닫기">✕</button><b id="mdt"></b></div><div class="sh-b fm" id="mdb"></div></div></div>
@@ -467,12 +468,12 @@ function monthCard(y,m,M0,M1){var T=TODAY,rows=[],sums=[],tot=0,dn=0;
   var plans=HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x>=T&&x<=M1;}),ym=y+'-'+pad(m),bill=false;   // 카드값 적기 줄은 뺌(카드값 = 지난달 신한+농협 사용 합)
   var h='<div class="card"><div class="hd"><b>'+m+'월 할 일</b><span>'+(tot?dn+'개 끝 / '+tot+'개':'')+'</span></div>'+(tot?'<div class="pg"><i style="width:'+Math.round(dn/tot*100)+'%"></i></div>':'');
   h+=sums.map(function(o){var t=o.t;return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t))+' · 이번 달 '+o.c+'/'+o.n+'번 함</small></div><div class="rt">'+(o.nx!=null?md(o.nx)+'<b>'+(o.nx===T?'오늘':'D-'+(o.nx-T))+'</b>':'')+'</div></div>';}).join('');
+  if(past.length)h+='<div class="subh">끝난 일·지난 일 '+past.length+'</div>'+past.map(function(o){return itemRow(o);}).join('')+(up.length||plans.length||oldPlan.length?'<div class="subh">남은 일</div>':'');   // 항상 펼쳐서 맨 위에(2026-12-13 사용자)
   if(cur)h+=(hol?'<div class="holn">오늘 '+esc(hol[0])+(hol[1]?' · 증시 휴장':' · 공휴일(증시 휴장)')+'</div>':'')+fLines(T);
   h+=up.map(function(o){return itemRow(o);}).join('');
   if(oldPlan.length)h+=planGroup(oldPlan,'가계부에서 확정 안 한 지난 예정 줄 '+oldPlan.length+'개');
   if(plans.length)h+=planGroup(plans,'가계부 예정 줄 '+plans.length+'개 · 확정하면 사라져요');
   if(mks.length)h+='<details class="fold"><summary>'+m+'월 증시 휴장 (한국·미국·일본·프랑스) '+mks.length+' ▾</summary>'+mks.map(function(o){return itemRow(o);}).join('')+'</details>';
-  if(past.length)h+='<details class="fold"><summary>끝난 일·지난 일 '+past.length+' ▾</summary>'+past.map(function(o){return itemRow(o);}).join('')+'</details>';
   if(!sums.length&&!up.length&&!bill&&!plans.length&&!oldPlan.length&&!past.length&&!mks.length)h+='<div class="empty">이번 달 남은 일이 없어요</div>';
   return h+'</div>';}
 function ddUpRow(e){var d=e.d,tag=d.yr?'<span class="tg'+(d.lu?' lu':'')+'">'+(d.lu?'음력 매년':'매년')+'</span>':'';
