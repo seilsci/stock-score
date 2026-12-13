@@ -402,10 +402,10 @@ function itemRow(o,opt){opt=opt||{};var left,tt,sub,cls='it',at='',r=o.ref;
     left='<button class="ck'+(PEND[key]?' wait':o.done?' on':'')+'" data-ck="'+key+'" aria-label="했어요">'+(o.done&&!PEND[key]?'✔':'')+'</button>';
     tt=esc(r.title)+(r.time?'<span class="tm">'+esc(r.time)+'</span>':'');
     var trp=r.shift?DD.filter(function(d){return !d.bad&&d.span&&!d.yr&&bizPrev(d.base-1)===o.x;})[0]:null;
-    sub=srcTag(r.src)+esc(ruleText(r)+(trp?' · '+trp.title+' 전이라 당김':''))+(r.src==='st'&&r.mr&&(r.mr.k==='lt'||r.mr.k==='ft')?stockNote(r,o.x):'')+(opt.memo&&r.memo?'<br><span class="memo">'+esc(r.memo)+'</span>':'');
+    sub=srcTag(r.src)+esc(ruleText(r)+(trp?' · '+trp.title+' 전이라 당김':''))+(r.src==='st'&&r.mr&&(r.mr.k==='lt'||r.mr.k==='ft')?stockNote(r,o.x):'')+(opt.memo&&r.memo?'<br><span class="memo">'+memoHtml(r.memo)+'</span>':'');
     at=' data-ed="'+r.row+'"';if(o.done)cls+=' done';}
   else if(o.k==='dd'){left='<div class="dot dd"><i></i></div>';tt=esc(r.title)+(r.yr&&o.n?'<span class="tg">'+o.n+'번째</span>':'');
-    sub=srcTag('dd')+(r.yr?(r.lu?'음력 매년 · 음력 '+r.m+'/'+r.d:'매년'):'디데이')+(opt.memo&&r.memo?'<br><span class="memo">'+esc(r.memo)+'</span>':'');at=' data-dd="'+r.row+'"';}
+    sub=srcTag('dd')+(r.yr?(r.lu?'음력 매년 · 음력 '+r.m+'/'+r.d:'매년'):'디데이')+(opt.memo&&r.memo?'<br><span class="memo">'+memoHtml(r.memo)+'</span>':'');at=' data-dd="'+r.row+'"';}
   else if(o.k==='mat'){left='<div class="dot hh"><i></i></div>';tt=esc(r[0])+' 만기';
     sub=srcTag('hh')+esc([r[1],r[2]?'잔액 '+man(r[2]):'',r[4]?'만기 이자 '+man(r[4]):'',r[6]?'부모님·아이 통장':'',parseD(r[3])!==o.x?'만기일 '+md(parseD(r[3])).replace(/<[^>]*>/g,'')+' 휴일 → 다음 영업일':''].filter(Boolean).join(' · '))+' · 찾아서 옮기기';}
   else if(o.k==='loan'){left='<div class="dot hh"><i></i></div>';tt='대출 원리금 '+won(Math.round((+r[1]||0)+(+r[2]||0)))+'원';cls+=' info'+(o.done?' done':'');
@@ -510,7 +510,7 @@ function drawAll(){var T=TODAY,list=TD.map(function(t){return {t:t,x:nextUndone(
   h+='<div class="addb"><button data-act="addtd">＋ 할 일 추가</button></div>';
   h+='<div class="card"><div class="hd"><b>할 일 '+TD.length+'</b><span>다음 날짜 순 · 눌러서 고치기</span></div>'+(list.length?list.map(function(o){var t=o.t;
     if(o.pr){var S=o.S,late=o.x<T;return '<div class="it" data-tab="pr"><div class="dot"><i style="background:var(--pr)"></i></div><div><div class="tt">🩸 생리 예정</div><small><span class="src" style="background:var(--pr)">생리</span>평균 주기 '+S.cyc+'일 · 기간 약 '+S.dur+'일 · 누르면 생리 탭</small></div><div class="rt">'+md(o.x)+'<b>'+(o.x===T?'오늘':late?(T-o.x)+'일 지남':'D-'+(o.x-T))+'</b></div></div>';}
-    return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t)+(t.lead?' · '+t.lead+'일 전부터 보임':'')+(t.carry?' · 놓치면 남김':''))+(t.memo?'<br><span class="memo">'+esc(t.memo)+'</span>':'')+'</small></div><div class="rt">'+(o.x!=null?md(o.x)+'<b>'+(o.x===T?'오늘':'D-'+(o.x-T))+'</b>':'끝남')+'</div></div>';}).join(''):'<div class="empty">할 일이 없어요</div>')+'</div>';
+    return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t)+(t.lead?' · '+t.lead+'일 전부터 보임':'')+(t.carry?' · 놓치면 남김':''))+(t.memo?'<br><span class="memo">'+memoHtml(t.memo)+'</span>':'')+'</small></div><div class="rt">'+(o.x!=null?md(o.x)+'<b>'+(o.x===T?'오늘':'D-'+(o.x-T))+'</b>':'끝남')+'</div></div>';}).join(''):'<div class="empty">할 일이 없어요</div>')+'</div>';
   h+='<div class="card"><div class="hd"><b>가계부에서 오는 것</b><span>가계부에서 고쳐요</span></div><div class="kv">통장 만기 '+HH.mats.length+'개 · 고정 '+HH.fixed.length+'개 · 대출 납부 '+HH.loan.length+'회 · 확정 안 한 예정 줄 '+HH.plan.length+'개</div>'+
     '<div class="note">증시 휴장: 공휴일·대체공휴일·근로자의날(노동절)·연말 휴장은 자동으로 셈. 임시공휴일·선거일이 새로 생기면 가계부 시트 \'설정\' 탭에 \'휴장일\' 줄(B칸에 날짜)을 적으면 함께 빠져요.</div></div>';
   h+='<div class="foot"><button data-act="reload">새로 불러오기</button><button data-act="rekey">주소·키 다시 입력</button><div class="note">자료: 가계부 시트 \'할일\'·\'디데이\'·\'생리\' 탭 (시트에서 직접 고쳐도 돼요)'+(B&&B.build?' · 서버 '+esc(B.build):'')+'</div></div>';
@@ -653,6 +653,9 @@ function fVals(){var f=F,val='',end='';
   if(f.stk)val=(val?val+' ':'')+'주식';   // 주식 할 일(초록·구매 후보 안내)
   if(f.rep){if(f.endK==='d')end=f.endD;else if(f.endK==='n'&&+f.endN>0)end=Math.round(+f.endN)+'번';}
   return {title:f.title.trim(),date:f.date,time:f.time,rep:f.rep,val:val,end:end,lead:f.lead,carry:f.carry,memo:f.memo};}
+function memoSplit(m){m=String(m||'');var i=m.indexOf('\n');if(i<0){var j=m.indexOf('🛒');if(j>0)i=j-0.5;}   // 메모 1·2(줄바꿈으로 나눔, 옛 메모는 🛒 앞에서)
+  if(i<0)return [m,''];if(i%1)return [m.slice(0,i+0.5).trim(),m.slice(i+0.5).trim()];return [m.slice(0,i).trim(),m.slice(i+1).trim()];}
+function memoHtml(m){var q=memoSplit(m);return esc(q[0])+(q[1]?'<br>'+esc(q[1]):'');}
 function on(b){return b?' class="on"':'';}
 function formHtml(){if(F.mode==='pr')return prForm();var f=F,x=parseD(f.date),h='';
   if(!f.row)h+='<div class="pick top2"><button data-f="mode:td"'+on(f.mode==='td')+'>할 일</button><button data-f="mode:dd"'+on(f.mode==='dd')+'>디데이</button></div>';
@@ -680,7 +683,7 @@ function formHtml(){if(F.mode==='pr')return prForm();var f=F,x=parseD(f.date),h=
     if(!f.yr)h+='<label>지난 날이면 어떻게 보일지</label><div class="pick sm">'+[['','D+날 수'],['며칠째','며칠째'],['년월일','몇 년 몇 개월 며칠']].map(function(o){return '<button data-f="disp:'+o[0]+'"'+on((f.disp||'')===o[0]||(o[0]===''&&f.disp==='D-day'))+'>'+o[1]+'</button>';}).join('')+'</div>';
     h+='<div class="hint" id="f_hint">'+ddHint()+'</div>';
   }
-  h+='<label for="f_memo">메모</label><input id="f_memo" maxlength="500" autocomplete="off" value="'+esc(f.memo)+'">';
+  var mm=memoSplit(f.memo);h+='<label for="f_memo">메모 1</label><input id="f_memo" maxlength="250" autocomplete="off" value="'+esc(mm[0])+'"><label for="f_memo2">메모 2</label><input id="f_memo2" maxlength="250" autocomplete="off" value="'+esc(mm[1])+'">';
   h+='<div class="msg" id="f_msg"></div><div class="btns">'+(f.row?'<button class="b-del" data-act="fdel">삭제</button>':'')+'<button class="b-cancel" data-act="fclose">취소</button><button class="b-save" data-act="fsave">저장</button></div>';
   return h;}
 function openPr(p,x){var S=prStat();F={mode:'pr',row:0,chk:null,start:'',end:'',memo:'',title:''};
@@ -728,7 +731,7 @@ function reForm(){if(F&&F.mode!=='imp')$('mdb').innerHTML=formHtml();}
 function upHint(){var h=$('f_hint');if(h&&F)h.innerHTML=F.mode==='td'?tdHint():F.mode==='pr'?prHint():ddHint();}
 function syncIn(){if(!F||F.mode==='imp')return;var g=function(id){var e=$(id);return e?e.value:null;},c=function(id){var e=$(id);return e?e.checked:null;},v;
   if(F.mode==='pr'){if((v=g('f_ps'))!=null)F.start=v;if((v=g('f_pe'))!=null)F.end=v;if((v=g('f_memo'))!=null)F.memo=v;return;}
-  if((v=g('f_title'))!=null)F.title=v;if((v=g('f_date'))!=null)F.date=v;if((v=g('f_memo'))!=null)F.memo=v;
+  if((v=g('f_title'))!=null)F.title=v;if((v=g('f_date'))!=null)F.date=v;if((v=g('f_memo'))!=null){var v2=g('f_memo2');F.memo=v2!=null&&String(v2).trim()?String(v).trim()+'\n'+String(v2).trim():v;}
   if(F.mode==='td'){if((v=g('f_time'))!=null)F.time=v;if((v=g('f_evn'))!=null)F.evN=v;if((v=g('f_endd'))!=null)F.endD=v;if((v=g('f_endn'))!=null)F.endN=v;if((v=c('f_carry'))!=null)F.carry=v;if((v=c('f_lu'))!=null)F.lu=v;if((v=c('f_shift'))!=null)F.shift=v;if((v=c('f_stk'))!=null)F.stk=v;}
   else{if((v=c('f_lu'))!=null)F.lu=v;if((v=c('f_yr'))!=null)F.yr=v;if((v=g('f_dend'))!=null)F.end=v;}}
 function fixMs(){if(F.mode==='td'&&F.rep==='매월'){var ks=monthOpts(parseD(F.date)).map(function(o){return o[0];});if(ks.indexOf(F.ms)<0)F.ms='d';}}
