@@ -125,6 +125,7 @@ details.grp .tx{font-size:12.5px}
     ls.setItem('hh_u',U);ls.setItem('hh_k',K);
   }
   window.HHAPI={u:U,k:K};
+  window.addEventListener('error',function(ev){var t=String(ev.message||'')+(ev.lineno?' (줄 '+ev.lineno+')':'');if(document.getElementById('hhErr'))return;document.body.insertAdjacentHTML('afterbegin','<div id="hhErr" style="font:13px sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318">화면 오류: '+t.replace(/</g,'&lt;')+'<br>이 글을 캡처해서 보내 주세요.</div>');});
   document.body.insertAdjacentHTML('afterbegin','<div id="hhLoad" style="font:14px sans-serif;padding:16px;text-align:center;color:#888">불러오는 중…</div>');
   fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:'homeBoot',args:[]})}).then(function(r){return r.json();}).then(function(j){
     var l=document.getElementById('hhLoad');if(l)l.remove();
