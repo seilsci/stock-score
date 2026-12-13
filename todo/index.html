@@ -370,7 +370,7 @@ function hhItems(a,b,withFix){var out=[];
   HH.plan.forEach(function(r,i){var x=plDay(r);if(x==null||x<a||x>b)return;var pk=i;   /* 돈 나가고 들어오는 날: 주말·공휴일이면 다음 영업일 */   // 같은 날 상여는 급여 바로 다음
     if(String(r[2]).trim()==='상여')HH.plan.forEach(function(q,j){if(q[0]===r[0]&&String(q[2]).trim()==='급여')pk=j+0.5;});
     out.push({x:x,k:'plan',src:'hh',ref:r,pk:pk});});
-  HH.pdone.forEach(function(r){var x=parseD(r[0]);if(x!=null&&x>=a&&x<=b)out.push({x:x,k:'pd',src:'hh',ref:r,done:1,info:1});});   /* 확정한 고정 거래: 그날 흐리게 */
+  HH.pdone.forEach(function(r){var x=plDay(r);if(x!=null&&x>=a&&x<=b)out.push({x:x,k:'pd',src:'hh',ref:r,done:1,info:1});});   /* 확정한 고정 거래: 그날 흐리게 */
   if(withFix){var c=ymdP(TODAY),cur=c[0]*12+c[1]-1,p=ymdP(a),q=ymdP(b);   // 다음 달부터는 고정 탭 항목(예정 줄은 그달 1일에 생김)
     for(var mi=p[0]*12+p[1]-1;mi<=q[0]*12+q[1]-1;mi++){if(mi<=cur)continue;var Y=Math.floor(mi/12),M=mi%12+1,ym=Y+'-'+pad(M);
       HH.fixed.forEach(function(f){if((f[5]&&ym<f[5])||(f[6]&&ym>f[6]))return;var x=payDay(f[1],dayOf(Y,M,Math.min(+f[2]||1,mlen(Y,M))),f[0]);if(x>=a&&x<=b)out.push({x:x,k:'fix',src:'hh',ref:f,info:1});});}}
@@ -406,7 +406,7 @@ function itemRow(o,opt){opt=opt||{};var left,tt,sub,cls='it',at='',r=o.ref;
   else if(o.k==='plan'){left='<div class="dot hh"><i></i></div>';tt=esc(r[2])+' '+won(r[3]);at=' data-pl="'+r[6]+'"';
     sub=srcTag('hh')+esc((r[1]||'')+' 예정 줄'+(r[4]?' · '+r[4]:'')+(parseD(r[0])!==o.x?' · 시트 날짜 '+md(parseD(r[0]))+(o.x<parseD(r[0])?' → 전 영업일':' → 다음 영업일'):''))+' · 눌러서 고치기·확정·지우기';}
   else if(o.k==='pd'){left='<div class="dot hh"><i></i></div>';tt=esc(r[2])+' '+won(r[3]);cls+=' info done';
-    sub=srcTag('hh')+esc((r[1]||'')+' 가계부 확정 ✔'+(r[4]?' · '+r[4]:''));}
+    sub=srcTag('hh')+esc((r[1]||'')+' 가계부 확정 ✔'+(r[4]?' · '+r[4]:'')+(parseD(r[0])!==o.x?' · 시트 날짜 '+md(parseD(r[0])).replace(/<[^>]*>/g,'')+(o.x<parseD(r[0])?' → 전 영업일':' → 다음 영업일'):''));}
   else if(o.k==='mk'){left='<div class="dot mk"><i></i></div>';tt=FLAG[r.c]+' '+esc(r.rate?r.n:CNM[r.c]+' 증시 휴장')+(r.rate?'<span class="tm">'+r.t+'</span>':'');if(!r.rate)cls+=' info';
     sub=srcTag('mk')+esc(r.rate?'한국 시각 '+r.t+' 발표'+(r.c==='us'?' (미국 '+md(o.x-1)+' 회의)':' 무렵'):r.n+' · 그 나라 날짜 기준');}
   else{left='<div class="dot hh"><i></i></div>';tt=esc(r[1])+' '+won(r[3]);cls+=' info';
