@@ -846,10 +846,13 @@ function pregSet(){var S0=prStat(),on=S0.preg!=null,old=String(B.preg||''),v=on?
   svBegin();B.preg=v;pqPush(function(){return call('prPregSet',[v]).catch(function(e){B.preg=old;throw e;});});toast(v?'임신 중으로 바꿨어요':'임신 중을 껐어요');}
 function prCycSet(){var v=prompt('예상에 쓸 주기(일). 비우면 자동(최근 6번 평균)',PRCYC||'');if(v==null)return;v=Math.round(+String(v).replace(/[^\d]/g,''))||0;
   if(v&&(v<15||v>60)){toast('15~60일로 적어 주세요');return;}PRCYC=v;if(v)LS.setItem('pr_cyc',String(v));else LS.removeItem('pr_cyc');render();toast(v?v+'일 주기로 예상해요':'자동(최근 6번 평균)으로 예상해요');}
-function render(){if(!B){app.innerHTML=head()+'<div class="card empty">'+(LOADING?'불러오는 중…':'자료가 없어요')+'</div>';return;}
+var SCR={},PSCR={};   // 탭마다 내려 본 위치·메모 칸 안 스크롤 위치(다시 그려도 그대로, 2026-12-13 사용자)
+function render(){var y0=window.scrollY;app.querySelectorAll('.mop[data-w]').forEach(function(d){PSCR[d.dataset.w]=d.scrollTop;});render0();
+  app.querySelectorAll('.mop[data-w]').forEach(function(d){if(PSCR[d.dataset.w])d.scrollTop=PSCR[d.dataset.w];});if(window.scrollY!==y0)window.scrollTo(0,y0);}
+function render0(){if(!B){app.innerHTML=head()+'<div class="card empty">'+(LOADING?'불러오는 중…':'자료가 없어요')+'</div>';return;}
   app.innerHTML=head()+(TAB==='cal'?drawCal():TAB==='dd'?drawDD():TAB==='pr'?drawPr():TAB==='all'?drawAll():TAB==='dy'?drawDy():TAB==='mo'?drawMo():drawToday());
   var yy=app.querySelector('.ympk .yy'),yb=yy&&yy.querySelector('button.on');if(yb){var c=yy.getBoundingClientRect(),r=yb.getBoundingClientRect();yy.scrollLeft+=(r.left+r.width/2)-(c.left+c.width/2);}}
-function setTab(t){TAB=t;try{sessionStorage.setItem('td_tab',t);}catch(e){}render();window.scrollTo(0,0);}
+function setTab(t){SCR[TAB]=window.scrollY;TAB=t;try{sessionStorage.setItem('td_tab',t);}catch(e){}render();window.scrollTo(0,SCR[t]||0);}
 
 // ---------- 했어요 체크 ----------
 function toggle(row,date){var t=TD.filter(function(z){return z.row===row;})[0];if(!t)return;
