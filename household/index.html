@@ -1370,4 +1370,7 @@ if(D.stockDue)setTimeout(function(){run('homeStock',[],function(r){if(!r)return;
     var y=window.pageYOffset||0,max=R.scrollHeight-window.innerHeight;up.classList.toggle('off',y<40);dn.classList.toggle('off',y>max-40);}
   box.addEventListener('click',function(e){var d=e.target.getAttribute&&e.target.getAttribute('data-d');if(!d)return;window.scrollTo({top:d==='up'?0:R.scrollHeight,behavior:'smooth'});});
   window.addEventListener('scroll',place,{passive:true});window.addEventListener('resize',place);setInterval(place,800);place();})();</script>
+<script>/* 브라우저 자동완성(예전에 친 값 목록) 끄기: 새로 그려지는 모든 입력칸에 autocomplete=off */
+(function(){function off(r){(r.querySelectorAll?r.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea'):[]).forEach(function(i){if(i.getAttribute('autocomplete')!=='off'){i.setAttribute('autocomplete','off');i.setAttribute('autocorrect','off');}});}
+off(document);new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1){if(n.matches&&n.matches('input,textarea'))off(n.parentNode||document);else off(n);}});});}).observe(document.body,{childList:true,subtree:true});})();</script>
 </body></html>
