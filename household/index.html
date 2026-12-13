@@ -527,7 +527,7 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
       h+='<details class="grp"><summary><span>'+g[0]+' · '+g[1].length+'건 (따로)</span><span class="a">'+won(s2)+'</span></summary>'+g[1].map(function(t){return txRow(t,true);}).join('')+'</details>';});
     if(!exp.length)h+='<div class="note">아직 없어요</div>';
     h+='</div>'+planHtml+'</div></div>';
-    el.querySelector('.body').innerHTML=h;bindTx(el,all);bindAdd(el,ym);cardUse(el,ym,wide);
+    el.querySelector('.body').innerHTML=h+jpyCard(ym);bindTx(el,all);bindAdd(el,ym);bindJpy(el,ym);cardUse(el,ym,wide);
     el.querySelector('#imgHH').onclick=function(){openImg('hh',ym,both);};el.querySelector('#imgCard').onclick=function(){openImg('card',ym,both);};
     el.querySelectorAll('.cardrow').forEach(function(r){r.onclick=function(){var d=el.querySelector('.cdet[data-c="'+r.dataset.c+'"]');if(d)d.hidden=!d.hidden;};});
     el.querySelectorAll('.hhrow').forEach(function(r){var d=r.nextElementSibling;if(d&&d.classList.contains('hhdet'))r.onclick=function(){d.hidden=!d.hidden;};});
@@ -609,7 +609,8 @@ function drawP4(){var el=document.getElementById('p4'),A=D.accounts||{head:[],ro
   if(pl.length){var pt=0;pl.forEach(function(r){if(!yen(r))pt+=g(r,'m');});h+='<div class="card"><details class="grp" style="border:0"><summary><span>부모님·아이 통장 '+pl.length+'개 (합계 제외)</span><span class="a">'+won(pt)+'</span></summary>'+'<div class="accs">'+pl.map(card).join('')+'</div></details></div>';}
   if(zero.length)h+='<div class="card"><details class="grp" style="border:0"><summary><span>잔액 0·빈 통장 '+zero.length+'개</span><span class="a"></span></summary>'+'<div class="accs">'+zero.map(card).join('')+'</div></details></div>';
   if(!H.length)h='<div class="card"><div class="note">자산·부채 탭을 읽지 못했어요.</div></div>';
-  el.innerHTML=h;
+  h+='<div class="card"><h2>현금</h2><p class="cap">계좌가 아닌 지갑 · 엔화는 원화로 바꾸지 않고 엔끼리만 계산 · 누르면 잔액을 고쳐요(환전해서 넣었을 때)</p><div class="accs"><div class="acc" id="jpyW"><b>엔화 현금 <span style="font-weight:400;color:var(--t2);font-size:12px">지갑</span></b><span class="a">¥'+won(jpyW())+'</span><small>엔화 지출은 저장할 때 자동으로 빠져요</small></div></div></div>';
+  el.innerHTML=h;var jw=el.querySelector('#jpyW');if(jw)jw.onclick=jpyWEdit;
   el.querySelectorAll('.acc[data-a]').forEach(function(d){d.onclick=function(e){e.preventDefault();openAcc(Number(d.dataset.a));};});
   var ad=el.querySelector('#addAcc');if(ad)ad.onclick=function(){openAcc(0);};
 }
@@ -667,7 +668,7 @@ function openTx(ed,defDate){if(ed&&ed.row<0){toast('자동 계산 줄이에요 (
 function drawForm(){var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.kind;
   var catOpts=k==='수입'?FM.incCats.map(function(c){return [c,c];}):k==='조정'?[]:Object.keys(D.catNames).map(function(c){return [c,c+' '+D.catNames[c]];});
   var curCat=e?e.cat:'';
-  var h=(e?'':'<button type="button" class="clipb" id="fClip">📋 카드 문자 붙여넣기 (날짜·금액·내용 자동)</button>')+'<div class="pick" id="fKind" style="margin-top:6px">'+FM.kinds.map(function(x){return '<button data-v="'+x+'"'+(x===k?' class="on"':'')+'>'+x+'</button>';}).join('')+'</div>'+
+  var h=(e?'':'<button type="button" class="clipb" id="fClip">📋 카드 문자 붙여넣기 (날짜·금액·내용 자동)</button><button type="button" class="clipb" id="fJpy" style="margin-top:6px">¥ 엔화로 적기 (엔화 현금 지갑)</button>')+'<div class="pick" id="fKind" style="margin-top:6px">'+FM.kinds.map(function(x){return '<button data-v="'+x+'"'+(x===k?' class="on"':'')+'>'+x+'</button>';}).join('')+'</div>'+
    '<div class="two"><div><label>날짜</label><input type="date" id="fDate" value="'+(e?e.date:(F.date||today()))+'"></div><div><label>금액</label><input class="amt" id="fAmt" inputmode="numeric" placeholder="0" value="'+(e&&e.amt!==''?Number(e.amt).toLocaleString():'')+'"></div></div><div class="hint" id="fNh"></div>'+
    '<label>내용</label><input id="fText" autocomplete="off" placeholder="가게 이름 - 산 것" value="'+esc(e?e.text:'')+'"><div class="hint" id="fHint"></div>'+((e?e.kind:F.kind)==='지출'?'<button type="button" class="excb" id="fExc" title="같은 이름이 여러 분류일 수 있으면(예: 구리시청 = 주차비·대형폐기물) 켜 두세요. 자동으로 정하지 않고 매번 직접 골라요.">🔀 이 이름은 매번 직접 고르기</button>':'')+
    (k==='지출'?'<label>결제</label><div class="pick" id="fPay">'+FM.pays.map(function(x){var on=(e?e.pay:F.pay)===x;return '<button data-v="'+x+'"'+(on?' class="on"':'')+'>'+x.replace('카드','')+'</button>';}).join('')+'</div>':'')+
@@ -682,7 +683,7 @@ function drawForm(){var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.ki
   var fc=document.getElementById('fCat');if(fc){subOpts(k,fc.value,e?e.sub:'');fc.addEventListener('change',function(){subOpts(k,fc.value,'');});}
   commaIn(document.getElementById('fAmt'));document.getElementById('fAmt').addEventListener('input',nhHint);nhHint();
   var tx=document.getElementById('fText');tx.oninput=function(){clearTimeout(clsT);clsT=setTimeout(hint,450);};if(tx.value)hint();
-  var cb=document.getElementById('fClip');if(cb)cb.onclick=clipFill;
+  var cb=document.getElementById('fClip');if(cb)cb.onclick=clipFill;var jb=document.getElementById('fJpy');if(jb)jb.onclick=function(){var d=document.getElementById('fDate').value;openJpy(null,d);};
   EXC={on:false,set:false};var xb=document.getElementById('fExc');if(xb)xb.onclick=function(){EXC.on=!EXC.on;EXC.set=true;excDraw();};
   document.getElementById('bSave').onclick=save;document.getElementById('bCancel').onclick=closePop;
   if(e)document.getElementById('bDel').onclick=del;else setTimeout(function(){document.getElementById('fAmt').focus();},50);
@@ -763,6 +764,36 @@ function openCardPay(ym,bill,pd){var PK=pd?'payOut':'cardPay',L=cashAccs(),cur=c
   document.getElementById('bSave').onclick=function(){var list=[];L.forEach(function(a,i){if(val(i)>0)list.push({name:a.name,amt:val(i)});});
     if(!list.length&&!(pd&&sal.length)){msg('뺄 금액을 적어 주세요.');return;}go(list);};
   var bd=document.getElementById('bDel');if(bd)bd.onclick=function(){if(!confirm('인출을 되돌려 통장 잔액을 원래대로 할까요?'))return;go([]);};}
+// 엔화 현금 지갑(서버 jpySave·jpyDelete·jpyWalletSet, '엔화' 탭·설정 '엔화 현금'): 원화 합계와 따로, 엔끼리만
+function jpyD(){if(!D.jpy)D.jpy={wallet:0,rows:[]};return D.jpy;}
+function jpyW(){return jpyD().wallet||0;}
+function jpyRedraw(){if(PAGE==='1'&&DRAW['1'])DRAW['1']();if(PAGE==='4')drawP4();}
+function jpyCard(ym){var J=jpyD(),L=J.rows.filter(function(r){return String(r[0]).slice(0,7)===ym;}).sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:a[6]-b[6];});
+  if(!L.length&&!J.wallet)return '';var out=0,inc=0;L.forEach(function(r){if(r[1]==='수입')inc+=r[3];else out+=r[3];});
+  return '<div class="card"><h2>엔화 · 지갑 ¥'+won(J.wallet)+'</h2><p class="cap">원화 합계에 안 들어가요 · 이달 엔화 지출 ¥'+won(out)+(inc?' · 수입 ¥'+won(inc):'')+'</p>'+
+    L.map(function(r){return '<div class="tx" data-jr="'+r[6]+'" style="cursor:pointer"><span class="d">'+esc(String(r[0]).slice(5).replace('-','/'))+'</span><span class="t">'+esc(r[2])+(r[4]!==''?' <small style="color:var(--t3)">'+esc(r[4]+(D.catNames&&D.catNames[r[4]]?' '+D.catNames[r[4]]:''))+'</small>':'')+'</span><span class="a'+(r[1]==='수입'?'':' ng')+'">'+(r[1]==='수입'?'+':'-')+'¥'+won(r[3])+'</span></div>';}).join('')+
+    '<div class="addb"><button id="addJpy">＋ 엔화 거래</button></div></div>';}
+function bindJpy(el,ym){var b=el.querySelector('#addJpy');if(b)b.onclick=function(){openJpy(null,ym===D.now?today():ym+'-01');};
+  el.querySelectorAll('[data-jr]').forEach(function(d){d.onclick=function(){if(Number(d.dataset.jr)<0){toast('아직 시트에 저장하는 중이에요. 잠시 뒤 다시 눌러 주세요.');return;}var r=jpyD().rows.filter(function(x){return x[6]===Number(d.dataset.jr);})[0];if(r)openJpy(r);};});}
+function jpyWEdit(){var cur=jpyW(),v=prompt('엔화 현금 지갑 잔액(엔). 환전해서 넣은 뒤 지갑에 있는 엔화 전부를 적어 주세요.',cur);if(v===null)return;var n=Number(String(v).replace(/[^\d-]/g,''));if(!isFinite(n)||String(v).trim()===''){toast('엔 금액을 적어 주세요.');return;}
+  var snap=JSON.stringify(jpyD());D.jpy.wallet=n;jpyRedraw();bqAdd({key:'jpyw',fn:'jpyWalletSet',args:[n],undo:function(){D.jpy=JSON.parse(snap);jpyRedraw();},ok:function(r,last){if(last){D.jpy=r;jpyRedraw();}}});}
+function openJpy(r,defDate){var k=r?r[1]:'지출';openPop(r?'엔화 거래 고치기':'엔화 거래 추가');document.getElementById('ms').textContent='엔화 현금 지갑 ¥'+won(jpyW())+' · 원화로 바꾸지 않아요';
+  var cats=Object.keys(D.catNames||{}).map(function(c){return '<option value="'+esc(c)+'"'+(r&&String(r[4])===String(c)?' selected':'')+'>'+esc(c+' '+D.catNames[c])+'</option>';}).join('');
+  document.getElementById('mb').innerHTML='<div class="fm"><div class="pick" id="jKind">'+['지출','수입'].map(function(x){return '<button type="button" data-v="'+x+'"'+(x===k?' class="on"':'')+'>'+x+'</button>';}).join('')+'</div>'+
+    '<div class="two"><div><label>날짜</label><input type="date" id="jDate" value="'+(r?r[0]:(defDate||today()))+'"></div><div><label>금액 (엔)</label><input class="amt" id="jAmt" inputmode="numeric" placeholder="¥0" value="'+(r?Number(r[3]).toLocaleString():'')+'"></div></div>'+
+    '<label>내용</label><input id="jText" value="'+esc(r?r[2]:'')+'"><label>분류</label><select id="jCat"><option value="">없음</option>'+cats+'</select><label>메모</label><input id="jMemo" value="'+esc(r?r[5]:'')+'">'+
+    '<div class="btns"><button class="b-cancel" id="bCancel">닫기</button>'+(r?'<button class="b-del" id="bDel">삭제</button>':'')+'<button class="b-save" id="bSave">저장</button></div><div class="msg" id="fMsg"></div></div>';
+  var g=document.getElementById('jKind');g.querySelectorAll('button').forEach(function(b){b.onclick=function(){g.querySelectorAll('button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');k=b.dataset.v;};});
+  commaIn(document.getElementById('jAmt'));document.getElementById('bCancel').onclick=closePop;
+  var eff=function(kd,a){return kd==='수입'?a:-a;},send=function(fn,args,mut){var snap=JSON.stringify(jpyD());mut();closePop();jpyRedraw();
+    bqAdd({key:'jpy'+(r?r[6]:'n'+Date.now()),fn:fn,args:args,undo:function(){D.jpy=JSON.parse(snap);jpyRedraw();},ok:function(res){D.jpy=res;jpyRedraw();}});};
+  document.getElementById('bSave').onclick=function(){var a=Number(document.getElementById('jAmt').value.replace(/[^\d]/g,''))||0,t=document.getElementById('jText').value.trim(),d=document.getElementById('jDate').value;
+    if(!t||!a){msg('내용과 금액(엔)을 적어 주세요.');return;}
+    var o={date:d,kind:k,text:t,amt:a,cat:document.getElementById('jCat').value,memo:document.getElementById('jMemo').value.trim()};if(r){o.row=r[6];o.chk={date:r[0],text:r[2],amt:r[3]};}
+    send('jpySave',[o],function(){var J=jpyD();J.wallet+=eff(k,a)-(r?eff(r[1],r[3]):0);var nr=[d,k,t,a,o.cat,o.memo,r?r[6]:-Date.now()];J.rows=r?J.rows.map(function(x){return x===r?nr:x;}):J.rows.concat([nr]);});};
+  if(r)document.getElementById('bDel').onclick=function(){if(!confirm('이 엔화 거래를 지울까요? 지갑 잔액도 되돌려요.'))return;
+    send('jpyDelete',[r[6],{date:r[0],text:r[2],amt:r[3]}],function(){var J=jpyD();J.wallet-=eff(r[1],r[3]);J.rows=J.rows.filter(function(x){return x!==r;});});};
+  setTimeout(function(){document.getElementById('jAmt').focus();},50);}
 function readForm(){var g=function(id){var x=document.getElementById(id);return x?x.value:'';},on=function(id){var x=document.querySelector('#'+id+' button.on');return x?x.dataset.v:'';};
   return {kind:on('fKind')||'지출',date:g('fDate'),text:g('fText').trim(),amt:g('fAmt'),pay:on('fPay'),who:on('fWho')==='기타'?'':on('fWho'),catSel:g('fCat'),sub:g('fSub').trim(),memo:g('fMemo').trim(),acc:(function(){var w=document.getElementById('fAccW');return w&&w.innerHTML?(w.dataset.v||''):'';})(),all:!!(document.getElementById('fAll')&&document.getElementById('fAll').checked),ok:document.getElementById('fOk')?document.getElementById('fOk').checked:true};}
 // 예외 이름(같은 이름이 여러 분류일 수 있음, 2026-12-13): 버튼을 켜면 분류표에 '예외'로 저장 → 자동으로 안 정하고 매번 직접 고름
