@@ -463,7 +463,7 @@ function chartTip(cv, ev, i) {
     (m != null ? C2('10이평', fm(m), cc(x[4] / m - 1)) : '') + '</div>';
   cv._info.style.display = 'block';
 }
-/* 그래프 접기/열기: 오른쪽 위 버튼으로만 접고 열어요(그래프를 눌러도 접히지 않음). 접은 상태는 기억하지 않고 새로 열면 항상 펼쳐진 상태 */
+// 기간 버튼: 월봉 3년(36)·10년(120)·2003년부터 전체
 var RNG = 36;
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('#rng button'); if (!b) return;
@@ -472,6 +472,7 @@ document.addEventListener('click', function (e) {
   var lg = document.getElementById('rng-lg'); if (lg) lg.textContent = '월봉 ' + (RNG === 36 ? '3년' : RNG === 120 ? '10년' : '2003년부터 전체');
   if (typeof drawChart === 'function') drawChart();
 });
+/* 그래프 접기/열기: 오른쪽 위 버튼으로만 접고 열어요(그래프를 눌러도 접히지 않음). 접은 상태는 기억하지 않고 새로 열면 항상 펼쳐진 상태 */
 var IFOLD = false;
 function foldApply() { var c = document.querySelector('.chart'), b = document.getElementById('fold-b'); if (c) c.classList.toggle('folded', IFOLD); if (b) b.textContent = IFOLD ? '열기' : '접기'; }
 document.addEventListener('click', function (e) {
