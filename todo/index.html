@@ -612,7 +612,7 @@ function hhItems(a,b,withFix){var out=[];
   (function(){var c=ymdP(TODAY),cur=c[0]*12+c[1]-1,p=ymdP(a),q=ymdP(b),CD=HH.card||{};   // 카드값: 매월 14일(휴일이면 다음 영업일)에 지난달 사용분, 이번 달부터 앞으로만
     for(var mi=Math.max(cur,p[0]*12+p[1]-1);mi<=q[0]*12+q[1]-1;mi++){var Y=Math.floor(mi/12),M=mi%12+1,x=bizNext(dayOf(Y,M,14));if(x<a||x>b)continue;
       var u=mi-1,uy=Math.floor(u/12),um=u%12+1,uym=uy+'-'+pad(um),d=CD[uym],run=u===cur,unk=u>cur;
-      [['nh','농협'],['sh','신한']].forEach(function(k){var v=d?(+d[k[0]]||0):0;if(!unk&&!v)return;out.push({x:x,k:'card',src:'hh',ref:{c:k[1],v:v,um:um,run:run,unk:unk,x14:dayOf(Y,M,14)},info:1,done:x<TODAY});});}})();
+      [['nh','농협'],['sh','신한']].forEach(function(k){var v=d?(+d[k[0]]||0):0;if(!unk&&!v)return;out.push({x:x,k:'card',src:'hh',ref:{c:k[1],v:v,um:um,run:run,unk:unk,x14:dayOf(Y,M,14)},info:1,done:x<TODAY||!!(HH.cardPay||{})[Y+'-'+pad(M)]});});}})();   // 가계부에서 그달 '카드값 인출'을 넣었으면 14일 전이어도 한 것으로(2026-12-14 사용자)
   HH.pdone.forEach(function(r){var x=plDay(r);if(x!=null&&x>=a&&x<=b)out.push({x:x,k:'pd',src:'hh',ref:r,done:1,info:1});});   /* 확정한 고정 거래: 그날 흐리게 */
   if(withFix){var c=ymdP(TODAY),cur=c[0]*12+c[1]-1,p=ymdP(a),q=ymdP(b);   // 다음 달부터는 고정 탭 항목(예정 줄은 그달 1일에 생김)
     for(var mi=p[0]*12+p[1]-1;mi<=q[0]*12+q[1]-1;mi++){if(mi<=cur)continue;var Y=Math.floor(mi/12),M=mi%12+1,ym=Y+'-'+pad(M);
