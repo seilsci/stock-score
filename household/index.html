@@ -32,6 +32,7 @@ svg text{font-family:inherit}
 .sheet{background:var(--s);width:100%;max-width:560px;max-height:86vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column}.sheet.full{height:100vh;height:100dvh;max-height:none;border-radius:0}body.popfull #fab-ud{display:none!important}
 .sh-h{padding:12px 14px 8px;border-bottom:1px solid var(--grid)}.sh-h b{font-size:15px}.sh-h .x{float:right;border:0;background:var(--grid);color:var(--t1);border-radius:14px;width:28px;height:28px;font-size:14px}
 .sh-sum{font-size:12px;color:var(--t2);margin-top:3px}
+.plst{margin-top:6px;border:1px solid var(--ln,#e5e8eb);border-radius:10px;max-height:220px;overflow:auto}.plst .prow{display:flex;justify-content:space-between;gap:10px;width:100%;padding:11px 12px;border:0;border-bottom:1px solid var(--ln,#eef0f2);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}.plst .prow:last-child{border-bottom:0}.plst .prow span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .clipb{display:block;width:100%;margin:6px 0 2px;padding:9px;border:1px dashed var(--c1);border-radius:10px;background:transparent;color:var(--c1);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.chips button{font-size:11px;border:0;border-radius:12px;padding:4px 9px;background:var(--grid);color:var(--t2)}.chips button.on{background:var(--t1);color:var(--s)}
 .chips.yc{display:grid;grid-template-columns:repeat(7,auto);justify-content:center;gap:6px}.chips.yc button{text-align:center}
@@ -706,10 +707,26 @@ function commaIn(el){el.oninput=null;el.onblur=function(){var n=el.value.replace
 function openTx(ed,defDate){if(ed&&ed.row<0){toast('자동 계산 줄이에요 (월말 자산 주식 증감)');return;}ED=ed?Object.assign({},ed,{chk:{date:ed.date,text:ed.text,amt:ed.amt}}):null;if(defDate)F.date=defDate;openPop(ed?'거래 고치기':'거래 추가');
   document.getElementById('ms').textContent=ed?('시트 '+ed.row+'행'+(ed.ok?'':' · 예정(확정 전)')):'시트 거래 탭 맨 아래에 한 줄 추가돼요';
   document.getElementById('mb').innerHTML='<div class="fm" id="inForm"></div>';drawForm();}
+// 예정 줄 고르기(2026-12-14 사용자): 새 거래 창에서 그 달의 확정 전 예정 지출·수입을 눌러 고르면 내용·금액·결제·분류가 채워짐(날짜는 그대로). 저장하면 같은 내용 확정 거래가 생겨 예정 줄은 사라짐
+function planPick(){var L=document.getElementById('fPlanL');if(!L)return;if(!L.hidden){L.hidden=true;return;}
+  var c=readForm(),k=c.kind,ym=(c.date||today()).slice(0,7);L.hidden=false;L.innerHTML='<div class="note">불러오는 중…</div>';
+  getTx(ym,ym,function(rows){var nk=function(t){return t[1]+'|'+String(t[2]).normalize('NFKC').replace(/[\s()（）㈜]|\(주\)/g,'');},okKey={};
+    rows.forEach(function(t){if(t[11])okKey[nk(t)]=1;});
+    var pl=rows.filter(function(t){return !t[11]&&t[1]===k&&!okKey[nk(t)]&&!t.pend;}).sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:0;});
+    if(!pl.length){L.innerHTML='<div class="note">'+(Number(ym.slice(5)))+'월에 확정 전 예정 '+k+'이 없어요</div>';return;}
+    L.innerHTML='<div class="plst">'+pl.map(function(t,i){return '<button type="button" class="prow" data-i="'+i+'"><span>'+esc(t[0].slice(5).replace('-','/')+' · '+t[2])+'</span><b>'+won(t[3])+'</b></button>';}).join('')+'</div>';
+    L.querySelectorAll('.prow').forEach(function(b){b.onclick=function(){planFill(pl[Number(b.dataset.i)]);L.hidden=true;};});});}
+function planFill(t){var k=t[1],g=function(id){return document.getElementById(id);};
+  g('fText').value=t[2];g('fAmt').value=Number(t[3]).toLocaleString();if(t[12]&&g('fMemo'))g('fMemo').value=accStrip(t[12]);
+  var sb=function(id,v){var w=g(id);if(!w||!v)return;w.querySelectorAll('button').forEach(function(z){z.classList.toggle('on',z.dataset.v===v);});};
+  if(k==='지출'){sb('fPay',t[4]);F.pay=t[4]||F.pay;}else{sb('fWho',t[5]||'기타');F.who=t[5]||'';}
+  var fc=g('fCat');if(fc&&t[6]!==''&&t[6]!=null){fc.value=String(t[6]);if(fc.value!==String(t[6]))fc.value='__auto';subOpts(k,fc.value,t[7]||'');}
+  nhHint();accDraw();hint();toast('예정에서 채웠어요 · 날짜·통장을 확인하고 저장하세요');}
 function drawForm(){var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.kind;
   var catOpts=k==='수입'?FM.incCats.map(function(c){return [c,c];}):k==='조정'?[]:Object.keys(D.catNames).map(function(c){return [c,c+' '+D.catNames[c]];});
   var curCat=e?e.cat:'';
   var h=(e?'':'<button type="button" class="clipb" id="fClip">📋 카드 문자 붙여넣기 (신한·농협·구리, 여러 건도)</button><button type="button" class="clipb" id="fJpy" style="margin-top:6px">¥ 엔화로 적기 (엔화 현금 지갑)</button>')+'<div class="pick" id="fKind" style="margin-top:6px">'+FM.kinds.map(function(x){return '<button data-v="'+x+'"'+(x===k?' class="on"':'')+'>'+x+'</button>';}).join('')+'</div>'+
+   (!e&&(k==='지출'||k==='수입')?'<button type="button" class="clipb" id="fPlan" style="margin-top:6px">📅 예정 '+k+'에서 고르기</button><div id="fPlanL" hidden></div>':'')+
    '<div class="two"><div><label>날짜</label><input type="date" id="fDate" value="'+(e?e.date:(F.date||today()))+'"></div><div><label>금액</label><input class="amt" id="fAmt" inputmode="numeric" placeholder="0" value="'+(e&&e.amt!==''?Number(e.amt).toLocaleString():'')+'"></div></div><div class="hint" id="fNh"></div>'+
    '<label>내용</label><input id="fText" autocomplete="off" placeholder="가게 이름 - 산 것" value="'+esc(e?e.text:'')+'"><div class="hint" id="fHint"></div>'+((e?e.kind:F.kind)==='지출'?'<button type="button" class="excb" id="fExc" title="같은 이름이 여러 분류일 수 있으면(예: 구리시청 = 주차비·대형폐기물) 켜 두세요. 자동으로 정하지 않고 매번 직접 골라요.">🔀 이 이름은 매번 직접 고르기</button>':'')+
    (k==='지출'?'<label>결제</label><div class="pick" id="fPay">'+FM.pays.map(function(x){var on=(e?e.pay:F.pay)===x;return '<button data-v="'+x+'"'+(on?' class="on"':'')+'>'+x.replace('카드','')+'</button>';}).join('')+'</div>':'')+
@@ -724,6 +741,7 @@ function drawForm(){var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.ki
   var fc=document.getElementById('fCat');if(fc){subOpts(k,fc.value,e?e.sub:'');fc.addEventListener('change',function(){subOpts(k,fc.value,'');});}
   commaIn(document.getElementById('fAmt'));document.getElementById('fAmt').addEventListener('input',nhHint);nhHint();
   var tx=document.getElementById('fText');tx.oninput=function(){clearTimeout(clsT);clsT=setTimeout(hint,450);};if(tx.value)hint();
+  var pb=document.getElementById('fPlan');if(pb)pb.onclick=planPick;
   var cb=document.getElementById('fClip');if(cb)cb.onclick=clipFill;var jb=document.getElementById('fJpy');if(jb)jb.onclick=function(){var d=document.getElementById('fDate').value;openJpy(null,d);};
   EXC={on:false,set:false};var xb=document.getElementById('fExc');if(xb)xb.onclick=function(){EXC.on=!EXC.on;EXC.set=true;excDraw();};
   document.getElementById('bSave').onclick=save;document.getElementById('bCancel').onclick=function(){CLIPQ=[];closePop();};
