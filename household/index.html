@@ -520,20 +520,27 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
     h+='<div class="addb" style="margin:10px 0 0"><button id="addAs">＋ 자산 항목 추가</button>'+(!ks.length&&hasP?'<button id="copyAs">지난달 값으로 시작</button>':'')+'</div>';
     h+='</div>';
     // 수입 목록
+    // 진행 중인 달(2026-12-14 사용자): 수입·사용 내역을 묶음 없이 한 목록(최신 날짜 위), 카드 전체를 접고 펴기. 지난 달은 그대로
+    var now1=ym===D.now,newest=function(arr){return arr.slice().sort(function(a,b){if(a[0]!==b[0])return a[0]<b[0]?1:-1;var ka=a.pend?1e12:a[10],kb=b.pend?1e12:b[10];return kb-ka;});},
+      allBox=function(g,title,arr,cap){var s2=0;arr.forEach(function(t){s2+=t[3];});return '<div class="card"><details class="grp" data-g="'+g+'" open><summary style="padding:2px 0 6px"><span style="font-size:15px;font-weight:700;color:var(--t1)">'+title+' · '+arr.length+'건</span><span class="a">'+won(s2)+'</span></summary><p class="cap">'+cap+'</p>'+(arr.length?newest(arr).map(function(t){return txRow(t,true);}).join(''):'<div class="note">아직 없어요</div>');};
+    if(now1)h+='</div><div>'+allBox('i:all','수입 내역',inc,'최신 날짜가 위 · 거래를 누르면 고치거나 지울 수 있어요')+'</details></div>';
+    else{
     h+='</div><div><div class="card"><h2>수입 내역</h2><p class="cap">거래를 누르면 고치거나 지울 수 있어요</p>';
     var ws={};inc.forEach(function(t){var w=t[1]==='조정'?'금융·조정':(t[5]||'기타');(ws[w]=ws[w]||[]).push(t);});
     Object.keys(ws).forEach(function(w){var s2=0;ws[w].forEach(function(t){s2+=t[3];});
       h+='<details class="grp" data-g="i:'+esc(w)+'" open><summary><span>'+esc(w)+' · '+ws[w].length+'건</span><span class="a">'+won(s2)+'</span></summary>'+ws[w].map(function(t){return txRow(t,true);}).join('')+'</details>';});
     if(!inc.length)h+='<div class="note">아직 없어요</div>';
-    h+='</div>';
+    h+='</div>';}
+    if(now1)h+=allBox('p:all','사용 내역',exp,'최신 날짜가 위 · 줄마다 결제수단 · 거래를 누르면 고치기')+'</details>';
+    else{
     // 결제수단별
     h+='<div class="card"><h2>결제수단별 사용 내역</h2><p class="cap">누르면 펼쳐져요 · 거래를 누르면 고치기</p>';
     var ps={};exp.forEach(function(t){var p=t[4]||'결제 미기록';(ps[p]=ps[p]||[]).push(t);});
     Object.keys(ps).sort(function(x,y){var fx=x==='농협카드'?1:0,fy=y==='농협카드'?1:0;return fx!==fy?fy-fx:ps[y].length-ps[x].length;}).forEach(function(p){var s2=0;ps[p].forEach(function(t){s2+=t[3];});
-      h+='<details class="grp" data-g="p:'+esc(p)+'"'+(innerWidth>=1000||ps[p].some(function(t){return t.pend;})?' open':'')+'><summary><span>'+esc(p)+' · '+ps[p].length+'건</span><span class="a">'+won(s2)+'</span></summary>'+ps[p].map(function(t){return txRow(t,true);}).join('')+'</details>';});
+      h+='<details class="grp" data-g="p:'+esc(p)+'"'+(innerWidth>=1000||ps[p].some(function(t){return t.pend;})?' open':'')+'><summary><span>'+esc(p)+' · '+ps[p].length+'건</span><span class="a">'+won(s2)+'</span></summary>'+ps[p].map(function(t){return txRow(t,true);}).join('')+'</details>';});}
     [['자산 이동',mv],['특별 수입',sp]].forEach(function(g){if(!g[1].length)return;var s2=0;g[1].forEach(function(t){s2+=t[3];});
       h+='<details class="grp" data-g="g:'+g[0]+'"><summary><span>'+g[0]+' · '+g[1].length+'건 (따로)</span><span class="a">'+won(s2)+'</span></summary>'+g[1].map(function(t){return txRow(t,true);}).join('')+'</details>';});
-    if(!exp.length)h+='<div class="note">아직 없어요</div>';
+    if(!exp.length&&!now1)h+='<div class="note">아직 없어요</div>';
     h+='</div>'+planHtml+'</div></div>';
     var y0=window.scrollY;el.querySelector('.body').innerHTML=h+jpyCard(ym);grpKeep(el);if(!focusNow()&&window.scrollY!==y0)window.scrollTo(0,y0);bindTx(el,both);bindAdd(el,ym);bindJpy(el,ym);cardUse(el,ym,wide);
     el.querySelector('#imgHH').onclick=function(){openImg('hh',ym,both);};el.querySelector('#imgCard').onclick=function(){openImg('card',ym,both);};
