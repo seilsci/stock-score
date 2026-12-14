@@ -487,7 +487,9 @@ function drawP1(){var el=document.getElementById('p1'),ym=mOpts[tIdx],pym=prevYm
       var cell=function(lb,v,sub){var g=v!==null&&Math.abs(v)<1;return '<div class="'+(v===null?'':g?'good':'')+'">'+lb+'<b>'+(v===null?'-':g?'✔ 0':won(v))+'</b><small style="display:block;font-size:10px;color:var(--t3)">'+sub+'</small></div>';};
       var i12=dA===null?null:b12-dA,i11=dA===null?null:dA-fxAll+zx-b12,i10=i11===null?null:i11-bill;az=[i10,i11,i12].some(function(v){return v!==null&&Math.abs(v)<1;});   // 세 칸 중 하나라도 0이면 아래 안내(이달 카드값 줄·원인 찾기)를 숨김
       var hid10=!!(D.cardPay||{})[ym]&&i11!==null&&Math.abs(i11)<1;   // 카드값 인출 뒤 '카드결제 후'가 0이면 '카드결제 전' 칸은 숨김(2026-12-14 사용자)
-      stg='<div class="rec"'+(hid10?' style="grid-template-columns:1fr 1fr"':'')+'>'+
+      var done12=!!(D.payOut||{})[ym]&&i12!==null&&Math.abs(i12)<1;   // 급여 후까지 인출해 0이면 지난달처럼 한 줄(맞음 칸을 눌러 고치기·되돌리기, 2026-12-14 사용자)
+      if(done12)stg='<div class="rec"><div>가계부 합계<b>'+won(b12)+'</b></div><div>총자산 지난달 대비<b>'+won(dA)+'</b></div><div class="good" data-pd="'+i12+'" style="cursor:pointer">맞음<b>✔ 0</b><small style="display:block;font-size:10px;color:var(--t3)">급여 후 인출함 · 눌러서 고치기</small></div></div>';
+      else stg='<div class="rec"'+(hid10?' style="grid-template-columns:1fr 1fr"':'')+'>'+
         (hid10?'':cell('카드결제 전',i10,'카드값·고정 이체 전'))+cell('카드결제 후',i11,(D.cardPay||{})[ym]?'인출함 · 눌러서 고치기':'눌러서 통장에서 인출').replace('<div class="','<div data-cw="'+bill+'" style="cursor:pointer" class="')+cell('급여 후',i12,(D.payOut||{})[ym]?'인출함 · 눌러서 고치기':'눌러서 급여 넣고 인출').replace('<div class="','<div data-pd="'+(i12===null?0:i12)+'" style="cursor:pointer" class="')+'</div>'+
         '<div class="kv cardrow" data-c="농협카드" style="margin:2px 0 8px;cursor:pointer"><span>농협카드 (지난달 사용 → 이달 카드값) ▾</span><span class="a">'+won(cardBy['농협카드']||0)+'</span></div>'+cardDet('농협카드')+
         '<div class="kv cardrow" data-c="신한카드" style="margin:0 0 8px;cursor:pointer"><span>신한카드 (지난달 사용 → 이달 카드값) ▾</span><span class="a">'+won(cardBy['신한카드']||0)+'</span></div>'+cardDet('신한카드')+
