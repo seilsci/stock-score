@@ -1525,7 +1525,7 @@ function build(c, which) {
     }); });
   }
 
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(300) || on(301) || on(302) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(300) || on(301) || on(302) || on(303) || on(304) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -2510,6 +2510,60 @@ function build(c, which) {
           log(''); log(`가장 높은 대조 전략: ${best[0]} ${pc(best[1])}${me ? ` · 우리 전략 ${pc(cagrOver(me.full.yearly, ys))}` : ''}`);
         });
       });
+    }
+    if (on(303)) {                                                             // ═════ 시험 107(코드 303): 미국 종목 판매를 월말보다 1·2거래일 앞당기기 — 월말 판단·체결이 한국 첫날 구매 자금보다 늦을 때를 가정(옵션 usEarly=n: 미국 보유 종목의 월별 종가를 월말 n거래일 전 종가로 바꿔 판단·가격 모두 그날 값, 일봉 필요)
+      PFX = '시험107';
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const cB = drop(isSame)(mBase);
+      [['A 기준', '지금 규칙(월말 종가에 판매)', 0], ['B 미국 판매 앞당김', '미국 종목만 월말 1거래일 전 종가로 판단·판매', 1], ['B 미국 판매 앞당김', '미국 종목만 월말 2거래일 전 종가로 판단·판매', 2], ['B 미국 판매 앞당김', '미국 종목만 월말 3거래일 전 종가로 판단·판매', 3]].forEach(([sec, nm, n]) => add(S(sec), nm, { cand: cB, rule: rule10, o: { exitMaFn: KR6, ...(n ? { usEarly: n } : {}) } }));
+      posts.push(() => {
+        post12('시험107-', '시험 107 미국 판매 앞당기기');
+        safe('107 요약', () => {
+          const ys = YEARS_ALL.slice(), a = V.find(v => String(v.sec).startsWith('시험107-A') && v.full && v.full.yearly);
+          log(''); log('## 시험 107 미국 판매 앞당기기 — 기준 대비 연평균 차이(전체·구간) · 일봉이 없는 종목은 월말 종가 그대로 쓰므로 일봉 받기가 덜 됐으면 차이가 작게 나옴');
+          V.filter(v => String(v.sec).startsWith('시험107-') && v.full && v.full.yearly).forEach(v => log(v.name.slice(0, 44).padEnd(48) + [['전체', ys], ['2012~16', ys.filter(Y => Y >= 2012 && Y <= 2016)], ['2017~21', ys.filter(Y => Y >= 2017 && Y <= 2021)], ['2022~', ys.filter(Y => Y >= 2022)]].map(([n, Ys]) => `${n} ${pc(cagrOver(v.full.yearly, Ys))}${a && v !== a ? `(${((cagrOver(v.full.yearly, Ys) - cagrOver(a.full.yearly, Ys)) * 100).toFixed(1)}%p)` : ''}`).join(' · ')));
+        });
+      });
+    }
+    if (on(304)) {                                                             // ═════ 시험 108(코드 304): 일 단위 수급 — 외국인·기관 20일 중 N일 순매수 · 5일 연속 순매수 · 5일 순매수대금 ÷ 60일 평균 거래대금(수급 강도) · 수급 규모 작은 종목 제외 (data/flow_daily/<코드>.json.gz, 2o_flow_daily.js가 받음; 자료 없는 한국 종목은 그대로 둠)
+      PFX = '시험108';
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const cB = drop(isSame)(mBase);
+      const FD = new Map();
+      const fdOf = c => { if (FD.has(c)) return FD.get(c); let D = null; try { D = JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(DATA, 'flow_daily', c + '.json.gz'))).toString()); if (!D.d.length) D = null; else { D.month = new Map(); D.d.forEach((dd, i) => { const kk = mi(Math.floor(dd / 100)), m = D.month.get(kk); if (m) m[1] = i + 1; else D.month.set(kk, [i, i + 1]); }); } } catch (e) { D = null; } FD.set(c, D); return D; };
+      const FC = new Map();
+      const feat = (y, k) => {                                                  // 확인 달(k) 마지막 거래일까지의 일 단위 수급 지표
+        const key = y + '|' + k; if (FC.has(key)) return FC.get(key);
+        let out = null; const c = code(y), D = c ? fdOf(c) : null, rg = D ? D.month.get(k) : null;
+        if (rg && rg[1] >= 60) { const e = rg[1]; let nf = 0, ni = 0, s5 = 0, f5 = true, i5 = true, tv = 0;
+          for (let t = e - 20; t < e; t++) { if (D.f[t] > 0) nf++; if (D.i[t] > 0) ni++; }
+          for (let t = e - 5; t < e; t++) { s5 += (D.f[t] + D.i[t]) * D.c[t]; if (!(D.f[t] > 0)) f5 = false; if (!(D.i[t] > 0)) i5 = false; }
+          for (let t = e - 60; t < e; t++) tv += D.c[t] * D.v[t]; tv /= 60;
+          out = { nf, ni, f5, i5, inten: tv > 0 ? s5 / (5 * tv) : null }; }
+        FC.set(key, out); return out;
+      };
+      let nHave = 0, nKr = 0; const inten = [];
+      mBase.forEach(a => a.forEach(e => { if (isKR(e.r.y)) { nKr++; const f = feat(e.r.y, e.cj); if (f) { nHave++; if (f.inten != null) inten.push(f.inten); } } }));
+      inten.sort((x, y) => x - y); const med = inten.length ? inten[Math.floor(inten.length / 2)] : 0, p30 = inten.length ? inten[Math.floor(inten.length * 0.3)] : 0;
+      log(''); log(`## 시험 108 일 단위 수급 자료 — 한국 후보 ${nKr}건 중 일별 수급이 있는 것 ${nHave}건(${nKr ? (nHave / nKr * 100).toFixed(0) : 0}%) · 5일 순매수 ÷ 거래대금 강도 중앙값 ${(med * 100).toFixed(2)}% · 하위 30% 경계 ${(p30 * 100).toFixed(2)}%`);
+      const cBm = { get: cB };                                                   // wrap은 m.get(ym)만 부르므로 이미 거른 후보 함수를 그대로 이어서 거를 수 있게 감쌈
+      const K = (sec, name, g) => add(S(sec), name, { cand: g(cBm), rule: rule10, o: { exitMaFn: KR6 } });
+      add(S('A 기준'), '지금 규칙(월 수급 엇갈릴 때만)', { cand: cB, rule: rule10, o: { exitMaFn: KR6 } });
+      [8, 10, 12, 14].forEach(n => K('B 20일 중 N일 순매수', `외국인 20일 중 ${n}일 이상 순매수인 한국 종목만`, only((y, k) => { const f = feat(y, k); return f ? f.nf >= n : null; })));
+      [8, 10, 12, 14].forEach(n => K('B 20일 중 N일 순매수', `기관 20일 중 ${n}일 이상 순매수인 한국 종목만`, only((y, k) => { const f = feat(y, k); return f ? f.ni >= n : null; })));
+      [12, 14].forEach(n => K('B 20일 중 N일 순매수', `외국인·기관 중 하나라도 20일 중 ${n}일 이상 순매수인 한국 종목만`, only((y, k) => { const f = feat(y, k); return f ? Math.max(f.nf, f.ni) >= n : null; })));
+      K('C 5일 연속 순매수', '외국인 5일 연속 순매수인 한국 종목만', only((y, k) => { const f = feat(y, k); return f ? f.f5 : null; }));
+      K('C 5일 연속 순매수', '기관 5일 연속 순매수인 한국 종목만', only((y, k) => { const f = feat(y, k); return f ? f.i5 : null; }));
+      K('C 5일 연속 순매수', '외국인·기관 중 하나라도 5일 연속 순매수인 한국 종목만', only((y, k) => { const f = feat(y, k); return f ? (f.f5 || f.i5) : null; }));
+      K('D 5일 수급 강도(거래대금 대비)', '강도가 후보 중앙값 이상인 한국 종목만', only((y, k) => { const f = feat(y, k); return f && f.inten != null ? f.inten >= med : null; }));
+      K('D 5일 수급 강도(거래대금 대비)', '강도가 하위 30%(수급 규모 작음)인 한국 종목 제외', drop((y, k) => { const f = feat(y, k); return f && f.inten != null ? f.inten < p30 : null; }));
+      K('D 5일 수급 강도(거래대금 대비)', '5일 순매수가 순매도(강도 < 0)인 한국 종목 제외', drop((y, k) => { const f = feat(y, k); return f && f.inten != null ? f.inten < 0 : null; }));
+      K('D 5일 수급 강도(거래대금 대비)', '강도가 3% 넘는 한국 종목만(뚜렷한 순매수)', only((y, k) => { const f = feat(y, k); return f && f.inten != null ? f.inten > 0.03 : null; }));
+      K('E 순위 섞기', '점수 순위와 20일 순매수 일수(외국인+기관) 순위의 평균', mixBy((y, k) => { const f = feat(y, k); return f ? (f.nf + f.ni) / 40 : null; }));
+      K('E 순위 섞기', '점수 순위와 5일 수급 강도 순위의 평균', mixBy((y, k) => { const f = feat(y, k); return f && f.inten != null ? f.inten : null; }));
+      K('F 대조(반대)', '외국인 20일 중 8일 이하만 순매수한 한국 종목만(대조)', only((y, k) => { const f = feat(y, k); return f ? f.nf <= 8 : null; }));
+      K('F 대조(반대)', '5일 수급 강도가 상위 절반이면 제외(대조)', drop((y, k) => { const f = feat(y, k); return f && f.inten != null ? f.inten >= med : null; }));
+      posts.push(() => { post12('시험108-', '시험 108 일 단위 수급'); });
     }
     if (on(99)) {                                                              // ═════ 묶음 99: 무작위 순위 대조 — 같은 후보에서 순위만 무작위로 섞은 N번(기본 60)과 점수 순을 견줌(묶음 95의 3씨앗은 ±5%p 흔들려 판정 못 함) · 규칙은 지금 그대로(한국6·미국10 + 수급)
       PFX = '99';

@@ -45,6 +45,14 @@ function dailyOf(y) {
   } catch (e) { D = null; }
   DAYC.set(y, D); return D;
 }
+// 미국 판매를 월말보다 n거래일 앞당긴 가정(백테스트 전용, opt.usEarly=n): 월별 종가를 '월말 n거래일 전 종가'로 바꾼 사본 — 월말 종가 × (일봉 n거래일 전 종가 ÷ 일봉 월말 종가)로 만들어 일봉과 월봉의 조정 방식 차이는 비율로 없앰. 판단(10이평 등)과 판매 가격이 모두 그날 값이라 미래 정보를 쓰지 않음
+const EARLYC = new Map();
+function earlyPx(o, y, n) {
+  const key = y + '|' + n; if (EARLYC.has(key)) return EARLYC.get(key);
+  const D = dailyOf(y); let r = o;
+  if (D) { const m = new Map(o.m); D.month.forEach((rg, kk) => { const a = rg[1] - 1 - n, b = rg[1] - 1; if (a >= rg[0] && o.m.has(kk) && D.c[a] > 0 && D.c[b] > 0) m.set(kk, o.m.get(kk) * D.c[a] / D.c[b]); }); r = { ...o, m }; }
+  EARLYC.set(key, r); return r;
+}
 function divOf(y, k) {
   let m = DIVC.get(y);
   if (!m) {
@@ -371,7 +379,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         }
         const bScore = list[li].s ?? ((scored[kA].get(ymOf(sigK)) || []).find(e => e.r.y === r.y)?.s ?? 0);        // 후보 자신의 점수(확인 매수는 돌파 시점 점수)
         if (opt.oneCo !== false) pickedCo.add((opt.coKeyFn || coKey)(r.y));
-        holds.push({ px: o, y: r.y, us, etf: r.x[ETF] === 1, last: p, basis: a, sh, sellK: r.exoff === null ? null : mi(r.ym) + r.exoff,
+        holds.push({ px: (opt.usEarly && us) ? earlyPx(o, r.y, opt.usEarly) : o, y: r.y, us, etf: r.x[ETF] === 1, last: p, basis: a, sh, sellK: r.exoff === null ? null : mi(r.ym) + r.exoff,
           buyYm: ymOf(k), buyK: k, buyPx: p, buyScore: bScore, t2pend: !!opt.firstFrac,
           deadK: (opt.delistP && hash01(r.y + '|' + (opt.delistSeed || 1) + '|' + k) < opt.delistP) ? k + 1 + Math.floor(hash01(r.y + '#' + k) * 36) : 0,
           buyFeats: r.x });
