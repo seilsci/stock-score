@@ -58,7 +58,7 @@ details.grp .tx{font-size:12.5px}
 @media (min-width:1000px){
  .wrap{max-width:1500px;padding:18px 20px 30px}
  #p0.wide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}#p0.wide>div>.card:first-child{margin-top:0!important}
- #p0.wide .vseg{margin-top:0}
+ #p0.wide .vseg{margin-top:0}#p0.wide>#hstk{grid-column:1/-1}#p0.wide>.card{margin:0!important;align-self:stretch}
  .cols3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.cols3>div{min-width:0}   /* PC도 같은 너비 2단(통장·대출·미래 등, 2026-12-14 사용자) */.cols3>div>.card{margin-bottom:12px}
  #p2 .body>.card{margin:10px 0 0}   /* 주간: 모바일처럼 위아래로, 주 카드만 같은 너비 2개씩(.wkg) */
  #p1 .mon,#p2 .mon{max-width:560px;margin-left:auto;margin-right:auto}
@@ -1390,9 +1390,11 @@ var P0=document.getElementById('p0'),P0K=Array.prototype.slice.call(P0.children)
 function layoutP0(){var wide=innerWidth>=1000;if(wide===P0W)return;P0W=wide;
   P0K.forEach(function(n){P0.appendChild(n);});P0.querySelectorAll(':scope>.col').forEach(function(c){c.remove();});P0.classList.toggle('wide',wide);
   if(!wide)return;
-  var cols=[0,1].map(function(){var c=document.createElement('div');c.className='col';P0.appendChild(c);return c;});   // PC도 같은 너비 2단(2026-12-14 사용자)
-  var ex=document.getElementById('ex').closest('.card'),ct=document.getElementById('cat').closest('.card');
-  P0K.forEach(function(n){if(n!==P0K[0]&&n!==ex&&n!==ct)cols[1].appendChild(n);});[P0K[0],ex,ct].forEach(function(n){cols[0].appendChild(n);});
+  // PC(2026-12-14 사용자): 맨 위 날짜·타일은 전체 폭 → 수입·지출 | 순자산(같은 높이) → 분류별 | 고정·자산 구성, 같은 너비 2단
+  var ex=document.getElementById('ex').closest('.card'),ct=document.getElementById('cat').closest('.card'),nw=document.getElementById('hero').closest('.card');
+  [P0K[0],ex,nw].forEach(function(n){P0.appendChild(n);});
+  var cols=[0,1].map(function(){var c=document.createElement('div');c.className='col';P0.appendChild(c);return c;});
+  cols[0].appendChild(ct);P0K.forEach(function(n){if(n!==P0K[0]&&n!==ex&&n!==ct&&n!==nw)cols[1].appendChild(n);});
 }
 layoutP0();window.addEventListener('resize',layoutP0);
 function all(){drawNw(curY);drawMonth();drawEx();}
