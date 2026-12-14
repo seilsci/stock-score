@@ -440,9 +440,15 @@ function diagHtml(am,ap,both){   // 차이가 있는 달: 자산 항목별 증�
     '<div class="note">옛 엑셀을 옮길 때 짐작한 결제·날짜를 엑셀 가계부에 맞추는 파일(2016~2026-11)을 고르면, 미리보기 뒤 한 번에 고쳐요.</div></div></details>';}
 function noCar(o){var t=0;for(var k in o)if(k.indexOf('자동차')!==0)t+=o[k];return t;}
 // 주식 평가액이 바뀐 만큼을 '금융수익 − 현금' 조정 한 줄로 계산해 넣음(월말 자산 '주식' 이번 달 − 지난달, 지난달 자산 기록은 있는데 주식이 없으면 0에서 시작) → 자산 합계 증감과 '차이'가 맞음
+// 주식변동 줄 날짜(2026-12-14 사용자): 1일이 아니라 마지막 거래일. 이번 달은 실제 반영한 종가 날짜(D.diag '종가 YYYY-MM-DD'), 지난 달은 말일에서 주말·양력 휴장일(신정·삼일절·근로자의날·어린이날·현충일·광복절·개천절·한글날·성탄절·연말 12/31)을 뺀 날
+function stkDay(ym){var m=String(D.diag||'').match(/종가 (\d{4}-\d{2}-\d{2})/);if(m&&m[1].slice(0,7)===ym)return m[1];
+  var y=+ym.slice(0,4),mo=+ym.slice(5),d=new Date(Date.UTC(y,mo,0)),t0=today(),off=['01-01','03-01','05-01','05-05','06-06','08-15','10-03','10-09','12-25','12-31'];
+  if(ym===t0.slice(0,7))d=new Date(t0+'T00:00:00Z');   // 이번 달인데 종가 날짜를 못 받았으면 오늘까지의 마지막 거래일
+  for(var i=0;i<10;i++){var md=String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0'),w=d.getUTCDay();if(w&&w<6&&off.indexOf(md)<0)break;d.setUTCDate(d.getUTCDate()-1);}
+  return d.toISOString().slice(0,10);}
 function stockAdjRow(ym,pym){if(ym<'2026-12')return null;   // 그 전 달은 직접 맞춰 둔 값이라 또 넣으면 이중 보정
   var a=maOf(ym),p=maOf(pym);if(a['주식']===undefined||!Object.keys(p).length)return null;var v=Math.round(a['주식']-(p['주식']||0));if(!v)return null;
-  return [ym+'-01','조정','주식변동',v,'','','금융수익 − 현금','',0,0,-1,1,'자동 계산: 월말 자산 주식 '+pym+' → '+ym];}
+  return [stkDay(ym),'조정','주식변동',v,'','','금융수익 − 현금','',0,0,-1,1,'자동 계산: 월말 자산 주식 '+pym+' → '+ym];}
 // 카드 사용액 · 최근 3개월: 그 달 1일~말일 신한·농협 지출(자산 이동 제외, 확정 거래). 카드 납부일을 맞춰 둬서 그 달 사용액 = 실제 청구액
 function cardUse(el,ym,have){var m2=prevYm(prevYm(ym)),box=el.querySelector('#cu');if(!box)return;
   (have?function(f){f(have);}:function(f){getTx(m2,ym,f);})(function(list){if(mOpts[tIdx]!==ym||!document.body.contains(box))return;
