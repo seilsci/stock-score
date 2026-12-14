@@ -2,6 +2,15 @@
 <html lang="ko"><head><meta charset="utf-8"><script>/* 화면 오류 상자: 화면 코드가 고장 났을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var m=String(ev.message||"");if(!m||m==="Script error.")return;var t="화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode("이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);});</script><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>할 일</title>
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com">
+<script>/* 처음 열기 자료(todoBoot)를 화면 코드(약 150KB)를 읽기 전에 먼저 요청(2026-12-14, 항공권 FL.boot·주식점수 LITE_P·순위컷 __GK와 같음).
+   TDA.post = 서버 부르기: 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 1.5초 뒤 두 번 더(once면 한 번만: 쓰기는 다시 보내면 두 번 적힐 수 있음). TDA.B = 판 번호(build.py가 넣음) */
+var TDA={B:'df404749',boot:null,post:function(fn,args,u,k,once){var n=0;function one(){n++;
+  return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
+    .then(function(s){try{return JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}})
+    .catch(function(e){if(!once&&n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
+  return one();}};
+(function(){try{var u=localStorage.getItem('hh_u'),k=localStorage.getItem('hh_k');if(u&&k){TDA.boot=TDA.post('todoBoot',[],u,k);TDA.boot.catch(function(){});}}catch(e){}})();
+</script>
 <style>
 :root{--pr:#f2685a;--prl:#f7b3a8;--fe:#a3d9dc;--ov:#1fb0b6;--prs:#fde7e3;--s:#fff;--bg:#f4f5f7;--t1:#191919;--t2:#666;--t3:#999;--grid:#ececec;--c1:#257de0;--neg:#ec4647;--muted:#c9d6e6;--st:#16a34a;--dd:#e5484d;--me:#8b5cf6;--ok:#1a7f5a;--sel:#eef4fd;--chi:#e7eefb;--chit:#3d6db3;--errb:#fdecec;--mk:#e8731f;--tx:#a16207}
 @media (prefers-color-scheme:dark){:root{--pr:#e8685b;--prl:#8f4c45;--fe:#2e7376;--ov:#23a7ad;--prs:#3a2624;--s:#1d1f23;--bg:#121315;--t1:#f1f1f1;--t2:#a9a9a9;--t3:#777;--grid:#2c2f34;--c1:#4a95ea;--neg:#f0605f;--muted:#3a4452;--st:#2fb866;--dd:#f0605f;--me:#a283f8;--ok:#2a9d6f;--sel:#1f2b3a;--chi:#25344a;--chit:#a9c4ec;--errb:#3a2224;--mk:#f08a3c;--tx:#d59a2c}}
@@ -592,8 +601,10 @@ var BFX=0;function bizFixRun(){var L=HH.bizfix;if(!Array.isArray(L)||BFX||SV)ret
   L.forEach(function(r){var x=parseD(r[1]);if(x==null)return;var y=payDay(r[3],x,r[2]);if(y!==x)ch.push([r[0],r[1],r[3],r[4],ymd(y)]);});
   call('bizFixApply',[ch]).then(function(v){if(v&&v.n)toast('가계부 지난 고정 거래 '+v.n+'건을 영업일로 옮겼어요');HH.bizfix=null;BFX=0;if(v&&v.n)reload();}).catch(function(){BFX=0;});}
 function saveCache(){try{LS.setItem('td_boot',JSON.stringify(B));}catch(e){}}
-function call(fn,args){return fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:fn,args:args||[]})}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||'?');return j.v;});}
-function errText(e){var m=String(e&&e.message||e);return m==='badkey'?'키가 맞지 않아요':/Failed to fetch|NetworkError|Load failed/i.test(m)?'연결하지 못했어요':m;}
+var RD={todoBoot:1,txChunks:1,txSearch:1};   // 읽기만 하는 함수(2026-12-14): 연결이 끊기면 다시 받아도 안전. 나머지(쓰기)는 한 번만
+function unwrap(j){if(!j||!j.ok)throw new Error(j&&j.err||'?');return j.v;}
+function call(fn,args){return TDA.post(fn,args,U,K,!RD[fn]).then(unwrap);}
+function errText(e){var m=String(e&&e.message||e),t=/\((\d)번 시도\)/.exec(m);return m==='badkey'?'키가 맞지 않아요':/Failed to fetch|NetworkError|Load failed/i.test(m)?'연결하지 못했어요'+(t?' ('+t[1]+'번 시도)':''):m;}
 var TT=null;function toast(s){var t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(TT);TT=setTimeout(function(){t.classList.remove('on');},2600);}
 
 // ---------- 날짜별 항목 ----------
@@ -663,7 +674,7 @@ function planGroup(list,label){return '<details class="fold"><summary>'+esc(labe
 function head(){var p=ymdP(TODAY),tz=B&&B.tz&&B.tz!=='KST'?B.tz:'KST';
   return '<div class="top"><h1>할 일</h1><div class="r"><span>'+p[1]+'월 '+p[2]+'일 ('+WD[wd(TODAY)]+') · '+esc(tz)+'</span><a class="lk" href="../household/">📒 가계부</a><a class="lk" href="../journal.html">📈 매매일지</a><button class="rf" data-act="srch" aria-label="검색">🔍</button><button class="rf'+(LOADING?' spin':'')+'" data-act="reload" aria-label="새로 불러오기">↻</button>'+
     '</div></div>'+
-    (ERR?'<div class="err">'+esc(ERR)+(/키/.test(ERR)?'<button data-act="rekey">주소·키 다시 입력</button>':'')+'</div>':'')+
+    (ERR?'<div class="err">'+esc(ERR)+(/키/.test(ERR)?'<button data-act="rekey">주소·키 다시 입력</button>':'<button data-act="reload">다시 불러오기</button>')+'</div>':'')+
     '<div class="tabs">'+[['today','오늘'],['cal','달력'],['dd','디데이'],['pr','생리'],['dy','일기'],['mo','메모'],['all','전체']].map(function(t){return '<button data-tab="'+t[0]+'"'+(TAB===t[0]?' class="on"':'')+'>'+t[1]+'</button>';}).join('')+'</div>';}
 function tile(cls,lab,big,sub,at){return '<div class="tile '+cls+'" '+at+'><small>'+lab+'</small><b>'+big+'</b><span class="x">'+esc(sub)+'</span></div>';}
 function drawToday(){var T=TODAY,P=ymdP(T),y=P[0],m=P[1],M0=dayOf(y,m,1),M1=dayOf(y,m,mlen(y,m)),h='';
@@ -1110,12 +1121,21 @@ $('md').addEventListener('input',function(e){if(!F||F.mode==='imp')return;syncIn
 $('md').addEventListener('change',function(e){if(!F||F.mode==='imp')return;syncIn();var id=e.target.id;
   if(F.mode==='pr'){if(id==='f_ps'){var ps=parseD(F.start),pe=parseD(F.end);if(ps!=null&&(!F.row||pe==null||pe<ps))F.end=ymd(ps+prStat().dur-1);}reForm();return;}if(id==='f_date'||id==='f_lu'||id==='f_yr'||id==='f_shift'||id==='f_seil'){fixMs();reForm();}else upHint();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&F){if(F.mode==='imp')clearHash();closeForm();}});
-document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||!B)return;var t=kstToday();if(t!==TODAY){TODAY=t;render();}if(Date.now()-LAST>10e3&&!F)reload(false);});   // 다시 볼 때마다 최신으로(10초 안 반복은 건너뜀)
-window.addEventListener('pageshow',function(e){if(e.persisted&&B&&!F&&Date.now()-LAST>10e3)reload(false);});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')return;verCheck();if(!B)return;var t=kstToday();if(t!==TODAY){TODAY=t;render();}if(Date.now()-LAST>10e3&&!F)reload(false);});   // 다시 볼 때마다 최신으로(10초 안 반복은 건너뜀)
+window.addEventListener('pageshow',function(e){if(!e.persisted)return;VCK=0;verCheck();if(B&&!F&&Date.now()-LAST>10e3)reload(false);});
+// 새 판 확인(2026-12-14, 항공권 ⑫와 같음): 옆의 version.txt가 이 파일의 판(TDA.B)과 다르면 옛 파일(폰이 복원한 탭·브라우저 캐시)이므로 파일을 새로 받아 새로고침.
+// 입력 창·가져오기·저장 중이면 이번엔 건너뜀(다음에 다시 볼 때 확인). 같은 판으로는 한 번만(무한 새로고침 없음), 30초 안 반복 확인은 건너뜀. 보던 탭은 그대로(td_tab)
+var VCK=0;
+function verCheck(){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(TDA.B)||Date.now()-VCK<30000)return;VCK=Date.now();
+  fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){t=String(t||'').trim();
+    if(!/^[0-9a-f]{8}$/.test(t)||t===TDA.B||F||IMP||SV||pqSaving())return;
+    try{if(sessionStorage.getItem('tdBuild')===t)return;sessionStorage.setItem('tdBuild',t);}catch(e){return;}
+    fetch(location.href,{cache:'reload'}).then(function(){location.reload();},function(){location.reload();});}).catch(function(){});}
 
 // ---------- 불러오기 ----------
 function reload(first){if(LOADING||SV)return;LOADING=true;ERR='';render();
-  call('todoBoot',[]).then(function(v){LOADING=false;LAST=Date.now();TODAY=kstToday();apply(v);saveCache();render();if(first&&IMP)showImport();bizFixRun();setTimeout(function(){TXN=0;txSync(!!TXC).then(sqRefresh);},1500);})
+  var pre=first&&TDA.boot;TDA.boot=null;
+  (pre?pre.then(unwrap):call('todoBoot',[])).then(function(v){LOADING=false;LAST=Date.now();TODAY=kstToday();apply(v);saveCache();render();if(first&&IMP)showImport();bizFixRun();setTimeout(function(){TXN=0;txSync(!!TXC).then(sqRefresh);},1500);})
   .catch(function(e){LOADING=false;ERR=(B?'새로 불러오지 못했어요(지난 자료를 보여 줘요): ':'불러오지 못했어요: ')+errText(e);render();});}
 function loadStock(){fetch(STK+'?lite=1').then(function(r){return r.json();}).then(function(d){if(!d||!d.rows)return;var n=0,mx='';
   d.rows.forEach(function(r){if(r['신호']==='확인'){n++;var b=String(r['기준일']||'').slice(0,10);if(b>mx)mx=b;}});
@@ -1127,7 +1147,7 @@ function loadStock(){fetch(STK+'?lite=1').then(function(r){return r.json();}).th
     LS.setItem('hh_u',U);LS.setItem('hh_k',K);}
   try{var c=JSON.parse(LS.getItem('td_boot')||'null');if(c&&c.td&&c.hh)apply(c);}catch(e){B=null;}
   try{STKD=JSON.parse(LS.getItem('td_stk')||'null');}catch(e){}
-  reload(true);loadStock();})();
+  reload(true);loadStock();verCheck();})();
 })();
 </script>
 <style>#fab-ud{position:fixed;right:12px;bottom:14px;z-index:45;display:none;flex-direction:column;gap:8px}#fab-ud button{width:40px;height:40px;border-radius:50%;border:1px solid var(--grid,#ddd);background:var(--s,#fff);color:var(--t1,#191919);font-size:15px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.18);opacity:.92;padding:0;cursor:pointer}#fab-ud button.off{opacity:.35}@media (max-width:999px){#fab-ud{display:flex}}</style>
