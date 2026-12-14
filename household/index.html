@@ -57,7 +57,7 @@ details.grp .tx{font-size:12.5px}
 .acc{border-bottom:1px solid var(--grid);padding:8px 0;display:grid;grid-template-columns:1fr auto;gap:1px 8px}.acc b{font-size:13.5px}.acc .a{text-align:right;font-weight:700;font-size:13.5px}.acc small{font-size:11px;color:var(--t2)}.acc .dd{text-align:right}.acc .soon{color:var(--c2);font-weight:700}
 @media (min-width:1000px){
  .wrap{max-width:1500px;padding:18px 20px 30px}
- #p0.wide{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:start}#p0.wide>div>.card:first-child{margin-top:0!important}
+ #p0.wide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}#p0.wide>div>.card:first-child{margin-top:0!important}
  #p0.wide .vseg{margin-top:0}
  .cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}.cols3.cols2{grid-template-columns:repeat(2,1fr)}.cols3>div>.card{margin-bottom:12px}
  #p2 .body{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}#p2 .body>.card{margin:0}
@@ -1388,10 +1388,10 @@ var P0=document.getElementById('p0'),P0K=Array.prototype.slice.call(P0.children)
 function layoutP0(){var wide=innerWidth>=1000;if(wide===P0W)return;P0W=wide;
   P0K.forEach(function(n){P0.appendChild(n);});P0.querySelectorAll(':scope>.col').forEach(function(c){c.remove();});P0.classList.toggle('wide',wide);
   if(!wide)return;
-  var cols=[0,1,2].map(function(){var c=document.createElement('div');c.className='col';P0.appendChild(c);return c;});
-  var ex=document.getElementById('ex').closest('.card'),fx=document.getElementById('fix').closest('.card'),as=document.getElementById('as').closest('.card');
-  P0K.forEach(function(n){var i=(n===ex||n===P0K[0])?0:(n===fx||n===as)?2:1;cols[i].appendChild(n);});
-  cols[0].insertBefore(P0K[0],cols[0].firstChild);}
+  var cols=[0,1].map(function(){var c=document.createElement('div');c.className='col';P0.appendChild(c);return c;});   // PC도 같은 너비 2단(2026-12-14 사용자)
+  var ex=document.getElementById('ex').closest('.card'),ct=document.getElementById('cat').closest('.card');
+  P0K.forEach(function(n){if(n!==P0K[0]&&n!==ex&&n!==ct)cols[1].appendChild(n);});[P0K[0],ex,ct].forEach(function(n){cols[0].appendChild(n);});
+}
 layoutP0();window.addEventListener('resize',layoutP0);
 function all(){drawNw(curY);drawMonth();drawEx();}
 all();window.addEventListener('resize',function(){drawNw(curY);drawEx();});oldLoad();
