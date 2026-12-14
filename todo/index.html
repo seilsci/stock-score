@@ -9,7 +9,7 @@ body{margin:0;background:var(--bg);font-family:-apple-system,"Apple SD Gothic Ne
 button{font-family:inherit;cursor:pointer}
 .wrap{max-width:560px;margin:0 auto;padding:14px 12px 28px;box-sizing:border-box}
 .ddg{display:flex;flex-direction:column}.ddc{display:contents}
-@media (min-width:1000px){.ddg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;align-items:start}.ddc{display:block;min-width:0}.ddc>.card:first-child{margin-top:0}}   /* 디데이 PC 2단 */
+@media (min-width:1000px){.ddg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;align-items:start}.ddc{display:block;min-width:0}.ddc>.card:first-child{margin-top:0}}   /* 디데이·오늘 PC 2단 */
 @media (min-width:1000px){.wrap{max-width:none;padding:18px 28px 30px}.cal .d{min-height:110px}}   /* PC는 창 폭을 꽉 채움(2026-12-14 사용자) */
 .top{display:flex;justify-content:space-between;align-items:flex-start}.top h1{font-size:19px;margin:0;white-space:nowrap}
 .top{align-items:center;gap:8px}.top .r{text-align:right;display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;min-width:0}.top .r>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.top .lk{font-size:11.5px;color:var(--c1);text-decoration:none;background:var(--s);border-radius:12px;padding:3px 8px;font-weight:600;margin-left:5px;white-space:nowrap;flex:0 0 auto}.top .rf{flex:0 0 auto}.top .r span{font-size:11px;color:var(--t2)}
@@ -672,9 +672,9 @@ function drawToday(){var T=TODAY,P=ymdP(T),y=P[0],m=P[1],M0=dayOf(y,m,1),M1=dayO
     tile('dd','가까운 디데이',up[0]?dl(up[0].x):'—',up[0]?up[0].d.title:'디데이 없음','data-tab="dd"')+'</div>';
   h+='<div class="addb"><button data-act="addtd">＋ 할 일 추가</button><button data-act="adddd">＋ 디데이 추가</button></div>';
   // 놓친 일·오늘 할 일은 따로 두지 않고 이번 달 카드에 모두(2026-12-13 사용자)
-  h+=monthCard(y,m,M0,M1);
+  h+='<div class="ddg"><div class="ddc">'+monthCard(y,m,M0,M1)+'</div><div class="ddc">';   // PC 2단(2026-12-14 사용자): 왼쪽 이번 달 할 일, 오른쪽 가까운 디데이
   h+='<div class="card"><div class="hd"><b>가까운 디데이</b><span>디데이 '+DD.filter(function(d){return !d.bad;}).length+'개</span></div>'+
-    (up.length?up.slice(0,4).map(ddUpRow).join('')+'<a class="more" data-tab="dd">디데이 전체 ›</a>':'<div class="empty">다가오는 디데이가 없어요</div>')+'</div>';
+    (up.length?up.slice(0,4).map(ddUpRow).join('')+'<a class="more" data-tab="dd">디데이 전체 ›</a>':'<div class="empty">다가오는 디데이가 없어요</div>')+'</div></div></div>';
   return h;}
 function monthCard(y,m,M0,M1){var T=TODAY,rows=[],sums=[],tot=0,dn=0;
   TD.forEach(function(t){var L=occList(t,M0,M1);if(!L.length)return;var c=0;L.forEach(function(x){tot++;if(t.done[ymd(x)]){dn++;c++;}});
