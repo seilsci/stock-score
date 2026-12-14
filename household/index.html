@@ -1293,7 +1293,7 @@ function drawP6(){var el=document.getElementById('p6');
   var L=FC.loan||{},sav=fcSav(),lastPay=(L.rows||[]).length?L.rows[L.rows.length-1][0]:'',wk=Object.keys(wins).filter(function(k){return wl[k];});
   var whoT=Object.keys(b.who).filter(function(w){return Math.abs(b.who[w])>=5000;}).sort(function(p,q){return b.who[q]-b.who[p];}).map(function(w){return esc(w)+' '+Math.round(b.who[w]/1e4);}).join(' · ');
   var nwA=null,mf=M.filter(function(m){return m.ym===prevYm(b.from);})[0],mt=M.filter(function(m){return m.ym===b.to;})[0];if(mf&&mt&&mf.nw!==null&&mt.nw!==null&&b.n)nwA=(mt.nw-mf.nw)/b.n;
-  h+='<div><div class="card"><h2>가정</h2><p class="cap" style="display:block">평균 낼 기간 (그 밖 수입·지출)</p><div class="seg" id="fcw" style="justify-content:center">'+wk.map(function(k){return '<button data-w="'+k+'"'+(k===fcW?' class="on"':'')+'>'+wl[k]+(k==='mv'?' '+wins[k].length+'개월':'')+'</button>';}).join('')+'</div>'+
+  h+='<div class="p6g"><div class="card"><h2>가정</h2><p class="cap" style="display:block">평균 낼 기간 (그 밖 수입·지출)</p><div class="seg" id="fcw" style="justify-content:center">'+wk.map(function(k){return '<button data-w="'+k+'"'+(k===fcW?' class="on"':'')+'>'+wl[k]+(k==='mv'?' '+wins[k].length+'개월':'')+'</button>';}).join('')+'</div>'+
     '<div class="kv"><span>수철 급여 (고정 탭)</span><span class="a">'+man(S.base)+' × 12</span><small>같은 기간 실제 급여·상여 월평균 '+man(b.sal)+' (가정은 상여 포함 '+man(S.base+bon/12)+')</small></div>'+
     '<div class="kv"><span>상여 (설·7월·추석 50%, 12월 100%)</span><span class="a">연 '+man(bon)+'</span></div>'+
     (m0.fi.length?'<div class="kv"><span>고정 수입 (고정 탭)</span><span class="a">'+man(m0.fiT)+'/월</span><small>'+m0.fi.map(function(x){return esc(x[1])+' '+man(x[3]);}).join(' · ')+'</small></div>':'')+
@@ -1306,7 +1306,7 @@ function drawP6(){var el=document.getElementById('p6');
     '<div class="kv"><span>주식 (stock-score 규칙)</span><span class="a">지금 '+money(st.stock)+' + 매달 100만</span><small>연 10·12·15% 그대로 불어난다고 봄 (세금·비용 뺀 수익률로 가정, 달마다 복리)</small></div>'+
     '<div class="note">출발 = '+st.ym+' 말 월말 자산(주식은 최신 평가액) · 이번 달('+D.now+')부터 달마다 계산 · 남는 돈은 현금(이자 0)으로 쌓여요 · 자동차는 보험 기준가액대로 줄어요 · 그 밖 자산은 그대로 · 물가·급여 인상 없음 · 조정(금융수익 − 현금 등) 평균 '+man(b.adj)+'/월은 넣지 않았어요'+(nwA!==null?' · 참고: 같은 기간 실제 순자산은 월평균 '+sgn(nwA)+' 늘었어요(주식·자동차 변동 포함)':'')+'</div></div>';
   h+='</div></div>';
-  el.innerHTML=h;
+  el.innerHTML=h;p6Lay();
   el.querySelectorAll('#fcr button').forEach(function(x){x.onclick=function(){fcR=Number(x.dataset.i);drawP6();};});
   el.querySelectorAll('#fch button').forEach(function(x){x.onclick=function(){fcH=Number(x.dataset.n);drawP6();};});
   el.querySelectorAll('#fcw button').forEach(function(x){x.onclick=function(){fcW=x.dataset.w;drawP6();};});
@@ -1397,6 +1397,10 @@ function layoutP0(){var wide=innerWidth>=1000;if(wide===P0W)return;P0W=wide;
   cols[0].appendChild(ct);P0K.forEach(function(n){if(n!==P0K[0]&&n!==ex&&n!==ct&&n!==nw)cols[1].appendChild(n);});
 }
 layoutP0();window.addEventListener('resize',layoutP0);
+// 미래 PC(2026-12-14 사용자): 가정 카드를 왼쪽 24개월 아래로(해마다·구성은 오른쪽), 폰은 원래 순서
+function p6Lay(){var el=document.getElementById('p6'),g=el.querySelector('.p6g'),c=el.querySelector('.cols3');if(!g||!c)return;var L=c.firstElementChild;
+  if(innerWidth>=1000){if(g.parentNode!==L)L.appendChild(g);}else if(g.parentNode!==c)c.appendChild(g);}
+window.addEventListener('resize',p6Lay);
 function all(){drawNw(curY);drawMonth();drawEx();}
 all();window.addEventListener('resize',function(){drawNw(curY);drawEx();});oldLoad();
 // 첫 화면이 열린 뒤 최근 12개월(+ 그 앞 2달·다음 달) 거래를 한 번에 받아 두고 달별로 나눠 TXC에 넣음 → 월 가계부·주간에서 달을 바꿔도 바로 열림(저장·새로고침으로 TXV가 바뀌면 버림)
