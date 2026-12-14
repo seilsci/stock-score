@@ -25,7 +25,7 @@ h1{font-size:20px;margin:2px 0 3px}.sub{color:var(--t2);font-size:13px;line-heig
 table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:6px 3px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{color:var(--t2);font-weight:500}
 svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--t3);font-size:10px}
 .gl{stroke:var(--grid)}.pl{stroke:var(--up);stroke-dasharray:5 4}.mn{fill:none;stroke:var(--ln);stroke-width:2;stroke-opacity:.85}
-svg.pick{cursor:pointer}
+svg.pick,svg .cd{cursor:pointer}
 .btn{border:0;border-radius:10px;padding:7px 12px;font-size:12.5px;background:var(--box);color:var(--t1);margin:4px 4px 0 0}
 .err{background:var(--upb);color:var(--up);font-size:12.5px;border-radius:10px;padding:9px 11px;margin-top:10px}
 details summary{cursor:pointer;color:var(--t2);font-size:12.5px;padding:4px 0}
@@ -38,7 +38,7 @@ a{color:var(--c1)}
 var LS=window.localStorage,U=LS.getItem('hh_u'),K=LS.getItem('hh_k'),app=document.getElementById('app');
 var SRC={google:{n:'Google',c:'#2563eb'},duffel:{n:'Duffel',c:'#e07b00'},amadeus:{n:'Amadeus',c:'#7c3aed'},tp:{n:'Travelpayouts',c:'#0d9488'}};
 var FULL=['google','duffel','amadeus'];   // 4명 총액을 주는 출처(Travelpayouts는 성인 1명 값이라 따로)
-var D=null,RNG=0,HIDE={},SEL=-1,BUSY='',MSG='';
+var D=null,RNG=0,HIDE={},SEL=-1,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=자동(7일 넘으면 캔들) CU 캔들 단위(시간)
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function won(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
 function kms(s){var m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/);return m?Date.UTC(+m[1],m[2]-1,+m[3],(+m[4]||0)-9,+m[5]||0):NaN;}   // KST 글자 → ms
@@ -50,6 +50,35 @@ function call(fn,args){return fetch(U,{method:'POST',body:JSON.stringify({k:K,fn
 function rowsOf(v){return (v.rows||[]).map(function(r,i){return{i:i,ts:String(r[0]),t:kms(r[0]),src:r[1],amt:typeof r[2]==='number'?r[2]:Number(r[2])||0,cur:r[3],out:r[4],back:r[5],yp:Number(r[6])===1,ver:Number(r[7])||0,verAmt:Number(r[8])||0,sellers:r[9],cond:r[10],ms:Number(r[11])||0,err:r[12],link:r[13],left:r[14]};}).filter(function(p){return isFinite(p.t)&&SRC[p.src];});}
 // 종합 줄: 각 점의 시각마다, 출처별로 최근 24시간 안의 마지막 값 중 가장 싼 값
 function minLine(P){var last={},out=[];P.forEach(function(p){last[p.src]=p;var m=null;for(var s in last){var q=last[s];if(p.t-q.t<=864e5&&(m===null||q.amt<m.amt))m=q;}if(m)out.push({t:p.t,v:m.amt,from:m});});return out;}
+// 캔들: 최저가 줄 점들을 KST 기준 unit시간 칸으로 묶어 시가·고가·저가·종가(+어느 출처·몇 시), 찍은 수·확인 수는 그 칸의 모든 4명 총액 값
+function candles(line,pts,unit){var m=unit*36e5,o={},ks=[];
+  line.forEach(function(p){var k=Math.floor((p.t+9*36e5)/m);if(!o[k]){o[k]={k:k,t:k*m-9*36e5,o:p,c:p,h:p,l:p,n:0,ver:0};ks.push(k);}var c=o[k];c.c=p;if(p.v>c.h.v)c.h=p;if(p.v<c.l.v)c.l=p;});
+  pts.forEach(function(p){var c=o[Math.floor((p.t+9*36e5)/m)];if(c){c.n++;if(p.ver===1)c.ver++;}});
+  return ks.map(function(k,i){var c=o[k],a=ks.slice(Math.max(0,i-6),i+1);c.ma=a.reduce(function(z,q){return z+o[q].c.v;},0)/a.length;c.unit=unit;return c;});}
+function candleChart(C,base,sc){
+  if(!C.length)return '<div class="foot">아직 기록이 없어요.</div>';
+  var W=360,H=250,L=46,R=8,T=10,B=44,VB=14,n=Math.max(C.length,7),all=[];C.forEach(function(c){all.push(c.h.v,c.l.v);});if(base)all.push(base);
+  var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all),pad=Math.max((hi-lo)*.1,hi*.005);lo-=pad;hi+=pad;
+  var x=function(i){return L+(W-L-R)*(i+.5)/n;},y=function(v){return T+(H-T-B)*(1-(v-lo)/(hi-lo));},cw=Math.max(1.5,(W-L-R)/n*.62),mx=Math.max.apply(null,C.map(function(c){return c.n;})),h='';
+  for(var k=0;k<=2;k++){var v=lo+(hi-lo)*k/2;h+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'"/><text x="'+(L-4)+'" y="'+(y(v)+4).toFixed(1)+'" text-anchor="end">'+won(v/1000)+'천</text>';}
+  if(base)h+='<line class="pl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(base).toFixed(1)+'" y2="'+y(base).toFixed(1)+'"/><text x="'+(W-R)+'" y="'+(y(base)-4).toFixed(1)+'" text-anchor="end" style="fill:var(--up)">산 값</text>';
+  if(sc)C.forEach(function(c,i){if(c===sc)h+='<rect x="'+(x(i)-cw/2-3).toFixed(1)+'" y="'+T+'" width="'+(cw+6).toFixed(1)+'" height="'+(H-T-B+VB+6)+'" rx="3" fill="none" stroke="var(--dn)" stroke-width="1.5"/>';});
+  if(C.length>1)h+='<polyline fill="none" stroke="#9ca3af" stroke-width="1.6" points="'+C.map(function(c,i){return x(i).toFixed(1)+','+y(c.ma).toFixed(1);}).join(' ')+'"/>';
+  var step=Math.ceil(C.length/4);
+  C.forEach(function(c,i){var up=c.c.v>=c.o.v,col=c.c.v===c.o.v?'var(--t2)':up?'#dc2626':'#1d4ed8',top=y(Math.max(c.o.v,c.c.v));
+    h+='<line x1="'+x(i).toFixed(1)+'" x2="'+x(i).toFixed(1)+'" y1="'+y(c.h.v).toFixed(1)+'" y2="'+y(c.l.v).toFixed(1)+'" stroke="'+col+'" stroke-width="1.2"/>'+
+      '<rect x="'+(x(i)-cw/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+Math.max(1.5,Math.abs(y(c.o.v)-y(c.c.v))).toFixed(1)+'" fill="'+col+'"/>'+
+      '<rect x="'+(x(i)-cw/2).toFixed(1)+'" y="'+(H-B+20+VB*(1-c.n/mx)).toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+(VB*c.n/mx).toFixed(1)+'" fill="var(--grid)"/>'+
+      '<rect class="cd" data-k="'+c.k+'" x="'+(L+(W-L-R)*i/n).toFixed(1)+'" y="'+T+'" width="'+((W-L-R)/n).toFixed(1)+'" height="'+(H-T)+'" fill="transparent"/>';
+    if(i%step===0||i===C.length-1&&C.length-1-(i-i%step)>=step/2)h+='<text x="'+x(i).toFixed(1)+'" y="'+(H-B+14)+'" text-anchor="middle">'+md(c.t)+(c.unit<24?' '+(new Date(c.t+9*36e5).getUTCHours())+'시':'')+'</text>';});
+  h+='<text x="'+(L-4)+'" y="'+(H-B+20+VB)+'" text-anchor="end">찍은 수</text>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" class="cdl">'+h+'</svg>';
+}
+function candleBox(c,paid){var d=c.c.v-c.o.v,wd='일월화수목금토'[new Date(c.t+9*36e5).getUTCDay()],tm=function(p){return SRC[p.from.src].n+' '+esc(p.from.ts.slice(11));};
+  return '<div class="box"><div class="row"><b>'+esc(kst(c.t).slice(5,10).replace('-','.'))+' ('+wd+')'+(c.unit<24?' '+esc(kst(c.t).slice(11))+'부터 '+c.unit+'시간':' 하루')+'</b><b class="'+(paid&&c.c.v<paid?'dn':'')+'">종가 '+won(c.c.v)+'원</b></div>'+
+    '<div class="row"><span>시가 → 종가</span><span>'+won(c.o.v)+' → '+won(c.c.v)+' <b style="color:'+(d>0?'#dc2626':d<0?'#1d4ed8':'inherit')+'">'+(d>0?'▲':d<0?'▼':'')+won(Math.abs(d))+'</b></span></div>'+
+    '<div class="row"><span>고가</span><span>'+won(c.h.v)+' · '+tm(c.h)+'</span></div><div class="row"><span>저가</span><span>'+won(c.l.v)+' · '+tm(c.l)+'</span></div>'+
+    '<div class="row"><span>찍은 수</span><span>'+c.n+'번 · 살 수 있음 확인 '+c.ver+'번</span></div></div>';}
 // 그래프: o = {series:[{c,pts:[{t,v,fill,i}],line}], base, t0, t1, h, line(검은 줄 점들)}
 function chart(o){
   var W=360,H=o.h||200,L=46,R=8,T=10,B=22,all=[];o.series.forEach(function(s){s.pts.forEach(function(p){all.push(p.v);});});if(o.base)all.push(o.base);
@@ -91,9 +120,17 @@ function render(){
     chart({series:ser,base:paid,t0:t0,t1:t1,h:210})+'<div class="foot">가족 4명 왕복 총액 · 점선 = 산 값</div>'+
     '<div class="ttl" style="margin-top:12px">참고: Travelpayouts (성인 1명)</div>'+chart({series:[{c:SRC.tp.c,line:true,pts:tp.filter(inR).map(function(p){return{t:p.t,v:p.amt};})}],t0:t0,t1:t1,h:95})+'</div>';
   h+='</div><div>';
-  // 종합
+  // 종합: 점(모든 값 + 최저가 한 줄) 또는 캔들(최저가 줄 값으로 하루·6시간 시가·고가·저가·종가). 기록이 7일을 넘으면 캔들이 기본
+  var span=P.length?P[P.length-1].t-P[0].t:0,cv=VIEW?VIEW==='candle':span>7*864e5;
+  var vc='<div class="chips"><button data-view="dot" class="'+(cv?'':'on')+'">점</button><button data-view="candle" class="'+(cv?'on':'')+'">캔들</button>'+
+    (cv?'<span style="width:8px"></span><button data-cu="24" class="'+(CU===24?'on':'')+'">하루</button><button data-cu="6" class="'+(CU===6?'on':'')+'">6시간</button>':'')+'</div>';
+  if(cv){
+    var C=candles(line.filter(function(p){return p.t>=t0;}),full.filter(inR),CU),sc=null;C.forEach(function(c){if(c.k===SELC)sc=c;});if(!sc&&C.length)sc=C[C.length-1];
+    h+='<div class="card"><div class="ttl">종합: '+(CU===24?'하루':'6시간')+' 캔들 (4명 총액 최저가)</div>'+vc+candleChart(C,paid,sc)+(sc?candleBox(sc,paid):'')+
+      '<div class="foot">빨강 = 오름, 파랑 = 내림 · 심지 = 최고·최저 · 회색 선 = 7'+(CU===24?'일':'칸')+' 평균 · 아래 막대 = 찍은 수 · 캔들을 누르면 자세히</div></div>';
+  }else{
   var fr=full.filter(inR),sel=SEL>=0?P.filter(function(p){return p.i===SEL;})[0]:null;
-  h+='<div class="card"><div class="ttl">종합: 모든 값 + 최저가 한 줄</div><div class="chips">'+FULL.map(function(s){return '<span style="font-size:12px;margin-right:6px"><span class="dot" style="background:'+SRC[s].c+'"></span>'+SRC[s].n+'</span>';}).join('')+'<span style="font-size:12px">● 살 수 있음 확인 ○ 미확인</span></div>'+
+  h+='<div class="card"><div class="ttl">종합: 모든 값 + 최저가 한 줄</div>'+vc+'<div class="chips">'+FULL.map(function(s){return '<span style="font-size:12px;margin-right:6px"><span class="dot" style="background:'+SRC[s].c+'"></span>'+SRC[s].n+'</span>';}).join('')+'<span style="font-size:12px">● 살 수 있음 확인 ○ 미확인</span></div>'+
     chart({series:FULL.map(function(s){return{c:SRC[s].c,pts:fr.filter(function(p){return p.src===s;}).map(function(p){return{t:p.t,v:p.amt,fill:p.ver===1,i:p.i};})};}),line:line.filter(function(p){return p.t>=t0;}),base:paid,t0:t0,t1:t1,h:220,pick:true});
   if(sel){h+='<div class="box"><div class="row"><b>'+esc(sel.ts.slice(5).replace('-','.'))+' · '+SRC[sel.src].n+'</b><b class="'+(paid&&sel.amt<paid?'dn':'')+'">'+won(sel.amt)+'원</b></div>'+
     '<div class="row"><span>살 수 있음</span><span class="'+(sel.ver===1?'dn':sel.ver<0?'up':'mu')+'">'+(sel.ver===1?'● 확인'+(sel.verAmt?' '+won(sel.verAmt)+'원':''):sel.ver<0?'✕ 확인 때 값이 다름'+(sel.verAmt?' ('+won(sel.verAmt)+'원)':''):'○ 미확인')+'</span></div>'+
@@ -101,6 +138,7 @@ function render(){
     '<div class="row"><span>편</span><span>'+esc(sel.out)+' / '+esc(sel.back)+'</span></div>'+(sel.cond?'<div class="row"><span>조건</span><span>'+esc(sel.cond)+'</span></div>':'')+
     (sel.err?'<div class="row"><span>메모</span><span class="up">'+esc(sel.err)+'</span></div>':'')+(sel.link?'<div class="row"><span></span><a href="'+esc(sel.link)+'" target="_blank" rel="noopener">예약 화면 열기 ↗</a></div>':'')+'</div>';}
   h+='<div class="foot">점을 누르면 자세히 · 검은 줄 = 그때 출처별 최근 24시간 값 중 가장 싼 값</div></div>';
+  }
   // 출처 비교
   h+='<div class="card"><div class="ttl">출처 비교'+(P.length?' ('+md(P[0].t)+'~'+md(P[P.length-1].t)+')':'')+'</div><table><tr><th>출처</th><th>받음</th><th>YP편</th><th>확인됨</th><th>응답</th><th>한도</th></tr>';
   ['google','duffel','amadeus','tp'].forEach(function(s){var a=P.filter(function(p){return p.src===s;}),got=a.filter(function(p){return p.amt>0;}),yp=a.filter(function(p){return p.yp;}).length,vr=a.filter(function(p){return p.ver===1;}).length,ms=got.length?got.reduce(function(x,p){return x+p.ms;},0)/got.length:0,lf=a.filter(function(p){return p.left!==''&&p.left!==null;});
@@ -116,7 +154,10 @@ app.addEventListener('click',function(e){
   if(sv){var m=sv.getScreenCTM();if(!m)return;var q=sv.createSVGPoint();q.x=e.clientX;q.y=e.clientY;q=q.matrixTransform(m.inverse());   // 누른 곳에서 가장 가까운 점(점이 촘촘해도 고를 수 있게)
     var best=null,bd=1e9;sv.querySelectorAll('circle.pt').forEach(function(c){var dx=c.cx.baseVal.value-q.x,dy=c.cy.baseVal.value-q.y,d=dx*dx*4+dy*dy;if(d<bd){bd=d;best=c;}});
     if(best&&bd<2500){SEL=+best.getAttribute('data-i');render();}return;}
-  var b=e.target.closest('[data-rng],[data-src],[data-a],[data-now]');if(!b)return;
+  var cd=e.target.closest('rect.cd');if(cd){SELC=+cd.getAttribute('data-k');render();return;}
+  var b=e.target.closest('[data-rng],[data-src],[data-a],[data-now],[data-view],[data-cu]');if(!b)return;
+  if(b.hasAttribute('data-view')){VIEW=b.getAttribute('data-view');render();return;}
+  if(b.hasAttribute('data-cu')){CU=+b.getAttribute('data-cu');SELC=null;render();return;}
   if(b.hasAttribute('data-rng')){RNG=+b.getAttribute('data-rng');render();return;}
   if(b.hasAttribute('data-src')){var s=b.getAttribute('data-src');HIDE[s]=!HIDE[s];render();return;}
   if(b.hasAttribute('data-now')){var src=b.getAttribute('data-now');if(src==='google'&&!confirm('Google(SerpApi)은 무료 한도를 2~3번 써요. 지금 찍을까요?'))return;
