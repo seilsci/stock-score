@@ -8,6 +8,8 @@
 body{margin:0;background:var(--bg);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--t1)}
 button{font-family:inherit;cursor:pointer}
 .wrap{max-width:560px;margin:0 auto;padding:14px 12px 28px;box-sizing:border-box}
+.ddg{display:flex;flex-direction:column}.ddc{display:contents}
+@media (min-width:1000px){.ddg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;align-items:start}.ddc{display:block;min-width:0}.ddc>.card:first-child{margin-top:0}}   /* 디데이 PC 2단 */
 @media (min-width:1000px){.wrap{max-width:none;padding:18px 28px 30px}.cal .d{min-height:110px}}   /* PC는 창 폭을 꽉 채움(2026-12-14 사용자) */
 .top{display:flex;justify-content:space-between;align-items:flex-start}.top h1{font-size:19px;margin:0;white-space:nowrap}
 .top{align-items:center;gap:8px}.top .r{text-align:right;display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;min-width:0}.top .r>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.top .lk{font-size:11.5px;color:var(--c1);text-decoration:none;background:var(--s);border-radius:12px;padding:3px 8px;font-weight:600;margin-left:5px;white-space:nowrap;flex:0 0 auto}.top .rf{flex:0 0 auto}.top .r span{font-size:11px;color:var(--t2)}
@@ -707,13 +709,16 @@ function drawDD(){var up=ddUp(),past=ddPast(),yr=up.filter(function(e){return e.
   var ch=function(k,l){return '<button data-ddf="'+k+'"'+(DDF===k?' class="on"':'')+'>'+l+'</button>';};
   h+='<div class="chips">'+ch('all','전체 '+ok.length)+ch('up','다가오는 '+up.length)+ch('past','지난 날부터 '+past.length)+ch('yr','매년 '+yr.length)+'</div>';
   h+='<div class="addb"><button data-act="adddd">＋ 디데이 추가</button></div>';
-  if(DDF!=='past'){var L=DDF==='yr'?yr:up;h+='<div class="card"><div class="hd"><b>'+(DDF==='yr'?'매년':'다가오는 날')+'</b><span>가까운 순</span></div>'+(L.length?L.map(ddUpRow).join(''):'<div class="empty">없어요</div>')+'</div>';}
-  if(DDF==='all'||DDF==='past')h+='<div class="card"><div class="hd"><b>지난 날부터</b><span>최근 순</span></div>'+(past.length?past.map(ddPastRow).join(''):'<div class="empty">없어요</div>')+'</div>';
+  var h0=h,cL='',cR='';h='';   // PC 2단(2026-12-14 사용자): 왼쪽 다가오는·만기·못 읽은 줄, 오른쪽 지난 날부터 · 폰은 order로 원래 순서
+  if(DDF!=='past'){var L=DDF==='yr'?yr:up;h+='<div class="card" style="order:1"><div class="hd"><b>'+(DDF==='yr'?'매년':'다가오는 날')+'</b><span>가까운 순</span></div>'+(L.length?L.map(ddUpRow).join(''):'<div class="empty">없어요</div>')+'</div>';}
+  cL+=h;h='';
+  if(DDF==='all'||DDF==='past')cR='<div class="card" style="order:2"><div class="hd"><b>지난 날부터</b><span>최근 순</span></div>'+(past.length?past.map(ddPastRow).join(''):'<div class="empty">없어요</div>')+'</div>';
   if(DDF==='all'||DDF==='up'){var ms=HH.mats.map(function(r){return {x:matDay(r),r:r};}).filter(function(o){return o.x!=null&&o.x>=TODAY-31;}).sort(function(a,b){return a.x-b.x;});
-    if(ms.length)h+='<div class="card"><div class="hd"><b>가계부 통장 만기</b><span>통장 탭 만기 날짜</span></div>'+ms.map(function(o){var r=o.r;
+    if(ms.length)h+='<div class="card" style="order:3"><div class="hd"><b>가계부 통장 만기</b><span>통장 탭 만기 날짜</span></div>'+ms.map(function(o){var r=o.r;
       return '<div class="ddr nc"><div><b>'+esc(r[0])+(r[6]?'<span class="tg">부모님·아이</span>':'')+'</b><small>'+esc([r[1],r[2]?'잔액 '+man(r[2]):'',r[4]?'만기 이자 '+man(r[4]):''].filter(Boolean).join(' · '))+' · 만기 '+fullD(o.x)+'</small></div><div class="v hh">'+dl(o.x)+'</div></div>';}).join('')+'</div>';}
-  if(bad.length)h+='<div class="card"><div class="hd red"><b>날짜를 못 읽은 줄 '+bad.length+'</b><span>눌러서 고치기</span></div>'+bad.map(function(d){return '<div class="ddr" data-dd="'+d.row+'"><div><b>'+esc(d.title)+'</b><small>'+esc(d.date||'(빈칸)')+(d.lu?' · 음력':'')+'</small></div><div class="v">?</div></div>';}).join('')+'</div>';
-  return h;}
+  if(bad.length)h+='<div class="card" style="order:4"><div class="hd red"><b>날짜를 못 읽은 줄 '+bad.length+'</b><span>눌러서 고치기</span></div>'+bad.map(function(d){return '<div class="ddr" data-dd="'+d.row+'"><div><b>'+esc(d.title)+'</b><small>'+esc(d.date||'(빈칸)')+(d.lu?' · 음력':'')+'</small></div><div class="v">?</div></div>';}).join('')+'</div>';
+  cL+=h;
+  return h0+'<div class="ddg">'+(cL?'<div class="ddc">'+cL+'</div>':'')+(cR?'<div class="ddc">'+cR+'</div>':'')+'</div>';}
 function ympk(y,m,y0){var Y0=ymdP(TODAY)[0],ys=[];for(var i=Math.min(y0!=null?y0:Y0,y);i<=Math.max(Y0+(y0!=null?1:2),y);i++)ys.push(i);
   return '<div class="ympk"><div class="yy">'+ys.map(function(v){return '<button data-yy="'+v+'"'+(v===y?' class="on"':'')+'>'+v+'</button>';}).join('')+'</div><div class="mm">'+
     [1,2,3,4,5,6,7,8,9,10,11,12].map(function(v){return '<button data-mm="'+v+'"'+(v===m?' class="on"':'')+'>'+v+'월</button>';}).join('')+'</div></div>';}
