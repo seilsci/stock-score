@@ -36,9 +36,8 @@ a{color:var(--c1)}
 // 항공권 가격 추적 화면(2026-12-14). 자료 = 가계부 시트 '항공권' 탭(Flight.gs flightBoot). 주소·키는 가계부 화면과 같은 브라우저 저장값(hh_u·hh_k).
 // 이 파일에는 개인 자료(산 값·이름·예약번호)를 넣지 않음: 산 값은 시트 설정 탭에서 받아 옴.
 var LS=window.localStorage,U=LS.getItem('hh_u'),K=LS.getItem('hh_k'),app=document.getElementById('app');
-var SRC={google:{n:'Google',c:'#2563eb'},duffel:{n:'Duffel',c:'#e07b00'},amadeus:{n:'Amadeus',c:'#7c3aed'},tp:{n:'Travelpayouts',c:'#0d9488'}};
-var FULL=['google','duffel','amadeus'];   // 4명 총액을 주는 출처(Travelpayouts는 성인 1명 값이라 따로)
-var D=null,RNG=0,HIDE={},SEL=-1,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=자동(7일 넘으면 캔들) CU 캔들 단위(시간)
+var SRC={google:{n:'Google',c:'#2563eb'}};   // 2026-12-14 사용자: Google만(다른 출처는 실제 값을 못 받아 지움)
+var D=null,RNG=0,SEL=-1,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=자동(7일 넘으면 캔들) CU 캔들 단위(시간)
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function won(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
 function kms(s){var m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/);return m?Date.UTC(+m[1],m[2]-1,+m[3],(+m[4]||0)-9,+m[5]||0):NaN;}   // KST 글자 → ms
@@ -47,8 +46,8 @@ function md(ms){var s=kst(ms);return (+s.slice(5,7))+'/'+(+s.slice(8,10));}
 function mdw(ymd){var t=kms(ymd),d=new Date(t+9*3600e3);return (d.getUTCMonth()+1)+'/'+d.getUTCDate()+'('+'일월화수목금토'[d.getUTCDay()]+')';}
 function call(fn,args){return fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:fn,args:args||[]})}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||'?');return j.v;});}
 // 줄 → 점: [시각,출처,총액,통화,가는 편,오는 편,YP편,확인,확인 가격,파는 곳,조건,응답ms,오류,링크,남은 한도]
-function rowsOf(v){var tst=v.test||{};return (v.rows||[]).map(function(r,i){return{test:!!tst[r[1]]||/시험 모드/.test(String(r[10])),i:i,ts:String(r[0]),t:kms(r[0]),src:r[1],amt:typeof r[2]==='number'?r[2]:Number(r[2])||0,cur:r[3],out:r[4],back:r[5],yp:Number(r[6])===1,ver:Number(r[7])||0,verAmt:Number(r[8])||0,sellers:r[9],cond:r[10],ms:Number(r[11])||0,err:r[12],link:r[13],left:r[14]};}).filter(function(p){return isFinite(p.t)&&SRC[p.src];});}
-// 종합 줄: 각 점의 시각마다, 출처별로 최근 24시간 안의 마지막 값 중 가장 싼 값
+function rowsOf(v){return (v.rows||[]).map(function(r,i){return{i:i,ts:String(r[0]),t:kms(r[0]),src:r[1],amt:typeof r[2]==='number'?r[2]:Number(r[2])||0,cur:r[3],out:r[4],back:r[5],yp:Number(r[6])===1,ver:Number(r[7])||0,verAmt:Number(r[8])||0,sellers:r[9],cond:r[10],ms:Number(r[11])||0,err:r[12],link:r[13],left:r[14]};}).filter(function(p){return isFinite(p.t)&&SRC[p.src];});}
+// 캔들에 쓰는 줄(출처가 Google 하나라 곧 Google 값 그대로; 여러 출처일 땐 출처별 최근 24시간 값 중 가장 싼 값)
 function minLine(P){var last={},out=[];P.forEach(function(p){last[p.src]=p;var m=null;for(var s in last){var q=last[s];if(p.t-q.t<=864e5&&(m===null||q.amt<m.amt))m=q;}if(m)out.push({t:p.t,v:m.amt,from:m});});return out;}
 // 캔들: 최저가 줄 점들을 KST 기준 unit시간 칸으로 묶어 시가·고가·저가·종가(+어느 출처·몇 시), 찍은 수·확인 수는 그 칸의 모든 4명 총액 값
 function candles(line,pts,unit){var m=unit*36e5,o={},ks=[];
@@ -99,54 +98,45 @@ function render(){
   if(!D)return;
   var v=D,cfg=v.cfg,P=rowsOf(v),paid=v.paid||0,now=Date.now();
   var t1=P.length?Math.max(now,P[P.length-1].t):now,t0=RNG?t1-RNG*864e5:(P.length?P[0].t:now-864e5),inR=function(p){return p.t>=t0;};
-  var good=P.filter(function(p){return p.yp&&p.amt>0&&!p.test;}),full=good.filter(function(p){return FULL.indexOf(p.src)>=0;}),tp=good.filter(function(p){return p.src==='tp';});
-  var line=minLine(full),cur=line.length?line[line.length-1]:null,dday=Math.round((kms(cfg.out)-kms(kst(now).slice(0,10)))/864e5);
-  var h='<h1>✈ 인천 ⇄ 나리타</h1><div class="sub">'+esc(cfg.outNo)+' '+mdw(cfg.out)+' · '+esc(cfg.backNo)+' '+mdw(cfg.back)+'<br>이코노미 · 성인 '+cfg.adults+' · 소아 '+cfg.kids.length+' · 유아 '+cfg.infants.length+' · <b>출발까지 D-'+Math.max(0,dday)+'</b></div>';
+  var good=P.filter(function(p){return p.yp&&p.amt>0;}),line=minLine(good),cur=good.length?good[good.length-1]:null,dday=Math.round((kms(cfg.out)-kms(kst(now).slice(0,10)))/864e5);
+  var h='<h1>✈ 인천 ⇄ 나리타</h1><div class="sub">'+esc(cfg.outNo)+' '+mdw(cfg.out)+' · '+esc(cfg.backNo)+' '+mdw(cfg.back)+'<br>이코노미 · 성인 '+cfg.adults+' · 소아 '+cfg.kids.length+' · 유아 '+cfg.infants.length+' · <b>출발까지 D-'+Math.max(0,dday)+'</b> · Google 항공편 가격</div>';
   if(MSG)h+='<div class="err">'+esc(MSG)+'</div>';
   h+='<div class="cols"><div>';
-  // 지금 최저가
+  // 지금 값
   h+='<div class="card">';
-  if(cur){var df=paid?cur.v-paid:0,lo=null,hi=null;full.forEach(function(p){if(!lo||p.amt<lo.amt)lo=p;if(!hi||p.amt>hi.amt)hi=p;});
-    h+='<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="mu" style="font-size:12px">지금 최저가 ('+SRC[cur.from.src].n+' · '+esc(cur.from.ts.slice(5).replace('-','.'))+')</div><div class="big">'+won(cur.v)+'원</div></div>'+
+  if(cur){var df=paid?cur.amt-paid:0,lo=null,hi=null;good.forEach(function(p){if(!lo||p.amt<lo.amt)lo=p;if(!hi||p.amt>hi.amt)hi=p;});
+    h+='<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="mu" style="font-size:12px">지금 값 ('+esc(cur.ts.slice(5).replace('-','.'))+')</div><div class="big">'+won(cur.amt)+'원</div></div>'+
       (paid?'<span class="tag '+(df<=0?'dn':'up')+'">산 값보다 '+won(Math.abs(df))+(df<=0?'↓':'↑')+'</span>':'')+'</div>'+
       '<div class="foot">'+(paid?'산 값(좌석·할인 뺀 운임+유류+세금) '+won(paid)+'원 · ':'')+'최저 '+won(lo.amt)+'원('+md(lo.t)+') · 최고 '+won(hi.amt)+'원('+md(hi.t)+')</div>';}
-  else h+='<div class="mu" style="font-size:13px">아직 4명 총액 기록이 없어요. 키를 넣은 출처부터 다음 칸('+esc(v.next)+')에 찍혀요.</div>';
+  else h+='<div class="mu" style="font-size:13px">아직 기록이 없어요. 다음 칸('+esc(v.next)+')에 찍혀요.</div>';
   if(!paid)h+='<button class="btn" data-a="paid">산 값 넣기</button>';
   h+='</div>';
-  // 출처별 그래프
-  var ser=FULL.filter(function(s){return !HIDE[s];}).map(function(s){return{c:SRC[s].c,line:true,pts:full.filter(function(p){return p.src===s&&inR(p);}).map(function(p){return{t:p.t,v:p.amt};})};});
-  h+='<div class="card"><div class="chips">'+[[0,'전체'],[14,'14일'],[7,'7일']].map(function(r){return '<button data-rng="'+r[0]+'" class="'+(RNG===r[0]?'on':'')+'">'+r[1]+'</button>';}).join('')+'</div>'+
-    '<div class="chips" style="margin-top:0">'+FULL.map(function(s){return '<button data-src="'+s+'" class="'+(HIDE[s]?'off':'')+'"><span class="dot" style="background:'+SRC[s].c+'"></span>'+SRC[s].n+'</button>';}).join('')+'</div>'+
-    chart({series:ser,base:paid,t0:t0,t1:t1,h:210})+'<div class="foot">가족 4명 왕복 총액 · 점선 = 산 값</div>'+
-    '<div class="ttl" style="margin-top:12px">참고: Travelpayouts (성인 1명)</div>'+chart({series:[{c:SRC.tp.c,line:true,pts:tp.filter(inR).map(function(p){return{t:p.t,v:p.amt};})}],t0:t0,t1:t1,h:95})+'</div>';
-  h+='</div><div>';
-  // 종합: 점(모든 값 + 최저가 한 줄) 또는 캔들(최저가 줄 값으로 하루·6시간 시가·고가·저가·종가). 기록이 7일을 넘으면 캔들이 기본
+  // 그래프: 점(값마다 점, ● 살 수 있음 확인 ○ 미확인) 또는 캔들(하루·6시간). 기록이 7일을 넘으면 캔들이 기본
   var span=P.length?P[P.length-1].t-P[0].t:0,cv=VIEW?VIEW==='candle':span>7*864e5;
-  var vc='<div class="chips"><button data-view="dot" class="'+(cv?'':'on')+'">점</button><button data-view="candle" class="'+(cv?'on':'')+'">캔들</button>'+
-    (cv?'<span style="width:8px"></span><button data-cu="24" class="'+(CU===24?'on':'')+'">하루</button><button data-cu="6" class="'+(CU===6?'on':'')+'">6시간</button>':'')+'</div>';
+  h+='<div class="card"><div class="chips">'+[[0,'전체'],[14,'14일'],[7,'7일']].map(function(r){return '<button data-rng="'+r[0]+'" class="'+(RNG===r[0]?'on':'')+'">'+r[1]+'</button>';}).join('')+
+    '<span style="width:8px"></span><button data-view="dot" class="'+(cv?'':'on')+'">점</button><button data-view="candle" class="'+(cv?'on':'')+'">캔들</button>'+
+    (cv?'<button data-cu="24" class="'+(CU===24?'on':'')+'">하루</button><button data-cu="6" class="'+(CU===6?'on':'')+'">6시간</button>':'')+'</div>';
   if(cv){
-    var C=candles(line.filter(function(p){return p.t>=t0;}),full.filter(inR),CU),sc=null;C.forEach(function(c){if(c.k===SELC)sc=c;});if(!sc&&C.length)sc=C[C.length-1];
-    h+='<div class="card"><div class="ttl">종합: '+(CU===24?'하루':'6시간')+' 캔들 (4명 총액 최저가)</div>'+vc+candleChart(C,paid,sc)+(sc?candleBox(sc,paid):'')+
-      '<div class="foot">빨강 = 오름, 파랑 = 내림 · 심지 = 최고·최저 · 회색 선 = 7'+(CU===24?'일':'칸')+' 평균 · 아래 막대 = 찍은 수 · 캔들을 누르면 자세히</div></div>';
+    var C=candles(line.filter(function(p){return p.t>=t0;}),good.filter(inR),CU),sc=null;C.forEach(function(c){if(c.k===SELC)sc=c;});if(!sc&&C.length)sc=C[C.length-1];
+    h+=candleChart(C,paid,sc)+(sc?candleBox(sc,paid):'')+'<div class="foot">가족 4명 왕복 총액 · 빨강 = 오름, 파랑 = 내림 · 심지 = 최고·최저 · 회색 선 = 7'+(CU===24?'일':'칸')+' 평균 · 아래 막대 = 찍은 수 · 캔들을 누르면 자세히</div></div>';
   }else{
-  var fr=full.filter(inR),sel=SEL>=0?P.filter(function(p){return p.i===SEL;})[0]:null;
-  h+='<div class="card"><div class="ttl">종합: 모든 값 + 최저가 한 줄</div>'+vc+'<div class="chips">'+FULL.map(function(s){return '<span style="font-size:12px;margin-right:6px"><span class="dot" style="background:'+SRC[s].c+'"></span>'+SRC[s].n+'</span>';}).join('')+'<span style="font-size:12px">● 살 수 있음 확인 ○ 미확인</span></div>'+
-    chart({series:FULL.map(function(s){return{c:SRC[s].c,pts:fr.filter(function(p){return p.src===s;}).map(function(p){return{t:p.t,v:p.amt,fill:p.ver===1,i:p.i};})};}),line:line.filter(function(p){return p.t>=t0;}),base:paid,t0:t0,t1:t1,h:220,pick:true});
-  if(sel){h+='<div class="box"><div class="row"><b>'+esc(sel.ts.slice(5).replace('-','.'))+' · '+SRC[sel.src].n+'</b><b class="'+(paid&&sel.amt<paid?'dn':'')+'">'+won(sel.amt)+'원</b></div>'+
-    '<div class="row"><span>살 수 있음</span><span class="'+(sel.ver===1?'dn':sel.ver<0?'up':'mu')+'">'+(sel.ver===1?'● 확인'+(sel.verAmt?' '+won(sel.verAmt)+'원':''):sel.ver<0?'✕ 확인 때 값이 다름'+(sel.verAmt?' ('+won(sel.verAmt)+'원)':''):'○ 미확인')+'</span></div>'+
-    (sel.sellers?'<div class="row"><span>파는 곳</span><span>'+esc(sel.sellers)+'</span></div>':'')+
-    '<div class="row"><span>편</span><span>'+esc(sel.out)+' / '+esc(sel.back)+'</span></div>'+(sel.cond?'<div class="row"><span>조건</span><span>'+esc(sel.cond)+'</span></div>':'')+
-    (sel.err?'<div class="row"><span>메모</span><span class="up">'+esc(sel.err)+'</span></div>':'')+(sel.link?'<div class="row"><span></span><a href="'+esc(sel.link)+'" target="_blank" rel="noopener">예약 화면 열기 ↗</a></div>':'')+'</div>';}
-  h+='<div class="foot">점을 누르면 자세히 · 검은 줄 = 그때 출처별 최근 24시간 값 중 가장 싼 값</div></div>';
+    var sel=SEL>=0?good.filter(function(p){return p.i===SEL;})[0]:null;
+    h+=chart({series:[{c:SRC.google.c,line:true,pts:good.filter(inR).map(function(p){return{t:p.t,v:p.amt,fill:p.ver===1,i:p.i};})}],base:paid,t0:t0,t1:t1,h:230,pick:true});
+    if(sel)h+='<div class="box"><div class="row"><b>'+esc(sel.ts.slice(5).replace('-','.'))+'</b><b class="'+(paid&&sel.amt<paid?'dn':'')+'">'+won(sel.amt)+'원</b></div>'+
+      '<div class="row"><span>살 수 있음</span><span class="'+(sel.ver===1?'dn':sel.ver<0?'up':'mu')+'">'+(sel.ver===1?'● 확인'+(sel.verAmt?' '+won(sel.verAmt)+'원':''):sel.ver<0?'✕ 확인 때 값이 다름'+(sel.verAmt?' ('+won(sel.verAmt)+'원)':''):'○ 미확인(싸질 때만 확인)')+'</span></div>'+
+      (sel.sellers?'<div class="row"><span>파는 곳</span><span>'+esc(sel.sellers)+'</span></div>':'')+
+      '<div class="row"><span>편</span><span>'+esc(sel.out)+' / '+esc(sel.back)+'</span></div>'+(sel.cond?'<div class="row"><span>조건</span><span>'+esc(sel.cond)+'</span></div>':'')+
+      (sel.err?'<div class="row"><span>메모</span><span class="up">'+esc(sel.err)+'</span></div>':'')+(sel.link?'<div class="row"><span></span><a href="'+esc(sel.link)+'" target="_blank" rel="noopener">예약 화면 열기 ↗</a></div>':'')+'</div>';
+    h+='<div class="foot">가족 4명 왕복 총액 · ● 살 수 있음 확인 ○ 미확인 · 점선 = 산 값 · 그래프를 누르면 가장 가까운 점 자세히</div></div>';
   }
-  // 출처 비교
-  h+='<div class="card"><div class="ttl">출처 비교'+(P.length?' ('+md(P[0].t)+'~'+md(P[P.length-1].t)+')':'')+'</div><table><tr><th>출처</th><th>받음</th><th>YP편</th><th>확인됨</th><th>응답</th><th>한도</th></tr>';
-  ['google','duffel','amadeus','tp'].forEach(function(s){var a=P.filter(function(p){return p.src===s;}),got=a.filter(function(p){return p.amt>0;}),yp=a.filter(function(p){return p.yp;}).length,vr=a.filter(function(p){return p.ver===1;}).length,ms=got.length?got.reduce(function(x,p){return x+p.ms;},0)/got.length:0,lf=a.filter(function(p){return p.left!==''&&p.left!==null;});
-    h+='<tr><td><span class="dot" style="background:'+SRC[s].c+'"></span>'+SRC[s].n+(v.test&&v.test[s]?' <span class="mu" style="font-size:11px">시험 모드·그래프 뺌</span>':'')+'</td>'+(!v.has[s]&&!a.length?'<td class="mu" colspan="5">키 없음</td>':'<td>'+got.length+'/'+a.length+'</td><td>'+yp+'</td><td'+(s==='tp'?' class="mu">불가':'>'+vr)+'</td><td>'+(ms?(ms/1000).toFixed(1)+'초':'—')+'</td><td>'+(s==='google'&&lf.length?esc(lf[lf.length-1].left)+' 남음':'—')+'</td>')+'</tr>';});
-  var gp=v.gplan||{k:0,at:[]};
-  h+='</table><div class="foot">기록 '+P.length+'개 · Google 오늘 '+gp.k+'번'+(gp.at.length?' ('+gp.at.map(esc).join(' · ')+')':'')+(gp.left!==''&&gp.left!=null?' · 남은 한도에 맞춤':'')+' · 나머지 칸은 실제 키가 있는 출처만(시험 키는 \'지금 찍기\'로만) · 다음 칸 '+esc(v.next)+(v.on?'':' · <span class="up">자동 실행 꺼짐</span>')+'</div>';
-  h+='<div style="margin-top:6px">'+['google','duffel','amadeus','tp'].filter(function(s){return v.has[s];}).map(function(s){return '<button class="btn" data-now="'+s+'"'+(BUSY?' disabled':'')+'>'+(BUSY===s?'찍는 중…':SRC[s].n+' 지금 찍기')+'</button>';}).join('')+'</div>';
-  h+='<details style="margin-top:8px"><summary>최근 기록 '+Math.min(P.length,15)+'개</summary>'+P.slice(-15).reverse().map(function(p){return '<div class="lg"><b>'+esc(p.ts.slice(5))+'</b> '+SRC[p.src].n+' · '+(p.amt?won(p.amt)+'원':'—')+' · '+esc(p.out)+(p.back?' / '+esc(p.back):'')+(p.err?' · <span class="up">'+esc(p.err)+'</span>':'')+'</div>';}).join('')+'</details></div>';
+  h+='</div><div>';
+  // 기록
+  var got=P.filter(function(p){return p.amt>0;}),vr=P.filter(function(p){return p.ver===1;}).length,ms=got.length?got.reduce(function(x,p){return x+p.ms;},0)/got.length:0,lf=P.filter(function(p){return p.left!==''&&p.left!==null;}),gp=v.gplan||{k:0,at:[]};
+  h+='<div class="card"><div class="ttl">기록</div><table><tr><th>받음</th><th>YP731·732</th><th>확인됨</th><th>응답</th><th>남은 한도</th></tr>'+
+    '<tr><td>'+got.length+'/'+P.length+'</td><td>'+good.length+'</td><td>'+vr+'</td><td>'+(ms?(ms/1000).toFixed(1)+'초':'—')+'</td><td>'+(lf.length?esc(lf[lf.length-1].left):'—')+'</td></tr></table>'+
+    '<div class="foot">'+(v.has&&v.has.google?'오늘 '+gp.k+'번'+(gp.at.length?' ('+gp.at.map(esc).join(' · ')+')':'')+' · 남은 한도에 맞춰 날마다 다시 정함':'<span class="up">SerpApi 키 없음(스크립트 속성 SERPAPI_KEY)</span>')+(v.on?'':' · <span class="up">자동 실행 꺼짐</span>')+'</div>';
+  if(v.has&&v.has.google)h+='<div style="margin-top:6px"><button class="btn" data-now="google"'+(BUSY?' disabled':'')+'>'+(BUSY?'찍는 중…(30~50초)':'지금 찍기')+'</button></div>';
+  h+='<details style="margin-top:8px"><summary>최근 기록 '+Math.min(P.length,15)+'개</summary>'+P.slice(-15).reverse().map(function(p){return '<div class="lg"><b>'+esc(p.ts.slice(5))+'</b> · '+(p.amt?won(p.amt)+'원':'—')+(p.ver===1?' ●':'')+' · '+esc(p.out)+(p.back?' / '+esc(p.back):'')+(p.err?' · <span class="up">'+esc(p.err)+'</span>':'')+'</div>';}).join('')+'</details></div>';
   h+='</div></div><div class="foot" style="text-align:center;margin-top:12px">'+esc(v.now)+' 기준 · <a href="#" data-a="rekey">주소·키 다시 입력</a></div>';
   app.innerHTML=h;
 }
@@ -156,11 +146,10 @@ app.addEventListener('click',function(e){
     var best=null,bd=1e9;sv.querySelectorAll('circle.pt').forEach(function(c){var dx=c.cx.baseVal.value-q.x,dy=c.cy.baseVal.value-q.y,d=dx*dx*4+dy*dy;if(d<bd){bd=d;best=c;}});
     if(best&&bd<2500){SEL=+best.getAttribute('data-i');render();}return;}
   var cd=e.target.closest('rect.cd');if(cd){SELC=+cd.getAttribute('data-k');render();return;}
-  var b=e.target.closest('[data-rng],[data-src],[data-a],[data-now],[data-view],[data-cu]');if(!b)return;
+  var b=e.target.closest('[data-rng],[data-a],[data-now],[data-view],[data-cu]');if(!b)return;
   if(b.hasAttribute('data-view')){VIEW=b.getAttribute('data-view');render();return;}
   if(b.hasAttribute('data-cu')){CU=+b.getAttribute('data-cu');SELC=null;render();return;}
   if(b.hasAttribute('data-rng')){RNG=+b.getAttribute('data-rng');render();return;}
-  if(b.hasAttribute('data-src')){var s=b.getAttribute('data-src');HIDE[s]=!HIDE[s];render();return;}
   if(b.hasAttribute('data-now')){var src=b.getAttribute('data-now');if(src==='google'&&!confirm('Google(SerpApi)은 무료 한도를 2~3번 쓰고 30~50초 걸려요. 지금 찍을까요?'))return;
     BUSY=src;render();call('flightNow',[src]).then(function(r){BUSY='';MSG=r&&r.err?SRC[src].n+': '+r.err:'';load();}).catch(function(x){BUSY='';var net=/fetch|network|load failed/i.test(x.message);   // Google은 40초 넘게 걸려 폰 브라우저가 먼저 끊기도 함(서버는 끝까지 찍음, 2026-12-14)
       MSG=SRC[src].n+': '+(net?'응답이 늦어 화면 연결이 끊겼어요. 서버는 계속 찍는 중일 수 있어 30초 뒤 다시 불러와요.':x.message);render();if(net)setTimeout(function(){MSG='';load();},30000);});return;}
@@ -168,7 +157,7 @@ app.addEventListener('click',function(e){
   if(a==='paid'){var v=prompt('산 값(좌석·할인 뺀 운임+유류할증료+세금, 원)');if(!v)return;call('flightPaidSet',[v]).then(function(){load();}).catch(function(x){MSG=x.message;render();});}
   if(a==='rekey'&&confirm('가계부 웹 앱 주소와 키를 다시 입력할까요?')){LS.removeItem('hh_u');LS.removeItem('hh_k');location.reload();}
 });
-function load(){call('flightBoot',[]).then(function(v){D=v;MSG=MSG||'';if(SEL<0){var P=rowsOf(v).filter(function(p){return p.yp&&p.amt>0&&FULL.indexOf(p.src)>=0;}),m=null;P.forEach(function(p){if(!m||p.amt<m.amt)m=p;});if(m)SEL=m.i;}
+function load(){call('flightBoot',[]).then(function(v){D=v;MSG=MSG||'';if(SEL<0){var P=rowsOf(v).filter(function(p){return p.yp&&p.amt>0}),m=null;P.forEach(function(p){if(!m||p.amt<m.amt)m=p;});if(m)SEL=m.i;}
   try{LS.setItem('fl_boot',JSON.stringify(v));}catch(e){}render();}).catch(function(x){MSG='불러오지 못했어요: '+x.message;if(D)render();else app.innerHTML='<div class="err">'+esc(MSG)+'</div><button class="btn" data-a="rekey">주소·키 다시 입력</button>';});}
 (function(){
   if(!U||!K){U=(prompt('가계부 웹 앱 주소(…/exec)')||'').trim();K=U?(prompt('키')||'').trim():'';if(!U||!K){app.innerHTML='<div class="sub">주소와 키가 필요해요. 새로 고침하면 다시 물어봐요.</div>';return;}LS.setItem('hh_u',U);LS.setItem('hh_k',K);}
