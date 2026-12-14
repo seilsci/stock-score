@@ -767,11 +767,20 @@ function restore(c){if(c.text)document.getElementById('fText').value=c.text;if(c
 // 현금 거래 ↔ 수시입출금 통장(메모 끝 '통장: 이름', 서버 accTagOf_와 같은 규칙)
 function cashAccs(){var A=D.accounts;if(!A||!A.head)return[];var H=A.head,ck=H.indexOf('종류'),cx=H.indexOf('만기'),cm=H.indexOf('자금');
   return A.rows.filter(function(r){var t=String(r[0])+String(r[1]),c=(ck>=0&&String(r[ck]).trim()==='수시입출금')||(cx>=0&&String(r[cx]).trim()==='수시입출금');return c&&!isPar(t)&&!/유초|엔화|¥/.test(t);})
-    .map(function(r){return {name:String(r[0]).trim(),bal:typeof r[cm]==='number'?r[cm]:0,row:r[H.length]};});}
+    .map(function(r,i){return {name:String(r[0]).trim(),bal:typeof r[cm]==='number'?r[cm]:0,row:r[H.length],i:i};})
+    .sort(function(a,b){return accRank(a.name)-accRank(b.name)||a.i-b.i;});}
+var ACC_ORD=['직장인','올원e','토스'];   // 수시입출금 통장 순서·첫째가 기본 선택(2026-12-14 사용자), 나머지는 탭 순서대로 뒤에
+function accRank(n){var k=ACC_ORD.indexOf(n);return k<0?ACC_ORD.length:k;}
+// 마이너스 통장은 안 씀(2026-12-14 사용자): 수시입출금 통장 잔액이 0 아래가 되는 저장은 화면에서 먼저 막음(서버 accApplyS_도 거절)
+function accEffT(k,p,a,ok,acc){return acc&&ok&&((k==='지출'&&p==='현금')||k==='수입')?{name:acc,d:k==='지출'?-a:a}:null;}
+function accNeg(ch){var m={},bad=[];PEND.forEach(function(x){if(x.state==='wait'&&x.o)ch.push(accEffT(x.o.kind,x.o.pay,Number(x.o.amt)||0,x.o.ok!==false,x.o.acc));});
+  ch.forEach(function(c){if(c&&c.name&&c.d)m[c.name]=(m[c.name]||0)+c.d;});
+  cashAccs().forEach(function(a){var d=m[a.name];if(d<0&&Math.round(a.bal+d)<0)bad.push(a.name+' 잔액 '+won(a.bal)+'원 → '+won(a.bal+d)+'원');});
+  return bad.length?'통장 잔고는 0 아래가 될 수 없어요: '+bad.join(' · '):'';}
 function accTag(m){var x=String(m||'').match(/(?:^|\s)통장:\s*(.+?)\s*$/);return x?x[1]:'';}
 function accStrip(m){return String(m||'').replace(/\s*(?:^|\s)통장:\s*.+$/,'').trim();}
 function accSet(m,n){var b=accStrip(m);return n?(b?b+' ':'')+'통장: '+n:b;}
-function accDef(){var L=cashAccs(),w=L.filter(function(a){return /웰컴/.test(a.name);})[0];return w?w.name:(L[0]?L[0].name:'');}
+function accDef(){var L=cashAccs();return L[0]?L[0].name:'';}
 function accDraw(){var w=document.getElementById('fAccW');if(!w)return;var q=function(id){var b=document.querySelector('#'+id+' button.on');return b?b.dataset.v:'';},k=q('fKind')||'지출',p=q('fPay');
   if(!((k==='지출'&&p==='현금')||k==='수입')){w.innerHTML='';return;}
   var L=cashAccs(),cur=w.dataset.v;if(cur===undefined)cur=ED?accTag(ED.memo):(k==='지출'?accDef():'');
@@ -812,7 +821,10 @@ function openCardPay(ym,bill,pd){var PK=pd?'payOut':'cardPay',L=cashAccs(),cur=c
     var o={row:t[10],chk:{date:t[0],text:t[2],amt:t[3]},date:t[0],kind:'수입',text:t[2],amt:String(a),who:t[5]||'',catSet:t[6]!=='',cat:t[6]||'',sub:t[7]||'',memo:'',ok:true,acc:dep},lt=t.slice();lt[3]=a;lt[11]=1;lt[12]=accSet('',dep);patchTx(lt);
     bqAdd({key:'tx'+t[10],fn:'homeSave',args:[o],undo:function(){patchTx(t);},ok:function(r){accsApply(r);if(r.ma)for(var my in r.ma)setMa(my,r.ma[my]);if(r.tuple)patchTx(adjT(r.tuple));}});});};
   document.getElementById('bSave').onclick=function(){var list=[];L.forEach(function(a,i){if(val(i)>0)list.push({name:a.name,amt:val(i)});});
-    if(!list.length&&!(pd&&sal.length)){msg('뺄 금액을 적어 주세요.');return;}go(list);};
+    if(!list.length&&!(pd&&sal.length)){msg('뺄 금액을 적어 주세요.');return;}
+    var ch=L.map(function(a,i){return {name:a.name,d:(had[a.name]||0)-val(i)};});
+    if(pd)sal.forEach(function(t,i){ch.push({name:dep,d:Number(String(document.getElementById('sl'+i).value).replace(/[^\d]/g,''))||0});});   // 급여는 먼저 들어감
+    var ng=accNeg(ch);if(ng){msg(ng);return;}go(list);};
   var bd=document.getElementById('bDel');if(bd)bd.onclick=function(){if(!confirm('인출을 되돌려 통장 잔액을 원래대로 할까요?'))return;go([]);};}
 // 엔화 현금 지갑(서버 jpySave·jpyDelete·jpyWalletSet, '엔화' 탭·설정 '엔화 현금'): 원화 합계와 따로, 엔끼리만
 function jpyD(){if(!D.jpy)D.jpy={wallet:0,rows:[]};return D.jpy;}
@@ -866,6 +878,8 @@ function save(){var c=readForm();
   if(c.all){if(!o.catSet){msg('바꿀 분류를 골라 주세요 (자동이 아닌 분류).');return;}o.allSame=true;}
   if(EXC.set&&c.kind==='지출')o.exc=EXC.on;
   if(ED){o.row=ED.row;o.chk=ED.chk;}
+  var o0=ED?findTx(ED.row):null,e0=o0?accEffT(o0[1],o0[4],Number(o0[3])||0,!!o0[11],accTag(o0[12])):null,
+    ng=accNeg([accEffT(o.kind,o.pay,Number(o.amt)||0,o.ok!==false,o.acc),e0?{name:e0.name,d:-e0.d}:null]);if(ng){msg(ng);return;}
   if(!ED&&!o.allSame){   // 새 거래: 메신저처럼 바로 닫고 회색 줄로 보여 주다가 서버가 끝나면 원래대로
     var amtN=Number(o.amt)||0,it={id:++PID,o:o,state:'wait',tuple:[o.date,o.kind,o.text,amtN,o.pay||'',o.who||'',o.catSet?String(o.cat):'',o.sub||'',0,0,-PID,1,accSet(o.memo,o.acc)]};
     PEND.push(it);F.date=c.date;closePop();pendDraw(1);pendPump();
@@ -890,7 +904,7 @@ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.c
   var id=Number(b.dataset.pid),it=PEND.filter(function(x){return x.id===id;})[0];if(!it)return;
   if(b.dataset.pa==='del'){PEND=PEND.filter(function(x){return x!==it;});pendDraw();}
   else{it.state='wait';pendDraw();pendPump();}},true);
-function del(){if(!ED)return;var k=ED.chk;if(!confirm('이 거래를 시트에서 지울까요?\n'+k.date+' '+k.text+' '+Number(k.amt).toLocaleString()+'원'))return;
+function del(){if(!ED)return;var k=ED.chk,o0=findTx(ED.row),e0=o0?accEffT(o0[1],o0[4],Number(o0[3])||0,!!o0[11],accTag(o0[12])):null,ng=e0?accNeg([{name:e0.name,d:-e0.d}]):'';if(ng){msg(ng);return;}if(!confirm('이 거래를 시트에서 지울까요?\n'+k.date+' '+k.text+' '+Number(k.amt).toLocaleString()+'원'))return;
   var dr=ED.row;ED=null;closePop();dropTx(dr);
   bqAdd({key:'txdel',fn:'homeDelete',args:[dr,k],undo:function(){oldClear();refresh();},ok:function(r){accsApply(r);if(r&&r.ma)for(var my in r.ma)setMa(my,r.ma[my]);}});}
 
@@ -1112,6 +1126,8 @@ function openAcc(rn){if(rn<0){toast('아직 시트에 저장하는 중이에요.
     ok=function(res,last){if(!last)return;D.accounts=res.accounts;if(res.maYm&&res.ma)setMa(res.maYm,res.ma);drawP4();};
   document.getElementById('bSave').onclick=function(){var vals=H.map(function(hd,i){return (mask&(1<<i))?null:document.getElementById('ac'+i).value.trim();});
     if(!vals[0]){msg('통장 이름을 적어 주세요.');return;}
+    var hv=function(n){var i=H.indexOf(n);return i<0?'':String(vals[i]===null?(r?r[i]:''):vals[i]).trim();};
+    if((hv('종류')==='수시입출금'||hv('만기')==='수시입출금')&&Number(hv('자금').replace(/,/g,''))<0){msg('통장 잔고는 0 아래가 될 수 없어요.');return;}
     var nr=r?r.slice():H.map(function(){return '';}).concat([-(++ACCT),A.newMask]);
     vals.forEach(function(v,i){if(v===null)return;var n=Number(String(v).replace(/,/g,''));nr[i]=v!==''&&!isNaN(n)?n:v;});
     if(r)D.accounts.rows=D.accounts.rows.map(function(x){return x===r?nr:x;});else D.accounts.rows=D.accounts.rows.concat([nr]);
