@@ -691,7 +691,7 @@ function openTx(ed,defDate){if(ed&&ed.row<0){toast('자동 계산 줄이에요 (
 function drawForm(){var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.kind;
   var catOpts=k==='수입'?FM.incCats.map(function(c){return [c,c];}):k==='조정'?[]:Object.keys(D.catNames).map(function(c){return [c,c+' '+D.catNames[c]];});
   var curCat=e?e.cat:'';
-  var h=(e?'':'<button type="button" class="clipb" id="fClip">📋 카드 문자 붙여넣기 (날짜·금액·내용 자동)</button><button type="button" class="clipb" id="fJpy" style="margin-top:6px">¥ 엔화로 적기 (엔화 현금 지갑)</button>')+'<div class="pick" id="fKind" style="margin-top:6px">'+FM.kinds.map(function(x){return '<button data-v="'+x+'"'+(x===k?' class="on"':'')+'>'+x+'</button>';}).join('')+'</div>'+
+  var h=(e?'':'<button type="button" class="clipb" id="fClip">📋 카드 문자 붙여넣기 (신한·농협·구리, 여러 건도)</button><button type="button" class="clipb" id="fJpy" style="margin-top:6px">¥ 엔화로 적기 (엔화 현금 지갑)</button>')+'<div class="pick" id="fKind" style="margin-top:6px">'+FM.kinds.map(function(x){return '<button data-v="'+x+'"'+(x===k?' class="on"':'')+'>'+x+'</button>';}).join('')+'</div>'+
    '<div class="two"><div><label>날짜</label><input type="date" id="fDate" value="'+(e?e.date:(F.date||today()))+'"></div><div><label>금액</label><input class="amt" id="fAmt" inputmode="numeric" placeholder="0" value="'+(e&&e.amt!==''?Number(e.amt).toLocaleString():'')+'"></div></div><div class="hint" id="fNh"></div>'+
    '<label>내용</label><input id="fText" autocomplete="off" placeholder="가게 이름 - 산 것" value="'+esc(e?e.text:'')+'"><div class="hint" id="fHint"></div>'+((e?e.kind:F.kind)==='지출'?'<button type="button" class="excb" id="fExc" title="같은 이름이 여러 분류일 수 있으면(예: 구리시청 = 주차비·대형폐기물) 켜 두세요. 자동으로 정하지 않고 매번 직접 골라요.">🔀 이 이름은 매번 직접 고르기</button>':'')+
    (k==='지출'?'<label>결제</label><div class="pick" id="fPay">'+FM.pays.map(function(x){var on=(e?e.pay:F.pay)===x;return '<button data-v="'+x+'"'+(on?' class="on"':'')+'>'+x.replace('카드','')+'</button>';}).join('')+'</div>':'')+
@@ -708,7 +708,7 @@ function drawForm(){var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.ki
   var tx=document.getElementById('fText');tx.oninput=function(){clearTimeout(clsT);clsT=setTimeout(hint,450);};if(tx.value)hint();
   var cb=document.getElementById('fClip');if(cb)cb.onclick=clipFill;var jb=document.getElementById('fJpy');if(jb)jb.onclick=function(){var d=document.getElementById('fDate').value;openJpy(null,d);};
   EXC={on:false,set:false};var xb=document.getElementById('fExc');if(xb)xb.onclick=function(){EXC.on=!EXC.on;EXC.set=true;excDraw();};
-  document.getElementById('bSave').onclick=save;document.getElementById('bCancel').onclick=closePop;
+  document.getElementById('bSave').onclick=save;document.getElementById('bCancel').onclick=function(){CLIPQ=[];closePop();};
   if(e)document.getElementById('bDel').onclick=del;else setTimeout(function(){document.getElementById('fAmt').focus();},50);
 }
 // 카드 승인 문자 → 날짜·금액·내용·결제 (예: 신한카드(1234)승인 홍*동 12,000원(일시불)12/12 14:36 ○○마트 누적345,678원)
@@ -721,11 +721,38 @@ function clipParse(t){t=String(t||'').replace(/\s+/g,' ').trim();if(!t)return nu
   if(!text){var mm=t.replace(/\(일시불\)|\(\d+개월\)/g,'').match(/원\s*(?:\d{1,2}\/\d{1,2}\s*\d{1,2}:\d{2})?\s*([^\d][^누]*?)\s*(?:누적|$)/);text=mm?mm[1].trim():'';}
   var hd=t.split(/승인|취소/)[0],pay=/신한/.test(hd)?'신한카드':/농협|NH/i.test(hd)?'농협카드':'';
   return {date:date,amt:amt,text:text,pay:pay};}
-function clipFill(){var go=function(t){var r=clipParse(t);if(!r){msg('카드 문자를 못 읽었어요. 문자 전체를 복사했는지 확인해 주세요.');return;}
-    var cur=readForm();F.kind='지출';if(r.pay&&FM.pays.indexOf(r.pay)>=0)F.pay=r.pay;F.date=r.date;drawForm();
-    restore({text:r.text,amt:r.amt.toLocaleString(),date:r.date,memo:cur.memo});nhHint();msg('문자에서 채웠어요 — 확인하고 저장하세요',true);};
-  var ask=function(){var t=prompt('카드 문자를 여기에 붙여넣어 주세요');if(t)go(t);};
-  if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(function(t){if(clipParse(t))go(t);else ask();},ask);else ask();}
+// 구리사랑카드 결제 알림 → 금액·가게·문자 잔액 (예: 결제 완료 2,900원 / ○○약국 / 구리사랑상품권추가형인센티브 223원 / 구리사랑카드(통합) 총 보유 잔액 34,958원)
+// 여러 건을 한꺼번에 붙여넣어도 '결제 완료/취소'마다 나눔. 날짜는 문자에 없어서 오늘.
+function guriParse(t){t=String(t||'');if(!/구리사랑/.test(t))return [];
+  return t.split(/(?=결제\s*(?:완료|취소))/).map(function(b){var am=b.match(/결제\s*(완료|취소)\s*([\d,]+)\s*원/),bm=b.match(/잔액\s*([\d,]+)\s*원/);if(!am||!bm)return null;
+    var lines=b.split(/\n/).map(function(x){return x.trim();}).filter(function(x){return x;}),store='';
+    for(var i=1;i<lines.length;i++){if(!/인센티브|잔액|구리사랑|^\d/.test(lines[i])){store=lines[i];break;}}
+    if(!store){var r=b.replace(am[0],'').replace(/구리사랑상품권.*$/m,'').replace(/구리사랑카드.*$/m,'').trim();store=r.split(/\s{2,}|\n/)[0]||'';}
+    var im=b.match(/인센티브\s*([\d,]+)\s*원/),n=function(x){return Number(String(x).replace(/,/g,''));};
+    return {amt:(am[1]==='취소'?-1:1)*n(am[2]),bal:n(bm[1]),text:store,inc:im?n(im[1]):0,cancel:am[1]==='취소'};}).filter(function(x){return x&&x.amt;});}
+// 구리 카드별 지금 잔액(장부) = 가장 최근 월말 자산 값 − 아직 서버에 안 간 저장 대기 줄
+var GURI=['구리수철','구리이화'];
+function guriBal(){var o={};GURI.forEach(function(c){var ym='';D.ma.forEach(function(r){if(r[1]===c&&r[0]>ym)ym=r[0];});o[c]=ym?(maOf(ym)[c]||0):null;
+    PEND.forEach(function(it){if(it.o.pay===c&&it.o.kind==='지출')o[c]-=Number(it.o.amt)||0;});});return o;}
+// 문자 잔액으로 카드 고르기: 장부 잔액 − 결제액 = 문자 잔액인 카드. 여러 건이면 앞 건의 문자 잔액을 이어서 씀(순서가 거꾸로여도 맞는 쪽으로)
+function guriMatch(list){var run=function(L){var B=guriBal(),ok=0;L.forEach(function(m){var best=null;GURI.forEach(function(c){if(B[c]==null)return;var d=Math.abs(B[c]-m.amt-m.bal);if(!best||d<best.d)best={c:c,d:d,before:B[c]};});
+      m.pay=best?best.c:'';m.exact=best&&best.d===0;m.before=best?best.before:null;m.dup=GURI.some(function(c){return B[c]===m.bal;})&&!m.exact;if(m.exact)ok++;if(best)B[best.c]=m.bal;});return ok;};
+  var a=list.map(function(m){return Object.assign({},m);}),b=list.slice().reverse().map(function(m){return Object.assign({},m);});
+  return run(b)>run(a)?b:a;}
+var CLIPQ=[];
+function guriFill(m,left){F.kind='지출';if(m.pay)F.pay=m.pay;F.date=today();drawForm();
+  restore({text:m.text,amt:m.amt.toLocaleString(),date:F.date});
+  var w=m.pay?(m.pay+' 장부 잔액 '+won(m.before)+' − '+won(m.amt)+' = '+won(m.before-m.amt)+'원'+(m.exact?' ✓ 문자 잔액과 같음':' ≠ 문자 잔액 '+won(m.bal)+'원 → 결제를 확인하세요')):'구리 카드 잔액을 못 찾았어요 — 결제를 골라 주세요';
+  if(m.dup)w+=' · 같은 잔액이 이미 장부에 있어요(이미 넣은 건일 수 있음)';
+  if(m.inc)w+=' · 인센티브 '+won(m.inc)+'원';
+  msg(w+(left?' · 저장하면 다음 건 '+left+'개':'')+' — 확인하고 저장하세요',m.exact&&!m.dup);}
+function clipFill(){var go=function(t){var g=guriParse(t);
+    if(g.length){g=guriMatch(g);var cur=g.shift();CLIPQ=g;guriFill(cur,CLIPQ.length);return;}
+    var r=clipParse(t);if(!r){msg('카드 문자를 못 읽었어요. 문자 전체를 복사했는지 확인해 주세요.');return;}
+    var cur2=readForm();F.kind='지출';if(r.pay&&FM.pays.indexOf(r.pay)>=0)F.pay=r.pay;F.date=r.date;drawForm();
+    restore({text:r.text,amt:r.amt.toLocaleString(),date:r.date,memo:cur2.memo});nhHint();msg('문자에서 채웠어요 — 확인하고 저장하세요',true);};
+  var ask=function(){var t=prompt('카드 문자를 여기에 붙여넣어 주세요 (신한·농협 승인 문자, 구리사랑카드 결제 알림 — 여러 건도 됨)');if(t)go(t);};
+  if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(function(t){if(clipParse(t)||guriParse(t).length)go(t);else ask();},ask);else ask();}
 // 소분류 고르기: 그 구분·분류에서 쓰인 소분류(많이 쓴 순) + 자동(빈칸) + 직접 적기
 function subOpts(kind,cat,cur){var sel=document.getElementById('fSubSel'),inp=document.getElementById('fSub');if(!sel)return;
   var l=(cat&&cat!=='__auto'&&FM.subs&&FM.subs[kind+'|'+cat])||[];l=l.slice();if(cur&&l.indexOf(cur)<0)l.unshift(cur);
@@ -841,7 +868,9 @@ function save(){var c=readForm();
   if(ED){o.row=ED.row;o.chk=ED.chk;}
   if(!ED&&!o.allSame){   // 새 거래: 메신저처럼 바로 닫고 회색 줄로 보여 주다가 서버가 끝나면 원래대로
     var amtN=Number(o.amt)||0,it={id:++PID,o:o,state:'wait',tuple:[o.date,o.kind,o.text,amtN,o.pay||'',o.who||'',o.catSet?String(o.cat):'',o.sub||'',0,0,-PID,1,accSet(o.memo,o.acc)]};
-    PEND.push(it);F.date=c.date;closePop();pendDraw(1);pendPump();return;}
+    PEND.push(it);F.date=c.date;closePop();pendDraw(1);pendPump();
+    if(CLIPQ.length){var nx=CLIPQ.shift();setTimeout(function(){openTx();guriFill(nx,CLIPQ.length);},80);}   // 구리 알림 여러 건: 다음 건을 채워서 열기
+    return;}
   var was=!!ED,orig=ED?findTx(ED.row):null;ED=null;F.date=c.date;closePop();
   if(was&&orig&&!o.allSame){var lt=orig.slice();lt[0]=o.date;lt[1]=o.kind;lt[2]=o.text;lt[3]=Number(o.amt)||0;lt[4]=o.pay||'';lt[5]=o.who||'';if(o.catSet)lt[6]=String(o.cat);lt[7]=o.sub||'';lt[11]=o.ok?1:0;lt[12]=accSet(o.memo,o.acc);patchTx(lt);focusTx(lt[10]);}
   bqAdd({key:'tx'+(o.row||''),fn:'homeSave',args:[o],undo:function(){if(orig)patchTx(orig);else refresh();},
