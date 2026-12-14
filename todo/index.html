@@ -9,7 +9,8 @@ body{margin:0;background:var(--bg);font-family:-apple-system,"Apple SD Gothic Ne
 button{font-family:inherit;cursor:pointer}
 .wrap{max-width:560px;margin:0 auto;padding:14px 12px 28px;box-sizing:border-box}
 .ddg{display:flex;flex-direction:column}.ddc{display:contents}
-@media (min-width:1000px){.ddg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;align-items:start}.ddc{display:block;min-width:0}.ddc>.card:first-child{margin-top:0}}   /* 디데이·오늘·생리·전체 PC 2단 */
+@media (min-width:1000px){.ddg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;align-items:start}.ddc{display:block;min-width:0}.ddc>.card:first-child{margin-top:0}}   /* 디데이·오늘·생리 PC 2단 */
+@media (min-width:1000px){.tdc{column-count:2;column-gap:28px}.tdc>.it{break-inside:avoid}}   /* 전체 탭 할 일 목록: PC는 반씩 두 칸(2026-12-14 사용자) */
 @media (min-width:1000px){.wrap{max-width:none;padding:18px 28px 30px}.cal .d{min-height:110px}}   /* PC는 창 폭을 꽉 채움(2026-12-14 사용자) */
 .top{display:flex;justify-content:space-between;align-items:flex-start}.top h1{font-size:19px;margin:0;white-space:nowrap}
 .top{align-items:center;gap:8px}.top .r{text-align:right;display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;min-width:0}.top .r>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.top .lk{font-size:11.5px;color:var(--c1);text-decoration:none;background:var(--s);border-radius:12px;padding:3px 8px;font-weight:600;margin-left:5px;white-space:nowrap;flex:0 0 auto}.top .rf{flex:0 0 auto}.top .r span{font-size:11px;color:var(--t2)}
@@ -743,14 +744,11 @@ function fLines(x){return (fHol(ymdP(x)[0])[x]||[]).map(function(q){return '<div
 function drawAll(){var T=TODAY,list=TD.map(function(t){var lm=lastMiss(t);return {t:t,x:lm!=null?lm:nextUndone(t,T)};}),h='',PS=PR.length?prStat():null;if(PS&&PS.next!=null)list.push({pr:1,S:PS,x:PS.next,t:{title:''}});   // 생리 예정(다음 시작 예상일)
   list.sort(function(a,b){return (a.x==null?1e9:a.x)-(b.x==null?1e9:b.x)||(a.t.title<b.t.title?-1:1);});
   h+='<div class="addb"><button data-act="addtd">＋ 할 일 추가</button></div>';
-  h+='<div class="ddg"><div class="ddc">';   // PC 2단(2026-12-14 사용자): 왼쪽 할 일 목록, 오른쪽 가계부에서 오는 것 · 아래 버튼은 전체 폭
-  h+='<div class="card"><div class="hd"><b>할 일 '+TD.length+'</b><span>다음 날짜 순 · 눌러서 고치기</span></div>'+(list.length?list.map(function(o){var t=o.t;
+  h+='<div class="card"><div class="hd"><b>할 일 '+TD.length+'</b><span>다음 날짜 순 · 눌러서 고치기</span></div>'+(list.length?'<div class="tdc">'+list.map(function(o){var t=o.t;
     if(o.pr){var S=o.S,late=o.x<T;return '<div class="it" data-tab="pr"><div class="dot"><i style="background:var(--pr)"></i></div><div><div class="tt">🩸 생리 예정</div><small><span class="src" style="background:var(--pr)">생리</span>평균 주기 '+S.cyc+'일 · 기간 약 '+S.dur+'일 · 누르면 생리 탭</small></div><div class="rt">'+md(o.x)+'<b>'+(o.x===T?'오늘':late?(T-o.x)+'일 지남':'D-'+(o.x-T))+'</b></div></div>';}
-    return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t)+(t.lead?' · '+t.lead+'일 전부터 보임':'')+(t.carry?' · 놓치면 남김':''))+(t.memo?'<br><span class="memo">'+memoHtml(t.memo)+'</span>':'')+'</small></div><div class="rt">'+(o.x!=null?md(o.x)+'<b>'+(o.x===T?'오늘':o.x<T?(T-o.x)+'일 지남':'D-'+(o.x-T))+'</b>':'끝남')+'</div></div>';}).join(''):'<div class="empty">할 일이 없어요</div>')+'</div>';
-  h+='</div><div class="ddc">';
+    return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t)+(t.lead?' · '+t.lead+'일 전부터 보임':'')+(t.carry?' · 놓치면 남김':''))+(t.memo?'<br><span class="memo">'+memoHtml(t.memo)+'</span>':'')+'</small></div><div class="rt">'+(o.x!=null?md(o.x)+'<b>'+(o.x===T?'오늘':o.x<T?(T-o.x)+'일 지남':'D-'+(o.x-T))+'</b>':'끝남')+'</div></div>';}).join('')+'</div>':'<div class="empty">할 일이 없어요</div>')+'</div>';
   h+='<div class="card"><div class="hd"><b>가계부에서 오는 것</b><span>가계부에서 고쳐요</span></div><div class="kv">통장 만기 '+HH.mats.length+'개 · 고정 '+HH.fixed.length+'개 · 대출 납부 '+HH.loan.length+'회 · 확정 안 한 예정 줄 '+HH.plan.length+'개</div>'+
     '<div class="note">증시 휴장: 공휴일(노동절 포함)·대체공휴일·연말 휴장은 자동으로 셈. 임시공휴일·선거일이 새로 생기면 가계부 시트 \'설정\' 탭에 \'휴장일\' 줄(B칸에 날짜)을 적으면 함께 빠져요.</div></div>';
-  h+='</div></div>';
   h+='<div class="foot"><button data-act="reload">새로 불러오기</button><button data-act="rekey">주소·키 다시 입력</button><div class="note">자료: 가계부 시트 \'할일\'·\'디데이\'·\'생리\'·\'일기\'·\'메모\' 탭 (시트에서 직접 고쳐도 돼요)'+(B&&B.build?' · 서버 '+esc(B.build):'')+'</div></div>';
   return h;}
 // ---------- 생리 ----------
