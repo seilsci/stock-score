@@ -1525,7 +1525,7 @@ function build(c, which) {
     }); });
   }
 
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(300) || on(301) || on(302) || on(304) || on(305) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(300) || on(301) || on(302) || on(303) || on(304) || on(305) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -2457,6 +2457,45 @@ function build(c, which) {
           });
         });
       }
+    }
+    if (on(303)) {                                                             // ═════ 시험 107(코드 303): 무작위 순위 대조 숫자를 하나로 — 시험 100(씨앗 rk99: 중앙 +27.5%·낙폭 −27.7%)과 시험 104 S2(rk104: +26.0%·−28.9%)는 같은 후보·같은 규칙인데 씨앗만 달라 60번 중앙값이 흔들렸음 → 두 묶음을 같은 씨앗으로 다시 만들고 새 씨앗(rk107)을 더해 모두 N번(기본 600, R107)의 분포로 한 숫자를 정함
+      PFX = '시험107';
+      const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
+      const cB = drop(isSame)(mBase), N7 = Math.max(120, +process.env.R107 || 600), o7 = simOpt(rule10, { exitMaFn: KR6 });
+      add(S('기준'), '지금 규칙(점수 순)', { cand: cB, rule: rule10, o: { exitMaFn: KR6 } });
+      posts.push(() => safe('107 분포', () => {
+        const run = cd => summ(simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...o7, cand: cd }, DEP));
+        const shuf = tag => ym => [...cB(ym)].map(e => [e, hash01(tag + '|' + e.r.y + '|' + e.r.ym)]).sort((x, y) => x[1] - y[1]).map(x => x[0]);   // 시험 100·104와 같은 섞기(같은 씨앗이면 같은 순서)
+        const base = run(cB), B = [], t0 = Date.now();
+        const grp = (nm, tag, a, b) => { const R = []; for (let sd = a; sd <= b; sd++) R.push(run(shuf(tag + '|' + sd))); B.push({ nm, R }); };
+        grp('시험 100 씨앗(rk99) 1~60', 'rk99', 1, 60); grp('시험 104 씨앗(rk104) 1~60', 'rk104', 1, 60);
+        for (let a = 1; a <= N7 - 120; a += 60) { const b = Math.min(N7 - 120, a + 59); grp(`새 씨앗(rk107) ${a}~${b}`, 'rk107', a, b); }
+        const ALL = B.flatMap(g => g.R), N = ALL.length, med = a => pctl(a, 0.5), sg = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%p', pr = (k, n) => `${k}/${n}번(${(k / n * 100).toFixed(0)}%)`;
+        const ci = a => { const s = [...a].sort((x, y) => x - y), n = s.length, h = 1.96 * Math.sqrt(n) / 2; return [s[Math.max(0, Math.floor(n / 2 - h) - 1)], s[Math.min(n - 1, Math.ceil(n / 2 + h) - 1)]]; };   // 중앙값 95% 범위(순서 통계)
+        const segs = [['전체', YEARS_ALL], ['2012~16', YEARS_ALL.filter(y => y <= 2016)], ['2017~21', YEARS_ALL.filter(y => y >= 2017 && y <= 2021)], ['2022~25', YEARS_ALL.filter(y => y >= 2022 && y <= 2025)]];
+        const bA = cagrOver(base.yearly, YEARS_ALL);
+        log(''); log(`## 시험 107 ① 60번 묶음마다 무작위 중앙(같은 후보·같은 규칙·같은 자료, 씨앗만 다름) — 사이트 숫자가 카드마다 달랐던 까닭 · 점수 순 연평균 ${pc(bA)} · 낙폭 ${pc(base.mdd)}`);
+        log('묶음                          연평균 중앙   낙폭 중앙   무작위 중 점수 순 이상');
+        const BM = B.map(g => { const a = g.R.map(r => cagrOver(r.yearly, YEARS_ALL)), d = g.R.map(r => r.mdd), m = med(a), md = med(d); log(`${g.nm.padEnd(28)} ${pc(m).padStart(9)}   ${pc(md).padStart(9)}   ${String(a.filter(x => x >= bA).length).padStart(3)}/${g.R.length}번`); return { m, md }; });
+        const rg = k => { const v = BM.map(x => x[k]), lo = Math.min(...v), hi = Math.max(...v); return `${pc(lo)} ~ ${pc(hi)}(폭 ${((hi - lo) * 100).toFixed(1)}%p)`; };
+        log(`60번 묶음 ${B.length}개의 중앙값 흔들림: 연평균 ${rg('m')} · 낙폭 ${rg('md')}`);
+        log('사이트에 적혀 있던 값: 시험 100 연평균 중앙 +27.5%·낙폭 중앙 −27.7%·35/60번, 시험 104 S2 +26.0%·−28.9%·21/60번 → 위 첫 두 줄이 같으면 같은 자료로 다시 만든 것(다르면 그 사이 자료가 바뀐 것, 그래도 아래 숫자는 이번 한 번의 같은 자료 기준)');
+        log(''); log(`## 시험 107 ② 무작위 순위 ${N}번(위 묶음 모두) vs 점수 순 — 연평균(월 수익률 복리) · 중앙 95% 범위 = 무작위를 다시 뽑아도 중앙값이 들어올 범위`);
+        log('구간        점수 순   무작위 최소  10%   중앙   90%  최대   중앙 95% 범위        무작위 중 점수 순 이상   점수 순 − 중앙');
+        const res = segs.map(([nm, ys]) => {
+          const b = cagrOver(base.yearly, ys), a = ALL.map(r => cagrOver(r.yearly, ys)), ge = a.filter(x => x >= b).length, m = med(a), [lo, hi] = ci(a);
+          log(`${nm.padEnd(9)} ${pc(b).padStart(7)}   ${pc(Math.min(...a)).padStart(7)} ${pc(pctl(a, 0.1)).padStart(7)} ${pc(m).padStart(7)} ${pc(pctl(a, 0.9)).padStart(7)} ${pc(Math.max(...a)).padStart(7)}   ${(pc(lo) + ' ~ ' + pc(hi)).padEnd(18)}   ${pr(ge, N).padStart(14)}     ${sg(b - m)}`);
+          return { nm, b, m, ge, a };
+        });
+        const dd = ALL.map(r => r.mdd), [dlo, dhi] = ci(dd), dge = dd.filter(x => x >= base.mdd).length;
+        log(`낙폭: 점수 순 ${pc(base.mdd)} · 무작위 중앙 ${pc(med(dd))}(10% ${pc(pctl(dd, 0.1))} · 90% ${pc(pctl(dd, 0.9))} · 중앙 95% 범위 ${pc(dlo)} ~ ${pc(dhi)}) · 무작위 중 낙폭이 점수 순만큼 작거나 더 작은 것 ${pr(dge, N)}`);
+        const yrs = YEARS_ALL.filter(y => y <= 2025), wy = yrs.filter(y => (base.yearly[y] ?? 0) > med(ALL.map(r => r.yearly[y] ?? 0))).length;
+        log(`해마다 점수 순이 무작위 중앙보다 높았던 해: ${wy}/${yrs.length}년`);
+        const all = res[0], up = res.slice(1).filter(x => x.b > x.m).length, fr = all.ge / N, fd = dge / N;
+        log(''); log('## 시험 107 판정(시험 100과 같은 미리 정한 기준): 연평균 — 전체에서 무작위 중 점수 순 이상이 10% 이하 + 세 구간 중 2구간 이상에서 점수 순 > 무작위 중앙이면 "점수 순위가 무작위보다 낫다", 전체 10~30% 이하이거나 구간 1개만이면 "약함", 30% 초과면 "무작위와 구분 안 됨" · 낙폭 — 무작위 중 점수 순만큼 작은 것이 10% 이하면 "낙폭을 줄인다", 30% 이하면 "약함"');
+        log(`연평균: 전체 ${pr(all.ge, N)} · 구간 ${up}/3 → ` + (fr <= 0.1 && up >= 2 ? '점수 순위가 무작위보다 낫다' : fr <= 0.3 ? '약함(무작위보다 낫다고 단정 못 함)' : '무작위와 구분 안 됨') + ` · 낙폭: ${pr(dge, N)} → ` + (fd <= 0.1 ? '점수 순위가 낙폭을 줄인다' : fd <= 0.3 ? '약함' : '무작위와 구분 안 됨'));
+        log(''); log(`## 시험 107 사이트에 쓸 숫자(무작위 ${N}번 하나로, 카드·첫 화면 모두 이 숫자): 연평균 점수 순 ${pc(all.b)} vs 무작위 중앙 ${pc(all.m)}(10~90% ${pc(pctl(all.a, 0.1))}~${pc(pctl(all.a, 0.9))}) · 무작위 중 점수 순 이상 ${pr(all.ge, N)} · 낙폭 점수 순 ${pc(base.mdd)} vs 무작위 중앙 ${pc(med(dd))} · 무작위 ${N}번에 ${((Date.now() - t0) / 60000).toFixed(1)}분`);
+      }));
     }
     if (on(302)) {                                                             // ═════ 시험 106(코드 302): 시장을 이긴다고 알려진 자산배분·지수 단위 전략(60/40·올웨더·영구·듀얼 모멘텀·자산군 로테이션·역변동성·변동성 타깃·지수 이평 타이밍)을 우리 전략과 같은 기간(2005~)·같은 원화 환산·배당 포함으로 비교 (DATA=data_2003, etf/*.json 필요)
       PFX = '시험106';

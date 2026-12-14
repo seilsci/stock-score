@@ -162,7 +162,7 @@ function updateUS() {
   t = new Date();
   var list = naverUSTop_(CFG.US_N);                                      // 후보(시총 순)
   T.lap('목록', t);
-  var now = new Date(), y = now.getFullYear(), m = now.getMonth() + 1;
+  var now = new Date(), y = now.getFullYear();
   var start = CFG.CHART_FROM + '010000', end = (y + 1) + '01010000';
   t = new Date();
   var bodies = fetchAll_(list.map(function (s) {
@@ -277,7 +277,7 @@ function parseYahooMonthly_(txt) {
   } catch (e) { return null; }
 }
 
-/* ───────── 점수 계산 (weights.json 기반, GitHub raw에서 받음) ───────── */
+/* ───────── 점수 계산 (트리 모델 gbm.json, 없으면 선형 모델 weights.json — GitHub raw에서 받음) ───────── */
 var WEIGHTS_URL = 'https://raw.githubusercontent.com/seilsci/stock-score/main/tools/learn/result/weights.json';
 var GBM_URL = 'https://raw.githubusercontent.com/seilsci/stock-score/main/tools/learn/result/gbm.json';
 var GBM = null, GBM_TRIED = false;
@@ -316,7 +316,7 @@ function scoreMonthly_(mon, s) {
   var mm = avg_(lr), volat = Math.sqrt(lr.reduce(function (t, x) { return t + (x - mm) * (x - mm); }, 0) / 12);
   var ma12 = avg_(c.slice(i - 11, i + 1)), ma24 = avg_(c.slice(i - 23, i + 1));
   var ma60 = n >= 60 ? avg_(c.slice(i - 59, i + 1)) : ma12;
-  var last = mon[i], prev = mon[i - 1];
+  var last = mon[i];
   var cross = 0, ab = 0, below = 0;
   for (var k = i - 24; k < i; k++) { if (above[k] !== above[k - 1]) cross++; if (above[k]) ab++; }
   for (var k = i - 1; k >= 0 && above[k] === false; k--) below++;
@@ -431,11 +431,10 @@ function buildLiq_(mons, n) {
 /* ───────── 확인 매수 후보 ─────────
  * 돌파 달(전달 종가 ≤ 10이평, 그달 종가 > 10이평)의 다음 달 시가에 샀다고 가정한 가상 포지션이
  * (익절 트레일 2배·유예 2달(금리 상승 중이면 1달)로 안 팔린 채) 이번 달 최근 종가 기준 +10% 이상이고 5>10>20 정배열이 "처음" 된 달이면 후보.
- * 점수 = 돌파 달 시점의 점수. 후보가 여러 돌파에서 나오면 점수가 가장 높은 것 하나. 돌려주는 값: 'YYYYMM|점수' 또는 ''
+ * 점수 = 돌파 달 시점의 점수. 후보가 여러 돌파에서 나오면 점수가 가장 높은 것 하나.
  * tools/learn/7_backtest.js confirmTrig와 같은 규칙으로 유지할 것 */
-function confirmInfo_(s, mon, liq) { return confirmInfo2_(s, mon, liq).c; }
 // 반환 {c: 확인 후보 '돌파월|점수' 또는 '', nr: 근접 후보 '돌파월|점수' 또는 ''}
-// 근접 = 돌파 뒤 판매·익절 조건에 안 걸리고 아직 조건(+10%·정배열)을 못 채웠지만 이번 달 가격이 다음 달 시가보다 +6% 이상인 종목(마감 직전 확인 화면용: 지금 가격이 월말 종가가 되면 후보가 될 수 있음)
+// 근접 = 돌파 뒤 지난달까지 판매·익절 조건에 안 걸리고 아직 조건(+10%·정배열)을 못 채웠지만 이번 달 가격이 다음 달 시가보다 +6% 이상인 종목(마감 직전 확인 화면용: 지금 가격이 월말 종가가 되면 후보가 될 수 있음)
 function confirmInfo2_(s, mon, liq) {
   var n = mon.length, M = CFG.MONTHS, c = mon.map(function (x) { return x.close; });
   var maAt = function (k, len) { return k >= len - 1 ? avg_(c.slice(k - len + 1, k + 1)) : null; };
@@ -459,7 +458,7 @@ function confirmInfo2_(s, mon, liq) {
         } else cnt = 0;
       }
       var a5 = maAt(j, 5), a20 = maAt(j, 20);
-      if (p / p0 - 1 >= 0.1 && a5 != null && a20 != null && ma != null && a5 > ma && ma > a20) { met = true; var a6 = maAt(j, 6); trig = (j === n - 1) && !(p >= 2 * ma) && !(s.market !== 'US' && a6 != null && p < a6); break; }   // 이미 10이평의 2배 이상이면 후보에서 뺌(익절 트레일이 이미 켜진 상태에서 사는 모순 제거, 묶음 73)   // 처음 조건을 채운 달이 이번 달이어야 후보
+      if (p / p0 - 1 >= 0.1 && a5 != null && a20 != null && ma != null && a5 > ma && ma > a20) { met = true; var a6 = maAt(j, 6); trig = (j === n - 1) && !(p >= 2 * ma) && !(s.market !== 'US' && a6 != null && p < a6); break; }   // 처음 조건을 채운 달이 이번 달이어야 후보. 단 이미 10이평의 2배 이상이면 뺌(익절 트레일이 이미 켜진 상태에서 사는 모순 제거, 묶음 73), 한국은 판매 기준 6이평 아래면 뺌(묶음 74)
     }
     if (alive && trig) {
       var sc = scoreMonthly_(mon.slice(0, b + 1), s);
@@ -513,7 +512,6 @@ function makeRow_(s, monFull, liq) {
   var cur = c[n - 1], prev = c[n - 2];
   var ma = n >= M ? avg_(c.slice(n - M)) : '';
   var pma = n >= M + 1 ? avg_(c.slice(n - M - 1, n - 1)) : '';
-  var pma2 = n >= M + 2 ? avg_(c.slice(n - M - 2, n - 2)) : '';
   var sig = '';
   var XN = s.market === 'US' ? M : 6;                                         // 판매 기준 이평 길이: 미국 10이평 · 한국 6이평 (매수 돌파·익절 2배 기준은 모두 10이평 그대로)
   var xma = n >= XN ? avg_(c.slice(n - XN)) : '';
@@ -528,7 +526,7 @@ function makeRow_(s, monFull, liq) {
     else if (justCrossed) sig = '유예';
     else sig = cur > ma ? '위' : '아래';
   }
-  // 매수·매도·유예 종목만 차트용 월봉 저장: [[YYYYMM, 시가, 고가, 저가, 종가, 거래량], ...]
+  // 매수·매도·유예·확인(근접 포함)·익절 종목만 차트용 월봉 저장: [[YYYYMM, 시가, 고가, 저가, 종가, 거래량], ...]
   // 점수 계산에 쓴 월봉 전체를 보내야 사이트의 "점수 설명"이 시트 점수와 똑같이 계산됨
   var tp = n >= M + 1 ? tpInfo_(mon) : '';                                           // 익절(2배) 상태 — '도달|배율|YYYYMM' / '하락|배율|YYYYMM'
   var ci = n >= 25 ? confirmInfo2_(s, mon, liq) : { c: '', nr: '' };
@@ -546,7 +544,7 @@ function makeRow_(s, monFull, liq) {
 }
 
 /* ───────── 사이트용 ───────── */
-// 응답 캐시: 갱신(updateKR·updateUS)할 때 지우고, 그 사이에는 저장해 둔 응답을 바로 돌려줌(느린 시트 읽기 생략)
+// 응답 캐시: 갱신(updateKR·updateUS)할 때 지우고 바로 다시 채움. 그 사이에는 저장해 둔 응답을 바로 돌려줌(느린 시트 읽기 생략)
 var CACHE_CHUNK = 30000;                       // 캐시 한 칸 크기(글자). 한 칸 100KB 제한 때문에 나눠 저장
 // 캐시 한 응답 = 조각들(키:버전:번호) + 가리킴(키:n = "버전:조각 수"). 새 응답은 조각을 다 넣은 뒤에 가리킴을 바꾸고 옛 조각을 지움
 // → 4시간마다 미리 채우는 중에 읽어도 반쯤 바뀐 응답을 받지 않음(옛 조각이 지워졌으면 비었다고 보고 다시 만듦). 예전 형식(가리킴 = 조각 수만)도 읽음
@@ -583,8 +581,8 @@ function cacheClear_() {
 }
 
 /* ───────── 보유 종목 현재 월봉 ─────────
- * ?hold=005930.KS,AAPL,... (매매일지의 보유 종목, 최대 40개): 거래대금 상위 목록 밖으로 밀린 보유 종목도 현재 가격·신호를 볼 수 있게
- * 야후 월봉을 그때그때 받아 { rows: [{시장, 코드, 키, 최근종가, 10이평, 신호, 기준일, 차트}] }로 돌려줌(캐시 안 함, 시트 안 읽음) */
+ * ?hold=005930.KS,AAPL,... (매매일지의 보유 종목, 최대 40개): 후보 목록(시총 상위) 밖으로 밀린 보유 종목도 현재 가격·신호를 볼 수 있게
+ * 야후 월봉을 그때그때 받아 { rows: [{시장, 코드, 키, 최근종가, 10이평, 전달종가, 전달10이평, 신호, 기준일, 판매이평, 차트}] }로 돌려줌(캐시 안 함, 시트 안 읽음) */
 function holdRows_(param) {
   var ys = String(param || '').split(',').map(function (x) { return x.trim(); })
     .filter(function (x) { return /^[A-Za-z0-9.\-]{1,14}$/.test(x); }).slice(0, 40);
@@ -648,7 +646,7 @@ function flowRows_(list) {
   return out;
 }
 
-// ?all=1 이면 모든 종목, 아니면 매수·매도·유예 신호만
+// ?cancel·q·live·px·pre·flow·hold는 각 함수로. 나머지(캐시): all=1 모든 종목 · lite=1 · ch=1 · 없으면 기본(매수·매도·유예 신호와 확인·익절 후보)
 function doGet(e) {
   if (e && e.parameter && e.parameter.cancel) return cancelPage_(e.parameter.cancel, e.parameter.t);          // 자동 주문 알림 메일의 '취소' 버튼
   if (e && e.parameter && e.parameter.q) return ContentService.createTextOutput(JSON.stringify(searchRows_(e.parameter.q))).setMimeType(ContentService.MimeType.JSON);
@@ -757,14 +755,14 @@ function addDiv_(rows, sheetName) {
     return s.market === 'US' ? 'https://api.stock.naver.com/stock/' + encodeURIComponent(s.reuters || s.code) + '/basic'
                              : 'https://m.stock.naver.com/api/stock/' + r[1] + '/integration';
   });
-  var bodies = fetchAll_(urls), n = 0;
+  var bodies = fetchAll_(urls);
   need.forEach(function (i, k) {
     var r = rows[i], p = prev[String(r[1])], y = p !== undefined ? p : '';        // 받기 실패하면 이전 값 유지(없으면 빈칸)
     if (bodies[k]) {
       try {
         var d = JSON.parse(bodies[k]), a = d.totalInfos || d.stockItemTotalInfos || [], found = false;
         for (var m = 0; m < a.length; m++) if (a[m].code === 'dividendYieldRatio') { var v = parseFloat(String(a[m].value).replace(/[^0-9.\-]/g, '')); if (v >= 0) { y = Math.round(v * 100) / 100; found = true; } break; }
-        if (!found) y = 0; n++;
+        if (!found) y = 0;
       } catch (e) {}
     }
     r[18] = y;
@@ -819,8 +817,8 @@ function writeRows_(name, rows) {
     t = new Date(); sh.getRange(1, 1, values.length, HEAD.length).setValues(values); tm.push('쓰기 ' + sec(t));
     t = new Date(); sh.getRange('U1:V1').setValues([['갱신', stamp]]); tm.push('갱신시각 ' + sec(t));
   }
-  t = new Date(); cacheClear_(); tm.push('캐시 ' + sec(t));
-  tm.push(warmCache_());   // 새 데이터가 들어왔으니 저장해 둔 응답을 지움
+  t = new Date(); cacheClear_(); tm.push('캐시 ' + sec(t));   // 새 데이터가 들어왔으니 저장해 둔 응답을 지움
+  tm.push(warmCache_());   // 그리고 바로 다시 채움
   return '(' + tm.join(', ') + ')';
 }
 
@@ -946,7 +944,7 @@ function myValue_() {
 
 /* ── 내 일지 동기화(매매일지 ?x=1): 폰·PC에서 같은 체결·금액·시작 시점을 보게 함 ──
  * 스크립트 속성 MY_KEY(나만 아는 긴 글자)가 맞아야 읽고 씀. 데이터는 시트 '내일지' 탭(A열 한 칸당 4만 자)에 저장.
- * 요청(POST, 본문 JSON): {k:키, op:'load'} 또는 {k:키, op:'save', base:내가 마지막으로 본 rev, data:{…}}
+ * 요청(POST, 본문 JSON): {k:키, op:'load'} 또는 {k:키, op:'save', base:내가 마지막으로 본 rev, data:{…}} (그 밖에 op:'notify'·'status'·'value')
  * 응답: {ok, rev, data} / 충돌이면 {ok:false, err:'conflict', rev, data} / 키가 틀리면 {ok:false, err:'badkey'} */
 function doPost(e) {
   var out = function (o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); };

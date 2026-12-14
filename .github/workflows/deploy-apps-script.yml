@@ -39,6 +39,7 @@ jobs:
           printf '{"scriptId":"%s","rootDir":"."}' "$SCRIPT_ID" > .clasp.json
           clasp pull
           echo "편집기 파일:"; ls -la
+          echo "고급 서비스(appsscript.json):"; node -e 'const j=require("/tmp/gas/appsscript.json");console.log(JSON.stringify((j.dependencies||{}).enabledAdvancedServices||[]))' || true
       - name: 저장소와 비교
         run: |
           cd /tmp/gas

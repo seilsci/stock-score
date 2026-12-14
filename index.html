@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>/* 화면 오류 상자: 화면 코드가 고장 났을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var m=String(ev.message||"");if(!m||m==="Script error.")return;var t="화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode("이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);});</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>월봉 이평 돌파 후 +10%·정배열 매수 · 매수 10이평, 매도 한국 6이평/미국 10이평</title>
 <meta name="description" content="한국·미국 주식: 월봉 10이평 돌파 후 돌파 다음 달 시가 대비 +10% 이상이고 5>10>20 정배열이면 매수, 판매 기준 이평(한국 6이평 · 미국 10이평) 아래 2개월째 매도">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
@@ -450,7 +451,7 @@ function chartTip(cv, ev, i) {
   var G = cv._g, x = G.bars[i], prev = i > 0 ? G.bars[i - 1] : null, m = G.mas[i], kr = G.kr;
   var fm = function (v) { return kr ? Math.round(v).toLocaleString() + '원' : '$' + (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var cc = function (v) { return '<span style="color:' + (v >= 0 ? 'var(--buy)' : 'var(--sell)') + '">' + (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%</span>'; };
-  var ym = String(x[0]), tags = [];
+  var ym = String(x[0]);
   if (!CTIP) { CTIP = true; document.addEventListener('pointerdown', function (e) { if (e.target.tagName !== 'CANVAS' && e.pointerType !== 'touch') hideTip(); }); }
   if (!cv._info) { cv._info = document.createElement('div'); cv._info.className = 'cinfo'; cv.insertAdjacentElement('afterend', cv._info); }       // 그래프를 가리지 않게 그래프 바로 아래 2열 칸에 표시(폰·PC 공통)
   var C2 = function (l, a, p) { return '<div><span>' + l + '</span><span>' + a + (p ? ' ' + p : '') + '</span></div>'; };
@@ -462,7 +463,7 @@ function chartTip(cv, ev, i) {
     (m != null ? C2('10이평', fm(m), cc(x[4] / m - 1)) : '') + '</div>';
   cv._info.style.display = 'block';
 }
-/* 그래프 접기/열기: 오른쪽 위 버튼으로만 접고 열어요(그래프를 눌러도 접히지 않음). 접은 상태는 기억하지 않고 새로 열면 항상 펼쳐진 상태 */
+// 기간 버튼: 월봉 3년(36)·10년(120)·2003년부터 전체
 var RNG = 36;
 document.addEventListener('click', function (e) {
   var b = e.target.closest && e.target.closest('#rng button'); if (!b) return;
@@ -471,6 +472,7 @@ document.addEventListener('click', function (e) {
   var lg = document.getElementById('rng-lg'); if (lg) lg.textContent = '월봉 ' + (RNG === 36 ? '3년' : RNG === 120 ? '10년' : '2003년부터 전체');
   if (typeof drawChart === 'function') drawChart();
 });
+/* 그래프 접기/열기: 오른쪽 위 버튼으로만 접고 열어요(그래프를 눌러도 접히지 않음). 접은 상태는 기억하지 않고 새로 열면 항상 펼쳐진 상태 */
 var IFOLD = false;
 function foldApply() { var c = document.querySelector('.chart'), b = document.getElementById('fold-b'); if (c) c.classList.toggle('folded', IFOLD); if (b) b.textContent = IFOLD ? '열기' : '접기'; }
 document.addEventListener('click', function (e) {
@@ -676,7 +678,7 @@ function showScore(r) {
   var bar = function (x, m) { var w = Math.min(50, Math.abs(x) / m * 50); return '<div class="tr-bar"><i class="' + (x >= 0 ? 'pos' : 'neg') + '" style="width:' + w + '%"></i></div>'; };
   var total = e.score - Math.round(e.base);
   var h = '<h2>' + esc(r['이름']) + ' · ' + e.score + '점은 왜?</h2>'
-    + '<div class="sc-sub" style="color:var(--fg);background:var(--chip);border-radius:8px;padding:8px 10px"><b>참고용입니다.</b> 점수는 돌파한 달 시점의 "예상 수익의 순위"이며 올라갈 확률이 아닙니다. 최근 확인(같은 후보에서 순위만 무작위로 60번 섞어 비교)에서는 점수가 수익을 더 올려 주지는 못했고(연평균은 무작위와 구분 안 됨), 대신 큰 손실과 낙폭을 줄이는 일을 했어요(최대 낙폭 −20% 대 무작위 중앙 −28%). 성적은 소수의 대박 거래에 크게 기대고, 상장폐지 종목이 빠진 자료(영향은 연 1%p 안팎)라 앞으로를 보장하지 않습니다.</div><div class="sc-sub">평범한 신호의 점수(기준)에서 시작해, 항목마다 점수를 올리고 내려서 최종 점수가 됩니다. 아래 숫자가 <b>그 항목이 점수를 몇 점 올리거나 내렸는지</b>예요. 항목을 눌러 펼쳐 보세요.</div>'
+    + '<div class="sc-sub" style="color:var(--fg);background:var(--chip);border-radius:8px;padding:8px 10px"><b>참고용입니다.</b> 점수는 돌파한 달 시점의 "예상 수익의 순위"이며 올라갈 확률이 아닙니다. 최근 확인(같은 후보에서 순위만 무작위로 600번 섞어 비교)에서는 점수가 수익을 더 올려 주지는 못했고(연평균은 무작위와 구분 안 됨), 대신 큰 손실과 낙폭을 줄이는 일을 했어요(최대 낙폭 −20% 대 무작위 중앙 −28%). 성적은 소수의 대박 거래에 크게 기대고, 상장폐지 종목이 빠진 자료(영향은 연 1%p 안팎)라 앞으로를 보장하지 않습니다.</div><div class="sc-sub">평범한 신호의 점수(기준)에서 시작해, 항목마다 점수를 올리고 내려서 최종 점수가 됩니다. 아래 숫자가 <b>그 항목이 점수를 몇 점 올리거나 내렸는지</b>예요. 항목을 눌러 펼쳐 보세요.</div>'
     + '<div class="tr-root"><span class="big">' + e.score + '점</span><span>= 기본점수 ' + Math.round(e.base) + '점 ' + (total >= 0 ? '+ ' : '− ') + Math.abs(total) + '점<br><span class="meta">학습 때 신호 중 상위 ' + Math.max(1, 100 - e.score) + '%</span></span></div>'
     + '<div class="tr-kids">'
     + '<div class="tr-node"><div class="tr-base"><span><b>기본점수</b> <span class="meta">(평균적인 매수 신호, 예측 수익 ' + sgn(e.b) + '%)</span></span><b>' + Math.round(e.base) + '점</b></div></div>';
