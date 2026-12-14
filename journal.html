@@ -937,8 +937,8 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
 }
 
 window.addEventListener('resize',function(){
-  var cv=document.getElementById('cv');
-  if(document.getElementById('chart-box').style.display==='block' && cv._redraw) cv._redraw();
+  var cv=document.getElementById('cv'), bx=document.getElementById('chart-box');      // 자료를 못 받아 본문이 안내 문구로 바뀌면 둘 다 없음
+  if(bx && cv && bx.style.display==='block' && cv._redraw) cv._redraw();
   document.querySelectorAll('#hold-list .h-cv.open canvas').forEach(function(c){ if(c._redraw) c._redraw(); });
 });
 
