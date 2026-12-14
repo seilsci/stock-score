@@ -795,7 +795,7 @@ function openCardPay(ym,bill,pd){var PK=pd?'payOut':'cardPay',L=cashAccs(),cur=c
   var val=function(i){return Number(String(document.getElementById('cp'+i).value).replace(/[^\d]/g,''))||0;},put=function(i,v){document.getElementById('cp'+i).value=v?Math.max(0,v).toLocaleString():'';},
     sum=function(){var t=0;L.forEach(function(a,i){t+=val(i);});var r=bill-t;document.getElementById('cpSum').textContent='합계 '+won(t)+' / '+(pd?'인출할 금액 ':'카드값 ')+won(bill)+(r?(r>0?' · 남음 '+won(r):' · 초과 '+won(-r)):' · 딱 맞음');};
   L.forEach(function(a,i){var x=document.getElementById('cp'+i);commaIn(x);x.addEventListener('input',sum);});
-  document.querySelectorAll('[data-cf]').forEach(function(b){b.onclick=function(){var k=Number(b.dataset.cf);L.forEach(function(a,i){put(i,i===k?bill:0);});sum();};});
+  document.querySelectorAll('[data-cf]').forEach(function(b){b.onclick=function(){var k=Number(b.dataset.cf),a=L[k];put(k,(Number(a.bal)||0)+(had[a.name]||0));sum();};});
   document.querySelectorAll('[data-cr]').forEach(function(b){b.onclick=function(){var k=Number(b.dataset.cr),o=0;L.forEach(function(a,i){if(i!==k)o+=val(i);});put(k,bill-o);sum();};});
   var sa=document.getElementById('slAcc');if(sa)sa.querySelectorAll('button').forEach(function(b){b.onclick=function(){sa.querySelectorAll('button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');dep=b.dataset.v;};});
   document.getElementById('bCancel').onclick=closePop;sum();
