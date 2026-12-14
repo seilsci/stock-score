@@ -1397,9 +1397,9 @@ function layoutP0(){var wide=innerWidth>=1000;if(wide===P0W)return;P0W=wide;
   cols[0].appendChild(ct);P0K.forEach(function(n){if(n!==P0K[0]&&n!==ex&&n!==ct&&n!==nw)cols[1].appendChild(n);});
 }
 layoutP0();window.addEventListener('resize',layoutP0);
-// 미래 PC(2026-12-14 사용자): 가정 카드를 왼쪽 24개월 아래로(해마다·구성은 오른쪽), 폰은 원래 순서
-function p6Lay(){var el=document.getElementById('p6'),g=el.querySelector('.p6g'),c=el.querySelector('.cols3');if(!g||!c)return;var L=c.firstElementChild;
-  if(innerWidth>=1000){if(g.parentNode!==L)L.appendChild(g);}else if(g.parentNode!==c)c.appendChild(g);}
+// 미래 PC(2026-12-14 사용자): 가정 카드를 오른쪽 열 맨 아래로(해마다·구성 다음), 폰은 원래 순서
+function p6Lay(){var el=document.getElementById('p6'),g=el.querySelector('.p6g'),c=el.querySelector('.cols3');if(!g||!c)return;var L=c.children[1];
+  if(innerWidth>=1000){if(L&&L!==g&&g.parentNode!==L)L.appendChild(g);}else if(g.parentNode!==c)c.appendChild(g);}
 window.addEventListener('resize',p6Lay);
 function all(){drawNw(curY);drawMonth();drawEx();}
 all();window.addEventListener('resize',function(){drawNw(curY);drawEx();});oldLoad();
