@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><script>/* 화면 오류 상자: 화면 코드가 고장 났을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var m=String(ev.message||"");if(!m||m==="Script error.")return;var t="화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode("이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);});</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><title>항공권</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com">
+<style>
+:root{--s:#fff;--bg:#f3f4f6;--t1:#191919;--t2:#666;--t3:#999;--grid:#e8e8ea;--dn:#1a7f37;--dnb:#e7f5ec;--up:#c62828;--upb:#fdecec;--box:#eef0f3;--ln:#1f2430;--c1:#2563eb}
+@media (prefers-color-scheme:dark){:root{--s:#1d1f23;--bg:#121315;--t1:#f1f1f1;--t2:#a9a9a9;--t3:#777;--grid:#2c2f34;--dn:#3fb468;--dnb:#173322;--up:#f0605f;--upb:#3a2020;--box:#262a30;--ln:#e8e8e8;--c1:#5b9bf0}}
+body{margin:0;background:var(--bg);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--t1)}
+button{font-family:inherit;cursor:pointer}
+.wrap{max-width:560px;margin:0 auto;padding:14px 12px 28px;box-sizing:border-box}
+@media (min-width:1000px){.wrap{max-width:1100px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}.cols>div>.card:first-child{margin-top:0}}
+h1{font-size:20px;margin:2px 0 3px}.sub{color:var(--t2);font-size:13px;line-height:1.55}
+.card{background:var(--s);border-radius:14px;padding:13px 14px;margin-top:12px}
+.ttl{font-weight:700;font-size:14.5px;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}.chips button{border:1px solid var(--grid);border-radius:16px;padding:5px 11px;font-size:12.5px;background:var(--s);color:var(--t1)}
+.chips button.on{background:var(--t1);color:var(--s);border-color:var(--t1)}.chips button.off{opacity:.4}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+.big{font-size:27px;font-weight:800;letter-spacing:-.5px}.tag{font-size:12px;padding:3px 9px;border-radius:10px;font-weight:700;white-space:nowrap}
+.tag.dn{background:var(--dnb);color:var(--dn)}.tag.up{background:var(--upb);color:var(--up)}
+.foot{color:var(--t3);font-size:12px;margin-top:6px;line-height:1.5}
+.box{background:var(--box);border-radius:12px;padding:10px 12px;font-size:13px;margin-top:8px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.row>span:last-child{text-align:right;word-break:keep-all}
+.dn{color:var(--dn)}.up{color:var(--up)}.mu{color:var(--t3)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:6px 3px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{color:var(--t2);font-weight:500}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--t3);font-size:10px}
+.gl{stroke:var(--grid)}.pl{stroke:var(--up);stroke-dasharray:5 4}.mn{fill:none;stroke:var(--ln);stroke-width:2;stroke-opacity:.85}
+svg.pick{cursor:pointer}
+.btn{border:0;border-radius:10px;padding:7px 12px;font-size:12.5px;background:var(--box);color:var(--t1);margin:4px 4px 0 0}
+.err{background:var(--upb);color:var(--up);font-size:12.5px;border-radius:10px;padding:9px 11px;margin-top:10px}
+details summary{cursor:pointer;color:var(--t2);font-size:12.5px;padding:4px 0}
+.lg{font-size:11.5px;line-height:1.45;color:var(--t2);border-bottom:1px solid var(--grid);padding:5px 0}
+a{color:var(--c1)}
+</style></head><body><div class="wrap" id="app"><div class="sub">불러오는 중…</div></div>
+<script>
+// 항공권 가격 추적 화면(2026-12-14). 자료 = 가계부 시트 '항공권' 탭(Flight.gs flightBoot). 주소·키는 가계부 화면과 같은 브라우저 저장값(hh_u·hh_k).
+// 이 파일에는 개인 자료(산 값·이름·예약번호)를 넣지 않음: 산 값은 시트 설정 탭에서 받아 옴.
+var LS=window.localStorage,U=LS.getItem('hh_u'),K=LS.getItem('hh_k'),app=document.getElementById('app');
+var SRC={google:{n:'Google',c:'#2563eb'},duffel:{n:'Duffel',c:'#e07b00'},amadeus:{n:'Amadeus',c:'#7c3aed'},tp:{n:'Travelpayouts',c:'#0d9488'}};
+var FULL=['google','duffel','amadeus'];   // 4명 총액을 주는 출처(Travelpayouts는 성인 1명 값이라 따로)
+var D=null,RNG=0,HIDE={},SEL=-1,BUSY='',MSG='';
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function won(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+function kms(s){var m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/);return m?Date.UTC(+m[1],m[2]-1,+m[3],(+m[4]||0)-9,+m[5]||0):NaN;}   // KST 글자 → ms
+function kst(ms){var d=new Date(ms+9*3600e3);return d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2)+'-'+('0'+d.getUTCDate()).slice(-2)+' '+('0'+d.getUTCHours()).slice(-2)+':'+('0'+d.getUTCMinutes()).slice(-2);}
+function md(ms){var s=kst(ms);return (+s.slice(5,7))+'/'+(+s.slice(8,10));}
+function mdw(ymd){var t=kms(ymd),d=new Date(t+9*3600e3);return (d.getUTCMonth()+1)+'/'+d.getUTCDate()+'('+'일월화수목금토'[d.getUTCDay()]+')';}
+function call(fn,args){return fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:fn,args:args||[]})}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||'?');return j.v;});}
+// 줄 → 점: [시각,출처,총액,통화,가는 편,오는 편,YP편,확인,확인 가격,파는 곳,조건,응답ms,오류,링크,남은 한도]
+function rowsOf(v){return (v.rows||[]).map(function(r,i){return{i:i,ts:String(r[0]),t:kms(r[0]),src:r[1],amt:typeof r[2]==='number'?r[2]:Number(r[2])||0,cur:r[3],out:r[4],back:r[5],yp:Number(r[6])===1,ver:Number(r[7])||0,verAmt:Number(r[8])||0,sellers:r[9],cond:r[10],ms:Number(r[11])||0,err:r[12],link:r[13],left:r[14]};}).filter(function(p){return isFinite(p.t)&&SRC[p.src];});}
+// 종합 줄: 각 점의 시각마다, 출처별로 최근 24시간 안의 마지막 값 중 가장 싼 값
+function minLine(P){var last={},out=[];P.forEach(function(p){last[p.src]=p;var m=null;for(var s in last){var q=last[s];if(p.t-q.t<=864e5&&(m===null||q.amt<m.amt))m=q;}if(m)out.push({t:p.t,v:m.amt,from:m});});return out;}
+// 그래프: o = {series:[{c,pts:[{t,v,fill,i}],line}], base, t0, t1, h, line(검은 줄 점들)}
+function chart(o){
+  var W=360,H=o.h||200,L=46,R=8,T=10,B=22,all=[];o.series.forEach(function(s){s.pts.forEach(function(p){all.push(p.v);});});if(o.base)all.push(o.base);
+  if(!all.length)return '<div class="foot">아직 기록이 없어요.</div>';
+  var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all),pad=Math.max((hi-lo)*.12,hi*.01);lo-=pad;hi+=pad;
+  var t0=o.t0,t1=Math.max(o.t1,o.t0+36e5),x=function(t){return L+(W-L-R)*(t-t0)/(t1-t0);},y=function(v){return T+(H-T-B)*(1-(v-lo)/(hi-lo));},h='';
+  for(var k=0;k<=2;k++){var v=lo+(hi-lo)*k/2;h+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'"/><text x="'+(L-4)+'" y="'+(y(v)+4).toFixed(1)+'" text-anchor="end">'+won(v/1000)+'천</text>';}
+  [t0,(t0+t1)/2,t1].forEach(function(t,k){h+='<text x="'+x(t).toFixed(1)+'" y="'+(H-5)+'" text-anchor="'+['start','middle','end'][k]+'">'+md(t)+'</text>';});
+  if(o.base)h+='<line class="pl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(o.base).toFixed(1)+'" y2="'+y(o.base).toFixed(1)+'"/><text x="'+(L+4)+'" y="'+(y(o.base)-4).toFixed(1)+'" style="fill:var(--up)">산 값</text>';
+  o.series.forEach(function(s){if(s.line&&s.pts.length>1)h+='<polyline fill="none" stroke="'+s.c+'" stroke-width="2" points="'+s.pts.map(function(p){return x(p.t).toFixed(1)+','+y(p.v).toFixed(1);}).join(' ')+'"/>';});
+  if(o.line&&o.line.length>1)h+='<polyline class="mn" points="'+o.line.map(function(p){return x(p.t).toFixed(1)+','+y(p.v).toFixed(1);}).join(' ')+'"/>';
+  o.series.forEach(function(s){s.pts.forEach(function(p){var cx=x(p.t).toFixed(1),cy=y(p.v).toFixed(1);
+    h+=p.fill===false?'<circle cx="'+cx+'" cy="'+cy+'" r="2.7" fill="var(--s)" stroke="'+s.c+'" stroke-width="1.5"/>':'<circle cx="'+cx+'" cy="'+cy+'" r="3" fill="'+s.c+'"/>';
+    if(p.i!==undefined){if(p.i===SEL)h+='<circle cx="'+cx+'" cy="'+cy+'" r="6.5" fill="none" stroke="var(--dn)" stroke-width="2"/>';h+='<circle class="pt" data-i="'+p.i+'" cx="'+cx+'" cy="'+cy+'" r="0"/>';}});});
+  return '<svg viewBox="0 0 '+W+' '+H+'"'+(o.pick?' class="pick"':'')+'>'+h+'</svg>';
+}
+function render(){
+  if(!D)return;
+  var v=D,cfg=v.cfg,P=rowsOf(v),paid=v.paid||0,now=Date.now();
+  var t1=P.length?Math.max(now,P[P.length-1].t):now,t0=RNG?t1-RNG*864e5:(P.length?P[0].t:now-864e5),inR=function(p){return p.t>=t0;};
+  var good=P.filter(function(p){return p.yp&&p.amt>0;}),full=good.filter(function(p){return FULL.indexOf(p.src)>=0;}),tp=good.filter(function(p){return p.src==='tp';});
+  var line=minLine(full),cur=line.length?line[line.length-1]:null,dday=Math.round((kms(cfg.out)-kms(kst(now).slice(0,10)))/864e5);
+  var h='<h1>✈ 인천 ⇄ 나리타</h1><div class="sub">'+esc(cfg.outNo)+' '+mdw(cfg.out)+' · '+esc(cfg.backNo)+' '+mdw(cfg.back)+'<br>이코노미 · 성인 '+cfg.adults+' · 소아 '+cfg.kids.length+' · 유아 '+cfg.infants.length+' · <b>출발까지 D-'+Math.max(0,dday)+'</b></div>';
+  if(MSG)h+='<div class="err">'+esc(MSG)+'</div>';
+  h+='<div class="cols"><div>';
+  // 지금 최저가
+  h+='<div class="card">';
+  if(cur){var df=paid?cur.v-paid:0,lo=null,hi=null;full.forEach(function(p){if(!lo||p.amt<lo.amt)lo=p;if(!hi||p.amt>hi.amt)hi=p;});
+    h+='<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="mu" style="font-size:12px">지금 최저가 ('+SRC[cur.from.src].n+' · '+esc(cur.from.ts.slice(5).replace('-','.'))+')</div><div class="big">'+won(cur.v)+'원</div></div>'+
+      (paid?'<span class="tag '+(df<=0?'dn':'up')+'">산 값보다 '+won(Math.abs(df))+(df<=0?'↓':'↑')+'</span>':'')+'</div>'+
+      '<div class="foot">'+(paid?'산 값(좌석·할인 뺀 운임+유류+세금) '+won(paid)+'원 · ':'')+'최저 '+won(lo.amt)+'원('+md(lo.t)+') · 최고 '+won(hi.amt)+'원('+md(hi.t)+')</div>';}
+  else h+='<div class="mu" style="font-size:13px">아직 4명 총액 기록이 없어요. 키를 넣은 출처부터 다음 칸('+esc(v.next)+')에 찍혀요.</div>';
+  if(!paid)h+='<button class="btn" data-a="paid">산 값 넣기</button>';
+  h+='</div>';
+  // 출처별 그래프
+  var ser=FULL.filter(function(s){return !HIDE[s];}).map(function(s){return{c:SRC[s].c,line:true,pts:full.filter(function(p){return p.src===s&&inR(p);}).map(function(p){return{t:p.t,v:p.amt};})};});
+  h+='<div class="card"><div class="chips">'+[[0,'전체'],[14,'14일'],[7,'7일']].map(function(r){return '<button data-rng="'+r[0]+'" class="'+(RNG===r[0]?'on':'')+'">'+r[1]+'</button>';}).join('')+'</div>'+
+    '<div class="chips" style="margin-top:0">'+FULL.map(function(s){return '<button data-src="'+s+'" class="'+(HIDE[s]?'off':'')+'"><span class="dot" style="background:'+SRC[s].c+'"></span>'+SRC[s].n+'</button>';}).join('')+'</div>'+
+    chart({series:ser,base:paid,t0:t0,t1:t1,h:210})+'<div class="foot">가족 4명 왕복 총액 · 점선 = 산 값</div>'+
+    '<div class="ttl" style="margin-top:12px">참고: Travelpayouts (성인 1명)</div>'+chart({series:[{c:SRC.tp.c,line:true,pts:tp.filter(inR).map(function(p){return{t:p.t,v:p.amt};})}],t0:t0,t1:t1,h:95})+'</div>';
+  h+='</div><div>';
+  // 종합
+  var fr=full.filter(inR),sel=SEL>=0?P.filter(function(p){return p.i===SEL;})[0]:null;
+  h+='<div class="card"><div class="ttl">종합: 모든 값 + 최저가 한 줄</div><div class="chips">'+FULL.map(function(s){return '<span style="font-size:12px;margin-right:6px"><span class="dot" style="background:'+SRC[s].c+'"></span>'+SRC[s].n+'</span>';}).join('')+'<span style="font-size:12px">● 살 수 있음 확인 ○ 미확인</span></div>'+
+    chart({series:FULL.map(function(s){return{c:SRC[s].c,pts:fr.filter(function(p){return p.src===s;}).map(function(p){return{t:p.t,v:p.amt,fill:p.ver===1,i:p.i};})};}),line:line.filter(function(p){return p.t>=t0;}),base:paid,t0:t0,t1:t1,h:220,pick:true});
+  if(sel){h+='<div class="box"><div class="row"><b>'+esc(sel.ts.slice(5).replace('-','.'))+' · '+SRC[sel.src].n+'</b><b class="'+(paid&&sel.amt<paid?'dn':'')+'">'+won(sel.amt)+'원</b></div>'+
+    '<div class="row"><span>살 수 있음</span><span class="'+(sel.ver===1?'dn':sel.ver<0?'up':'mu')+'">'+(sel.ver===1?'● 확인'+(sel.verAmt?' '+won(sel.verAmt)+'원':''):sel.ver<0?'✕ 확인 때 값이 다름'+(sel.verAmt?' ('+won(sel.verAmt)+'원)':''):'○ 미확인')+'</span></div>'+
+    (sel.sellers?'<div class="row"><span>파는 곳</span><span>'+esc(sel.sellers)+'</span></div>':'')+
+    '<div class="row"><span>편</span><span>'+esc(sel.out)+' / '+esc(sel.back)+'</span></div>'+(sel.cond?'<div class="row"><span>조건</span><span>'+esc(sel.cond)+'</span></div>':'')+
+    (sel.err?'<div class="row"><span>메모</span><span class="up">'+esc(sel.err)+'</span></div>':'')+(sel.link?'<div class="row"><span></span><a href="'+esc(sel.link)+'" target="_blank" rel="noopener">예약 화면 열기 ↗</a></div>':'')+'</div>';}
+  h+='<div class="foot">점을 누르면 자세히 · 검은 줄 = 그때 출처별 최근 24시간 값 중 가장 싼 값</div></div>';
+  // 출처 비교
+  h+='<div class="card"><div class="ttl">출처 비교'+(P.length?' ('+md(P[0].t)+'~'+md(P[P.length-1].t)+')':'')+'</div><table><tr><th>출처</th><th>받음</th><th>YP편</th><th>확인됨</th><th>응답</th><th>한도</th></tr>';
+  ['google','duffel','amadeus','tp'].forEach(function(s){var a=P.filter(function(p){return p.src===s;}),got=a.filter(function(p){return p.amt>0;}),yp=a.filter(function(p){return p.yp;}).length,vr=a.filter(function(p){return p.ver===1;}).length,ms=got.length?got.reduce(function(x,p){return x+p.ms;},0)/got.length:0,lf=a.filter(function(p){return p.left!==''&&p.left!==null;});
+    h+='<tr><td><span class="dot" style="background:'+SRC[s].c+'"></span>'+SRC[s].n+'</td>'+(!v.has[s]&&!a.length?'<td class="mu" colspan="5">키 없음</td>':'<td>'+got.length+'/'+a.length+'</td><td>'+yp+'</td><td'+(s==='tp'?' class="mu">불가':'>'+vr)+'</td><td>'+(ms?(ms/1000).toFixed(1)+'초':'—')+'</td><td>'+(s==='google'&&lf.length?esc(lf[lf.length-1].left)+' 남음':'—')+'</td>')+'</tr>';});
+  h+='</table><div class="foot">기록 '+P.length+'개 · 하루 10칸(2시간 24분)마다 출처를 번갈아 찍음 · 다음 칸 '+esc(v.next)+(v.on?'':' · <span class="up">자동 실행 꺼짐</span>')+'</div>';
+  h+='<div style="margin-top:6px">'+['google','duffel','amadeus','tp'].filter(function(s){return v.has[s];}).map(function(s){return '<button class="btn" data-now="'+s+'"'+(BUSY?' disabled':'')+'>'+(BUSY===s?'찍는 중…':SRC[s].n+' 지금 찍기')+'</button>';}).join('')+'</div>';
+  h+='<details style="margin-top:8px"><summary>최근 기록 '+Math.min(P.length,15)+'개</summary>'+P.slice(-15).reverse().map(function(p){return '<div class="lg"><b>'+esc(p.ts.slice(5))+'</b> '+SRC[p.src].n+' · '+(p.amt?won(p.amt)+'원':'—')+' · '+esc(p.out)+(p.back?' / '+esc(p.back):'')+(p.err?' · <span class="up">'+esc(p.err)+'</span>':'')+'</div>';}).join('')+'</details></div>';
+  h+='</div></div><div class="foot" style="text-align:center;margin-top:12px">'+esc(v.now)+' 기준 · <a href="#" data-a="rekey">주소·키 다시 입력</a></div>';
+  app.innerHTML=h;
+}
+app.addEventListener('click',function(e){
+  var sv=e.target.closest('svg.pick');
+  if(sv){var m=sv.getScreenCTM();if(!m)return;var q=sv.createSVGPoint();q.x=e.clientX;q.y=e.clientY;q=q.matrixTransform(m.inverse());   // 누른 곳에서 가장 가까운 점(점이 촘촘해도 고를 수 있게)
+    var best=null,bd=1e9;sv.querySelectorAll('circle.pt').forEach(function(c){var dx=c.cx.baseVal.value-q.x,dy=c.cy.baseVal.value-q.y,d=dx*dx*4+dy*dy;if(d<bd){bd=d;best=c;}});
+    if(best&&bd<2500){SEL=+best.getAttribute('data-i');render();}return;}
+  var b=e.target.closest('[data-rng],[data-src],[data-a],[data-now]');if(!b)return;
+  if(b.hasAttribute('data-rng')){RNG=+b.getAttribute('data-rng');render();return;}
+  if(b.hasAttribute('data-src')){var s=b.getAttribute('data-src');HIDE[s]=!HIDE[s];render();return;}
+  if(b.hasAttribute('data-now')){var src=b.getAttribute('data-now');if(src==='google'&&!confirm('Google(SerpApi)은 무료 한도를 2~3번 써요. 지금 찍을까요?'))return;
+    BUSY=src;render();call('flightNow',[src]).then(function(r){BUSY='';MSG=r&&r.err?SRC[src].n+': '+r.err:'';load();}).catch(function(x){BUSY='';MSG=SRC[src].n+': '+x.message;render();});return;}
+  var a=b.getAttribute('data-a');e.preventDefault();
+  if(a==='paid'){var v=prompt('산 값(좌석·할인 뺀 운임+유류할증료+세금, 원)');if(!v)return;call('flightPaidSet',[v]).then(function(){load();}).catch(function(x){MSG=x.message;render();});}
+  if(a==='rekey'&&confirm('가계부 웹 앱 주소와 키를 다시 입력할까요?')){LS.removeItem('hh_u');LS.removeItem('hh_k');location.reload();}
+});
+function load(){call('flightBoot',[]).then(function(v){D=v;MSG=MSG||'';if(SEL<0){var P=rowsOf(v).filter(function(p){return p.yp&&p.amt>0&&FULL.indexOf(p.src)>=0;}),m=null;P.forEach(function(p){if(!m||p.amt<m.amt)m=p;});if(m)SEL=m.i;}
+  try{LS.setItem('fl_boot',JSON.stringify(v));}catch(e){}render();}).catch(function(x){MSG='불러오지 못했어요: '+x.message;if(D)render();else app.innerHTML='<div class="err">'+esc(MSG)+'</div><button class="btn" data-a="rekey">주소·키 다시 입력</button>';});}
+(function(){
+  if(!U||!K){U=(prompt('가계부 웹 앱 주소(…/exec)')||'').trim();K=U?(prompt('키')||'').trim():'';if(!U||!K){app.innerHTML='<div class="sub">주소와 키가 필요해요. 새로 고침하면 다시 물어봐요.</div>';return;}LS.setItem('hh_u',U);LS.setItem('hh_k',K);}
+  try{D=JSON.parse(LS.getItem('fl_boot')||'null');}catch(e){D=null;}if(D)render();   // 지난 자료 먼저 띄우기
+  load();
+})();
+</script></body></html>
