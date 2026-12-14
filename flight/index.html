@@ -3,6 +3,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><title>항공권</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com">
+<script>
+// 속도(2026-12-14 사용자 "1~7 적용"): 자료 요청을 <head>에서 바로 시작(본문을 읽는 동안 서버가 일함, 주식점수 index와 같은 방식).
+// 연결이 잠깐 끊기거나(Failed to fetch)·HTTP 오류·응답이 JSON이 아니면 1.5초 뒤 두 번 더(주식점수 매매일지 fetchJ와 같음). 서버가 거절한 것(키 틀림 등)은 다시 안 함
+var FL={T0:0,boot:null,post:function(fn,args,u,k){var n=0;function one(){n++;var t=performance.now();
+  return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
+    .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
+    .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
+  return one();}};
+(function(){try{var u=localStorage.getItem('hh_u'),k=localStorage.getItem('hh_k');if(u&&k){FL.T0=performance.now();FL.boot=FL.post('flightBoot',[],u,k);FL.boot.catch(function(){});}}catch(e){}})();
+</script>
 <style>
 :root{--s:#fff;--bg:#f3f4f6;--t1:#191919;--t2:#666;--t3:#999;--grid:#e8e8ea;--dn:#1a7f37;--dnb:#e7f5ec;--up:#c62828;--upb:#fdecec;--box:#eef0f3;--ln:#1f2430;--c1:#2563eb}
 @media (prefers-color-scheme:dark){:root{--s:#1d1f23;--bg:#121315;--t1:#f1f1f1;--t2:#a9a9a9;--t3:#777;--grid:#2c2f34;--dn:#3fb468;--dnb:#173322;--up:#f0605f;--upb:#3a2020;--box:#262a30;--ln:#e8e8e8;--c1:#5b9bf0}}
@@ -28,6 +38,7 @@ svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--t3
 svg.pick,svg .cd{cursor:pointer}
 .btn{border:0;border-radius:10px;padding:7px 12px;font-size:12.5px;background:var(--box);color:var(--t1);margin:4px 4px 0 0}
 .err{background:var(--upb);color:var(--up);font-size:12.5px;border-radius:10px;padding:9px 11px;margin-top:10px}
+.okm{background:var(--dnb);color:var(--dn);font-size:12.5px;border-radius:10px;padding:9px 11px;margin-top:10px}
 details summary{cursor:pointer;color:var(--t2);font-size:12.5px;padding:4px 0}
 .lg{font-size:11.5px;line-height:1.45;color:var(--t2);border-bottom:1px solid var(--grid);padding:5px 0}
 a{color:var(--c1)}
@@ -38,13 +49,16 @@ a{color:var(--c1)}
 var LS=window.localStorage,U=LS.getItem('hh_u'),K=LS.getItem('hh_k'),app=document.getElementById('app');
 var SRC={google:{n:'Google',c:'#2563eb'}};   // 2026-12-14 사용자: Google만(다른 출처는 실제 값을 못 받아 지움)
 var D=null,RNG=0,SEL=-1,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=자동(7일 넘으면 캔들) CU 캔들 단위(시간)
+var OKM='',LERR=false,STAMP='',DREW=0,PT=0;   // OKM 초록 알림, LERR 불러오기 실패('다시 불러오기' 단추), STAMP 열기 시간 표시, DREW 지난 자료로 그린 시각, PT 다시 받기 타이머
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function won(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
 function kms(s){var m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/);return m?Date.UTC(+m[1],m[2]-1,+m[3],(+m[4]||0)-9,+m[5]||0):NaN;}   // KST 글자 → ms
 function kst(ms){var d=new Date(ms+9*3600e3);return d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2)+'-'+('0'+d.getUTCDate()).slice(-2)+' '+('0'+d.getUTCHours()).slice(-2)+':'+('0'+d.getUTCMinutes()).slice(-2);}
 function md(ms){var s=kst(ms);return (+s.slice(5,7))+'/'+(+s.slice(8,10));}
 function mdw(ymd){var t=kms(ymd),d=new Date(t+9*3600e3);return (d.getUTCMonth()+1)+'/'+d.getUTCDate()+'('+'일월화수목금토'[d.getUTCDay()]+')';}
-function call(fn,args){return fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:fn,args:args||[]})}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||'?');return j.v;});}
+function call(fn,args){return FL.post(fn,args,U,K).then(function(j){if(!j||!j.ok){var e=new Error(j&&j.err==='badkey'?'키가 맞지 않아요.':(j&&j.err||'?'));e.srv=1;throw e;}return j.v;});}
+function f2(x){x=Math.max(0,x||0);return (x<1000?(x/1000).toFixed(2):(x/1000).toFixed(1))+'초';}
+function stamp(t){STAMP=t;var e=document.getElementById('flT');if(e)e.textContent=t;}
 // 줄 → 점: [시각,출처,총액,통화,가는 편,오는 편,YP편,확인,확인 가격,파는 곳,조건,응답ms,오류,링크,남은 한도]
 function rowsOf(v){return (v.rows||[]).map(function(r,i){return{i:i,ts:String(r[0]),t:kms(r[0]),src:r[1],amt:typeof r[2]==='number'?r[2]:Number(r[2])||0,cur:r[3],out:r[4],back:r[5],yp:Number(r[6])===1,ver:Number(r[7])||0,verAmt:Number(r[8])||0,sellers:r[9],cond:r[10],ms:Number(r[11])||0,err:r[12],link:r[13],left:r[14]};}).filter(function(p){return isFinite(p.t)&&SRC[p.src];});}
 // 캔들에 쓰는 줄(출처가 Google 하나라 곧 Google 값 그대로; 여러 출처일 땐 출처별 최근 24시간 값 중 가장 싼 값)
@@ -100,7 +114,8 @@ function render(){
   var t1=P.length?Math.max(now,P[P.length-1].t):now,t0=RNG?t1-RNG*864e5:(P.length?P[0].t:now-864e5),inR=function(p){return p.t>=t0;};
   var good=P.filter(function(p){return p.yp&&p.amt>0;}),line=minLine(good),cur=good.length?good[good.length-1]:null,dday=Math.round((kms(cfg.out)-kms(kst(now).slice(0,10)))/864e5);
   var h='<h1>✈ 인천 ⇄ 나리타</h1><div class="sub">'+esc(cfg.outNo)+' '+mdw(cfg.out)+' · '+esc(cfg.backNo)+' '+mdw(cfg.back)+'<br>이코노미 · 성인 '+cfg.adults+' · 소아 '+cfg.kids.length+' · 유아 '+cfg.infants.length+' · <b>출발까지 D-'+Math.max(0,dday)+'</b> · Google 항공편 가격</div>';
-  if(MSG)h+='<div class="err">'+esc(MSG)+'</div>';
+  if(MSG)h+='<div class="err">'+esc(MSG)+(LERR?'<br><button class="btn" data-a="reload">다시 불러오기</button>':'')+'</div>';
+  if(OKM)h+='<div class="okm">'+esc(OKM)+'</div>';
   h+='<div class="cols"><div>';
   // 지금 값
   h+='<div class="card">';
@@ -134,10 +149,14 @@ function render(){
   var got=P.filter(function(p){return p.amt>0;}),vr=P.filter(function(p){return p.ver===1;}).length,ms=got.length?got.reduce(function(x,p){return x+p.ms;},0)/got.length:0,lf=P.filter(function(p){return p.left!==''&&p.left!==null;}),gp=v.gplan||{k:0,at:[]};
   h+='<div class="card"><div class="ttl">기록</div><table><tr><th>받음</th><th>YP731·732</th><th>확인됨</th><th>응답</th><th>남은 한도</th></tr>'+
     '<tr><td>'+got.length+'/'+P.length+'</td><td>'+good.length+'</td><td>'+vr+'</td><td>'+(ms?(ms/1000).toFixed(1)+'초':'—')+'</td><td>'+(lf.length?esc(lf[lf.length-1].left):'—')+'</td></tr></table>'+
-    '<div class="foot">'+(v.has&&v.has.google?'오늘 '+gp.k+'번'+(gp.at.length?' ('+gp.at.map(esc).join(' · ')+')':'')+' · 남은 한도에 맞춰 날마다 다시 정함':'<span class="up">SerpApi 키 없음(스크립트 속성 SERPAPI_KEY)</span>')+(v.on?'':' · <span class="up">자동 실행 꺼짐</span>')+'</div>';
-  if(v.has&&v.has.google)h+='<div style="margin-top:6px"><button class="btn" data-now="google"'+(BUSY?' disabled':'')+'>'+(BUSY?'찍는 중…(30~50초)':'지금 찍기')+'</button></div>';
-  h+='<details style="margin-top:8px"><summary>최근 기록 '+Math.min(P.length,15)+'개</summary>'+P.slice(-15).reverse().map(function(p){return '<div class="lg"><b>'+esc(p.ts.slice(5))+'</b> · '+(p.amt?won(p.amt)+'원':'—')+(p.ver===1?' ●':'')+' · '+esc(p.out)+(p.back?' / '+esc(p.back):'')+(p.err?' · <span class="up">'+esc(p.err)+'</span>':'')+'</div>';}).join('')+'</details></div>';
-  h+='</div></div><div class="foot" style="text-align:center;margin-top:12px">'+esc(v.now)+' 기준 · <a href="#" data-a="rekey">주소·키 다시 입력</a></div>';
+    '<div class="foot">'+(v.has&&v.has.google?(gp.k===null||gp.k===undefined?'오늘 횟수는 자정 뒤 첫 자동 실행 때 정해요':'오늘 '+gp.k+'번'+(gp.at&&gp.at.length?' ('+gp.at.map(esc).join(' · ')+')':''))+' · 남은 한도에 맞춰 날마다 다시 정함':'<span class="up">SerpApi 키 없음(스크립트 속성 SERPAPI_KEY)</span>')+(v.on?'':' · <span class="up">자동 실행 꺼짐</span>')+'</div>';
+  // 지금 찍기(2026-12-14 속도): 서버에 걸어 두면 1~2분 안에 서버가 찍고, 이 화면은 20초마다 끝났는지 봄(화면을 닫아도 서버는 찍음)
+  var q=v.nowq,qb=!!BUSY||!!(q&&(q.st==='wait'||q.st==='run'));
+  if(v.has&&v.has.google)h+='<div style="margin-top:6px"><button class="btn" data-now="google"'+(qb?' disabled':'')+'>'+(qb?'찍는 중…':'지금 찍기')+'</button>'+
+    (qb?'<span class="mu" style="font-size:12px">'+(q&&q.st==='run'?'서버가 찍는 중':'서버에 걸어 둠'+(q&&q.at&&q.st==='wait'?'('+esc(q.at)+')':''))+' · 보통 1~2분 · 화면을 닫아도 찍어요</span>':'')+'</div>';
+  var op=app.querySelector('details[open]')?' open':'';   // 다시 그려도 펼친 '최근 기록'은 그대로
+  h+='<details style="margin-top:8px"'+op+'><summary>최근 기록 '+Math.min(P.length,15)+'개</summary>'+P.slice(-15).reverse().map(function(p){return '<div class="lg"><b>'+esc(p.ts.slice(5))+'</b> · '+(p.amt?won(p.amt)+'원':'—')+(p.ver===1?' ●':'')+' · '+esc(p.out)+(p.back?' / '+esc(p.back):'')+(p.err?' · <span class="up">'+esc(p.err)+'</span>':'')+'</div>';}).join('')+'</details></div>';
+  h+='</div></div><div class="foot" style="text-align:center;margin-top:12px">'+esc(v.now)+' 기준 · <a href="#" data-a="rekey">주소·키 다시 입력</a><br><span id="flT" style="font-size:11px">'+esc(STAMP)+'</span></div>';
   app.innerHTML=h;
 }
 app.addEventListener('click',function(e){
@@ -150,18 +169,42 @@ app.addEventListener('click',function(e){
   if(b.hasAttribute('data-view')){VIEW=b.getAttribute('data-view');render();return;}
   if(b.hasAttribute('data-cu')){CU=+b.getAttribute('data-cu');SELC=null;render();return;}
   if(b.hasAttribute('data-rng')){RNG=+b.getAttribute('data-rng');render();return;}
-  if(b.hasAttribute('data-now')){var src=b.getAttribute('data-now');if(src==='google'&&!confirm('Google(SerpApi)은 무료 한도를 2~3번 쓰고 30~50초 걸려요. 지금 찍을까요?'))return;
-    BUSY=src;render();call('flightNow',[src]).then(function(r){BUSY='';MSG=r&&r.err?SRC[src].n+': '+r.err:'';load();}).catch(function(x){BUSY='';var net=/fetch|network|load failed/i.test(x.message);   // Google은 40초 넘게 걸려 폰 브라우저가 먼저 끊기도 함(서버는 끝까지 찍음, 2026-12-14)
-      MSG=SRC[src].n+': '+(net?'응답이 늦어 화면 연결이 끊겼어요. 서버는 계속 찍는 중일 수 있어 30초 뒤 다시 불러와요.':x.message);render();if(net)setTimeout(function(){MSG='';load();},30000);});return;}
+  // 지금 찍기(2026-12-14 속도): 서버는 트리거만 걸고 바로 답함(예전엔 45초를 기다리다 폰이 먼저 끊김) → 45초 뒤부터 20초마다 끝났는지 봄
+  if(b.hasAttribute('data-now')){if(!confirm('Google(SerpApi) 무료 한도를 2~3번 써요. 지금 찍을까요?\n서버가 1~2분 안에 찍고, 이 화면이 알아서 다시 불러와요(화면을 닫아도 찍어요).'))return;
+    BUSY='google';MSG='';OKM='';LERR=false;render();
+    call('flightNow',[]).then(function(q){if(D)D.nowq=q;render();poll(45000);}).catch(function(x){BUSY='';MSG='Google: '+x.message;render();});return;}
   var a=b.getAttribute('data-a');e.preventDefault();
-  if(a==='paid'){var v=prompt('산 값(좌석·할인 뺀 운임+유류할증료+세금, 원)');if(!v)return;call('flightPaidSet',[v]).then(function(){load();}).catch(function(x){MSG=x.message;render();});}
+  if(a==='reload'){MSG='';LERR=false;if(D)render();else app.innerHTML='<div class="sub">불러오는 중…</div>';load(false);}
+  if(a==='paid'){var v=prompt('산 값(좌석·할인 뺀 운임+유류할증료+세금, 원)');if(!v)return;call('flightPaidSet',[v]).then(function(){load(false);}).catch(function(x){MSG=x.message;render();});}
   if(a==='rekey'&&confirm('가계부 웹 앱 주소와 키를 다시 입력할까요?')){LS.removeItem('hh_u');LS.removeItem('hh_k');location.reload();}
 });
-function load(){call('flightBoot',[]).then(function(v){D=v;MSG=MSG||'';if(SEL<0){var P=rowsOf(v).filter(function(p){return p.yp&&p.amt>0}),m=null;P.forEach(function(p){if(!m||p.amt<m.amt)m=p;});if(m)SEL=m.i;}
-  try{LS.setItem('fl_boot',JSON.stringify(v));}catch(e){}render();}).catch(function(x){MSG='불러오지 못했어요: '+x.message;if(D)render();else app.innerHTML='<div class="err">'+esc(MSG)+'</div><button class="btn" data-a="rekey">주소·키 다시 입력</button>';});}
+function poll(ms){clearTimeout(PT);PT=setTimeout(function(){load(false);},ms);}
+// 자료 받기. first = 페이지를 열 때(<head>에서 시작한 요청을 씀). 받으면 열기 시간 내역을 화면 맨 아래에(가계부와 같은 방식)
+function load(first){
+  var pre=first&&FL.boot,p=pre||FL.post('flightBoot',[],U,K),t0=pre?FL.T0:performance.now();FL.boot=null;clearTimeout(PT);
+  p.then(function(j){
+    if(!j||!j.ok){var er=new Error(j&&j.err==='badkey'?'키가 맞지 않아요.':(j&&j.err||'?'));er.srv=1;throw er;}
+    var v=j.v,t1=performance.now();D=v;LERR=false;if(/^(최신 자료를 못 받았어요|불러오지 못했어요)/.test(MSG))MSG='';
+    if(SEL<0){var P=rowsOf(v).filter(function(p){return p.yp&&p.amt>0}),m=null;P.forEach(function(p){if(!m||p.amt<m.amt)m=p;});if(m)SEL=m.i;}
+    var q=v.nowq,qb=q&&(q.st==='wait'||q.st==='run');
+    if(qb)BUSY='google';
+    else if(BUSY){BUSY='';   // 이 화면에서 건 찍기가 끝남
+      if(q&&q.st==='done'){OKM='찍었어요('+q.doneAt+'): '+(q.amt?won(q.amt)+'원':'값 없음')+(q.ver===1?' · 살 수 있음 확인':'');if(q.err)MSG='Google: '+q.err;}
+      else if(q&&q.st==='err')MSG='지금 찍기: '+q.err;
+      else if(q&&q.st==='lost')MSG='지금 찍기가 15분 넘게 끝나지 않았어요. 다시 눌러 보세요.';}
+    try{LS.setItem('fl_boot',JSON.stringify(v));}catch(e){}
+    var tr=performance.now();render();var rd=performance.now()-tr,sv=j.ms||0;
+    var why='서버 '+f2(sv)+(v.hit?' 저장본':' 시트 읽음')+' · 오가는 시간 '+f2(j.rt-sv)+' · '+Math.max(1,Math.round((j.sz||0)/1024))+'KB'+(j.n>1?' · '+j.n+'번째에 받음':'');
+    stamp(!first?'다시 받기 '+f2(t1-t0)+' ('+why+')':DREW?'지난 자료로 '+f2(DREW)+'에 띄움 · 최신 받음 '+f2(t1)+' ('+why+')':'열기 '+f2(performance.now())+' = 페이지 '+f2(t0)+' · 받기 '+f2(t1-t0)+' ('+why+') · 그리기 '+f2(rd));
+    if(qb)poll(20000);
+  }).catch(function(x){LERR=!x.srv;MSG=(D?'최신 자료를 못 받았어요: ':'불러오지 못했어요: ')+x.message;
+    if(D)render();else app.innerHTML='<div class="err">'+esc(MSG)+'</div><button class="btn" data-a="reload">다시 불러오기</button><button class="btn" data-a="rekey">주소·키 다시 입력</button>';
+    if(BUSY)poll(30000);});   // 찍기를 기다리는 중이면 30초 뒤 다시
+}
 (function(){
   if(!U||!K){U=(prompt('가계부 웹 앱 주소(…/exec)')||'').trim();K=U?(prompt('키')||'').trim():'';if(!U||!K){app.innerHTML='<div class="sub">주소와 키가 필요해요. 새로 고침하면 다시 물어봐요.</div>';return;}LS.setItem('hh_u',U);LS.setItem('hh_k',K);}
-  try{D=JSON.parse(LS.getItem('fl_boot')||'null');}catch(e){D=null;}if(D)render();   // 지난 자료 먼저 띄우기
-  load();
+  try{D=JSON.parse(LS.getItem('fl_boot')||'null');}catch(e){D=null;}
+  if(D){D.nowq=null;STAMP='최신 확인 중…';render();DREW=performance.now();stamp('지난 자료로 '+f2(DREW)+'에 띄움 · 최신 확인 중…');}   // 지난 자료 먼저 띄우기(지난 '지금 찍기' 상태는 빼고)
+  load(true);
 })();
 </script></body></html>
