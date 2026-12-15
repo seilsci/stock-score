@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'595731aa',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'9cb43dcb',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -36,7 +36,7 @@ h1{font-size:20px;margin:2px 0 3px}.sub{color:var(--t2);font-size:13px;line-heig
 .row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.row>span:last-child{text-align:right;word-break:keep-all}
 .dn{color:var(--dn)}.up{color:var(--up)}.mu{color:var(--t3)}
 table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{padding:6px 3px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{color:var(--t2);font-weight:500}
-svg{display:block;width:100%;height:auto;overflow:visible}svg text{fill:var(--t3);font-size:10px}
+svg{display:block;width:100%;height:auto;overflow:visible}.g2{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:5px 10px;margin-top:6px;font-size:13px}.g2>span{color:var(--t2)}.g2>b{text-align:right;font-weight:500}.g2 small{color:var(--t3);font-weight:400}svg text{fill:var(--t3);font-size:10px}
 .gl{stroke:var(--grid)}.pl{stroke:var(--up);stroke-dasharray:5 4}.mn{fill:none;stroke:var(--ln);stroke-width:2;stroke-opacity:.85}
 svg.pick,svg .cd{cursor:pointer}
 .btn{border:0;border-radius:10px;padding:7px 12px;font-size:12.5px;background:var(--box);color:var(--t1);margin:4px 4px 0 0}
@@ -52,7 +52,7 @@ a{color:var(--c1)}
 var LS=window.localStorage,U=LS.getItem('hh_u'),K=LS.getItem('hh_k'),app=document.getElementById('app');
 var SRC={google:{n:'Google',c:'#2563eb'}};   // 2026-12-14 사용자: Google만(다른 출처는 실제 값을 못 받아 지움)
 var DU='#ea580c';   // Duet 직접 확인 색(2026-12-15): 서버 v.duet = '항공권 Duet' 탭의 지금 일정 줄 [시각,일정,확인한 곳,총액,가는 편,오는 편,운임,메모]
-var D=null,RNG=0,SEL='',SELU=false,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=자동(7일 넘으면 캔들) CU 캔들 단위(시간)
+var D=null,RNG=0,SEL='',SELU=false,CUU=false,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=캔들(기본)·'dot' 점 · CU 캔들 단위(시간), CUU 직접 골랐는지
 var OKM='',LERR=false,STAMP='',DREW=0,PT=0;   // OKM 초록 알림, LERR 불러오기 실패('다시 불러오기' 단추), STAMP 열기 시간 표시, DREW 지난 자료로 그린 시각, PT 다시 받기 타이머
 var LOADED=0,INFL=0,LSEQ=0,WR=0,DSIG='',VCK=0;   // LOADED 마지막으로 받은 때(ms) INFL 받는 중 LSEQ 받기 번호(늦게 온 옛 응답은 버림) WR 저장 중인 쓰기 수 DSIG 그린 자료의 지문 VCK 새 판 확인한 때
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -81,30 +81,38 @@ function candles(line,pts,unit){var m=unit*36e5,o={},ks=[];
   line.forEach(function(p){var k=Math.floor((p.t+9*36e5)/m);if(!o[k]){o[k]={k:k,t:k*m-9*36e5,o:p,c:p,h:p,l:p,n:0,ver:0};ks.push(k);}var c=o[k];c.c=p;if(p.v>c.h.v)c.h=p;if(p.v<c.l.v)c.l=p;});
   pts.forEach(function(p){var c=o[Math.floor((p.t+9*36e5)/m)];if(c){c.n++;if(p.ver===1)c.ver++;}});
   return ks.map(function(k,i){var c=o[k],a=ks.slice(Math.max(0,i-6),i+1);c.ma=a.reduce(function(z,q){return z+o[q].c.v;},0)/a.length;c.unit=unit;return c;});}
-function candleChart(C,base,sc){
+// 캔들 그래프(2026-12-16 사용자 "그래프를 이렇게" = 주식점수 매매일지 차트 모양): 값은 오른쪽, 산 값(빨강)·지금 값(파랑)·Duet(주황) 점선+꼬리표,
+// 금색 = 7칸 평균, 아래 막대 = 찍은 수(오름 빨강·내림 파랑), 누른 캔들은 회색 띠. 가로 위치는 시간 칸 번호라 빈 칸도 자리를 차지하고 Duet 줄도 같은 시간 위치에 그림
+function candleChart(C,base,sc,cur,DT){
   if(!C.length)return '<div class="foot">아직 기록이 없어요.</div>';
-  var W=360,H=250,L=46,R=8,T=10,B=44,VB=14,n=Math.max(C.length,7),all=[];C.forEach(function(c){all.push(c.h.v,c.l.v);});if(base)all.push(base);
+  var m=C[0].unit*36e5,k0=C[0].k,n=Math.max(C[C.length-1].k-k0+1,7),W=360,L=4,R=54,T=12,PH=190,VT=PH+12,VH=34,H=VT+VH+18,all=[];
+  C.forEach(function(c){all.push(c.h.v,c.l.v);});if(base)all.push(base);var du=(DT||[]).filter(function(p){var q=(p.t+9*36e5)/m-k0;return q>=0&&q<=n;});du.forEach(function(p){all.push(p.amt);});
   var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all),pad=Math.max((hi-lo)*.1,hi*.005);lo-=pad;hi+=pad;
-  var x=function(i){return L+(W-L-R)*(i+.5)/n;},y=function(v){return T+(H-T-B)*(1-(v-lo)/(hi-lo));},cw=Math.max(1.5,(W-L-R)/n*.62),mx=Math.max.apply(null,C.map(function(c){return c.n;})),h='';
-  for(var k=0;k<=2;k++){var v=lo+(hi-lo)*k/2;h+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'"/><text x="'+(L-4)+'" y="'+(y(v)+4).toFixed(1)+'" text-anchor="end">'+won(v/1000)+'천</text>';}
-  if(base)h+='<line class="pl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(base).toFixed(1)+'" y2="'+y(base).toFixed(1)+'"/><text x="'+(W-R)+'" y="'+(y(base)-4).toFixed(1)+'" text-anchor="end" style="fill:var(--up)">산 값</text>';
-  if(sc)C.forEach(function(c,i){if(c===sc)h+='<rect x="'+(x(i)-cw/2-3).toFixed(1)+'" y="'+T+'" width="'+(cw+6).toFixed(1)+'" height="'+(H-T-B+VB+6)+'" rx="3" fill="none" stroke="var(--dn)" stroke-width="1.5"/>';});
-  if(C.length>1)h+='<polyline fill="none" stroke="#9ca3af" stroke-width="1.6" points="'+C.map(function(c,i){return x(i).toFixed(1)+','+y(c.ma).toFixed(1);}).join(' ')+'"/>';
-  var step=Math.ceil(C.length/4);
-  C.forEach(function(c,i){var up=c.c.v>=c.o.v,col=c.c.v===c.o.v?'var(--t2)':up?'#dc2626':'#1d4ed8',top=y(Math.max(c.o.v,c.c.v));
-    h+='<line x1="'+x(i).toFixed(1)+'" x2="'+x(i).toFixed(1)+'" y1="'+y(c.h.v).toFixed(1)+'" y2="'+y(c.l.v).toFixed(1)+'" stroke="'+col+'" stroke-width="1.2"/>'+
-      '<rect x="'+(x(i)-cw/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+Math.max(1.5,Math.abs(y(c.o.v)-y(c.c.v))).toFixed(1)+'" fill="'+col+'"/>'+
-      '<rect x="'+(x(i)-cw/2).toFixed(1)+'" y="'+(H-B+20+VB*(1-c.n/mx)).toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+(VB*c.n/mx).toFixed(1)+'" fill="var(--grid)"/>'+
-      '<rect class="cd" data-k="'+c.k+'" x="'+(L+(W-L-R)*i/n).toFixed(1)+'" y="'+T+'" width="'+((W-L-R)/n).toFixed(1)+'" height="'+(H-T)+'" fill="transparent"/>';
-    if(i%step===0||i===C.length-1&&C.length-1-(i-i%step)>=step/2)h+='<text x="'+x(i).toFixed(1)+'" y="'+(H-B+14)+'" text-anchor="middle">'+md(c.t)+(c.unit<24?' '+(new Date(c.t+9*36e5).getUTCHours())+'시':'')+'</text>';});
-  h+='<text x="'+(L-4)+'" y="'+(H-B+20+VB)+'" text-anchor="end">찍은 수</text>';
+  var cx=function(q){return L+(W-L-R)*q/n;},x=function(c){return cx(c.k-k0+.5);},y=function(v){return T+(PH-T)*(1-(v-lo)/(hi-lo));},cw=Math.max(1.5,(W-L-R)/n*.62),mx=Math.max.apply(null,C.map(function(c){return c.n;}))||1,h='';
+  if(sc)h+='<rect x="'+(x(sc)-(W-L-R)/n/2).toFixed(1)+'" y="'+T+'" width="'+((W-L-R)/n).toFixed(1)+'" height="'+(VT+VH-T)+'" fill="var(--t3)" opacity=".22"/>';
+  for(var g=0;g<=3;g++){var v=lo+(hi-lo)*g/3;h+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'"/><text x="'+(W-R+4)+'" y="'+(y(v)+3.5).toFixed(1)+'">'+won(v/1000)+'천</text>';}
+  if(C.length>1)h+='<polyline fill="none" stroke="#c08a2b" stroke-width="1.6" points="'+C.map(function(c){return x(c).toFixed(1)+','+y(c.ma).toFixed(1);}).join(' ')+'"/>';
+  if(du.length>1)h+='<polyline fill="none" stroke="'+DU+'" stroke-width="1.4" stroke-dasharray="1 2.5" points="'+du.map(function(p){return cx((p.t+9*36e5)/m-k0).toFixed(1)+','+y(p.amt).toFixed(1);}).join(' ')+'"/>';
+  C.forEach(function(c,i){var up=c.c.v>=c.o.v,col=c.c.v===c.o.v?'var(--t2)':up?'#dc2626':'#1d4ed8',top=y(Math.max(c.o.v,c.c.v)),vh=VH*c.n/mx;
+    h+='<line x1="'+x(c).toFixed(1)+'" x2="'+x(c).toFixed(1)+'" y1="'+y(c.h.v).toFixed(1)+'" y2="'+y(c.l.v).toFixed(1)+'" stroke="'+col+'" stroke-width="1.2"/>'+
+      '<rect x="'+(x(c)-cw/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+Math.max(1.5,Math.abs(y(c.o.v)-y(c.c.v))).toFixed(1)+'" fill="'+col+'"/>'+
+      '<rect x="'+(x(c)-cw/2).toFixed(1)+'" y="'+(VT+VH-vh).toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+vh.toFixed(1)+'" fill="'+(c.c.v===c.o.v?'var(--t3)':up?'#e8a3a3':'#9fb3dd')+'"/>'+
+      '<rect class="cd" data-k="'+c.k+'" x="'+(x(c)-(W-L-R)/n/2).toFixed(1)+'" y="'+T+'" width="'+((W-L-R)/n).toFixed(1)+'" height="'+(VT+VH-T)+'" fill="transparent"/>';});
+  var gap=(c0=C[0].unit<24?58:34)*n/(W-L-R),lx=-1e9,c0;C.forEach(function(c){if(c.k-lx<gap)return;lx=c.k;h+='<text x="'+x(c).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle">'+md(c.t)+(c.unit<24?' '+(new Date(c.t+9*36e5).getUTCHours())+'시':'')+'</text>';});   // 날짜 글자가 겹치지 않게 글자 폭만큼 띄움
+  h+='<text x="'+(W-R+4)+'" y="'+(VT+9)+'">찍은 수</text><text x="'+(W-R+4)+'" y="'+(VT+21)+'">최대 '+mx+'</text>';
+  // 점선 + 오른쪽 꼬리표(겹치면 14px씩 밀어 냄)
+  var tg=[];if(base)tg.push({v:base,c:'#c62828'});if(cur)tg.push({v:cur,c:'#1d4ed8'});if(du.length)tg.push({v:du[du.length-1].amt,c:DU});
+  tg.forEach(function(t){t.y=y(t.v);h+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+t.y.toFixed(1)+'" y2="'+t.y.toFixed(1)+'" stroke="'+t.c+'" stroke-width="1.3" stroke-dasharray="5 4"/>';});
+  tg.sort(function(a,b){return a.y-b.y;});for(var j=1;j<tg.length;j++)if(tg[j].y-tg[j-1].y<15)tg[j].y=tg[j-1].y+15;
+  tg.forEach(function(t){h+='<path d="M'+(W-R+1)+' '+t.y.toFixed(1)+' l5 -7 h'+(R-4)+' v14 h-'+(R-4)+'z" fill="'+t.c+'"/><text x="'+(W-R+7)+'" y="'+(t.y+3.6).toFixed(1)+'" style="fill:#fff;font-weight:700">'+won(t.v/1000)+'천</text>';});
   return '<svg viewBox="0 0 '+W+' '+H+'" class="cdl">'+h+'</svg>';
 }
-function candleBox(c,paid){var d=c.c.v-c.o.v,wd='일월화수목금토'[new Date(c.t+9*36e5).getUTCDay()],tm=function(p){return SRC[p.from.src].n+' '+esc(p.from.ts.slice(11));};
-  return '<div class="box"><div class="row"><b>'+esc(kst(c.t).slice(5,10).replace('-','.'))+' ('+wd+')'+(c.unit<24?' '+esc(kst(c.t).slice(11))+'부터 '+c.unit+'시간':' 하루')+'</b><b class="'+(paid&&c.c.v<paid?'dn':'')+'">종가 '+won(c.c.v)+'원</b></div>'+
-    '<div class="row"><span>시가 → 종가</span><span>'+won(c.o.v)+' → '+won(c.c.v)+' <b style="color:'+(d>0?'#dc2626':d<0?'#1d4ed8':'inherit')+'">'+(d>0?'▲':d<0?'▼':'')+won(Math.abs(d))+'</b></span></div>'+
-    '<div class="row"><span>고가</span><span>'+won(c.h.v)+' · '+tm(c.h)+'</span></div><div class="row"><span>저가</span><span>'+won(c.l.v)+' · '+tm(c.l)+'</span></div>'+
-    '<div class="row"><span>찍은 수</span><span>'+c.n+'번 · 살 수 있음 확인 '+c.ver+'번</span></div></div>';}
+function candleBox(c,paid,pv){var d=pv?c.c.v-pv.c.v:0,wd='일월화수목금토'[new Date(c.t+9*36e5).getUTCDay()],tm=function(p){return esc(p.from.ts.slice(11));},pc=function(a,b){var r=(a-b)/b*100;return '<span style="color:'+(r>0?'#dc2626':r<0?'#1d4ed8':'inherit')+'">'+(r>0?'+':'')+r.toFixed(1)+'%</span>';};
+  return '<div class="box"><div class="row"><b>'+esc(kst(c.t).slice(5,10).replace('-','.'))+' ('+wd+')'+(c.unit<24?' '+esc(kst(c.t).slice(11))+'부터 '+c.unit+'시간':' 하루')+'</b></div><div class="g2">'+
+    '<span>시가</span><b>'+won(c.o.v)+'</b><span>종가</span><b class="'+(paid&&c.c.v<paid?'dn':'')+'" style="font-weight:700">'+won(c.c.v)+'</b>'+
+    '<span>고가</span><b>'+won(c.h.v)+' <small>'+tm(c.h)+'</small></b><span>저가</span><b>'+won(c.l.v)+' <small>'+tm(c.l)+'</small></b>'+
+    '<span>전 칸 대비</span><b>'+(pv?pc(c.c.v,pv.c.v):'—')+'</b><span>찍은 수</span><b>'+c.n+'번'+(c.ver?' · 확인 '+c.ver:'')+'</b>'+
+    '<span>7칸 평균</span><b>'+won(c.ma)+' '+pc(c.c.v,c.ma)+'</b><span>산 값 대비</span><b>'+(paid?pc(c.c.v,paid):'—')+'</b></div></div>';}
 // 그래프: o = {series:[{c,pts:[{t,v,fill,k(누를 수 있는 점의 이름표)}],line}], base, t0, t1, h, line(검은 줄 점들)}
 function chart(o){
   var W=360,H=o.h||200,L=46,R=8,T=10,B=22,all=[];o.series.forEach(function(s){s.pts.forEach(function(p){all.push(p.v);});});if(o.base)all.push(o.base);
@@ -140,14 +148,14 @@ function render(){
   if(dl){var dd=paid?dl.amt-paid:0;h+='<div class="foot" style="border-top:1px solid var(--grid);margin-top:8px;padding-top:7px"><b style="color:'+DU+'">● Duet 직접 확인</b> '+esc(dl.place||'')+' ('+esc(dl.ts.slice(5).replace('-','.'))+' KST) <b style="color:var(--t1)">'+won(dl.amt)+'원</b>'+(paid?' · 산 값보다 '+won(Math.abs(dd))+(dd<=0?'↓':'↑'):'')+(cur?' · Google보다 '+won(Math.abs(dl.amt-cur.amt))+(dl.amt<=cur.amt?'↓':'↑'):'')+'</div>';}
   if(!paid)h+='<button class="btn" data-a="paid">산 값 넣기</button>';
   h+='</div>';
-  // 그래프: 점(값마다 점, ● 살 수 있음 확인 ○ 미확인) 또는 캔들(하루·6시간). 기록이 7일을 넘으면 캔들이 기본
-  var span=P.length?P[P.length-1].t-P[0].t:0,cv=VIEW?VIEW==='candle':span>7*864e5;
+  // 그래프: 캔들(하루·6시간, 기본) 또는 점(값마다 점, ● 살 수 있음 확인 ○ 미확인)
+  var span=P.length?P[P.length-1].t-P[0].t:0,cv=VIEW?VIEW==='candle':true;if(!CUU)CU=span<3*864e5?6:24;   // 캔들이 기본(2026-12-16), 단위는 직접 고르기 전엔 기록이 3일 안이면 6시간
   h+='<div class="card"><div class="chips">'+[[0,'전체'],[14,'14일'],[7,'7일']].map(function(r){return '<button data-rng="'+r[0]+'" class="'+(RNG===r[0]?'on':'')+'">'+r[1]+'</button>';}).join('')+
     '<span style="width:8px"></span><button data-view="dot" class="'+(cv?'':'on')+'">점</button><button data-view="candle" class="'+(cv?'on':'')+'">캔들</button>'+
     (cv?'<button data-cu="24" class="'+(CU===24?'on':'')+'">하루</button><button data-cu="6" class="'+(CU===6?'on':'')+'">6시간</button>':'')+'</div>';
   if(cv){
     var C=candles(line.filter(function(p){return p.t>=t0;}),good.filter(inR),CU),sc=null;C.forEach(function(c){if(c.k===SELC)sc=c;});if(!sc&&C.length)sc=C[C.length-1];
-    h+=candleChart(C,paid,sc)+(sc?candleBox(sc,paid):'')+'<div class="foot">가족 4명 왕복 총액 · 빨강 = 오름, 파랑 = 내림 · 심지 = 최고·최저 · 회색 선 = 7'+(CU===24?'일':'칸')+' 평균 · 아래 막대 = 찍은 수 · 캔들을 누르면 자세히</div></div>';
+    var si=C.indexOf(sc);h+=candleChart(C,paid,sc,cur?cur.amt:0,DT)+(sc?candleBox(sc,paid,si>0?C[si-1]:null):'')+'<div class="foot">Google 4명 왕복 총액 캔들(빨강 오름·파랑 내림, 심지 = 최고·최저) · <span style="color:#c08a2b">금색 = 7'+(CU===24?'일':'칸')+' 평균</span> · 점선 꼬리표 <span style="color:#c62828">산 값</span>·<span style="color:#1d4ed8">지금 값</span>'+(DT.length?'·<span style="color:'+DU+'">Duet 직접</span>':'')+' · 아래 막대 = 찍은 수 · 시각은 KST · 캔들을 누르면 자세히</div></div>';
   }else{
     var sel=SEL.charAt(0)==='g'?good.filter(function(p){return 'g'+p.i===SEL;})[0]:null,sd=SEL.charAt(0)==='d'?DT.filter(function(p){return 'd'+p.t===SEL;})[0]:null;
     h+=chart({series:[{c:SRC.google.c,line:true,pts:good.filter(inR).map(function(p){return{t:p.t,v:p.amt,fill:p.ver===1,k:'g'+p.i};})},{c:DU,line:true,pts:DT.filter(inR).map(function(p){return{t:p.t,v:p.amt,k:'d'+p.t};})}],base:paid,t0:t0,t1:t1,h:230,pick:true});
@@ -188,7 +196,7 @@ app.addEventListener('click',function(e){
   var cd=e.target.closest('rect.cd');if(cd){SELC=+cd.getAttribute('data-k');render();return;}
   var b=e.target.closest('[data-rng],[data-a],[data-now],[data-view],[data-cu]');if(!b)return;
   if(b.hasAttribute('data-view')){VIEW=b.getAttribute('data-view');render();return;}
-  if(b.hasAttribute('data-cu')){CU=+b.getAttribute('data-cu');SELC=null;render();return;}
+  if(b.hasAttribute('data-cu')){CU=+b.getAttribute('data-cu');CUU=true;SELC=null;render();return;}
   if(b.hasAttribute('data-rng')){RNG=+b.getAttribute('data-rng');render();return;}
   // 지금 찍기(2026-12-14 속도): 서버는 트리거만 걸고 바로 답함(예전엔 45초를 기다리다 폰이 먼저 끊김) → 45초 뒤부터 20초마다 끝났는지 봄
   if(b.hasAttribute('data-now')){if(!confirm('Google(SerpApi) 무료 한도를 2~3번 써요. 지금 찍을까요?\n서버가 1~2분 안에 찍고, 이 화면이 알아서 다시 불러와요(화면을 닫아도 찍어요).'))return;
