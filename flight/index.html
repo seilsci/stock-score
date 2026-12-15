@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'9cb43dcb',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'cb170bec',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -45,14 +45,26 @@ svg.pick,svg .cd{cursor:pointer}
 details summary{cursor:pointer;color:var(--t2);font-size:12.5px;padding:4px 0}
 .lg{font-size:11.5px;line-height:1.45;color:var(--t2);border-bottom:1px solid var(--grid);padding:5px 0}
 a{color:var(--c1)}
+.back{display:inline-block;font-size:13px;text-decoration:none;margin-bottom:6px}
+.hd{background:#1f2430;color:#fff;text-align:center;border-radius:14px;padding:18px 12px 15px}.hd h1{margin:0;font-size:22px}.hd div{opacity:.75;font-size:13px;margin-top:5px}
+.lbar{display:flex;gap:8px;align-items:center;margin:12px 0 2px}.lbar button{border:1px solid var(--grid);border-radius:9px;padding:8px 13px;font-size:14px;background:var(--s);color:var(--t1)}.lbar button.on{background:#1f2430;color:#fff;border-color:#1f2430}.lbar span{margin-left:auto;font-size:12px;color:var(--t2)}
+.tgrid{display:grid;grid-template-columns:1fr;gap:0 12px}@media (min-width:760px){.tgrid{grid-template-columns:1fr 1fr}}
+.tc{cursor:pointer}.tt{display:flex;justify-content:space-between;align-items:center;gap:8px}.tt b{font-size:18px}.leg{font-size:13.5px;margin-top:6px;line-height:1.45}
+.pr{border-top:1px solid var(--grid);margin-top:10px;padding-top:8px}.pr .row{align-items:baseline}.spk{height:46px;margin-top:4px}.btn.wide{display:block;width:100%;margin:10px 0 0;padding:11px;font-size:14px}
 </style></head><body><div class="wrap" id="app"><div class="sub">불러오는 중…</div></div>
 <script>
 // 항공권 가격 추적 화면(2026-12-14). 자료 = 가계부 시트 '항공권' 탭(Flight.gs flightBoot). 주소·키는 가계부 화면과 같은 브라우저 저장값(hh_u·hh_k).
 // 이 파일에는 개인 자료(산 값·이름·예약번호)를 넣지 않음: 산 값은 시트 설정 탭에서 받아 옴.
 var LS=window.localStorage,U=LS.getItem('hh_u'),K=LS.getItem('hh_k'),app=document.getElementById('app');
 var SRC={google:{n:'Google',c:'#2563eb'}};   // 2026-12-14 사용자: Google만(다른 출처는 실제 값을 못 받아 지움)
-var DU='#ea580c';   // Duet 직접 확인 색(2026-12-15): 서버 v.duet = '항공권 Duet' 탭의 지금 일정 줄 [시각,일정,확인한 곳,총액,가는 편,오는 편,운임,메모]
-var D=null,RNG=0,SEL='',SELU=false,CUU=false,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=캔들(기본)·'dot' 점 · CU 캔들 단위(시간), CUU 직접 골랐는지
+var DU='#ea580c';   // Duet 직접 확인 색(2026-12-15): 서버 v.duet = '항공권 Duet' 탭의 모든 일정 줄 [시각,일정,확인한 곳,총액,가는 편,오는 편,운임,메모]
+// 여정 카드(2026-12-16): 주소에 ?t=일정 글자가 없으면 여정 카드 목록, 있으면 그 여정 자세히. v.trips = '항공권 일정' 탭 줄(지금 여정 v.main이 맨 앞)
+// [일정,이름,가는 편,오는 편,출발일,인원·운임,산 값,메모]. Google(SerpApi)은 지금 여정만 찍음, 다른 여정은 Duet 값만
+function tripUrl(){try{return new URLSearchParams(location.search).get('t')||'';}catch(e){return '';}}
+function tripsOf(v){return (v.trips||[]).map(function(r){return{key:String(r[0]),name:r[1]||'',out:r[2]||'',back:r[3]||'',dep:String(r[4]||''),who:r[5]||'',paid:Number(r[6])||0,memo:r[7]||'',main:String(r[0])===v.main};});}
+function tripOf(v,key){return tripsOf(v).filter(function(t){return t.key===key;})[0]||null;}
+function ddayOf(t){return t.dep?Math.round((kms(t.dep)-kms(kst(Date.now()).slice(0,10)))/864e5):null;}
+var TRIP=tripUrl(),LT='now',D=null,RNG=0,SEL='',SELU=false,CUU=false,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=캔들(기본)·'dot' 점 · CU 캔들 단위(시간), CUU 직접 골랐는지
 var OKM='',LERR=false,STAMP='',DREW=0,PT=0;   // OKM 초록 알림, LERR 불러오기 실패('다시 불러오기' 단추), STAMP 열기 시간 표시, DREW 지난 자료로 그린 시각, PT 다시 받기 타이머
 var LOADED=0,INFL=0,LSEQ=0,WR=0,DSIG='',VCK=0;   // LOADED 마지막으로 받은 때(ms) INFL 받는 중 LSEQ 받기 번호(늦게 온 옛 응답은 버림) WR 저장 중인 쓰기 수 DSIG 그린 자료의 지문 VCK 새 판 확인한 때
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -69,11 +81,11 @@ function stamp(t){STAMP=t;var e=document.getElementById('flT');if(e)e.textConten
 function sig(v){return JSON.stringify(v,function(k,x){return k==='now'||k==='hit'||k==='age'?undefined:x;})+'|'+String(v&&v.now||'').slice(0,13);}
 function ui(){return [MSG,OKM,BUSY,LERR,SEL].join('|');}   // 자료 말고 화면을 바꾸는 상태(받기 전후로 비교)
 function draw(){render();DSIG=D?sig(D):'';}   // 자료(D)가 바뀌었을 때 그리기: 그린 자료의 지문을 같이 남김
-function pickSel(v){if(SELU)return;var m=null;rowsOf(v).forEach(function(p){if(p.yp&&p.amt>0&&(!m||p.t>=m.t))m={t:p.t,k:'g'+p.i};});duetOf(v).forEach(function(p){if(!m||p.t>=m.t)m={t:p.t,k:'d'+p.t};});SEL=m?m.k:'';}   // 직접 고르기 전엔 가장 최근에 받은 점(Google·Duet 중, 새로 받으면 따라감). SEL = 'g'+줄 번호 또는 'd'+Duet 시각(ms)
+function pickSel(v){if(SELU||!TRIP)return;var m=null;(TRIP===v.main?rowsOf(v):[]).forEach(function(p){if(p.yp&&p.amt>0&&(!m||p.t>=m.t))m={t:p.t,k:'g'+p.i};});duetOf(v,TRIP).forEach(function(p){if(!m||p.t>=m.t)m={t:p.t,k:'d'+p.t};});SEL=m?m.k:'';}   // 직접 고르기 전엔 가장 최근에 받은 점(Google·Duet 중, 새로 받으면 따라감). SEL = 'g'+줄 번호 또는 'd'+Duet 시각(ms)
 // 줄 → 점: [시각,출처,총액,통화,가는 편,오는 편,YP편,확인,확인 가격,파는 곳,조건,응답ms,오류,링크,남은 한도]
 function rowsOf(v){return (v.rows||[]).map(function(r,i){return{i:i,ts:String(r[0]),t:kms(r[0]),src:r[1],amt:typeof r[2]==='number'?r[2]:Number(r[2])||0,cur:r[3],out:r[4],back:r[5],yp:Number(r[6])===1,ver:Number(r[7])||0,verAmt:Number(r[8])||0,sellers:r[9],cond:r[10],ms:Number(r[11])||0,err:r[12],link:r[13],left:r[14]};}).filter(function(p){return isFinite(p.t)&&SRC[p.src];});}
 // Duet 직접 확인(2026-12-15 사용자 "직접만 추적한거 반영하고 Duet이 직접했다고"): Google 점·캔들·기록 표와 섞지 않고 주황 점·따로 카드로
-function duetOf(v){return (v.duet||[]).map(function(r){return{ts:String(r[0]),t:kms(r[0]),place:r[2],amt:typeof r[3]==='number'?r[3]:Number(String(r[3]).replace(/[^\d.]/g,''))||0,out:r[4],back:r[5],fare:r[6],memo:r[7]};}).filter(function(p){return isFinite(p.t)&&p.amt>0;}).sort(function(a,b){return a.t-b.t;});}
+function duetOf(v,key){return (v.duet||[]).filter(function(r){return String(r[1])===key;}).map(function(r){return{ts:String(r[0]),t:kms(r[0]),place:r[2],amt:typeof r[3]==='number'?r[3]:Number(String(r[3]).replace(/[^\d.]/g,''))||0,out:r[4],back:r[5],fare:r[6],memo:r[7]};}).filter(function(p){return isFinite(p.t)&&p.amt>0;}).sort(function(a,b){return a.t-b.t;});}
 // 캔들에 쓰는 줄(출처가 Google 하나라 곧 Google 값 그대로; 여러 출처일 땐 출처별 최근 24시간 값 중 가장 싼 값)
 function minLine(P){var last={},out=[];P.forEach(function(p){last[p.src]=p;var m=null;for(var s in last){var q=last[s];if(p.t-q.t<=864e5&&(m===null||q.amt<m.amt))m=q;}if(m)out.push({t:p.t,v:m.amt,from:m});});return out;}
 // 캔들: 최저가 줄 점들을 KST 기준 unit시간 칸으로 묶어 시가·고가·저가·종가(+어느 출처·몇 시), 찍은 수·확인 수는 그 칸의 모든 4명 총액 값
@@ -82,17 +94,18 @@ function candles(line,pts,unit){var m=unit*36e5,o={},ks=[];
   pts.forEach(function(p){var c=o[Math.floor((p.t+9*36e5)/m)];if(c){c.n++;if(p.ver===1)c.ver++;}});
   return ks.map(function(k,i){var c=o[k],a=ks.slice(Math.max(0,i-6),i+1);c.ma=a.reduce(function(z,q){return z+o[q].c.v;},0)/a.length;c.unit=unit;return c;});}
 // 캔들 그래프(2026-12-16 사용자 "그래프를 이렇게" = 주식점수 매매일지 차트 모양): 값은 오른쪽, 산 값(빨강)·지금 값(파랑)·Duet(주황) 점선+꼬리표,
-// 금색 = 7칸 평균, 아래 막대 = 찍은 수(오름 빨강·내림 파랑), 누른 캔들은 회색 띠. 가로 위치는 시간 칸 번호라 빈 칸도 자리를 차지하고 Duet 줄도 같은 시간 위치에 그림
-function candleChart(C,base,sc,cur,DT){
+// 금색 = 7칸 평균, 아래 막대 = 찍은 수(오름 빨강·내림 파랑), 누른 캔들은 회색 띠. 가로 위치는 시간 칸 번호라 빈 칸도 자리를 차지하고 겹치는 선(ov)도 같은 시간 위치에 그림
+// tg = 점선 꼬리표 [{v,c}](산 값·Google·Duet), ov = 겹쳐 그리는 다른 출처 선 {c, pts:[{t,v}]}
+function candleChart(C,sc,tg,ov){
   if(!C.length)return '<div class="foot">아직 기록이 없어요.</div>';
   var m=C[0].unit*36e5,k0=C[0].k,n=Math.max(C[C.length-1].k-k0+1,7),W=360,L=4,R=54,T=12,PH=190,VT=PH+12,VH=34,H=VT+VH+18,all=[];
-  C.forEach(function(c){all.push(c.h.v,c.l.v);});if(base)all.push(base);var du=(DT||[]).filter(function(p){var q=(p.t+9*36e5)/m-k0;return q>=0&&q<=n;});du.forEach(function(p){all.push(p.amt);});
+  C.forEach(function(c){all.push(c.h.v,c.l.v);});tg.forEach(function(t){all.push(t.v);});var du=ov?ov.pts.filter(function(p){var q=(p.t+9*36e5)/m-k0;return q>=0&&q<=n;}):[];du.forEach(function(p){all.push(p.v);});
   var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all),pad=Math.max((hi-lo)*.1,hi*.005);lo-=pad;hi+=pad;
   var cx=function(q){return L+(W-L-R)*q/n;},x=function(c){return cx(c.k-k0+.5);},y=function(v){return T+(PH-T)*(1-(v-lo)/(hi-lo));},cw=Math.max(1.5,(W-L-R)/n*.62),mx=Math.max.apply(null,C.map(function(c){return c.n;}))||1,h='';
   if(sc)h+='<rect x="'+(x(sc)-(W-L-R)/n/2).toFixed(1)+'" y="'+T+'" width="'+((W-L-R)/n).toFixed(1)+'" height="'+(VT+VH-T)+'" fill="var(--t3)" opacity=".22"/>';
   for(var g=0;g<=3;g++){var v=lo+(hi-lo)*g/3;h+='<line class="gl" x1="'+L+'" x2="'+(W-R)+'" y1="'+y(v).toFixed(1)+'" y2="'+y(v).toFixed(1)+'"/><text x="'+(W-R+4)+'" y="'+(y(v)+3.5).toFixed(1)+'">'+won(v/1000)+'천</text>';}
   if(C.length>1)h+='<polyline fill="none" stroke="#c08a2b" stroke-width="1.6" points="'+C.map(function(c){return x(c).toFixed(1)+','+y(c.ma).toFixed(1);}).join(' ')+'"/>';
-  if(du.length>1)h+='<polyline fill="none" stroke="'+DU+'" stroke-width="1.4" stroke-dasharray="1 2.5" points="'+du.map(function(p){return cx((p.t+9*36e5)/m-k0).toFixed(1)+','+y(p.amt).toFixed(1);}).join(' ')+'"/>';
+  if(du.length>1)h+='<polyline fill="none" stroke="'+ov.c+'" stroke-width="1.4" stroke-opacity=".75" points="'+du.map(function(p){return cx((p.t+9*36e5)/m-k0).toFixed(1)+','+y(p.v).toFixed(1);}).join(' ')+'"/>';
   C.forEach(function(c,i){var up=c.c.v>=c.o.v,col=c.c.v===c.o.v?'var(--t2)':up?'#dc2626':'#1d4ed8',top=y(Math.max(c.o.v,c.c.v)),vh=VH*c.n/mx;
     h+='<line x1="'+x(c).toFixed(1)+'" x2="'+x(c).toFixed(1)+'" y1="'+y(c.h.v).toFixed(1)+'" y2="'+y(c.l.v).toFixed(1)+'" stroke="'+col+'" stroke-width="1.2"/>'+
       '<rect x="'+(x(c)-cw/2).toFixed(1)+'" y="'+top.toFixed(1)+'" width="'+cw.toFixed(1)+'" height="'+Math.max(1.5,Math.abs(y(c.o.v)-y(c.c.v))).toFixed(1)+'" fill="'+col+'"/>'+
@@ -101,8 +114,7 @@ function candleChart(C,base,sc,cur,DT){
   var gap=(c0=C[0].unit<24?58:34)*n/(W-L-R),lx=-1e9,c0;C.forEach(function(c){if(c.k-lx<gap)return;lx=c.k;h+='<text x="'+x(c).toFixed(1)+'" y="'+(H-4)+'" text-anchor="middle">'+md(c.t)+(c.unit<24?' '+(new Date(c.t+9*36e5).getUTCHours())+'시':'')+'</text>';});   // 날짜 글자가 겹치지 않게 글자 폭만큼 띄움
   h+='<text x="'+(W-R+4)+'" y="'+(VT+9)+'">찍은 수</text><text x="'+(W-R+4)+'" y="'+(VT+21)+'">최대 '+mx+'</text>';
   // 점선 + 오른쪽 꼬리표(겹치면 14px씩 밀어 냄)
-  var tg=[];if(base)tg.push({v:base,c:'#c62828'});if(cur)tg.push({v:cur,c:'#1d4ed8'});if(du.length)tg.push({v:du[du.length-1].amt,c:DU});
-  tg.forEach(function(t){t.y=y(t.v);h+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+t.y.toFixed(1)+'" y2="'+t.y.toFixed(1)+'" stroke="'+t.c+'" stroke-width="1.3" stroke-dasharray="5 4"/>';});
+  tg=tg.slice();tg.forEach(function(t){t.y=y(t.v);h+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+t.y.toFixed(1)+'" y2="'+t.y.toFixed(1)+'" stroke="'+t.c+'" stroke-width="1.3" stroke-dasharray="5 4"/>';});
   tg.sort(function(a,b){return a.y-b.y;});for(var j=1;j<tg.length;j++)if(tg[j].y-tg[j-1].y<15)tg[j].y=tg[j-1].y+15;
   tg.forEach(function(t){h+='<path d="M'+(W-R+1)+' '+t.y.toFixed(1)+' l5 -7 h'+(R-4)+' v14 h-'+(R-4)+'z" fill="'+t.c+'"/><text x="'+(W-R+7)+'" y="'+(t.y+3.6).toFixed(1)+'" style="fill:#fff;font-weight:700">'+won(t.v/1000)+'천</text>';});
   return '<svg viewBox="0 0 '+W+' '+H+'" class="cdl">'+h+'</svg>';
@@ -131,10 +143,12 @@ function chart(o){
 }
 function render(){
   if(!D)return;
-  var v=D,cfg=v.cfg,P=rowsOf(v),DT=duetOf(v),dl=DT.length?DT[DT.length-1]:null,paid=v.paid||0,now=Date.now();
+  var v=D,tr=TRIP?tripOf(v,TRIP):null;if(!tr)return renderList();
+  var mainT=tr.main,P=mainT?rowsOf(v):[],DT=duetOf(v,tr.key),dl=DT.length?DT[DT.length-1]:null,paid=(mainT?v.paid:tr.paid)||0,now=Date.now();
   var t1=P.length?Math.max(now,P[P.length-1].t):now,t0=RNG?t1-RNG*864e5:(P.length?P[0].t:now-864e5),inR=function(p){return p.t>=t0;};
-  var good=P.filter(function(p){return p.yp&&p.amt>0;}),line=minLine(good),cur=good.length?good[good.length-1]:null,dday=Math.round((kms(cfg.out)-kms(kst(now).slice(0,10)))/864e5);
-  var h='<h1>✈ 인천 ⇄ 나리타</h1><div class="sub">'+esc(cfg.outNo)+' '+mdw(cfg.out)+' · '+esc(cfg.backNo)+' '+mdw(cfg.back)+'<br>이코노미 · 성인 '+cfg.adults+' · 소아 '+cfg.kids.length+' · 유아 '+cfg.infants.length+' · <b>출발까지 D-'+Math.max(0,dday)+'</b> · Google 항공편 가격'+(DT.length?' · <span style="color:'+DU+'">Duet 직접 확인</span>':'')+'</div>';
+  if(DT.length&&!P.length)t0=RNG?t1-RNG*864e5:DT[0].t;t1=Math.max(t1,dl?dl.t:0);
+  var good=P.filter(function(p){return p.yp&&p.amt>0;}),line=minLine(good),cur=good.length?good[good.length-1]:null,dday=ddayOf(tr);
+  var h='<a href="./" data-a="list" class="back">← 여정 목록</a><h1>✈ '+esc(tr.name||tr.key)+'</h1><div class="sub">'+esc(tr.out)+'<br>'+esc(tr.back)+'<br>'+(tr.who?esc(tr.who)+' · ':'')+(dday!==null?'<b>'+(dday>=0?'출발까지 D-'+dday:'지난 여정')+'</b> · ':'')+(mainT?'Google 항공편 가격':'')+(DT.length?(mainT?' · ':'')+'<span style="color:'+DU+'">Duet 직접 확인</span>':'')+'</div>';
   if(MSG)h+='<div class="err">'+esc(MSG)+(LERR?'<br><button class="btn" data-a="reload">다시 불러오기</button>':'')+'</div>';
   if(OKM)h+='<div class="okm">'+esc(OKM)+'</div>';
   h+='<div class="cols"><div>';
@@ -144,18 +158,24 @@ function render(){
     h+='<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="mu" style="font-size:12px">지금 값 ('+esc(cur.ts.slice(5).replace('-','.'))+' KST)'+(nextGet(v)?' · 다음 받기 '+esc(nextGet(v)):'')+'</div><div class="big">'+won(cur.amt)+'원</div></div>'+
       (paid?'<span class="tag '+(df<=0?'dn':'up')+'">산 값보다 '+won(Math.abs(df))+(df<=0?'↓':'↑')+'</span>':'')+'</div>'+
       '<div class="foot">'+(paid?'산 값(좌석·할인 뺀 운임+유류+세금) '+won(paid)+'원 · ':'')+'최저 '+won(lo.amt)+'원('+md(lo.t)+') · 최고 '+won(hi.amt)+'원('+md(hi.t)+')</div>';}
-  else h+='<div class="mu" style="font-size:13px">아직 기록이 없어요. 다음 칸('+esc(v.next)+')에 찍혀요.</div>';
-  if(dl){var dd=paid?dl.amt-paid:0;h+='<div class="foot" style="border-top:1px solid var(--grid);margin-top:8px;padding-top:7px"><b style="color:'+DU+'">● Duet 직접 확인</b> '+esc(dl.place||'')+' ('+esc(dl.ts.slice(5).replace('-','.'))+' KST) <b style="color:var(--t1)">'+won(dl.amt)+'원</b>'+(paid?' · 산 값보다 '+won(Math.abs(dd))+(dd<=0?'↓':'↑'):'')+(cur?' · Google보다 '+won(Math.abs(dl.amt-cur.amt))+(dl.amt<=cur.amt?'↓':'↑'):'')+'</div>';}
+  else if(dl){var d0=paid?dl.amt-paid:0;h+='<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="mu" style="font-size:12px"><b style="color:'+DU+'">● Duet 직접</b> '+esc(dl.place||'')+' ('+esc(dl.ts.slice(5).replace('-','.'))+' KST)</div><div class="big" style="color:'+DU+'">'+won(dl.amt)+'원</div></div>'+
+      (paid?'<span class="tag '+(d0<=0?'dn':'up')+'">산 값보다 '+won(Math.abs(d0))+(d0<=0?'↓':'↑')+'</span>':'')+'</div>'+(paid?'<div class="foot">산 값 '+won(paid)+'원'+(dl.fare?' · 운임 '+esc(dl.fare):'')+'</div>':'');}
+  else h+='<div class="mu" style="font-size:13px">아직 기록이 없어요. '+(mainT?'다음 칸('+esc(v.next)+')에 찍혀요.':'Duet이 처음 확인하면 보여요.')+'</div>';
+  if(dl&&cur){var dd=paid?dl.amt-paid:0;h+='<div class="foot" style="border-top:1px solid var(--grid);margin-top:8px;padding-top:7px"><b style="color:'+DU+'">● Duet 직접 확인</b> '+esc(dl.place||'')+' ('+esc(dl.ts.slice(5).replace('-','.'))+' KST) <b style="color:var(--t1)">'+won(dl.amt)+'원</b>'+(paid?' · 산 값보다 '+won(Math.abs(dd))+(dd<=0?'↓':'↑'):'')+(cur?' · Google보다 '+won(Math.abs(dl.amt-cur.amt))+(dl.amt<=cur.amt?'↓':'↑'):'')+'</div>';}
   if(!paid)h+='<button class="btn" data-a="paid">산 값 넣기</button>';
   h+='</div>';
   // 그래프: 캔들(하루·6시간, 기본) 또는 점(값마다 점, ● 살 수 있음 확인 ○ 미확인)
-  var span=P.length?P[P.length-1].t-P[0].t:0,cv=VIEW?VIEW==='candle':true;if(!CUU)CU=span<3*864e5?6:24;   // 캔들이 기본(2026-12-16), 단위는 직접 고르기 전엔 기록이 3일 안이면 6시간
+  // 캔들 = Duet 값(2026-12-16 사용자 "캔들은 Duet 값으로", 1시간마다라 캔들 모양이 나옴), Duet 기록이 없으면 Google 값. 겹쳐 그리는 선은 다른 쪽
+  var dsrc=DT.length>0,cl=dsrc?DT.map(function(p){return{t:p.t,v:p.amt,from:p};}):line,cp=dsrc?DT:good.filter(inR);
+  var span=cl.length?cl[cl.length-1].t-cl[0].t:0,cv=VIEW?VIEW==='candle':true;if(!CUU)CU=span<3*864e5?6:24;   // 캔들이 기본(2026-12-16), 단위는 직접 고르기 전엔 기록이 3일 안이면 6시간
   h+='<div class="card"><div class="chips">'+[[0,'전체'],[14,'14일'],[7,'7일']].map(function(r){return '<button data-rng="'+r[0]+'" class="'+(RNG===r[0]?'on':'')+'">'+r[1]+'</button>';}).join('')+
     '<span style="width:8px"></span><button data-view="dot" class="'+(cv?'':'on')+'">점</button><button data-view="candle" class="'+(cv?'on':'')+'">캔들</button>'+
     (cv?'<button data-cu="24" class="'+(CU===24?'on':'')+'">하루</button><button data-cu="6" class="'+(CU===6?'on':'')+'">6시간</button>':'')+'</div>';
   if(cv){
-    var C=candles(line.filter(function(p){return p.t>=t0;}),good.filter(inR),CU),sc=null;C.forEach(function(c){if(c.k===SELC)sc=c;});if(!sc&&C.length)sc=C[C.length-1];
-    var si=C.indexOf(sc);h+=candleChart(C,paid,sc,cur?cur.amt:0,DT)+(sc?candleBox(sc,paid,si>0?C[si-1]:null):'')+'<div class="foot">Google 4명 왕복 총액 캔들(빨강 오름·파랑 내림, 심지 = 최고·최저) · <span style="color:#c08a2b">금색 = 7'+(CU===24?'일':'칸')+' 평균</span> · 점선 꼬리표 <span style="color:#c62828">산 값</span>·<span style="color:#1d4ed8">지금 값</span>'+(DT.length?'·<span style="color:'+DU+'">Duet 직접</span>':'')+' · 아래 막대 = 찍은 수 · 시각은 KST · 캔들을 누르면 자세히</div></div>';
+    var C=candles(cl.filter(function(p){return p.t>=t0;}),cp.filter(inR),CU),sc=null;C.forEach(function(c){if(c.k===SELC)sc=c;});if(!sc&&C.length)sc=C[C.length-1];
+    var tg=[];if(paid)tg.push({v:paid,c:'#c62828'});if(cur)tg.push({v:cur.amt,c:'#1d4ed8'});if(dl)tg.push({v:dl.amt,c:DU});
+    var si=C.indexOf(sc);h+=candleChart(C,sc,tg,dsrc&&good.length?{c:'#1d4ed8',pts:good.map(function(p){return{t:p.t,v:p.amt};})}:!dsrc&&DT.length?{c:DU,pts:DT.map(function(p){return{t:p.t,v:p.amt};})}:null)+(sc?candleBox(sc,paid,si>0?C[si-1]:null):'')+
+      '<div class="foot">'+(dsrc?'<span style="color:'+DU+'">Duet 직접 확인</span>':'Google')+' 4명 왕복 총액 캔들(빨강 오름·파랑 내림, 심지 = 최고·최저) · <span style="color:#c08a2b">금색 = 7'+(CU===24?'일':'칸')+' 평균</span> · 점선 꼬리표 '+(paid?'<span style="color:#c62828">산 값</span>':'')+(cur?' <span style="color:#1d4ed8">Google</span>':'')+(dl?' <span style="color:'+DU+'">Duet</span>':'')+(dsrc&&good.length?' · 파란 선 = Google 값':'')+' · 아래 막대 = 찍은 수 · 시각은 KST · 캔들을 누르면 자세히</div></div>';
   }else{
     var sel=SEL.charAt(0)==='g'?good.filter(function(p){return 'g'+p.i===SEL;})[0]:null,sd=SEL.charAt(0)==='d'?DT.filter(function(p){return 'd'+p.t===SEL;})[0]:null;
     h+=chart({series:[{c:SRC.google.c,line:true,pts:good.filter(inR).map(function(p){return{t:p.t,v:p.amt,fill:p.ver===1,k:'g'+p.i};})},{c:DU,line:true,pts:DT.filter(inR).map(function(p){return{t:p.t,v:p.amt,k:'d'+p.t};})}],base:paid,t0:t0,t1:t1,h:230,pick:true});
@@ -171,7 +191,8 @@ function render(){
     h+='<div class="foot">가족 4명 왕복 총액 · ● 살 수 있음 확인 ○ 미확인'+(DT.length?' · <span style="color:'+DU+'">주황 = Duet이 항공사 사이트에서 직접 확인</span>':'')+' · 점선 = 산 값 · 시각은 모두 한국 시간(KST) · 그래프를 누르면 가장 가까운 점 자세히</div></div>';
   }
   h+='</div><div>';
-  // 기록
+  // 기록(Google, 지금 여정만)
+  if(mainT){
   var got=P.filter(function(p){return p.amt>0;}),vr=P.filter(function(p){return p.ver===1;}).length,ms=got.length?got.reduce(function(x,p){return x+p.ms;},0)/got.length:0,lf=P.filter(function(p){return p.left!==''&&p.left!==null;}),gp=v.gplan||{k:0,at:[]};
   h+='<div class="card"><div class="ttl">기록</div><table><tr><th>받음</th><th>YP731·732</th><th>확인됨</th><th>응답</th><th>남은 한도</th></tr>'+
     '<tr><td>'+got.length+'/'+P.length+'</td><td>'+good.length+'</td><td>'+vr+'</td><td>'+(ms?(ms/1000).toFixed(1)+'초':'—')+'</td><td>'+(lf.length?esc(lf[lf.length-1].left):'—')+'</td></tr></table>'+
@@ -182,10 +203,33 @@ function render(){
     (qb?'<span class="mu" style="font-size:12px">'+(q&&q.st==='run'?'서버가 찍는 중':'서버에 걸어 둠'+(q&&q.at&&q.st==='wait'?'('+esc(q.at)+')':''))+' · 보통 1~2분 · 화면을 닫아도 찍어요</span>':'')+'</div>';
   var op=app.querySelector('details[open]')?' open':'';   // 다시 그려도 펼친 '최근 기록'은 그대로
   h+='<details style="margin-top:8px"'+op+'><summary>최근 기록 '+Math.min(P.length,15)+'개</summary>'+P.slice(-15).reverse().map(function(p){return '<div class="lg"><b>'+esc(p.ts.slice(5))+'</b> · '+(p.amt?won(p.amt)+'원':'—')+(p.ver===1?' ●':'')+' · '+esc(p.out)+(p.back?' / '+esc(p.back):'')+(p.err?' · <span class="up">'+esc(p.err)+'</span>':'')+'</div>';}).join('')+'</details></div>';
+  }
   // Duet 직접 확인 기록(2026-12-15): Claude Duet이 항공사 사이트에서 직접 읽은 값(시트 '항공권 Duet' 탭). 결제·로그인 없이 운임 고르는 화면까지만
   if(DT.length)h+='<div class="card"><div class="ttl" style="color:'+DU+'">Duet 직접 확인</div>'+DT.slice(-10).reverse().map(function(p){return '<div class="lg"><b>'+esc(p.ts.slice(5))+'</b> · <b style="color:var(--t1)">'+won(p.amt)+'원</b> · '+esc(p.place||'')+(p.fare?' · '+esc(p.fare):'')+(p.out||p.back?'<br>'+esc(p.out)+(p.back?' / '+esc(p.back):''):'')+(p.memo?'<br>'+esc(p.memo):'')+'</div>';}).join('')+
     '<div class="foot">Claude Duet이 항공사 사이트에서 직접 본 4명 왕복 값(로그인·결제 없이 운임 고르는 화면까지) · 30분 안에 이 화면에 반영</div></div>';
   h+='</div></div><div class="foot" style="text-align:center;margin-top:12px"><span id="flNow">'+esc(v.now)+'</span> 기준 · <a href="#" data-a="rekey">주소·키 다시 입력</a><br><span id="flT" style="font-size:11px">'+esc(STAMP)+'</span></div>';
+  app.innerHTML=h;
+}
+// 여정 카드 목록(첫 페이지, 2026-12-16 사용자 "이것처럼 첫페이지를" = 순위컷 카드): 추적 중(출발 전)·지난 여정, 카드마다 두 편 글·인원·운임,
+// Duet 값(크게)·Google 값(지금 여정만)·산 값 대비·최근 3일 작은 선. 카드를 누르면 ?t=일정 자세히
+function spark(DT,G,paid){var t1=Date.now(),t0=t1-3*864e5,a=DT.filter(function(p){return p.t>=t0;}),b=G.filter(function(p){return p.t>=t0;}),all=[];a.concat(b).forEach(function(p){all.push(p.amt);});if(paid)all.push(paid);
+  if(all.length<2)return '';var lo=Math.min.apply(null,all),hi=Math.max.apply(null,all),pd=Math.max((hi-lo)*.15,hi*.003);lo-=pd;hi+=pd;
+  var x=function(t){return (300*(t-t0)/(t1-t0)).toFixed(1);},y=function(v){return (4+38*(1-(v-lo)/(hi-lo))).toFixed(1);},ln=function(q,c){return q.length>1?'<polyline fill="none" stroke="'+c+'" stroke-width="2" points="'+q.map(function(p){return x(p.t)+','+y(p.amt);}).join(' ')+'"/>':q.length?'<circle cx="'+x(q[0].t)+'" cy="'+y(q[0].amt)+'" r="2.5" fill="'+c+'"/>':'';};
+  return '<svg class="spk" viewBox="0 0 300 46" preserveAspectRatio="none">'+(paid?'<line x1="0" x2="300" y1="'+y(paid)+'" y2="'+y(paid)+'" stroke="#c62828" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>':'')+ln(b,'#2563eb')+ln(a,DU)+'</svg>';}
+function renderList(){
+  var v=D,T=tripsOf(v),now=T.filter(function(t){var d=ddayOf(t);return d===null||d>=0;}),past=T.filter(function(t){var d=ddayOf(t);return d!==null&&d<0;}),L=LT==='past'?past:now;
+  var G=rowsOf(v).filter(function(p){return p.yp&&p.amt>0;}),h='<div class="hd"><h1>✈ 항공권 가격 추적</h1><div>여정별 지금 값 · Duet 직접 확인 + Google 항공편</div></div>';
+  if(MSG)h+='<div class="err">'+esc(MSG)+(LERR?'<br><button class="btn" data-a="reload">다시 불러오기</button>':'')+'</div>';
+  h+='<div class="lbar"><button data-lt="now" class="'+(LT!=='past'?'on':'')+'">추적 중 <b>'+now.length+'</b></button><button data-lt="past" class="'+(LT==='past'?'on':'')+'">지난 여정 <b>'+past.length+'</b></button><span>'+esc(String(v.now||'').slice(5).replace('-','.'))+' KST 기준</span></div><div class="tgrid">';
+  if(!L.length)h+='<div class="card mu" style="font-size:13px">'+(LT==='past'?'지난 여정이 없어요.':'추적 중인 여정이 없어요. Duet에게 "이 여정도 추적해 줘"라고 하면 카드가 생겨요.')+'</div>';
+  L.forEach(function(t){var DT=duetOf(v,t.key),dl=DT.length?DT[DT.length-1]:null,g=t.main?G:[],gl=g.length?g[g.length-1]:null,paid=(t.main?v.paid:t.paid)||0,dd=ddayOf(t),ref=dl||gl,df=paid&&ref?ref.amt-paid:0;
+    h+='<div class="card tc" data-trip="'+esc(t.key)+'"><div class="tt"><b>'+esc(t.name||t.key)+'</b>'+(dd!==null?'<span class="tag '+(dd>=0?'up':'')+'">'+(dd>=0?'D-'+dd:'지남')+'</span>':'')+'</div>'+
+      '<div class="leg">'+esc(t.out)+'</div><div class="leg">'+esc(t.back)+'</div>'+(t.who?'<div class="foot" style="margin-top:4px">'+esc(t.who)+'</div>':'')+
+      '<div class="pr">'+(dl?'<div class="row"><span><b style="color:'+DU+'">● Duet 직접</b> '+esc(dl.ts.slice(5).replace('-','.'))+'</span><b style="color:'+DU+';font-size:22px">'+won(dl.amt)+'원</b></div>':'<div class="row"><span><b style="color:'+DU+'">● Duet 직접</b></span><span class="mu">아직 없음</span></div>')+
+      (gl?'<div class="row"><span>Google '+esc(gl.ts.slice(5).replace('-','.'))+'</span><b style="font-size:17px">'+won(gl.amt)+'원</b></div>':'')+
+      '<div class="row"><span>'+(paid?'산 값 '+won(paid)+'원':'아직 안 삼')+'</span>'+(paid&&ref?'<span class="tag '+(df<=0?'dn':'up')+'">'+(dl?'Duet':'Google')+' 기준 '+(df>0?'+':'−')+won(Math.abs(df))+(df<=0?'↓':'↑')+'</span>':'<span></span>')+'</div>'+spark(DT,g,paid)+'</div>'+
+      '<button class="btn wide" data-trip="'+esc(t.key)+'">📈 자세히 보기 (그래프·기록)</button></div>';});
+  h+='</div><div class="foot" style="text-align:center;margin-top:12px"><span id="flNow">'+esc(v.now)+'</span> 기준 · <a href="#" data-a="rekey">주소·키 다시 입력</a><br><span id="flT" style="font-size:11px">'+esc(STAMP)+'</span></div>';
   app.innerHTML=h;
 }
 app.addEventListener('click',function(e){
@@ -194,6 +238,8 @@ app.addEventListener('click',function(e){
     var best=null,bd=1e9;sv.querySelectorAll('circle.pt').forEach(function(c){var dx=c.cx.baseVal.value-q.x,dy=c.cy.baseVal.value-q.y,d=dx*dx*4+dy*dy;if(d<bd){bd=d;best=c;}});
     if(best&&bd<2500){SEL=best.getAttribute('data-i');SELU=true;render();}return;}
   var cd=e.target.closest('rect.cd');if(cd){SELC=+cd.getAttribute('data-k');render();return;}
+  var tc=e.target.closest('[data-trip]');if(tc){e.preventDefault();go(tc.getAttribute('data-trip'));return;}
+  var lt=e.target.closest('[data-lt]');if(lt){LT=lt.getAttribute('data-lt');render();return;}
   var b=e.target.closest('[data-rng],[data-a],[data-now],[data-view],[data-cu]');if(!b)return;
   if(b.hasAttribute('data-view')){VIEW=b.getAttribute('data-view');render();return;}
   if(b.hasAttribute('data-cu')){CU=+b.getAttribute('data-cu');CUU=true;SELC=null;render();return;}
@@ -207,11 +253,16 @@ app.addEventListener('click',function(e){
   // 산 값 넣기(2026-12-14 ⑩ 화면 먼저 바꾸고 저장은 뒤에서): 바로 화면에 넣고 서버에 저장. 실패하면 되돌리고 알림(다시 받기 없음: 서버가 저장본을 같이 고침)
   if(a==='paid'){var s=prompt('산 값(좌석·할인 뺀 운임+유류할증료+세금, 원)');if(!s)return;var nv=Number(String(s).replace(/[^\d.]/g,''));
     if(!(nv>0)){MSG='금액을 확인해 주세요.';OKM='';render();return;}
-    var old=D?D.paid:0;if(D)D.paid=nv;WR++;MSG='';OKM='산 값 저장 중… '+won(nv)+'원';draw();
-    call('flightPaidSet',[s],{ka:1}).then(function(v){WR--;v=Number(v)||nv;if(D){D.paid=v;try{LS.setItem('fl_boot',JSON.stringify(D));}catch(e){}}OKM='산 값을 저장했어요: '+won(v)+'원';draw();})
-      .catch(function(x){WR--;if(D)D.paid=old;OKM='';MSG='산 값 저장 실패(되돌림): '+x.message;draw();});}
+    var tk=TRIP,mn=!D||tk===D.main,setP=function(x){if(!D)return;if(mn)D.paid=x;(D.trips||[]).forEach(function(r){if(String(r[0])===tk)r[6]=x;});},old=D?(mn?D.paid:(tripOf(D,tk)||{}).paid):0;   // 지금 여정은 설정 탭, 다른 여정은 여정 탭 그 줄
+    setP(nv);WR++;MSG='';OKM='산 값 저장 중… '+won(nv)+'원';draw();
+    call('flightPaidSet',mn?[s]:[s,tk],{ka:1}).then(function(v){WR--;v=Number(v)||nv;setP(v);try{LS.setItem('fl_boot',JSON.stringify(D));}catch(e){}OKM='산 값을 저장했어요: '+won(v)+'원';draw();})
+      .catch(function(x){WR--;setP(old||0);OKM='';MSG='산 값 저장 실패(되돌림): '+x.message;draw();});}
+  if(a==='list'){go('');return;}
   if(a==='rekey'&&confirm('가계부 웹 앱 주소와 키를 다시 입력할까요?')){LS.removeItem('hh_u');LS.removeItem('hh_k');location.reload();}
 });
+// 여정 바꾸기(목록 ↔ 자세히): 주소만 바꾸고(뒤로 가기 되게) 받은 자료로 다시 그림
+function go(key){TRIP=key;SEL='';SELU=false;SELC=null;RNG=0;VIEW='';CUU=false;try{history.pushState(null,'',key?'?t='+encodeURIComponent(key):location.pathname);}catch(e){}if(D){pickSel(D);render();}window.scrollTo(0,0);}
+window.addEventListener('popstate',function(){TRIP=tripUrl();SEL='';SELU=false;SELC=null;if(D){pickSel(D);render();}});
 function poll(ms){clearTimeout(PT);PT=setTimeout(function(){load(false);},ms);}
 // 돌아오면 새로(2026-12-14 ⑧, 은하수 refreshIfStale와 같음): 화면을 다시 보거나(탭·앱 전환) 창을 누를 때 마지막으로 받은 지 5분이 지났거나 받기가 실패해 있으면 다시 받음.
 // 찍기를 기다리는 중(BUSY, 이미 20초마다 봄)·받는 중·저장 중이면 안 함. 뒤로 가기로 돌아온 화면(예전 그대로 되살아남)은 바로 새로
@@ -232,7 +283,7 @@ function load(first){
   p.then(function(j){
     if(my!==LSEQ)return;INFL=0;
     if(!j||!j.ok){var er=new Error(j&&j.err==='badkey'?'키가 맞지 않아요.':(j&&j.err||'?'));er.srv=1;throw er;}
-    var v=j.v,t1=performance.now(),u0=ui();if(WR&&D)v.paid=D.paid;   // 산 값 저장 중이면 화면에 넣은 값 그대로
+    var v=j.v,t1=performance.now(),u0=ui();if(WR&&D){v.paid=D.paid;v.trips=D.trips;}   // 산 값 저장 중이면 화면에 넣은 값 그대로
     var same=!!D&&DSIG===sig(v);D=v;LERR=false;LOADED=Date.now();if(/^(최신 자료를 못 받았어요|불러오지 못했어요)/.test(MSG))MSG='';
     pickSel(v);
     var q=v.nowq,qb=q&&(q.st==='wait'||q.st==='run');
