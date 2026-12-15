@@ -3010,7 +3010,7 @@ P_LED.then(function(l){ LED=l; LED0=l; FIRST_YM=Object.keys(l.months).sort()[0];
 });
 document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visibilityState==='visible'&&DATA) syncPull(); });
 </script>
-<script src="tidy.js"></script>
+<script defer src="tidy.js"></script>
 <script>
 (function(){                                      // 체결 직접 입력창: 기본은 숨김, 버튼으로 열고 닫고 상태를 이 기기에 기억(숨김 버튼이 눌린 채 유지)
   var f=document.querySelector('.my-form'), b=document.getElementById('my-form-t'); if(!f||!b) return;
@@ -3029,7 +3029,7 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
   ['my-list','my-hold','my-sum','my-dock-t'].forEach(function(id){ var e=document.getElementById(id); if(e) e._same=true; });
 })();
 </script>
-<script src="tk.js?v=4"></script>
-<script src="fab.js?v=1127m"></script>
+<script defer src="tk.js?v=4"></script>
+<script defer src="fab.js?v=1127m"></script>
 </body>
 </html>
