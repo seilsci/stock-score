@@ -137,7 +137,7 @@ a{color:inherit}
 .inf-steps .inf-st{display:flex;gap:9px;align-items:flex-start;background:var(--chip);border-radius:12px;padding:9px 10px}
 .inf-steps .inf-st b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--buy);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .inf-steps .inf-st strong{display:block;font-size:12.5px;line-height:1.35}
-.inf-steps .inf-st span{display:block;font-size:11px;color:var(--mut);line-height:1.45;margin-top:2px}
+.inf-steps .inf-st span{display:block;font-size:12px;color:var(--mut);line-height:1.45;margin-top:2px}
 .inf-go{margin-top:10px;background:linear-gradient(90deg,var(--buy),#ff8a5c);color:#fff;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.5}
 .inf-go i{font-style:normal;margin:0 3px}.inf-go b{background:rgba(255,255,255,.22);border-radius:6px;padding:1px 6px}
 .inf-sell{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -147,9 +147,10 @@ a{color:inherit}
 .inf-sell .inf-ic{position:absolute;right:12px;top:8px;font-size:22px;opacity:.9}
 .inf-sell strong{font-size:13.5px}.inf-sell p{margin:4px 30px 0 0;font-size:12px;color:var(--mut);line-height:1.55}
 .inf-sell p b{color:var(--fg)}.inf-sell small{font-size:11px}
-.inf-y{display:inline-block;background:rgba(245,158,11,.18);color:var(--ma);border-radius:6px;padding:0 6px;font-weight:700}
+@media (prefers-color-scheme:dark){.inf-y{color:var(--ma) !important}}
+.inf-y{display:inline-block;background:rgba(245,158,11,.18);color:#8a5a00;border-radius:6px;padding:0 6px;font-weight:700}
 .inf-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
-.inf-chips span{background:var(--chip);border-radius:999px;padding:4px 10px;font-size:11.5px}
+.inf-chips span{background:var(--chip);border-radius:999px;padding:4px 10px;font-size:12px}
 .inf-chips span.mut{background:none;color:var(--mut);padding-left:2px}
 .inf-note{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--mut)}
 .nt-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
@@ -510,7 +511,8 @@ function bindChart(cv) {
 /* ───── 점수 설명: 기준값 + 지표별 가감 = 예측값 → 순위 → 점수 (나무) ───── */
 var W = null;
 fetch('tools/learn/result/weights.json').then(function (r) { return r.json(); }).then(function (w) { W = w; }).catch(function () {});
-fetch('tools/learn/result/gbm.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (g) { G = g; }).catch(function () {});
+window.GBM_ON = false;   /* 트리 모델(tools/learn/result/gbm.json)을 채택하면 true — false면 파일을 찾지 않아 404 오류가 안 남 */
+(window.GBM_ON ? fetch('tools/learn/result/gbm.json') : Promise.reject(0)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (g) { G = g; }).catch(function () {});
 /* ── 트리 점수 모델(gbm.json): 있으면 이것으로, 없으면 옛 선형 모델(weights.json)로 ── */
 var G = null;
 function gbmX(fv) { return G.feats.map(function (p) { var v = fv[p.f]; if (v == null || isNaN(v)) return p.m; return Math.min(p.hi, Math.max(p.lo, v)); }); }
