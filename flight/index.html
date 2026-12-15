@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'48b971bb',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'23efedf2',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -51,13 +51,14 @@ a{color:var(--c1)}
 // 이 파일에는 개인 자료(산 값·이름·예약번호)를 넣지 않음: 산 값은 시트 설정 탭에서 받아 옴.
 var LS=window.localStorage,U=LS.getItem('hh_u'),K=LS.getItem('hh_k'),app=document.getElementById('app');
 var SRC={google:{n:'Google',c:'#2563eb'}};   // 2026-12-14 사용자: Google만(다른 출처는 실제 값을 못 받아 지움)
-var D=null,RNG=0,SEL=-1,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=자동(7일 넘으면 캔들) CU 캔들 단위(시간)
+var D=null,RNG=0,SEL=-1,SELU=false,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=자동(7일 넘으면 캔들) CU 캔들 단위(시간)
 var OKM='',LERR=false,STAMP='',DREW=0,PT=0;   // OKM 초록 알림, LERR 불러오기 실패('다시 불러오기' 단추), STAMP 열기 시간 표시, DREW 지난 자료로 그린 시각, PT 다시 받기 타이머
 var LOADED=0,INFL=0,LSEQ=0,WR=0,DSIG='',VCK=0;   // LOADED 마지막으로 받은 때(ms) INFL 받는 중 LSEQ 받기 번호(늦게 온 옛 응답은 버림) WR 저장 중인 쓰기 수 DSIG 그린 자료의 지문 VCK 새 판 확인한 때
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function won(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
 function kms(s){var m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/);return m?Date.UTC(+m[1],m[2]-1,+m[3],(+m[4]||0)-9,+m[5]||0):NaN;}   // KST 글자 → ms
 function kst(ms){var d=new Date(ms+9*3600e3);return d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2)+'-'+('0'+d.getUTCDate()).slice(-2)+' '+('0'+d.getUTCHours()).slice(-2)+':'+('0'+d.getUTCMinutes()).slice(-2);}
+function nextGet(v){var gp=v.gplan||{},n=kst(Date.now());if(!v.has||!v.has.google||v.on===false)return '';if(String(v.now||'').slice(0,10)!==n.slice(0,10)||gp.k===null||gp.k===undefined)return '자정 뒤 정함';var hm=n.slice(11),at=(gp.at||[]).filter(function(x){return x>hm;})[0];return at?at+'~'+kst(kms(n.slice(0,10)+' '+at)+30*6e4).slice(11)+'쯤':'오늘 끝 · 내일 자정 뒤 정함';}   // 오늘 계획 칸 중 지금(KST) 뒤 첫 칸, 자동 실행은 칸보다 최대 30분 늦음
 function md(ms){var s=kst(ms);return (+s.slice(5,7))+'/'+(+s.slice(8,10));}
 function mdw(ymd){var t=kms(ymd),d=new Date(t+9*3600e3);return (d.getUTCMonth()+1)+'/'+d.getUTCDate()+'('+'일월화수목금토'[d.getUTCDay()]+')';}
 function call(fn,args,o){return FL.post(fn,args,U,K,o&&o.ka).then(function(j){if(!j||!j.ok){var e=new Error(j&&j.err==='badkey'?'키가 맞지 않아요.':(j&&j.err||'?'));e.srv=1;throw e;}return j.v;});}
@@ -67,7 +68,7 @@ function stamp(t){STAMP=t;var e=document.getElementById('flT');if(e)e.textConten
 function sig(v){return JSON.stringify(v,function(k,x){return k==='now'||k==='hit'||k==='age'?undefined:x;})+'|'+String(v&&v.now||'').slice(0,13);}
 function ui(){return [MSG,OKM,BUSY,LERR,SEL].join('|');}   // 자료 말고 화면을 바꾸는 상태(받기 전후로 비교)
 function draw(){render();DSIG=D?sig(D):'';}   // 자료(D)가 바뀌었을 때 그리기: 그린 자료의 지문을 같이 남김
-function pickSel(v){if(SEL>=0)return;var m=null;rowsOf(v).forEach(function(p){if(p.yp&&p.amt>0&&(!m||p.amt<m.amt))m=p;});if(m)SEL=m.i;}   // 처음엔 가장 싼 점을 골라 둠
+function pickSel(v){if(SELU)return;var m=null;rowsOf(v).forEach(function(p){if(p.yp&&p.amt>0&&(!m||p.t>=m.t))m=p;});SEL=m?m.i:-1;}   // 직접 고르기 전엔 가장 최근에 받은 점(새로 받으면 따라감)
 // 줄 → 점: [시각,출처,총액,통화,가는 편,오는 편,YP편,확인,확인 가격,파는 곳,조건,응답ms,오류,링크,남은 한도]
 function rowsOf(v){return (v.rows||[]).map(function(r,i){return{i:i,ts:String(r[0]),t:kms(r[0]),src:r[1],amt:typeof r[2]==='number'?r[2]:Number(r[2])||0,cur:r[3],out:r[4],back:r[5],yp:Number(r[6])===1,ver:Number(r[7])||0,verAmt:Number(r[8])||0,sellers:r[9],cond:r[10],ms:Number(r[11])||0,err:r[12],link:r[13],left:r[14]};}).filter(function(p){return isFinite(p.t)&&SRC[p.src];});}
 // 캔들에 쓰는 줄(출처가 Google 하나라 곧 Google 값 그대로; 여러 출처일 땐 출처별 최근 24시간 값 중 가장 싼 값)
@@ -129,7 +130,7 @@ function render(){
   // 지금 값
   h+='<div class="card">';
   if(cur){var df=paid?cur.amt-paid:0,lo=null,hi=null;good.forEach(function(p){if(!lo||p.amt<lo.amt)lo=p;if(!hi||p.amt>hi.amt)hi=p;});
-    h+='<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="mu" style="font-size:12px">지금 값 ('+esc(cur.ts.slice(5).replace('-','.'))+')</div><div class="big">'+won(cur.amt)+'원</div></div>'+
+    h+='<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px"><div><div class="mu" style="font-size:12px">지금 값 ('+esc(cur.ts.slice(5).replace('-','.'))+' KST)'+(nextGet(v)?' · 다음 받기 '+esc(nextGet(v)):'')+'</div><div class="big">'+won(cur.amt)+'원</div></div>'+
       (paid?'<span class="tag '+(df<=0?'dn':'up')+'">산 값보다 '+won(Math.abs(df))+(df<=0?'↓':'↑')+'</span>':'')+'</div>'+
       '<div class="foot">'+(paid?'산 값(좌석·할인 뺀 운임+유류+세금) '+won(paid)+'원 · ':'')+'최저 '+won(lo.amt)+'원('+md(lo.t)+') · 최고 '+won(hi.amt)+'원('+md(hi.t)+')</div>';}
   else h+='<div class="mu" style="font-size:13px">아직 기록이 없어요. 다음 칸('+esc(v.next)+')에 찍혀요.</div>';
@@ -151,7 +152,7 @@ function render(){
       (sel.sellers?'<div class="row"><span>파는 곳</span><span>'+esc(sel.sellers)+'</span></div>':'')+
       '<div class="row"><span>편</span><span>'+esc(sel.out)+' / '+esc(sel.back)+'</span></div>'+(sel.cond?'<div class="row"><span>조건</span><span>'+esc(sel.cond)+'</span></div>':'')+
       (sel.err?'<div class="row"><span>메모</span><span class="up">'+esc(sel.err)+'</span></div>':'')+(sel.link?'<div class="row"><span></span><a href="'+esc(sel.link)+'" target="_blank" rel="noopener">예약 화면 열기 ↗</a></div>':'')+'</div>';
-    h+='<div class="foot">가족 4명 왕복 총액 · ● 살 수 있음 확인 ○ 미확인 · 점선 = 산 값 · 그래프를 누르면 가장 가까운 점 자세히</div></div>';
+    h+='<div class="foot">가족 4명 왕복 총액 · ● 살 수 있음 확인 ○ 미확인 · 점선 = 산 값 · 시각은 모두 한국 시간(KST) · 그래프를 누르면 가장 가까운 점 자세히</div></div>';
   }
   h+='</div><div>';
   // 기록
@@ -172,7 +173,7 @@ app.addEventListener('click',function(e){
   var sv=e.target.closest('svg.pick');
   if(sv){var m=sv.getScreenCTM();if(!m)return;var q=sv.createSVGPoint();q.x=e.clientX;q.y=e.clientY;q=q.matrixTransform(m.inverse());   // 누른 곳에서 가장 가까운 점(점이 촘촘해도 고를 수 있게)
     var best=null,bd=1e9;sv.querySelectorAll('circle.pt').forEach(function(c){var dx=c.cx.baseVal.value-q.x,dy=c.cy.baseVal.value-q.y,d=dx*dx*4+dy*dy;if(d<bd){bd=d;best=c;}});
-    if(best&&bd<2500){SEL=+best.getAttribute('data-i');render();}return;}
+    if(best&&bd<2500){SEL=+best.getAttribute('data-i');SELU=true;render();}return;}
   var cd=e.target.closest('rect.cd');if(cd){SELC=+cd.getAttribute('data-k');render();return;}
   var b=e.target.closest('[data-rng],[data-a],[data-now],[data-view],[data-cu]');if(!b)return;
   if(b.hasAttribute('data-view')){VIEW=b.getAttribute('data-view');render();return;}
