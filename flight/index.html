@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'dac7bb16',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'de22d2b0',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -240,7 +240,7 @@ function load(first){
     if(BUSY)poll(30000);});   // 찍기를 기다리는 중이면 30초 뒤 다시
 }
 (function(){
-  if(!U||!K){U=(prompt('가계부 웹 앱 주소(…/exec)')||'').trim();K=U?(prompt('키')||'').trim():'';if(!U||!K){app.innerHTML='<div class="sub">주소와 키가 필요해요. 새로 고침하면 다시 물어봐요.</div>';return;}LS.setItem('hh_u',U);LS.setItem('hh_k',K);}
+  if(!U||!K){U=(prompt('가계부 웹 앱 주소(…/exec)')||'').trim();K=U?(prompt('키')||'').trim():'';if(!U||!K||!/^https:\/\/script\.google\.com\/.+\/exec$/.test(U)){U=K='';app.innerHTML='<div class="sub">가계부 웹 앱 주소(https://script.google.com/…/exec)와 키가 필요해요. 새로 고침하면 다시 물어봐요.</div>';return;}LS.setItem('hh_u',U);LS.setItem('hh_k',K);}
   try{D=JSON.parse(LS.getItem('fl_boot')||'null');}catch(e){D=null;}
   if(D){D.nowq=null;pickSel(D);STAMP='최신 확인 중…';draw();DREW=performance.now();stamp('지난 자료로 '+f2(DREW)+'에 띄움 · 최신 확인 중…');}   // 지난 자료 먼저 띄우기(지난 '지금 찍기' 상태는 빼고)
   load(true);verCheck();
