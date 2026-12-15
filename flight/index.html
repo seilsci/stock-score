@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'de22d2b0',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'595731aa',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -52,7 +52,7 @@ a{color:var(--c1)}
 var LS=window.localStorage,U=LS.getItem('hh_u'),K=LS.getItem('hh_k'),app=document.getElementById('app');
 var SRC={google:{n:'Google',c:'#2563eb'}};   // 2026-12-14 사용자: Google만(다른 출처는 실제 값을 못 받아 지움)
 var DU='#ea580c';   // Duet 직접 확인 색(2026-12-15): 서버 v.duet = '항공권 Duet' 탭의 지금 일정 줄 [시각,일정,확인한 곳,총액,가는 편,오는 편,운임,메모]
-var D=null,RNG=0,SEL=-1,SELU=false,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=자동(7일 넘으면 캔들) CU 캔들 단위(시간)
+var D=null,RNG=0,SEL='',SELU=false,BUSY='',MSG='',VIEW='',CU=24,SELC=null;   // VIEW ''=자동(7일 넘으면 캔들) CU 캔들 단위(시간)
 var OKM='',LERR=false,STAMP='',DREW=0,PT=0;   // OKM 초록 알림, LERR 불러오기 실패('다시 불러오기' 단추), STAMP 열기 시간 표시, DREW 지난 자료로 그린 시각, PT 다시 받기 타이머
 var LOADED=0,INFL=0,LSEQ=0,WR=0,DSIG='',VCK=0;   // LOADED 마지막으로 받은 때(ms) INFL 받는 중 LSEQ 받기 번호(늦게 온 옛 응답은 버림) WR 저장 중인 쓰기 수 DSIG 그린 자료의 지문 VCK 새 판 확인한 때
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
@@ -69,7 +69,7 @@ function stamp(t){STAMP=t;var e=document.getElementById('flT');if(e)e.textConten
 function sig(v){return JSON.stringify(v,function(k,x){return k==='now'||k==='hit'||k==='age'?undefined:x;})+'|'+String(v&&v.now||'').slice(0,13);}
 function ui(){return [MSG,OKM,BUSY,LERR,SEL].join('|');}   // 자료 말고 화면을 바꾸는 상태(받기 전후로 비교)
 function draw(){render();DSIG=D?sig(D):'';}   // 자료(D)가 바뀌었을 때 그리기: 그린 자료의 지문을 같이 남김
-function pickSel(v){if(SELU)return;var m=null;rowsOf(v).forEach(function(p){if(p.yp&&p.amt>0&&(!m||p.t>=m.t))m=p;});SEL=m?m.i:-1;}   // 직접 고르기 전엔 가장 최근에 받은 점(새로 받으면 따라감)
+function pickSel(v){if(SELU)return;var m=null;rowsOf(v).forEach(function(p){if(p.yp&&p.amt>0&&(!m||p.t>=m.t))m={t:p.t,k:'g'+p.i};});duetOf(v).forEach(function(p){if(!m||p.t>=m.t)m={t:p.t,k:'d'+p.t};});SEL=m?m.k:'';}   // 직접 고르기 전엔 가장 최근에 받은 점(Google·Duet 중, 새로 받으면 따라감). SEL = 'g'+줄 번호 또는 'd'+Duet 시각(ms)
 // 줄 → 점: [시각,출처,총액,통화,가는 편,오는 편,YP편,확인,확인 가격,파는 곳,조건,응답ms,오류,링크,남은 한도]
 function rowsOf(v){return (v.rows||[]).map(function(r,i){return{i:i,ts:String(r[0]),t:kms(r[0]),src:r[1],amt:typeof r[2]==='number'?r[2]:Number(r[2])||0,cur:r[3],out:r[4],back:r[5],yp:Number(r[6])===1,ver:Number(r[7])||0,verAmt:Number(r[8])||0,sellers:r[9],cond:r[10],ms:Number(r[11])||0,err:r[12],link:r[13],left:r[14]};}).filter(function(p){return isFinite(p.t)&&SRC[p.src];});}
 // Duet 직접 확인(2026-12-15 사용자 "직접만 추적한거 반영하고 Duet이 직접했다고"): Google 점·캔들·기록 표와 섞지 않고 주황 점·따로 카드로
@@ -105,7 +105,7 @@ function candleBox(c,paid){var d=c.c.v-c.o.v,wd='일월화수목금토'[new Date
     '<div class="row"><span>시가 → 종가</span><span>'+won(c.o.v)+' → '+won(c.c.v)+' <b style="color:'+(d>0?'#dc2626':d<0?'#1d4ed8':'inherit')+'">'+(d>0?'▲':d<0?'▼':'')+won(Math.abs(d))+'</b></span></div>'+
     '<div class="row"><span>고가</span><span>'+won(c.h.v)+' · '+tm(c.h)+'</span></div><div class="row"><span>저가</span><span>'+won(c.l.v)+' · '+tm(c.l)+'</span></div>'+
     '<div class="row"><span>찍은 수</span><span>'+c.n+'번 · 살 수 있음 확인 '+c.ver+'번</span></div></div>';}
-// 그래프: o = {series:[{c,pts:[{t,v,fill,i}],line}], base, t0, t1, h, line(검은 줄 점들)}
+// 그래프: o = {series:[{c,pts:[{t,v,fill,k(누를 수 있는 점의 이름표)}],line}], base, t0, t1, h, line(검은 줄 점들)}
 function chart(o){
   var W=360,H=o.h||200,L=46,R=8,T=10,B=22,all=[];o.series.forEach(function(s){s.pts.forEach(function(p){all.push(p.v);});});if(o.base)all.push(o.base);
   if(!all.length)return '<div class="foot">아직 기록이 없어요.</div>';
@@ -118,7 +118,7 @@ function chart(o){
   if(o.line&&o.line.length>1)h+='<polyline class="mn" points="'+o.line.map(function(p){return x(p.t).toFixed(1)+','+y(p.v).toFixed(1);}).join(' ')+'"/>';
   o.series.forEach(function(s){s.pts.forEach(function(p){var cx=x(p.t).toFixed(1),cy=y(p.v).toFixed(1);
     h+=p.fill===false?'<circle cx="'+cx+'" cy="'+cy+'" r="2.7" fill="var(--s)" stroke="'+s.c+'" stroke-width="1.5"/>':'<circle cx="'+cx+'" cy="'+cy+'" r="3" fill="'+s.c+'"/>';
-    if(p.i!==undefined){if(p.i===SEL)h+='<circle cx="'+cx+'" cy="'+cy+'" r="6.5" fill="none" stroke="var(--dn)" stroke-width="2"/>';h+='<circle class="pt" data-i="'+p.i+'" cx="'+cx+'" cy="'+cy+'" r="0"/>';}});});
+    if(p.k!==undefined){if(p.k===SEL)h+='<circle cx="'+cx+'" cy="'+cy+'" r="6.5" fill="none" stroke="var(--dn)" stroke-width="2"/>';h+='<circle class="pt" data-i="'+p.k+'" cx="'+cx+'" cy="'+cy+'" r="0"/>';}});});
   return '<svg viewBox="0 0 '+W+' '+H+'"'+(o.pick?' class="pick"':'')+'>'+h+'</svg>';
 }
 function render(){
@@ -149,8 +149,12 @@ function render(){
     var C=candles(line.filter(function(p){return p.t>=t0;}),good.filter(inR),CU),sc=null;C.forEach(function(c){if(c.k===SELC)sc=c;});if(!sc&&C.length)sc=C[C.length-1];
     h+=candleChart(C,paid,sc)+(sc?candleBox(sc,paid):'')+'<div class="foot">가족 4명 왕복 총액 · 빨강 = 오름, 파랑 = 내림 · 심지 = 최고·최저 · 회색 선 = 7'+(CU===24?'일':'칸')+' 평균 · 아래 막대 = 찍은 수 · 캔들을 누르면 자세히</div></div>';
   }else{
-    var sel=SEL>=0?good.filter(function(p){return p.i===SEL;})[0]:null;
-    h+=chart({series:[{c:SRC.google.c,line:true,pts:good.filter(inR).map(function(p){return{t:p.t,v:p.amt,fill:p.ver===1,i:p.i};})},{c:DU,line:true,pts:DT.filter(inR).map(function(p){return{t:p.t,v:p.amt};})}],base:paid,t0:t0,t1:t1,h:230,pick:true});
+    var sel=SEL.charAt(0)==='g'?good.filter(function(p){return 'g'+p.i===SEL;})[0]:null,sd=SEL.charAt(0)==='d'?DT.filter(function(p){return 'd'+p.t===SEL;})[0]:null;
+    h+=chart({series:[{c:SRC.google.c,line:true,pts:good.filter(inR).map(function(p){return{t:p.t,v:p.amt,fill:p.ver===1,k:'g'+p.i};})},{c:DU,line:true,pts:DT.filter(inR).map(function(p){return{t:p.t,v:p.amt,k:'d'+p.t};})}],base:paid,t0:t0,t1:t1,h:230,pick:true});
+    if(sd)h+='<div class="box"><div class="row"><b><span style="color:'+DU+'">Duet 직접</span> '+esc(sd.ts.slice(5).replace('-','.'))+'</b><b class="'+(paid&&sd.amt<paid?'dn':'')+'">'+won(sd.amt)+'원</b></div>'+
+      (paid?'<div class="row"><span>산 값보다</span><span class="'+(sd.amt<=paid?'dn':'up')+'">'+won(Math.abs(sd.amt-paid))+(sd.amt<=paid?'↓':'↑')+'</span></div>':'')+
+      '<div class="row"><span>확인한 곳</span><span>'+esc(sd.place||'')+'</span></div>'+(sd.fare?'<div class="row"><span>운임</span><span>'+esc(sd.fare)+'</span></div>':'')+
+      (sd.out||sd.back?'<div class="row"><span>편</span><span>'+esc(sd.out)+(sd.back?' / '+esc(sd.back):'')+'</span></div>':'')+(sd.memo?'<div class="row"><span>메모</span><span>'+esc(sd.memo)+'</span></div>':'')+'</div>';
     if(sel)h+='<div class="box"><div class="row"><b>'+esc(sel.ts.slice(5).replace('-','.'))+'</b><b class="'+(paid&&sel.amt<paid?'dn':'')+'">'+won(sel.amt)+'원</b></div>'+
       '<div class="row"><span>살 수 있음</span><span class="'+(sel.ver===1?'dn':sel.ver<0?'up':'mu')+'">'+(sel.ver===1?'● 확인'+(sel.verAmt?' '+won(sel.verAmt)+'원':''):sel.ver<0?'✕ 확인 때 값이 다름'+(sel.verAmt?' ('+won(sel.verAmt)+'원)':''):'○ 미확인(싸질 때만 확인)')+'</span></div>'+
       (sel.sellers?'<div class="row"><span>파는 곳</span><span>'+esc(sel.sellers)+'</span></div>':'')+
@@ -180,7 +184,7 @@ app.addEventListener('click',function(e){
   var sv=e.target.closest('svg.pick');
   if(sv){var m=sv.getScreenCTM();if(!m)return;var q=sv.createSVGPoint();q.x=e.clientX;q.y=e.clientY;q=q.matrixTransform(m.inverse());   // 누른 곳에서 가장 가까운 점(점이 촘촘해도 고를 수 있게)
     var best=null,bd=1e9;sv.querySelectorAll('circle.pt').forEach(function(c){var dx=c.cx.baseVal.value-q.x,dy=c.cy.baseVal.value-q.y,d=dx*dx*4+dy*dy;if(d<bd){bd=d;best=c;}});
-    if(best&&bd<2500){SEL=+best.getAttribute('data-i');SELU=true;render();}return;}
+    if(best&&bd<2500){SEL=best.getAttribute('data-i');SELU=true;render();}return;}
   var cd=e.target.closest('rect.cd');if(cd){SELC=+cd.getAttribute('data-k');render();return;}
   var b=e.target.closest('[data-rng],[data-a],[data-now],[data-view],[data-cu]');if(!b)return;
   if(b.hasAttribute('data-view')){VIEW=b.getAttribute('data-view');render();return;}
