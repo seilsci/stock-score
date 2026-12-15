@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><base target="_top"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>가계부</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<html lang="ko"><head><meta charset="utf-8"><base target="_top"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>가계부</title><link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{--s:#fff;--bg:#f4f5f7;--t1:#191919;--t2:#666;--t3:#999;--grid:#ececec;--c1:#257de0;--c2:#f47230;--c1l:#7fb0ea;--neg:#ec4647;--muted:#c9d6e6}
 @media (prefers-color-scheme:dark){:root{--s:#1d1f23;--bg:#121315;--t1:#f1f1f1;--t2:#a9a9a9;--t3:#777;--grid:#2c2f34;--c1:#4a95ea;--c2:#e76624;--c1l:#3b6ea8;--neg:#f0605f;--muted:#3a4452}}
@@ -90,7 +90,7 @@ details.grp .tx{font-size:12.5px}
 @media (min-width:1000px){#p1 .top3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;margin:0 0 10px}#p1 .top3>.card{margin-bottom:0}#p1 .top3>.addb{grid-column:1/-1;margin:0}}
 .cols3.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}.cols3.cols2>div{min-width:0}.cols3.cols2>div>.card{margin-bottom:8px}
 @media (max-width:999px){.cols2 .card{padding:10px 8px}.cols2 h2{font-size:14px}.cols2 .cap{font-size:11px}.cols2 .kv,.cols2 .tx,.cols2 .grp summary{font-size:12px;word-break:keep-all;overflow-wrap:anywhere}.cols2 .tx small,.cols2 .kv small{font-size:10px}.cols2 .addb button{font-size:12px;padding:8px 4px}}
-.stamp{text-align:center;font-size:10.5px;color:var(--t3);margin-top:6px}
+.stamp{text-align:center;font-size:10.5px;color:var(--t2);margin-top:6px}
 </style></head>
 <body><div class="wrap">
 <div class="top"><h1>가계부</h1><span id="made"></span></div>
@@ -124,7 +124,7 @@ details.grp .tx{font-size:12.5px}
 <div class="modal" id="modal"><div class="sheet"><div class="sh-h"><button class="x" id="mx">✕</button><b id="mt"></b><div class="sh-sum" id="ms"></div><div class="chips" id="mc"></div></div><div class="sh-b" id="mb"></div></div></div>
 <script>
 (function(){
-  var ls=window.localStorage,U=ls.getItem('hh_u'),K=ls.getItem('hh_k'),HB='d32cbb79';
+  var ls=window.localStorage,U=ls.getItem('hh_u'),K=ls.getItem('hh_k'),HB='7dce2da3';
   // 알림 글 + 단추: btn 1 = '주소·키 다시 입력'(키가 틀림), 2 = 앞에 '다시 불러오기'도(연결 실패는 대개 잠깐이라 주소·키는 그대로 두고 다시, 2026-12-14)
   function msg(t,btn){var bs='font-size:15px;padding:8px 14px;margin:0 8px 8px 0';
     document.body.insertAdjacentHTML('afterbegin','<div style="font:14px sans-serif;padding:16px;max-width:520px;margin:0 auto">'+t+(btn?'<p>'+(btn>1?'<button id="hhRl" style="'+bs+'">다시 불러오기</button>':'')+'<button id="hhRe" style="'+bs+'">주소·키 다시 입력</button></p>':'')+'</div>');
@@ -132,7 +132,7 @@ details.grp .tx{font-size:12.5px}
     var r=document.getElementById('hhRl');if(r)r.onclick=function(){location.reload();};}
   if(!U||!K){
     U=(prompt('가계부 웹 앱 주소(…/exec)')||'').trim();K=U?(prompt('키')||'').trim():'';
-    if(!U||!K){msg('주소와 키가 필요해요. 새로 고침하면 다시 물어봐요.');return;}
+    if(!U||!K||!/^https:\/\/script\.google\.com\/.+\/exec$/.test(U)){msg('가계부 웹 앱 주소(https://script.google.com/…/exec)와 키가 필요해요. 새로 고침하면 다시 물어봐요.');return;}   // 주소 꼴이 아니면 저장·요청 안 함(2026-12-15 PageSpeed)
     ls.setItem('hh_u',U);ls.setItem('hh_k',K);
   }
   window.HHAPI={u:U,k:K};
@@ -158,7 +158,7 @@ details.grp .tx{font-size:12.5px}
   // 화면이 기댄 서버 자료의 지문(BASE)·그때까지 이 화면이 저장한 횟수(HW0, 화면 코드의 run이 HHW를 셈)·마지막으로 받은 때(LAST)·받는 중(INFL)·'새 자료' 띠를 띄움(NEWP)
   var Tr=0,LAST=0,INFL=1,BASE=oldSig,HW0=0,NEWP=false,VCK=0;
   if(old){run(old);Tr=performance.now();var Ts=function(){stamp('지난 자료로 '+f(Tr)+'에 띄움 · 최신 확인 중…');};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){Tr=performance.now();Ts();},{once:true});else Ts();pill('↻ 최신 확인 중');}
-  else document.body.insertAdjacentHTML('afterbegin','<div id="hhLoad" style="font:14px sans-serif;padding:16px;text-align:center;color:#888">불러오는 중…</div>');
+  else document.body.insertAdjacentHTML('afterbegin','<div id="hhLoad" style="font:14px sans-serif;padding:16px;text-align:center;color:#666">불러오는 중…</div>');
   boot().then(function(j){INFL=0;
     var l=document.getElementById('hhLoad');if(l)l.remove();
     if(!j||!j.ok){var bad=!!j&&j.err==='badkey';pill('');if(old){stamp('지난 자료 · 최신 자료를 못 받음: '+String(j&&j.err||'?'));if(bad)msg('키가 맞지 않아요.',1);return;}msg('불러오지 못했어요: '+String(j&&j.err||'?').replace(/</g,'&lt;'),bad?1:2);return;}
