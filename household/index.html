@@ -124,7 +124,7 @@ details.grp .tx{font-size:12.5px}
 <div class="modal" id="modal"><div class="sheet"><div class="sh-h"><button class="x" id="mx">✕</button><b id="mt"></b><div class="sh-sum" id="ms"></div><div class="chips" id="mc"></div></div><div class="sh-b" id="mb"></div></div></div>
 <script>
 (function(){
-  var ls=window.localStorage,U=ls.getItem('hh_u'),K=ls.getItem('hh_k'),HB='5a5516f1';
+  var ls=window.localStorage,U=ls.getItem('hh_u'),K=ls.getItem('hh_k'),HB='73ca8cf3';
   // 알림 글 + 단추: btn 1 = '주소·키 다시 입력'(키가 틀림), 2 = 앞에 '다시 불러오기'도(연결 실패는 대개 잠깐이라 주소·키는 그대로 두고 다시, 2026-12-14)
   function msg(t,btn){var bs='font-size:15px;padding:8px 14px;margin:0 8px 8px 0';
     document.body.insertAdjacentHTML('afterbegin','<div style="font:14px sans-serif;padding:16px;max-width:520px;margin:0 auto">'+t+(btn?'<p>'+(btn>1?'<button id="hhRl" style="'+bs+'">다시 불러오기</button>':'')+'<button id="hhRe" style="'+bs+'">주소·키 다시 입력</button></p>':'')+'</div>');
@@ -856,7 +856,7 @@ function accSet(m,n){var b=accStrip(m);return n?(b?b+' ':'')+'통장: '+n:b;}
 function accDef(){var L=cashAccs();return L[0]?L[0].name:'';}
 function accDraw(){var w=document.getElementById('fAccW');if(!w)return;var q=function(id){var b=document.querySelector('#'+id+' button.on');return b?b.dataset.v:'';},k=q('fKind')||'지출',p=q('fPay');
   if(!((k==='지출'&&p==='현금')||k==='수입')){w.innerHTML='';return;}
-  var L=cashAccs(),cur=w.dataset.v;if(cur===undefined)cur=ED?accTag(ED.memo):(k==='지출'?accDef():'');
+  var L=cashAccs(),cur=w.dataset.v;if(cur===undefined)cur=ED?accTag(ED.memo):accDef();   // 새 거래는 지출(현금)·수입 모두 첫째 통장(직장인)이 기본(2026-12-15 사용자)
   w.innerHTML='<label>'+(k==='지출'?'어느 통장에서 뺄까요':'어느 통장에 넣을까요')+'</label><div class="pick" id="fAcc">'+L.map(function(a){return '<button type="button" data-v="'+esc(a.name)+'"'+(a.name===cur?' class="on"':'')+'>'+esc(a.name)+'</button>';}).join('')+
     '<button type="button" data-v=""'+(cur===''?' class="on"':'')+'>'+(k==='지출'?'안 뺌':'안 넣음')+'</button></div>';
   w.dataset.v=cur;w.querySelectorAll('button').forEach(function(b){b.onclick=function(){w.querySelectorAll('button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');w.dataset.v=b.dataset.v;};});}
