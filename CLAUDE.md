@@ -30,6 +30,7 @@
 - 속도·구조를 고칠 땐 이 사이트만 보지 말고 6곳에 이미 있는 방법부터 비교해 옮김(각 notes의 '하지 말 것' 먼저). 한 곳을 고치면 다른 곳에도 쓸 만한지 짚어 줌.
 - 새 기능은 '같이 멈추는지'로 가름: 권한·자동 실행이 다르면 따로 만들고(메일 권한 하나로 가계부·할 일·항공권이 같이 멈출 뻔함, 2026-12-15), 같은 자료를 쓰면 파일만 나눔. 다시 쪼개기는 고칠 때 엉뚱한 데가 자주 깨질 때만. 떼어 낼 땐 자료(시트)는 그대로 두고 스크립트만 따로(시트 ID로 그 탭만 읽고 씀) → 권한·배포·자동 실행·버전 한도만 나뉨.
 - 주석은 코드와 맞게 고치고, 안 쓰는 함수·변수·실험 모드는 남기지 않음(틀린 주석·옛 함수는 다음 작업이 믿고 엉뚱하게 고침, 업무일지에서 온 습관).
+- 새 도구: 다시 쓸 만한 스크립트·시험은 저장소 도구 폴더(tools/, 세일과학 홈페이지는 notes/tools/)에 저장하고, 도구 문서(색인의 도구 줄)에 '언제 썼나(실제 상황)·쓰는 법(한 줄 명령)·통과 기준' 한 줄과 기록 줄, 파일 머리 주석에도 같은 내용. 같은 일을 하는 도구가 있으면 고쳐 하나만, 한 번 쓰고 버릴 것은 저장소 밖.
 - 개인정보·키·시트 링크·금액은 저장소·외부 요청·채팅 출력에 넣지 않음, 비밀값은 묻지도 찍지도 않음. 새 페이지엔 화면 오류 상자.
 - 이 저장소: 클라우드 실험 결과는 올리지 않음(result/는 PC 것만). 시트·bat처럼 사용자가 할 일은 올린 뒤 알림.
 - 실험은 끝까지(시험할 수 있는 건 다, 가장 좋은 쪽), 코드는 다 끝낸 뒤 한꺼번에. 같은 데이터로 비교. 좋은 숫자는 먼저 의심(미래 정보·자료 오류·과적합). 탈락한 시험은 notes에 남겨 다시 안 함(번호표 docs/EXP-ORDER.md).
@@ -37,14 +38,12 @@
 
 ## Apps Script
 - apps-script/**를 main에 push → Actions(deploy-apps-script.yml, clasp)가 같은 웹 앱 주소로 새 버전 배포. 붙여넣기·배포 안내 안 함. `gh api repos/seilsci/stock-score/actions/runs?per_page=1`로 확인, 실패 때만 원인 + Code.gs 첨부.
-- 수동: mode=check(편집기와 비교)·pull(편집기 → 저장소). 사용자가 편집기에서 고쳤으면 먼저 pull.
-- Secrets(CLASPRC_JSON·SCRIPT_ID·DEPLOYMENT_ID) 값은 묻지도 찍지도 않음. 웹 앱 액세스는 "모든 사용자".
+- 수동: mode=check(편집기와 비교)·pull(편집기 → 저장소). 사용자가 편집기에서 고쳤으면 먼저 pull. Secrets(CLASPRC_JSON·SCRIPT_ID·DEPLOYMENT_ID) 값은 묻지도 찍지도 않음. 웹 앱 액세스는 "모든 사용자".
 
 ## 학습·시험은 PC에서만
 - tools/learn/run.sh 전체 실행(학습·시뮬레이션)은 클라우드에서 절대 안 돌림(예외 없음). Claude는 코드 수정·결과 분석, 가벼운 한 줄 확인만.
 - PC는 main을 git pull하므로 코드를 main에 올린 뒤 "stock_exp.bat(시험)/stock_learn.bat(학습)을 켜 주세요"라고만 안내(git pull·명령어 안내 안 함). 돌릴 묶음은 tools/learn/exp_batches.txt(공백 구분, 비우면 전부)에 적어 main에.
-- stock_learn.bat = tools/learn/run_learn.bat(git pull && run.sh, 끝나면 result/ 자동 커밋·push, `--no-push`로 끔). PC 저장소 ~/stock-score.
-- 진행 표시·실행 시간 기록(data/runtimes.txt, eta.js·plan.js) 규칙은 notes/08. 새 단계를 넣으면 plan.js names·run.sh mark도.
+- stock_learn.bat = tools/learn/run_learn.bat(git pull && run.sh, 끝나면 result/ 자동 커밋·push, `--no-push`로 끔). PC 저장소 ~/stock-score. 진행 표시·실행 시간 기록(data/runtimes.txt, eta.js·plan.js) 규칙은 notes/08. 새 단계를 넣으면 plan.js names·run.sh mark도.
 - apix 키는 ~/apix-key.txt(저장소 밖)에만, 로그·커밋에 안 찍히게. 개인정보·시트 링크도 저장소에 넣지 않음. PC의 Claude Code는 크레딧 한정(/model Sonnet, 필요한 부분만 읽기).
 
 ## 화면
