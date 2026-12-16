@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'5de8d73b',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'4e043a91',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -230,7 +230,7 @@ function addForm(v){var f=AF||(AF=addDef(v)),inp=function(k,lb,ty,ph,cl){return 
     '<label class="w2">운임<input data-f="fare" type="text" list="flFare" value="'+esc(f.fare)+'"></label><datalist id="flFare"><option>이코노미 라이트</option><option>이코노미 스탠다드</option><option>이코노미 플렉스</option><option>프리미엄 이코노미</option></datalist>'+
     inp('name','이름 (선택)','text','예: 도쿄 가족여행','w2')+'</div>'+
     '<button class="btn wide go" data-a="tadd"'+(WR?' disabled':'')+'>'+(WR?'추가 중…':'추가')+'</button><button class="btn wide" data-a="tcancel">닫기</button>'+
-    '<div class="foot">추가하면 \'항공권 일정\' 탭에 한 줄이 생기고, Duet이 다음 확인부터 이 여정 가격도 적어요. 출발 시각은 Duet이 채워요.</div></div>';}
+    '<div class="foot">추가하면 \'항공권 일정\' 탭에 한 줄이 생기고, 출발·도착 시각은 1~2분 뒤 Google에서(검색 편마다 1번), 터미널·가격은 Duet이 채워요.</div></div>';}
 function renderList(){
   var v=D,T=tripsOf(v),now=T.filter(function(t){var d=ddayOf(t);return d===null||d>=0;}),past=T.filter(function(t){var d=ddayOf(t);return d!==null&&d<0;}),L=LT==='past'?past:now;
   var G=rowsOf(v).filter(function(p){return p.yp&&p.amt>0;}),h='<div class="hd"><h1>✈ 항공권 가격 추적</h1><div>여정별 지금 값 · Duet 직접 확인 + Google 항공편</div></div>';
@@ -285,7 +285,7 @@ app.addEventListener('click',function(e){
     WR++;MSG='';OKM='';render();   // 쓰기: 서버가 같은 일정이면 한 줄만 두므로 다시 시도해도 두 번 안 적힘
     call('flightTripAdd',[f],{ka:1}).then(function(r){WR--;
       if(r&&r.added&&D){if(!(D.trips||[]).some(function(x){return String(x[0])===r.key;}))(D.trips=D.trips||[]).push(r.row.slice(0,6).concat([0,r.row[7]]));try{LS.setItem('fl_boot',JSON.stringify(D));}catch(e){}}
-      ADD=false;AF=null;OKM=r&&r.added?'여정을 추가했어요. Duet이 다음 확인부터 가격을 적어요.':'이미 있는 여정이에요.';draw();})
+      ADD=false;AF=null;OKM=r&&r.added?'여정을 추가했어요.'+(r.fill?' 출발·도착 시각은 1~2분 뒤 Google에서 채워요.':'')+' 가격은 Duet이 다음 확인부터 적어요.':'이미 있는 여정이에요.';draw();if(r&&r.fill)poll(90000);})
       .catch(function(x){WR--;MSG='여정 추가 실패: '+x.message;render();});return;}
   if(a==='list'){go('');return;}
   if(a==='rekey'&&confirm('가계부 웹 앱 주소와 키를 다시 입력할까요?')){LS.removeItem('hh_u');LS.removeItem('hh_k');location.reload();}
