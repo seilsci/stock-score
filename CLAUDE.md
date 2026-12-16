@@ -27,6 +27,13 @@
 - 실험은 끝까지(시험할 수 있는 건 다, 가장 좋은 쪽), 코드는 다 끝낸 뒤 한꺼번에. 같은 데이터로 비교. 탈락한 시험은 notes에 남겨 다시 안 함(번호표 docs/EXP-ORDER.md).
 - 평가는 월 100만원 적립 시뮬레이션(연도별 수익률·누적, 비용·세금 반영). 건별 평균 수익은 안 씀.
 
+## 일하는 방식 (이 사용자와의 호흡, 새 계정도 그대로)
+- 말: 설명·보고·화면에 보이는 생각까지 한국어. 결과부터 한두 줄, 비교·수치는 표, 시각 KST. 오래 걸리면 한 줄로 지금 하는 일을 알림. 못 한 것·가정은 숨기지 않고 한 줄로 밝힘(시험 안 했으면 안 했다고).
+- 요청 해석: 사용자는 폰·PC 스크린샷에 짧게 지시함("이건 아니지", "오른쪽 맨아래로"). 스크린샷의 배치를 읽어 의도를 추론하고 되묻지 않고 바로 고침. 되돌리기 어렵거나 해석이 둘로 갈리는 것만 짧게 묻기. 한 번에 한 요청씩 끝까지.
+- 끝까지 한 번에: 고침 → 빌드 → 실제 파일로 시험(Playwright, pageerror 0, 폰·PC 폭 둘 다) → notes에 날짜와 함께 기록 → main 푸시 → 배포 성공 확인 → "1~2분 뒤 새로고침" 포함해 보고.
+- 푸시: `git push -q -u origin <작업브랜치> && git fetch -q origin main && git merge-base --is-ancestor FETCH_HEAD HEAD && git push -q origin HEAD:main`(빨리감기만, 강제 push 금지). main에 다른 커밋이 있으면 먼저 `git fetch -q origin main && git merge -q --no-edit origin/main`. 커밋 메시지는 한국어 한 줄 + 시스템이 주는 Co-Authored-By·Claude-Session 줄.
+- 기록: 규칙이 바뀌면 이 파일, 한 일·이유는 해당 notes 끝에 날짜와 함께. 새 계정으로 옮길 때 이 파일과 notes/만 읽어도 이어 가도록 쓸 것.
+
 ## Apps Script
 - apps-script/**를 main에 push → Actions(deploy-apps-script.yml, clasp)가 같은 웹 앱 주소로 새 버전 배포. 붙여넣기·배포 안내 안 함. `gh api repos/seilsci/stock-score/actions/runs?per_page=1`로 확인, 실패 때만 원인 + Code.gs 첨부.
 - 수동: mode=check(편집기와 비교)·pull(편집기 → 저장소). 사용자가 편집기에서 고쳤으면 먼저 pull.
