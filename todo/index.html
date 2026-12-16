@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com">
 <script>/* 처음 열기 자료(todoBoot)를 화면 코드(약 150KB)를 읽기 전에 먼저 요청(2026-12-14, 항공권 FL.boot·주식점수 LITE_P·순위컷 __GK와 같음).
    TDA.post = 서버 부르기: 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 1.5초 뒤 두 번 더(once면 한 번만: 쓰기는 다시 보내면 두 번 적힐 수 있음). TDA.B = 판 번호(build.py가 넣음) */
-var TDA={B:'5951d332',boot:null,post:function(fn,args,u,k,once){var n=0;function one(){n++;
+var TDA={B:'b73196cf',boot:null,post:function(fn,args,u,k,once){var n=0;function one(){n++;
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){try{return JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}})
     .catch(function(e){if(!once&&n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -877,7 +877,9 @@ function pregSet(){var S0=prStat(),on=S0.preg!=null,old=String(B.preg||''),v=on?
 function prCycSet(){var v=prompt('예상에 쓸 주기(일). 비우면 자동(최근 6번 평균)',PRCYC||'');if(v==null)return;v=Math.round(+String(v).replace(/[^\d]/g,''))||0;
   if(v&&(v<15||v>60)){toast('15~60일로 적어 주세요');return;}PRCYC=v;if(v)LS.setItem('pr_cyc',String(v));else LS.removeItem('pr_cyc');render();toast(v?v+'일 주기로 예상해요':'자동(최근 6번 평균)으로 예상해요');}
 var SCR={},PSCR={};   // 탭마다 내려 본 위치·메모 칸 안 스크롤 위치(다시 그려도 그대로, 2026-12-13 사용자)
-function render(){var y0=window.scrollY;app.querySelectorAll('.mop[data-w]').forEach(function(d){PSCR[d.dataset.w]=d.scrollTop;});render0();
+function render(){var y0=window.scrollY;app.querySelectorAll('.mop[data-w]').forEach(function(d){PSCR[d.dataset.w]=d.scrollTop;});
+  var dk=function(d){var u=d.querySelector('summary');return TAB+'|'+(u?u.textContent.replace(/[\d,]+/g,'#'):'');},dopen={};app.querySelectorAll('details').forEach(function(d){dopen[dk(d)]=d.open;});   // 접어 둔 칸(예정 줄·휴장 등)을 열어 뒀으면 다시 그려도 그대로(2026-12-16 사용자)
+  render0();app.querySelectorAll('details').forEach(function(d){var k=dk(d);if(dopen[k]!==undefined)d.open=dopen[k];});
   app.querySelectorAll('.mop[data-w]').forEach(function(d){if(PSCR[d.dataset.w])d.scrollTop=PSCR[d.dataset.w];});if(window.scrollY!==y0)window.scrollTo(0,y0);}
 var WIDE=matchMedia('(min-width:1000px)').matches;window.addEventListener('resize',function(){var w=matchMedia('(min-width:1000px)').matches;if(w!==WIDE){WIDE=w;if(TAB==='today'||!/^(cal|dd|pr|all|dy|mo)$/.test(TAB))render();}});   // 오늘 탭은 PC·폰 배치가 달라 넘을 때 다시 그림
 function render0(){if(!B){app.innerHTML=head()+'<div class="card empty">'+(LOADING?'불러오는 중…':'자료가 없어요')+'</div>';return;}
