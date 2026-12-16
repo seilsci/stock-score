@@ -1,4 +1,5 @@
 # 파이썬 LightGBM 점수 내보내기 (pip install lightgbm). 해마다 "그 전해 12월 말까지 12개월 지난 신호"로만 학습 → 그해 모든 신호에 점수.
+# 쓰는 법(PC, data/ 필요, 손으로 — run.sh는 안 부름): node gbm_dump.js data/ev_all.csv → python3 gbm_export.py data → data/ext_scores.csv → 다음 7_backtest.js가 '9 외부 모델'로 비교. 트리 모델은 채택 보류(notes/14)
 import numpy as np, pandas as pd, warnings, lightgbm as lgb, sys
 warnings.filterwarnings('ignore')
 import sys

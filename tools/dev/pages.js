@@ -13,17 +13,18 @@ const srv = http.createServer((q, r) => {
   r.writeHead(200, { 'content-type': (TYPE[path.extname(f)] || 'application/octet-stream') + '; charset=utf-8' }); fs.createReadStream(f).pipe(r);
 }).listen(0, '127.0.0.1', async () => {
   const base = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch(); let bad = 0;
-  for (const pg of PAGES) {
+  const one = async pg => {   // 페이지마다 따로 열어 오류·요소를 봄(동시에 열고 결과 줄은 PAGES 순서대로 — 2026-12-17 차례로 열던 것을 바꿔 3쪽 20초 → 7초)
     const p = await (await b.newContext({ viewport: { width: W, height: 900 } })).newPage(), errs = [], e404 = [];
     p.on('pageerror', e => errs.push(String(e).slice(0, 200)));
     p.on('response', r => { if (r.status() === 404 && r.url().startsWith(base)) e404.push(r.url().slice(base.length)); });
     await p.goto(base + pg, { waitUntil: 'load', timeout: 60000 }); await p.waitForTimeout(+process.env.WAIT || 6000);
     const miss = []; for (const s of MUST[pg] || []) if (!await p.$(s)) miss.push(s);
     const scr = await p.$eval('#scrErr', e => e.textContent.trim()).catch(() => '');
-    const ok = !errs.length && !e404.length && !miss.length && !scr; if (!ok) bad++;
-    console.log((ok ? 'ok   ' : '틀림 ') + pg + ' (폭 ' + W + ')' + (errs.length ? ' 화면 오류: ' + errs.join(' | ') : '') + (e404.length ? ' 404: ' + e404.join(', ') : '')
-      + (miss.length ? ' 없는 요소: ' + miss.join(', ') : '') + (scr ? ' 오류 상자: ' + scr.slice(0, 120) : ''));
     if (process.env.SHOT) await p.screenshot({ path: path.join(process.env.SHOT, pg.replace(/\W/g, '_') + '.png'), fullPage: false });
-  }
+    const ok = !errs.length && !e404.length && !miss.length && !scr;
+    return { ok, line: (ok ? 'ok   ' : '틀림 ') + pg + ' (폭 ' + W + ')' + (errs.length ? ' 화면 오류: ' + errs.join(' | ') : '') + (e404.length ? ' 404: ' + e404.join(', ') : '')
+      + (miss.length ? ' 없는 요소: ' + miss.join(', ') : '') + (scr ? ' 오류 상자: ' + scr.slice(0, 120) : '') };
+  };
+  for (const r of await Promise.all(PAGES.map(one))) { if (!r.ok) bad++; console.log(r.line); }
   await b.close(); srv.close(); process.exit(bad ? 1 : 0);
 });
