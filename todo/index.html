@@ -2,9 +2,18 @@
 <html lang="ko"><head><meta charset="utf-8"><script>/* 화면 오류 상자: 화면 코드가 고장 났을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var m=String(ev.message||"");if(!m||m==="Script error.")return;var t="화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode("이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);});</script><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png"><title>할 일</title>
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com">
+<script>/* 처음 열기 자료(todoBoot)를 화면 코드(약 150KB)를 읽기 전에 먼저 요청(2026-12-14, 항공권 FL.boot·주식점수 LITE_P·순위컷 __GK와 같음).
+   TDA.post = 서버 부르기: 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 1.5초 뒤 두 번 더(once면 한 번만: 쓰기는 다시 보내면 두 번 적힐 수 있음). TDA.B = 판 번호(build.py가 넣음) */
+var TDA={B:'6160acb4',boot:null,post:function(fn,args,u,k,once){var n=0;function one(){n++;
+  return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
+    .then(function(s){try{return JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}})
+    .catch(function(e){if(!once&&n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
+  return one();}};
+(function(){try{var u=localStorage.getItem('hh_u'),k=localStorage.getItem('hh_k');if(u&&k){TDA.boot=TDA.post('todoBoot',[],u,k);TDA.boot.catch(function(){});}}catch(e){}})();
+</script>
 <style>
-:root{--pr:#f2685a;--prl:#f7b3a8;--fe:#a3d9dc;--ov:#1fb0b6;--prs:#fde7e3;--s:#fff;--bg:#f4f5f7;--t1:#191919;--t2:#666;--t3:#999;--grid:#ececec;--c1:#257de0;--neg:#ec4647;--muted:#c9d6e6;--st:#16a34a;--dd:#e5484d;--me:#8b5cf6;--ok:#1a7f5a;--sel:#eef4fd;--chi:#e7eefb;--chit:#3d6db3;--errb:#fdecec;--mk:#e8731f;--tx:#a16207}
-@media (prefers-color-scheme:dark){:root{--pr:#e8685b;--prl:#8f4c45;--fe:#2e7376;--ov:#23a7ad;--prs:#3a2624;--s:#1d1f23;--bg:#121315;--t1:#f1f1f1;--t2:#a9a9a9;--t3:#777;--grid:#2c2f34;--c1:#4a95ea;--neg:#f0605f;--muted:#3a4452;--st:#2fb866;--dd:#f0605f;--me:#a283f8;--ok:#2a9d6f;--sel:#1f2b3a;--chi:#25344a;--chit:#a9c4ec;--errb:#3a2224;--mk:#f08a3c;--tx:#d59a2c}}
+:root{--lkc:#1a6fd0;--errt:#b42318;--pr:#f2685a;--prl:#f7b3a8;--fe:#a3d9dc;--ov:#1fb0b6;--prs:#fde7e3;--s:#fff;--bg:#f4f5f7;--t1:#191919;--t2:#666;--t3:#999;--grid:#ececec;--c1:#257de0;--neg:#ec4647;--muted:#c9d6e6;--st:#16a34a;--dd:#e5484d;--me:#8b5cf6;--ok:#1a7f5a;--sel:#eef4fd;--chi:#e7eefb;--chit:#3d6db3;--errb:#fdecec;--mk:#e8731f;--tx:#a16207}
+@media (prefers-color-scheme:dark){:root{--lkc:#4a95ea;--errt:#f47a79;--pr:#e8685b;--prl:#8f4c45;--fe:#2e7376;--ov:#23a7ad;--prs:#3a2624;--s:#1d1f23;--bg:#121315;--t1:#f1f1f1;--t2:#a9a9a9;--t3:#777;--grid:#2c2f34;--c1:#4a95ea;--neg:#f0605f;--muted:#3a4452;--st:#2fb866;--dd:#f0605f;--me:#a283f8;--ok:#2a9d6f;--sel:#1f2b3a;--chi:#25344a;--chit:#a9c4ec;--errb:#3a2224;--mk:#f08a3c;--tx:#d59a2c}}
 body{margin:0;background:var(--bg);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--t1)}
 button{font-family:inherit;cursor:pointer}
 .wrap{max-width:560px;margin:0 auto;padding:14px 12px 28px;box-sizing:border-box}
@@ -13,10 +22,10 @@ button{font-family:inherit;cursor:pointer}
 @media (min-width:1000px){.tdc{column-count:2;column-gap:28px}.tdc>.it{break-inside:avoid}}   /* 전체 탭 할 일 목록: PC는 반씩 두 칸(2026-12-14 사용자) */
 @media (min-width:1000px){.wrap{max-width:none;padding:18px 28px 30px}.cal .d{min-height:110px}}   /* PC는 창 폭을 꽉 채움(2026-12-14 사용자) */
 .top{display:flex;justify-content:space-between;align-items:flex-start}.top h1{font-size:19px;margin:0;white-space:nowrap}
-.top{align-items:center;gap:8px}.top .r{text-align:right;display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;min-width:0}.top .r>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.top .lk{font-size:11.5px;color:var(--c1);text-decoration:none;background:var(--s);border-radius:12px;padding:3px 8px;font-weight:600;margin-left:5px;white-space:nowrap;flex:0 0 auto}.top .rf{flex:0 0 auto}.top .r span{font-size:11px;color:var(--t2)}
+.top{align-items:center;gap:8px}.top .r{text-align:right;display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;min-width:0}.top .r>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.top .lk{font-size:11.5px;color:var(--lkc);text-decoration:none;background:var(--s);border-radius:12px;padding:3px 8px;font-weight:600;margin-left:5px;white-space:nowrap;flex:0 0 auto}.top .rf{flex:0 0 auto}.top .r span{font-size:11px;color:var(--t2)}
 .rf{border:0;background:var(--s);color:var(--t2);border-radius:12px;width:26px;height:22px;font-size:13px;margin-left:6px;padding:0;vertical-align:middle}.rf.spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .lnk{display:flex;gap:5px;justify-content:flex-end;margin-top:4px}.lnk a{font-size:11.5px;color:var(--c1);text-decoration:none;background:var(--s);border-radius:12px;padding:3px 9px;font-weight:600}
-.err{background:var(--errb);color:var(--neg);font-size:12px;border-radius:8px;padding:8px 10px;margin:8px 0 0;line-height:1.45}.err button{margin-left:6px;font-size:12px;border:0;border-radius:10px;padding:3px 9px;background:var(--s);color:var(--t1)}
+.err{background:var(--errb);color:var(--errt);font-size:12px;border-radius:8px;padding:8px 10px;margin:8px 0 0;line-height:1.45}.err button{margin-left:6px;font-size:12px;border:0;border-radius:10px;padding:3px 9px;background:var(--s);color:var(--t1)}
 .tabs{display:flex;gap:3px;margin:10px -2px 10px;padding:0 2px}.tabs button{flex:1 1 0;min-width:0;font-size:13px;border:0;border-radius:16px;padding:7px 0;background:var(--s);color:var(--t2)}.tabs button.on{background:var(--t1);color:var(--s);font-weight:600}
 .card{background:var(--s);border-radius:12px;padding:12px 13px;margin-bottom:10px}
 .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:2px}.hd b{font-size:14.5px;white-space:nowrap}.hd span{font-size:11.5px;color:var(--t2);text-align:right}.hd.red b{color:var(--neg)}
@@ -40,7 +49,7 @@ a.go{color:var(--c1);font-weight:600;white-space:nowrap;text-decoration:none}
 .pg{height:6px;background:var(--grid);border-radius:3px;margin:6px 0 4px;overflow:hidden}.pg i{display:block;height:6px;background:var(--ok);border-radius:3px}
 details.fold summary{list-style:none;font-size:12px;color:var(--t2);padding:8px 0 2px;cursor:pointer}details.fold summary::-webkit-details-marker{display:none}details.fold[open] summary{border-bottom:1px solid var(--grid);padding-bottom:6px}
 .more{display:block;text-align:right;font-size:12px;color:var(--c1);font-weight:600;margin-top:6px;text-decoration:none;cursor:pointer}
-.empty{font-size:12.5px;color:var(--t3);padding:10px 0 4px}
+.empty{font-size:12.5px;color:var(--t2);padding:10px 0 4px}
 .holn{font-size:12px;color:var(--neg);margin:3px 0 2px}
 .ddr{display:grid;grid-template-columns:1fr auto;align-items:center;padding:9px 2px;border-bottom:1px solid var(--grid);cursor:pointer}.ddr:last-child{border-bottom:0}.ddr.nc{cursor:default}
 .ddr b{font-size:14.5px;font-weight:600;word-break:keep-all;overflow-wrap:anywhere}.ddr small{display:block;font-size:11px;color:var(--t3);margin-top:2px;line-height:1.4}
@@ -595,8 +604,10 @@ var BFX=0;function bizFixRun(){var L=HH.bizfix;if(!Array.isArray(L)||BFX||SV)ret
   L.forEach(function(r){var x=parseD(r[1]);if(x==null)return;var y=payDay(r[3],x,r[2]);if(y!==x)ch.push([r[0],r[1],r[3],r[4],ymd(y)]);});
   call('bizFixApply',[ch]).then(function(v){if(v&&v.n)toast('가계부 지난 고정 거래 '+v.n+'건을 영업일로 옮겼어요');HH.bizfix=null;BFX=0;if(v&&v.n)reload();}).catch(function(){BFX=0;});}
 function saveCache(){try{LS.setItem('td_boot',JSON.stringify(B));}catch(e){}}
-function call(fn,args){return fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:fn,args:args||[]})}).then(function(r){return r.json();}).then(function(j){if(!j||!j.ok)throw new Error(j&&j.err||'?');return j.v;});}
-function errText(e){var m=String(e&&e.message||e);return m==='badkey'?'키가 맞지 않아요':/Failed to fetch|NetworkError|Load failed/i.test(m)?'연결하지 못했어요':m;}
+var RD={todoBoot:1,txChunks:1,txSearch:1};   // 읽기만 하는 함수(2026-12-14): 연결이 끊기면 다시 받아도 안전. 나머지(쓰기)는 한 번만
+function unwrap(j){if(!j||!j.ok)throw new Error(j&&j.err||'?');return j.v;}
+function call(fn,args){return TDA.post(fn,args,U,K,!RD[fn]).then(unwrap);}
+function errText(e){var m=String(e&&e.message||e),t=/\((\d)번 시도\)/.exec(m);return m==='badkey'?'키가 맞지 않아요':/Failed to fetch|NetworkError|Load failed/i.test(m)?'연결하지 못했어요'+(t?' ('+t[1]+'번 시도)':''):m;}
 var TT=null;function toast(s){var t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(TT);TT=setTimeout(function(){t.classList.remove('on');},2600);}
 
 // ---------- 날짜별 항목 ----------
@@ -666,7 +677,7 @@ function planGroup(list,label){return '<details class="fold"><summary>'+esc(labe
 function head(){var p=ymdP(TODAY),tz=B&&B.tz&&B.tz!=='KST'?B.tz:'KST';
   return '<div class="top"><h1>할 일</h1><div class="r"><span>'+p[1]+'월 '+p[2]+'일 ('+WD[wd(TODAY)]+') · '+esc(tz)+'</span><a class="lk" href="../household/">📒 가계부</a><a class="lk" href="../journal.html">📈 매매일지</a><button class="rf" data-act="srch" aria-label="검색">🔍</button><button class="rf'+(LOADING?' spin':'')+'" data-act="reload" aria-label="새로 불러오기">↻</button>'+
     '</div></div>'+
-    (ERR?'<div class="err">'+esc(ERR)+(/키/.test(ERR)?'<button data-act="rekey">주소·키 다시 입력</button>':'')+'</div>':'')+
+    (ERR?'<div class="err">'+esc(ERR)+(/키/.test(ERR)?'<button data-act="rekey">주소·키 다시 입력</button>':'<button data-act="reload">다시 불러오기</button>')+'</div>':'')+
     '<div class="tabs">'+[['today','오늘'],['cal','달력'],['dd','디데이'],['pr','생리'],['dy','일기'],['mo','메모'],['all','전체']].map(function(t){return '<button data-tab="'+t[0]+'"'+(TAB===t[0]?' class="on"':'')+'>'+t[1]+'</button>';}).join('')+'</div>';}
 function tile(cls,lab,big,sub,at){return '<div class="tile '+cls+'" '+at+'><small>'+lab+'</small><b>'+big+'</b><span class="x">'+esc(sub)+'</span></div>';}
 function drawToday(){var T=TODAY,P=ymdP(T),y=P[0],m=P[1],M0=dayOf(y,m,1),M1=dayOf(y,m,mlen(y,m)),h='';
@@ -698,7 +709,8 @@ function monthCard(y,m,M0,M1,sp){var T=TODAY,rows=[],sums=[],tot=0,dn=0;
   var plans=HH.plan.filter(function(r){var x=plDay(r);return x!=null&&x>=T&&x<=M1;}),bill=false;   // 카드값 적기 줄은 뺌(카드값 = 지난달 신한+농협 사용 합)
   var h='<div class="card"><div class="hd"><b>'+m+'월 할 일</b><span>'+(tot?dn+'개 끝 / '+tot+'개':'')+'</span></div>'+(tot?'<div class="pg"><i style="width:'+Math.round(dn/tot*100)+'%"></i></div>':'');
   h+=sums.map(function(o){var t=o.t;return '<div class="it" data-ed="'+t.row+'"><div class="dot '+t.src+'"><i></i></div><div><div class="tt">'+esc(t.title)+(t.time?'<span class="tm">'+esc(t.time)+'</span>':'')+'</div><small>'+srcTag(t.src)+esc(ruleText(t))+' · 이번 달 '+o.c+'/'+o.n+'번 함</small></div><div class="rt">'+(o.nx!=null?md(o.nx)+'<b>'+(o.nx===T?'오늘':'D-'+(o.nx-T))+'</b>':'')+'</div></div>';}).join('');
-  if(past.length)h+='<div class="subh">끝난 일·지난 일 '+past.length+'</div>'+past.map(function(o){return itemRow(o);}).join('')+(!sp&&(up.length||plans.length||oldPlan.length)?'<div class="subh">남은 일</div>':'');
+  var pastH=past.length?'<div class="subh">끝난 일·지난 일 '+past.length+'</div>'+past.map(function(o){return itemRow(o);}).join(''):'';   // 폰(1단): 남은 일을 위에, 끝난 일·지난 일은 아래로(2026-12-14 사용자)
+  if(sp)h+=pastH;else if(past.length&&(up.length||plans.length||oldPlan.length))h+='<div class="subh">남은 일</div>';
   var hA=h;if(sp)h='<div class="card"><div class="hd"><b>남은 일</b><span>'+(up.length?up.length+'개':'')+'</span></div>';   // PC: 남은 일은 오른쪽 카드로   // 항상 펼쳐서 맨 위에(2026-12-13 사용자)
   if(cur)h+=(hol?'<div class="holn">오늘 '+esc(hol[0])+(hol[1]?' · 증시 휴장':' · 공휴일(증시 휴장)')+'</div>':'')+fLines(T);
   h+=up.map(function(o){return itemRow(o);}).join('');
@@ -706,6 +718,7 @@ function monthCard(y,m,M0,M1,sp){var T=TODAY,rows=[],sums=[],tot=0,dn=0;
   if(plans.length)h+=planGroup(plans,'가계부 예정 줄 '+plans.length+'개 · 확정하면 사라져요');
   if(mks.length)h+='<details class="fold"><summary>'+m+'월 증시 휴장 (한국·미국·일본·프랑스) '+mks.length+' ▾</summary>'+mks.map(function(o){return itemRow(o);}).join('')+'</details>';
   if(sp?!up.length&&!plans.length&&!oldPlan.length&&!mks.length:!sums.length&&!up.length&&!bill&&!plans.length&&!oldPlan.length&&!past.length&&!mks.length)h+='<div class="empty">이번 달 남은 일이 없어요</div>';
+  if(!sp)h+=pastH;
   return sp?[hA+'</div>',h+'</div>']:h+'</div>';}
 function ddUpRow(e){var d=e.d,tag=d.yr?'<span class="tg'+(d.lu?' lu':'')+'">'+(d.lu?'음력 매년':'매년')+'</span>':'';if(d.vac)tag+='<span class="tg">휴가</span>';
   var base=d.lu?'음력 '+d.y+'.'+pad(d.m)+'.'+pad(d.d):fullD(d.base);
@@ -1111,12 +1124,21 @@ $('md').addEventListener('input',function(e){if(!F||F.mode==='imp')return;syncIn
 $('md').addEventListener('change',function(e){if(!F||F.mode==='imp')return;syncIn();var id=e.target.id;
   if(F.mode==='pr'){if(id==='f_ps'){var ps=parseD(F.start),pe=parseD(F.end);if(ps!=null&&(!F.row||pe==null||pe<ps))F.end=ymd(ps+prStat().dur-1);}reForm();return;}if(id==='f_date'||id==='f_lu'||id==='f_yr'||id==='f_shift'||id==='f_seil'){fixMs();reForm();}else upHint();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&F){if(F.mode==='imp')clearHash();closeForm();}});
-document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||!B)return;var t=kstToday();if(t!==TODAY){TODAY=t;render();}if(Date.now()-LAST>10e3&&!F)reload(false);});   // 다시 볼 때마다 최신으로(10초 안 반복은 건너뜀)
-window.addEventListener('pageshow',function(e){if(e.persisted&&B&&!F&&Date.now()-LAST>10e3)reload(false);});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')return;verCheck();if(!B)return;var t=kstToday();if(t!==TODAY){TODAY=t;render();}if(Date.now()-LAST>10e3&&!F)reload(false);});   // 다시 볼 때마다 최신으로(10초 안 반복은 건너뜀)
+window.addEventListener('pageshow',function(e){if(!e.persisted)return;VCK=0;verCheck();if(B&&!F&&Date.now()-LAST>10e3)reload(false);});
+// 새 판 확인(2026-12-14, 항공권 ⑫와 같음): 옆의 version.txt가 이 파일의 판(TDA.B)과 다르면 옛 파일(폰이 복원한 탭·브라우저 캐시)이므로 파일을 새로 받아 새로고침.
+// 입력 창·가져오기·저장 중이면 이번엔 건너뜀(다음에 다시 볼 때 확인). 같은 판으로는 한 번만(무한 새로고침 없음), 30초 안 반복 확인은 건너뜀. 보던 탭은 그대로(td_tab)
+var VCK=0;
+function verCheck(){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(TDA.B)||Date.now()-VCK<30000)return;VCK=Date.now();
+  fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){t=String(t||'').trim();
+    if(!/^[0-9a-f]{8}$/.test(t)||t===TDA.B||F||IMP||SV||pqSaving())return;
+    try{if(sessionStorage.getItem('tdBuild')===t)return;sessionStorage.setItem('tdBuild',t);}catch(e){return;}
+    fetch(location.href,{cache:'reload'}).then(function(){location.reload();},function(){location.reload();});}).catch(function(){});}
 
 // ---------- 불러오기 ----------
 function reload(first){if(LOADING||SV)return;LOADING=true;ERR='';render();
-  call('todoBoot',[]).then(function(v){LOADING=false;LAST=Date.now();TODAY=kstToday();apply(v);saveCache();render();if(first&&IMP)showImport();bizFixRun();setTimeout(function(){TXN=0;txSync(!!TXC).then(sqRefresh);},1500);})
+  var pre=first&&TDA.boot;TDA.boot=null;
+  (pre?pre.then(unwrap):call('todoBoot',[])).then(function(v){LOADING=false;LAST=Date.now();TODAY=kstToday();apply(v);saveCache();render();if(first&&IMP)showImport();bizFixRun();setTimeout(function(){TXN=0;txSync(!!TXC).then(sqRefresh);},1500);})
   .catch(function(e){LOADING=false;ERR=(B?'새로 불러오지 못했어요(지난 자료를 보여 줘요): ':'불러오지 못했어요: ')+errText(e);render();});}
 function loadStock(){fetch(STK+'?lite=1').then(function(r){return r.json();}).then(function(d){if(!d||!d.rows)return;var n=0,mx='';
   d.rows.forEach(function(r){if(r['신호']==='확인'){n++;var b=String(r['기준일']||'').slice(0,10);if(b>mx)mx=b;}});
@@ -1124,11 +1146,11 @@ function loadStock(){fetch(STK+'?lite=1').then(function(r){return r.json();}).th
   try{LS.setItem('td_stk',JSON.stringify(STKD));}catch(e){}if(B)render();}).catch(function(){});}
 (function boot(){var p=ymdP(TODAY);CY=p[0];CM=p[1];
   if(!U||!K){U=(prompt('가계부 웹 앱 주소(…/exec) — 가계부 화면과 같은 주소')||'').trim();K=U?(prompt('키')||'').trim():'';
-    if(!U||!K){app.innerHTML='<div class="card">가계부 웹 앱 주소와 키가 필요해요. 새로 고침하면 다시 물어봐요.</div>';return;}
+    if(!U||!K||!/^https:\/\/script\.google\.com\/.+\/exec$/.test(U)){U=K='';app.innerHTML='<div class="card">가계부 웹 앱 주소(https://script.google.com/…/exec)와 키가 필요해요. 새로 고침하면 다시 물어봐요.</div>';return;}   // 주소 꼴이 아니면 저장·요청 안 함(잘못된 주소로 요청해 오류만 남, 2026-12-15 PageSpeed)
     LS.setItem('hh_u',U);LS.setItem('hh_k',K);}
   try{var c=JSON.parse(LS.getItem('td_boot')||'null');if(c&&c.td&&c.hh)apply(c);}catch(e){B=null;}
   try{STKD=JSON.parse(LS.getItem('td_stk')||'null');}catch(e){}
-  reload(true);loadStock();})();
+  reload(true);loadStock();verCheck();})();
 })();
 </script>
 <style>#fab-ud{position:fixed;right:12px;bottom:14px;z-index:45;display:none;flex-direction:column;gap:8px}#fab-ud button{width:40px;height:40px;border-radius:50%;border:1px solid var(--grid,#ddd);background:var(--s,#fff);color:var(--t1,#191919);font-size:15px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.18);opacity:.92;padding:0;cursor:pointer}#fab-ud button.off{opacity:.35}@media (max-width:999px){#fab-ud{display:flex}}</style>

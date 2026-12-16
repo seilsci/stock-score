@@ -13,10 +13,19 @@
 // 시트 자료를 글꼴·스타일보다 먼저 요청: 목록(lite, 차트를 뺀 작은 자료)과 월봉 차트(ch)를 따로 받음.
 // 차트는 이 기기에 저장해 둔 것이 없을 때만 바로 받고, 있으면 목록의 갱신 시각을 보고 시트가 바뀌었을 때만 다시 받음
 var API = 'https://script.google.com/macros/s/AKfycbwneUZ409vUCsLONb7sBwv7zeVeo0CGtxXfMsou-bAm6OOW4q4l1RGzQ89ZKVHQ2jyS/exec';
-var LITE_P = fetch(API + '?lite=1').then(function (r) { return r.json(); }), CH_P = null;
+// 받기(2026-12-14, 매매일지 fetchJ·항공권과 같음): 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 1.5초 뒤 두 번 더. 글자 그대로 돌려줌(목록은 지난번 글자와 같은지 비교)
+function getT(u, n) {
+  n = n || 1;
+  return fetch(u).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) { JSON.parse(t); return t; })
+    .catch(function (e) { if (n >= 3) throw e; return new Promise(function (z) { setTimeout(z, 1500); }).then(function () { return getT(u, n + 1); }); });
+}
+var LITE_P = getT(API + '?lite=1'), CH_P = null;
 LITE_P.catch(function () {});
-try { if (!localStorage.getItem('dataChU')) { CH_P = fetch(API + '?ch=1').then(function (r) { return r.json(); }); CH_P.catch(function () {}); } } catch (e) {}
+try { if (!localStorage.getItem('dataChU')) { CH_P = getT(API + '?ch=1').then(JSON.parse); CH_P.catch(function () {}); } } catch (e) {}
 </script>
+<!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 theme.css → 글꼴 CSS를 다 받아야 첫 화면이 그려짐). 글꼴이 늦으면 기본 글꼴로 먼저 보임 -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{--ma:#f59e0b;--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--seg:#e9ebef;--chip:#f0f1f3;--buy:#d9363e;--sell:#2563eb}
 @media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1e24;--fg:#e8eaed;--mut:#9aa1ab;--line:#2a2f37;--seg:#22272e;--chip:#262b33;--buy:#ff6b6b;--sell:#6ea8ff}}
@@ -128,7 +137,7 @@ a{color:inherit}
 .inf-steps .inf-st{display:flex;gap:9px;align-items:flex-start;background:var(--chip);border-radius:12px;padding:9px 10px}
 .inf-steps .inf-st b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--buy);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .inf-steps .inf-st strong{display:block;font-size:12.5px;line-height:1.35}
-.inf-steps .inf-st span{display:block;font-size:11px;color:var(--mut);line-height:1.45;margin-top:2px}
+.inf-steps .inf-st span{display:block;font-size:12px;color:var(--mut);line-height:1.45;margin-top:2px}
 .inf-go{margin-top:10px;background:linear-gradient(90deg,var(--buy),#ff8a5c);color:#fff;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.5}
 .inf-go i{font-style:normal;margin:0 3px}.inf-go b{background:rgba(255,255,255,.22);border-radius:6px;padding:1px 6px}
 .inf-sell{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -138,9 +147,10 @@ a{color:inherit}
 .inf-sell .inf-ic{position:absolute;right:12px;top:8px;font-size:22px;opacity:.9}
 .inf-sell strong{font-size:13.5px}.inf-sell p{margin:4px 30px 0 0;font-size:12px;color:var(--mut);line-height:1.55}
 .inf-sell p b{color:var(--fg)}.inf-sell small{font-size:11px}
-.inf-y{display:inline-block;background:rgba(245,158,11,.18);color:var(--ma);border-radius:6px;padding:0 6px;font-weight:700}
+@media (prefers-color-scheme:dark){.inf-y{color:var(--ma) !important}}
+.inf-y{display:inline-block;background:rgba(245,158,11,.18);color:#8a5a00;border-radius:6px;padding:0 6px;font-weight:700}
 .inf-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
-.inf-chips span{background:var(--chip);border-radius:999px;padding:4px 10px;font-size:11.5px}
+.inf-chips span{background:var(--chip);border-radius:999px;padding:4px 10px;font-size:12px}
 .inf-chips span.mut{background:none;color:var(--mut);padding-left:2px}
 .inf-note{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--mut)}
 .nt-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
@@ -166,7 +176,7 @@ a{color:inherit}
 .dq .mo{margin-top:10px;text-align:center;font-size:12px;color:var(--mut)}
 .dq .mo b{color:var(--fg)}
 </style>
-<link rel="stylesheet" href="theme.css?v=1127m">
+<link rel="stylesheet" href="theme.css?v=1214f">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
 <body>
@@ -274,16 +284,17 @@ function render() {
   document.querySelectorAll('.tab[data-m]').forEach(function (t) { t.classList.toggle('on', t.dataset.m === M); });
   var sb = document.getElementById('sb'), ss = document.getElementById('ss'), st = document.getElementById('st');
   sb.className = S === '매수' ? 'on b' : ''; ss.className = S === '매도' ? 'on s' : ''; st.className = S === '익절' ? 'on t' : '';
-  if (!DATA) return;
-  var kr = M === 'KR';
-  var rows = DATA.rows.filter(function (r) { return kr ? r['시장'] !== 'US' : r['시장'] === 'US'; });
-  var nb = 0, ns = 0, ny = 0, nt = 0;
-  rows.forEach(function (r) { if (r['신호'] === '확인') nb++; else if (r['신호'] === '매도') ns++; else if (r['신호'] === '유예') ny++; else if (r['신호'] === '익절') nt++; });
+  // 설명 글은 자료를 기다리지 않고 먼저 씀(2026-12-15 PageSpeed: 가장 큰 글이 자료 도착까지 늦게 그려지던 것)
   document.getElementById('hint').textContent = S === '매수'
     ? '월봉 10이평을 돌파한 뒤, 돌파 다음 달 시가보다 +10% 이상 올랐고 5>10>20 이평 정배열인 종목(이번 달 처음 조건을 채운 종목, 점수 높은 순). 이번 달 말일에 확정되면 그날 판매와 함께 바로 삽니다(한국장 시간에 판매·구매). 한국 종목은 그달 외국인·기관 수급이 같은 방향(둘 다 순매수 또는 둘 다 순매도)이면 후보에서 빠집니다. 종가가 이미 10이평의 2배 이상이면(익절 구간), 한국 종목은 6이평(판매 기준) 아래면 후보에서 뺍니다.'
     : S === '익절'
     ? '월봉 종가가 10이평의 2배 이상까지 오른 종목(도달)과, 직전 달 2배 선 위에 있다가 이번 달 그 아래로 내려온 종목(하락). 산 종목이 2배 선에 한 번 닿은 뒤 처음 그 선 아래로 내려오면 월말에 익절 매도합니다(보유 기준 규칙을 시장 전체에 적용한 목록).'
     : '판매 기준 이평(한국 6이평 · 미국 10이평) 아래로 내려온 뒤 2개월째에도 아래면 매도(국채 10년 금리가 오르는 중이면 내려온 즉시 매도). 첫 달은 유예.';
+  if (!DATA) return;
+  var kr = M === 'KR';
+  var rows = DATA.rows.filter(function (r) { return kr ? r['시장'] !== 'US' : r['시장'] === 'US'; });
+  var nb = 0, ns = 0, ny = 0, nt = 0;
+  rows.forEach(function (r) { if (r['신호'] === '확인') nb++; else if (r['신호'] === '매도') ns++; else if (r['신호'] === '유예') ny++; else if (r['신호'] === '익절') nt++; });
   sb.textContent = '매수 대상 ' + nb; ss.textContent = '매도 대상 ' + ns + (ny ? ' · 유예 ' + ny : ''); st.textContent = '익절 2배 ' + nt;
   var day = '';
   rows.forEach(function (r) { if (String(r['기준일']) > day) day = String(r['기준일']); });
@@ -501,7 +512,8 @@ function bindChart(cv) {
 /* ───── 점수 설명: 기준값 + 지표별 가감 = 예측값 → 순위 → 점수 (나무) ───── */
 var W = null;
 fetch('tools/learn/result/weights.json').then(function (r) { return r.json(); }).then(function (w) { W = w; }).catch(function () {});
-fetch('tools/learn/result/gbm.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (g) { G = g; }).catch(function () {});
+window.GBM_ON = false;   /* 트리 모델(tools/learn/result/gbm.json)을 채택하면 true — false면 파일을 찾지 않아 404 오류가 안 남 */
+(window.GBM_ON ? fetch('tools/learn/result/gbm.json') : Promise.reject(0)).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (g) { G = g; }).catch(function () {});
 /* ── 트리 점수 모델(gbm.json): 있으면 이것으로, 없으면 옛 선형 모델(weights.json)로 ── */
 var G = null;
 function gbmX(fv) { return G.feats.map(function (p) { var v = fv[p.f]; if (v == null || isNaN(v)) return p.m; return Math.min(p.hi, Math.max(p.lo, v)); }); }
@@ -706,10 +718,11 @@ document.querySelectorAll('.seg button').forEach(function (b) {
   b.onclick = function () { S = b.dataset.s; try { localStorage.setItem('s', S); } catch (e) {} render(); };
 });
 // 지난번에 받은 자료를 먼저 보여 주고(즉시), 새 자료는 뒤에서 받아 바꿈. 목록(작음)과 월봉 차트(큼)는 따로 받고 따로 저장
-var cached = false, CH = null, CHU = '';
+// 목록은 받은 글자 그대로 저장(2026-12-14: 예전엔 차트를 붙인 뒤 저장해 dataCh와 차트가 두 번 들어갔음). LT = 지금 화면에 그린 목록 글자
+var cached = false, CH = null, CHU = '', LT = '';
 try {
-  var c0 = JSON.parse(localStorage.getItem('dataLite') || localStorage.getItem('dataCache') || 'null');      // dataCache = 예전 방식(차트까지 한 덩어리) 저장분
-  if (c0 && c0.rows) { DATA = c0; cached = true; }
+  var t0 = localStorage.getItem('dataLite') || '', c0 = JSON.parse(t0 || localStorage.getItem('dataCache') || 'null');      // dataCache = 예전 방식(차트까지 한 덩어리) 저장분
+  if (c0 && c0.rows) { DATA = c0; cached = true; LT = t0; }
   localStorage.removeItem('dataCache');                                                                    // 2MB가 넘어 저장 공간을 차지하므로 지움
 } catch (e) {}
 try { CH = JSON.parse(localStorage.getItem('dataCh') || 'null'); CHU = CH && CH.charts ? JSON.stringify(CH.updated) : ''; } catch (e) { CH = null; }
@@ -719,7 +732,7 @@ function attachCharts() {                     // 받아 둔 월봉 차트를 목
 }
 function loadCharts(p) {
   CH_LOADING = true;
-  (p || fetch(API + '?ch=1').then(function (r) { return r.json(); })).then(function (c) {
+  (p || getT(API + '?ch=1').then(JSON.parse)).then(function (c) {
     if (!c || !c.charts) throw 0;
     CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); attachCharts(); drawChart();
     var mo = document.getElementById('sc-modal');
@@ -731,16 +744,38 @@ function loadCharts(p) {
 attachCharts(); render();
 if (CH_P) loadCharts(CH_P);
 if (cached) document.getElementById('upd').textContent += ' · 새 데이터 확인 중…';
-LITE_P.then(function (d) {
-  if (!d || !d.rows) throw 0;
-  DATA = d; attachCharts(); render();
-  try { localStorage.setItem('dataLite', JSON.stringify(d)); } catch (e) {}
-  if (!CH_P && JSON.stringify(d.updated) !== CHU) loadCharts();       // 차트는 시트가 새로 갱신됐을 때만 다시 받음
-}).catch(function () {
-  if (cached) { render(); document.getElementById('upd').textContent += ' (새로고침 실패, 지난 데이터)'; return; }
-  document.getElementById('upd').textContent = '데이터를 불러오지 못했어요';
-  document.getElementById('L').innerHTML = '<div class="msg">잠시 뒤 새로고침해 주세요.</div>';
-});
+// 목록 받기. 받은 글자가 지금 그린 것과 같으면 다시 그리지 않고 '확인 중' 글만 지움(2026-12-14, 순위컷 applyData와 같음)
+var loadedAt = 0, LITE_LOADING = false;
+function loadLite(p) {
+  LITE_LOADING = true;
+  (p || getT(API + '?lite=1')).then(function (t) {
+    var d = JSON.parse(t); if (!d || !d.rows) throw new Error('빈 자료');
+    LITE_LOADING = false; loadedAt = Date.now();
+    if (t === LT && DATA) { var u = document.getElementById('upd'); u.textContent = u.textContent.replace(' · 새 데이터 확인 중…', '').replace(' (새로고침 실패, 지난 데이터)', ''); }
+    else {
+      DATA = d; LT = t; attachCharts(); render();
+      try { localStorage.setItem('dataLite', t); } catch (e) {}
+    }
+    if (!CH_LOADING && JSON.stringify(d.updated) !== CHU) loadCharts();       // 차트는 시트가 새로 갱신됐을 때만 다시 받음(받는 중이면 그대로)
+  }).catch(function (e) {
+    LITE_LOADING = false;
+    if (DATA && DATA.rows) { render(); document.getElementById('upd').textContent += ' (새로고침 실패, 지난 데이터)'; return; }
+    document.getElementById('upd').textContent = '데이터를 불러오지 못했어요';
+    var m = String(e && e.message || e).replace(/[<&]/g, '');
+    document.getElementById('L').innerHTML = '<div class="msg">잠시 뒤 다시 해 주세요.<div style="font-size:12px;margin-top:6px;word-break:break-all">원인: ' + m.slice(0, 80) + '</div><button type="button" onclick="location.reload()" style="margin-top:10px;padding:6px 14px;font-size:14px">다시 불러오기</button></div>';
+  });
+}
+loadLite(LITE_P);
+// 돌아오면 새로(2026-12-14, 순위컷·항공권과 같음): 탭으로 돌아오거나 창을 다시 볼 때 마지막 받기가 5분 넘었으면 목록을 다시 받음(같으면 안 그림).
+// 점수 창이 열려 있으면 건너뜀, 뒤로 가기로 복원된 화면은 바로
+function refreshIfStale() {
+  if (document.visibilityState === 'hidden' || LITE_LOADING || Date.now() - loadedAt < 5 * 60 * 1000) return;
+  if (document.getElementById('sc-modal').classList.contains('open')) return;
+  loadLite();
+}
+document.addEventListener('visibilitychange', refreshIfStale);
+window.addEventListener('focus', refreshIfStale);
+window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt = 0; refreshIfStale(); } });
 </script>
 <script>
 // 장부에서 계산한 숫자(tools/learn/11_site.js → result/site_stats.json)로 [data-st] 글자를 바꿈. 파일이 없으면 HTML에 적힌 값 그대로.
@@ -749,7 +784,7 @@ fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){
   document.querySelectorAll('[data-st]').forEach(function(e){ var v=S.text&&S.text[e.getAttribute('data-st')]; if(v!=null&&v!=='') e.textContent=v; });
 }).catch(function(){});
 </script>
-<script src="tidy.js"></script>
-<script src="fab.js?v=1127m"></script>
+<script defer src="tidy.js"></script>
+<script defer src="fab.js?v=1127m"></script>
 </body>
 </html>

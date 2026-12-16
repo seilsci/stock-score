@@ -4,6 +4,7 @@
 <meta charset="utf-8"><script>/* 화면 오류 상자: 화면 코드가 고장 났을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var m=String(ev.message||"");if(!m||m==="Script error.")return;var t="화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode("이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);});</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
+<meta name="description" content="월봉 10이평 돌파 전략을 월 100만원씩 적립했다면: 매달 판매·구매 내역, 수익률, 보유 종목, 이번 달 예정 주문">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>매매일지</title>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
@@ -16,7 +17,8 @@ function fetchJ(u,n){                            // 꼭 있어야 하는 자료:
     .catch(function(e){ if(n<=0) throw e; return new Promise(function(ok){ setTimeout(ok,1500); }).then(function(){ return fetchJ(u,n-1); }); });
 }
 var P_LED=fetchJ('tools/learn/result/ledger.json'), P_DIV=fetch('tools/learn/result/divs.json').then(function(r){ return r.ok?r.json():{}; }), P_TRD=fetchJ('tools/learn/result/trades.json');
-var P_W=fetch('tools/learn/result/weights.json').then(function(r){ return r.json(); }), P_BEN=fetch('tools/learn/result/bench.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }), P_GBM=fetch('tools/learn/result/gbm.json').then(function(r){ if(!r.ok) throw 0; return r.json(); });
+window.GBM_ON=false; /* 트리 모델(gbm.json) 채택하면 true */
+var P_W=fetch('tools/learn/result/weights.json').then(function(r){ return r.json(); }), P_BEN=fetch('tools/learn/result/bench.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }), P_GBM=(window.GBM_ON ? fetch('tools/learn/result/gbm.json') : Promise.reject(0)).then(function(r){ if(!r.ok) throw 0; return r.json(); });
 [P_LED,P_DIV,P_TRD,P_W,P_BEN,P_GBM].forEach(function(p){ p.catch(function(){}); });
 </script>
 <style>
@@ -257,7 +259,7 @@ canvas{display:block;width:100%;height:230px}
 .mo-btn.plan{border-style:dashed;border-color:var(--acc);color:var(--acc)}
 .plan-tag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;vertical-align:middle}
 .lr.cand{border-left:4px solid var(--acc);background:color-mix(in srgb,var(--acc) 6%,transparent)}
-.lr.cand .lr-k{background:var(--acc);color:#fff}
+.lr.cand .lr-k{background:#087574;color:#fff}
 .lr.skip{border-left:4px dashed var(--mut);background:transparent}
 .lr.skip .lr-k{background:var(--chip);color:var(--mut)}
 .lr.skip .lr-n{color:var(--mut)}
@@ -267,7 +269,7 @@ canvas{display:block;width:100%;height:230px}
 .lr.buy .lr-k{background:var(--sell);color:#fff}
 .lr.sell .lr-k{background:var(--buy);color:#fff}
 .lr.tax .lr-k{background:#16a34a;color:#fff}
-.lr.div .lr-k{background:#0ea5a4;color:#fff}
+.lr.div .lr-k{background:#087574;color:#fff}
 .lr.dep .lr-k{background:var(--mut);color:var(--bg)}
 .lr-n{font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lr-n.my-cn{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap;overflow:hidden}.lr-n.my-cn .my-nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.lr-n.my-cn>*:not(.my-nm){flex:none}
@@ -344,7 +346,10 @@ canvas{display:block;width:100%;height:230px}
 .x-exit{display:flex;width:fit-content;align-items:center;gap:6px;margin:6px auto 4px;padding:5px 11px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--mut);font-size:12px;text-decoration:none}.x-exit b{color:var(--acc);font-weight:700}.x-exit[hidden]{display:none}
 #amt-note{text-align:left}.amt-tb{border:none;border-collapse:collapse;margin:0 auto}.amt-tb td{border:none;padding:0;text-align:left;font-size:11.5px;line-height:1.7;color:var(--mut)}
 </style>
-<link rel="stylesheet" href="theme.css?v=1127m">
+<!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="theme.css?v=1214f">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
 <body>
@@ -3005,7 +3010,7 @@ P_LED.then(function(l){ LED=l; LED0=l; FIRST_YM=Object.keys(l.months).sort()[0];
 });
 document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visibilityState==='visible'&&DATA) syncPull(); });
 </script>
-<script src="tidy.js"></script>
+<script defer src="tidy.js"></script>
 <script>
 (function(){                                      // 체결 직접 입력창: 기본은 숨김, 버튼으로 열고 닫고 상태를 이 기기에 기억(숨김 버튼이 눌린 채 유지)
   var f=document.querySelector('.my-form'), b=document.getElementById('my-form-t'); if(!f||!b) return;
@@ -3024,7 +3029,7 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
   ['my-list','my-hold','my-sum','my-dock-t'].forEach(function(id){ var e=document.getElementById(id); if(e) e._same=true; });
 })();
 </script>
-<script src="tk.js?v=4"></script>
-<script src="fab.js?v=1127m"></script>
+<script defer src="tk.js?v=4"></script>
+<script defer src="fab.js?v=1127m"></script>
 </body>
 </html>

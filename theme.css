@@ -1,5 +1,5 @@
 /* D. 신문·금융지 — 아이보리 종이, 명조 제목, 가는 괄선, 빨강 포인트, 직각 */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap');
+/* 글꼴(Noto Serif KR·Noto Sans KR)은 각 페이지 <head>가 preload로 받음(2026-12-14, 그리기를 막지 않게). theme.css를 쓰는 페이지를 새로 만들면 그 줄도 넣을 것 */
 :root{--bg:#f6f2e9;--card:#fbf8f1;--fg:#16140f;--mut:#6f685a;--line:#cfc6b2;--seg:#ece5d3;--chip:#efe9d9;--buy:#b3261e;--sell:#1f4e8c;--ma:#b9770e;--acc:#b3261e}
 @media (prefers-color-scheme:dark){:root{--bg:#1a1814;--card:#221f1a;--fg:#efe8d8;--mut:#a89f8b;--line:#3b362c;--seg:#2a261f;--chip:#2d2921;--buy:#ff7a6e;--sell:#7db1ee;--ma:#e5a84a;--acc:#ff7a6e}}
 body{font-family:'Noto Sans KR',sans-serif !important;background:var(--bg) !important}
@@ -22,7 +22,7 @@ input,select,textarea{border:none !important;border-bottom:1.5px solid var(--fg)
 @media (max-width:480px){.mo-btn.plan{font-size:11px !important}}
 /* 글씨 정리: 단어 단위 줄바꿈, 설명 글은 작고 느슨하게 */
 body{word-break:keep-all;overflow-wrap:break-word}
-.amt-note,.st-note,.mt-note,.jf p,.jf-foot,.inf-note p,.inf-foot,.hint,.jf-step span{font-size:11.5px !important;line-height:1.7 !important;color:var(--mut)}
+.amt-note,.st-note,.mt-note,.jf p,.jf-foot,.inf-note p,.inf-foot,.hint,.jf-step span{font-size:12px !important;line-height:1.7 !important;color:var(--mut)}
 h1.one{font-size:clamp(14px,5.2vw,22px);white-space:nowrap;letter-spacing:-.5px}
 h1.one{display:table;margin-left:auto;margin-right:auto;text-align:center}
 #pg-title{display:block;text-align:center}

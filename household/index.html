@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><base target="_top"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>가계부</title><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<html lang="ko"><head><meta charset="utf-8"><base target="_top"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>가계부</title><link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 :root{--s:#fff;--bg:#f4f5f7;--t1:#191919;--t2:#666;--t3:#999;--grid:#ececec;--c1:#257de0;--c2:#f47230;--c1l:#7fb0ea;--neg:#ec4647;--muted:#c9d6e6}
 @media (prefers-color-scheme:dark){:root{--s:#1d1f23;--bg:#121315;--t1:#f1f1f1;--t2:#a9a9a9;--t3:#777;--grid:#2c2f34;--c1:#4a95ea;--c2:#e76624;--c1l:#3b6ea8;--neg:#f0605f;--muted:#3a4452}}
@@ -90,7 +90,7 @@ details.grp .tx{font-size:12.5px}
 @media (min-width:1000px){#p1 .top3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;margin:0 0 10px}#p1 .top3>.card{margin-bottom:0}#p1 .top3>.addb{grid-column:1/-1;margin:0}}
 .cols3.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}.cols3.cols2>div{min-width:0}.cols3.cols2>div>.card{margin-bottom:8px}
 @media (max-width:999px){.cols2 .card{padding:10px 8px}.cols2 h2{font-size:14px}.cols2 .cap{font-size:11px}.cols2 .kv,.cols2 .tx,.cols2 .grp summary{font-size:12px;word-break:keep-all;overflow-wrap:anywhere}.cols2 .tx small,.cols2 .kv small{font-size:10px}.cols2 .addb button{font-size:12px;padding:8px 4px}}
-.stamp{text-align:center;font-size:10.5px;color:var(--t3);margin-top:6px}
+.stamp{text-align:center;font-size:10.5px;color:var(--t2);margin-top:6px}
 </style></head>
 <body><div class="wrap">
 <div class="top"><h1>가계부</h1><span id="made"></span></div>
@@ -124,12 +124,15 @@ details.grp .tx{font-size:12.5px}
 <div class="modal" id="modal"><div class="sheet"><div class="sh-h"><button class="x" id="mx">✕</button><b id="mt"></b><div class="sh-sum" id="ms"></div><div class="chips" id="mc"></div></div><div class="sh-b" id="mb"></div></div></div>
 <script>
 (function(){
-  var ls=window.localStorage,U=ls.getItem('hh_u'),K=ls.getItem('hh_k');
-  function msg(t,btn){document.body.insertAdjacentHTML('afterbegin','<div style="font:14px sans-serif;padding:16px;max-width:520px;margin:0 auto">'+t+(btn?'<p><button id="hhRe" style="font-size:15px;padding:8px 14px">주소·키 다시 입력</button></p>':'')+'</div>');
-    var b=document.getElementById('hhRe');if(b)b.onclick=function(){ls.removeItem('hh_u');ls.removeItem('hh_k');location.reload();};}
+  var ls=window.localStorage,U=ls.getItem('hh_u'),K=ls.getItem('hh_k'),HB='7dce2da3';
+  // 알림 글 + 단추: btn 1 = '주소·키 다시 입력'(키가 틀림), 2 = 앞에 '다시 불러오기'도(연결 실패는 대개 잠깐이라 주소·키는 그대로 두고 다시, 2026-12-14)
+  function msg(t,btn){var bs='font-size:15px;padding:8px 14px;margin:0 8px 8px 0';
+    document.body.insertAdjacentHTML('afterbegin','<div style="font:14px sans-serif;padding:16px;max-width:520px;margin:0 auto">'+t+(btn?'<p>'+(btn>1?'<button id="hhRl" style="'+bs+'">다시 불러오기</button>':'')+'<button id="hhRe" style="'+bs+'">주소·키 다시 입력</button></p>':'')+'</div>');
+    var b=document.getElementById('hhRe');if(b)b.onclick=function(){ls.removeItem('hh_u');ls.removeItem('hh_k');location.reload();};
+    var r=document.getElementById('hhRl');if(r)r.onclick=function(){location.reload();};}
   if(!U||!K){
     U=(prompt('가계부 웹 앱 주소(…/exec)')||'').trim();K=U?(prompt('키')||'').trim():'';
-    if(!U||!K){msg('주소와 키가 필요해요. 새로 고침하면 다시 물어봐요.');return;}
+    if(!U||!K||!/^https:\/\/script\.google\.com\/.+\/exec$/.test(U)){msg('가계부 웹 앱 주소(https://script.google.com/…/exec)와 키가 필요해요. 새로 고침하면 다시 물어봐요.');return;}   // 주소 꼴이 아니면 저장·요청 안 함(2026-12-15 PageSpeed)
     ls.setItem('hh_u',U);ls.setItem('hh_k',K);
   }
   window.HHAPI={u:U,k:K};
@@ -137,6 +140,7 @@ details.grp .tx{font-size:12.5px}
   // 지난 자료 먼저 띄우기(2026-12-13 사용자): 기기에 둔 지난 자료(hh_boot)로 바로 그리고, 최신 자료는 뒤에서 받아
   // 같으면 그대로, 다르면 아직 아무것도 안 눌렀을 때만 새로고침(새 자료로 바로 뜸), 눌렀으면 '새 자료' 띠를 띄움
   var T0=performance.now(),T1=0,SZ=0,old=null,touched=false;
+  ['pointerdown','keydown'].forEach(function(n){document.addEventListener(n,function(){touched=true;},{capture:true,once:true});});
   try{old=JSON.parse(ls.getItem('hh_boot')||'null');}catch(e){old=null;}
   var sig=function(v){var o={};for(var k in v)if(k!=='made'&&k!=='stockDue')o[k]=v[k];return JSON.stringify(o);};
   var oldSig=old?sig(old):'';   // 그리기 전에 지문을 떠 둠(화면 코드가 받은 자료를 고쳐 쓰므로 그린 뒤엔 늘 달라 보였음, 2026-12-13)
@@ -144,24 +148,50 @@ details.grp .tx{font-size:12.5px}
   function stamp(t){window.HHT=t;var st=document.querySelector('.stamp'),e=document.getElementById('hhT');if(!st)return;if(e)e.textContent=t;else st.insertAdjacentHTML('beforeend','<br><span id="hhT" style="font-size:11px">'+t+'</span>');}
   function pill(t,click){var e=document.getElementById('hhPill');if(!t){if(e)e.remove();return;}
     if(!e){document.body.insertAdjacentHTML('beforeend','<div id="hhPill" style="position:fixed;top:8px;right:8px;z-index:50;font:12px sans-serif;padding:6px 10px;border-radius:14px;background:rgba(40,40,40,.82);color:#fff"></div>');e=document.getElementById('hhPill');}
-    e.textContent=t;e.style.cursor=click?'pointer':'';e.onclick=click?function(){location.reload();}:null;}
+    e.textContent=t;e.style.cursor=click?'pointer':'';e.onclick=click?(typeof click==='function'?click:function(){location.reload();}):null;}
   function run(v){window.__D=v;var m=document.getElementById('hhMain');if(!m){document.addEventListener('DOMContentLoaded',function(){run(v);},{once:true});return;}var s=document.createElement('script');s.text=m.textContent;document.body.appendChild(s);}
-  var Tr=0;
-  if(old){run(old);Tr=performance.now();var Ts=function(){stamp('지난 자료로 '+f(Tr)+'에 띄움 · 최신 확인 중…');};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){Tr=performance.now();Ts();},{once:true});else Ts();pill('↻ 최신 확인 중');
-    ['pointerdown','keydown'].forEach(function(n){document.addEventListener(n,function(){touched=true;},{capture:true,once:true});});}
-  else document.body.insertAdjacentHTML('afterbegin','<div id="hhLoad" style="font:14px sans-serif;padding:16px;text-align:center;color:#888">불러오는 중…</div>');
-  fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:'homeBoot',args:[]})}).then(function(r){return r.text();}).then(function(t){T1=performance.now();SZ=t.length;return JSON.parse(t);}).then(function(j){
+  function busy(){try{return !!(window.BQrun||window.BQ&&window.BQ.length||window.PEND&&window.PEND.some(function(x){return x.state==='wait';}));}catch(e){return true;}}   // 시트에 저장 중
+  // 받기(2026-12-14, 항공권·매매일지와 같음): 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 1.5초 뒤 두 번 더(서버가 돌려준 오류는 다시 안 함)
+  function boot(){var n=0;function one(){n++;return fetch(U,{method:'POST',body:JSON.stringify({k:K,fn:'homeBoot',args:[]})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
+    .then(function(t){T1=performance.now();SZ=t.length;try{return JSON.parse(t);}catch(e){throw new Error('응답을 못 읽음: '+t.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}})
+    .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}return one();}
+  // 화면이 기댄 서버 자료의 지문(BASE)·그때까지 이 화면이 저장한 횟수(HW0, 화면 코드의 run이 HHW를 셈)·마지막으로 받은 때(LAST)·받는 중(INFL)·'새 자료' 띠를 띄움(NEWP)
+  var Tr=0,LAST=0,INFL=1,BASE=oldSig,HW0=0,NEWP=false,VCK=0;
+  if(old){run(old);Tr=performance.now();var Ts=function(){stamp('지난 자료로 '+f(Tr)+'에 띄움 · 최신 확인 중…');};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){Tr=performance.now();Ts();},{once:true});else Ts();pill('↻ 최신 확인 중');}
+  else document.body.insertAdjacentHTML('afterbegin','<div id="hhLoad" style="font:14px sans-serif;padding:16px;text-align:center;color:#666">불러오는 중…</div>');
+  boot().then(function(j){INFL=0;
     var l=document.getElementById('hhLoad');if(l)l.remove();
-    if(!j||!j.ok){pill('');if(old){stamp('지난 자료 · 최신 자료를 못 받음: '+String(j&&j.err||'?'));if(j&&j.err==='badkey')msg('키가 맞지 않아요.',true);return;}msg('불러오지 못했어요: '+String(j&&j.err||'?').replace(/</g,'&lt;'),true);return;}
-    var sv=j.ms||0,why=' · 서버 계산 '+f(sv)+' · 오가는 시간 '+f(T1-T0-sv)+' · 자료 '+Math.round(SZ/1024)+'KB';
-    var same=!!old&&oldSig===sig(j.v);
+    if(!j||!j.ok){var bad=!!j&&j.err==='badkey';pill('');if(old){stamp('지난 자료 · 최신 자료를 못 받음: '+String(j&&j.err||'?'));if(bad)msg('키가 맞지 않아요.',1);return;}msg('불러오지 못했어요: '+String(j&&j.err||'?').replace(/</g,'&lt;'),bad?1:2);return;}
+    LAST=Date.now();
+    var sv=j.ms||0,why=' · 서버 계산 '+f(sv)+' · 오가는 시간 '+f(T1-T0-sv)+' · 자료 '+Math.round(SZ/1024)+'KB',s=sig(j.v);
+    var same=!!old&&oldSig===s;
     try{ls.setItem('hh_boot',JSON.stringify(j.v));}catch(e){try{ls.removeItem('hh_boot');}catch(z){}}
-    if(!old){var T2=performance.now();run(j.v);stamp('열기 '+f(performance.now())+' = 페이지 '+f(T0)+why+' · 그리기 '+f(performance.now()-T2));return;}
+    if(!old){BASE=s;HW0=window.HHW||0;var T2=performance.now();run(j.v);stamp('열기 '+f(performance.now())+' = 페이지 '+f(T0)+why+' · 그리기 '+f(performance.now()-T2));return;}
     if(same){pill('');stamp('지난 자료로 '+f(Tr)+'에 띄움 · 최신과 같음(확인 '+f(T1)+')'+why);return;}
-    var last=+(sessionStorage.getItem('hh_rl')||0),busy=window.BQ&&window.BQ.length||window.BQrun;
-    if(!touched&&!busy&&Date.now()-last>60000){sessionStorage.setItem('hh_rl',String(Date.now()));location.reload();return;}
-    pill('새 자료가 있어요 · 눌러서 새로고침',true);stamp('지난 자료로 띄움 · 최신 자료가 달라요(확인 '+f(T1)+')'+why);
-  }).catch(function(e){var l=document.getElementById('hhLoad');if(l)l.remove();if(old){pill('');stamp('지난 자료 · 연결하지 못했어요: '+String(e&&e.message||e));return;}msg('연결하지 못했어요: '+String(e&&e.message||e).replace(/</g,'&lt;'),true);});
+    var last=+(sessionStorage.getItem('hh_rl')||0);
+    if(!touched&&!busy()&&Date.now()-last>60000){sessionStorage.setItem('hh_rl',String(Date.now()));location.reload();return;}
+    NEWP=true;pill('새 자료가 있어요 · 눌러서 새로고침',true);stamp('지난 자료로 띄움 · 최신 자료가 달라요(확인 '+f(T1)+')'+why);
+  }).catch(function(e){INFL=0;var l=document.getElementById('hhLoad');if(l)l.remove();var m=String(e&&e.message||e);
+    if(old){pill('↻ 최신 자료를 못 받음 · 눌러서 다시',true);stamp('지난 자료 · 연결하지 못했어요: '+m);return;}msg('연결하지 못했어요: '+m.replace(/</g,'&lt;'),2);});
+  // 돌아오면 새로(2026-12-14, 순위컷·항공권과 같음): 탭으로 돌아오거나 창을 다시 볼 때 마지막 받기가 5분 넘었으면 뒤에서 다시 받아 기기 저장본을 바꿈.
+  // 화면이 기댄 자료(BASE)와 같으면 그대로. 다르면: 그 사이 이 화면에서 저장했으면(HHW) 그 때문으로 보고 조용히 넘기고, 아니면 아무것도 안 눌렀을 때만 새로고침·눌렀으면 '새 자료' 띠
+  function again(){if(INFL||NEWP||Date.now()-LAST<3e5||busy())return;INFL=1;
+    boot().then(function(j){INFL=0;if(!j||!j.ok)return;LAST=Date.now();var s=sig(j.v);
+      try{ls.setItem('hh_boot',JSON.stringify(j.v));}catch(e){}
+      if(s===BASE){pill('');return;}var w=window.HHW||0;if(w!==HW0){BASE=s;HW0=w;pill('');return;}
+      if(!touched&&!busy()){location.reload();return;}NEWP=true;pill('새 자료가 있어요 · 눌러서 새로고침',true);},function(){INFL=0;});}
+  // 새 판 확인(2026-12-14, 항공권 ⑫와 같음): 옆의 version.txt가 이 파일의 판(HB, build.py가 넣음)과 다르면 옛 파일(폰이 복원한 탭·브라우저 캐시)이므로
+  // 파일을 새로 받아 새로고침. 아무것도 안 눌렀고 저장 중이 아닐 때만 바로(같은 판으로는 한 번만: 무한 새로고침 없음), 아니면 '새 판' 띠(누르면 새로고침)
+  function fresh(){fetch(location.href,{cache:'reload'}).then(function(){location.reload();},function(){location.reload();});}
+  function verCheck(){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(HB)||Date.now()-VCK<30000)return;VCK=Date.now();
+    fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){t=String(t||'').trim();
+      if(!/^[0-9a-f]{8}$/.test(t)||t===HB)return;
+      if(!touched&&!busy()){try{if(sessionStorage.getItem('hhBuild')===t)return;sessionStorage.setItem('hhBuild',t);}catch(e){return;}fresh();return;}
+      NEWP=true;pill('새 판이 나왔어요 · 눌러서 새로고침',function(){try{sessionStorage.setItem('hhBuild',t);}catch(e){}fresh();});}).catch(function(){});}
+  function back(){if(document.visibilityState==='hidden')return;verCheck();again();}
+  document.addEventListener('visibilitychange',back);window.addEventListener('focus',back);
+  window.addEventListener('pageshow',function(e){if(e.persisted){LAST=0;VCK=0;back();}});
+  verCheck();
 })();
 </script>
 <script type="text/plain" id="hhMain">
@@ -647,11 +677,18 @@ function drawP4(){var el=document.getElementById('p4'),A=D.accounts||{head:[],ro
 
 // --- 팝업 입력: 거래·월말 자산·통장 적기·고치기·지우기 ---
 var FM=D.form,ED=null,F={kind:'지출',pay:'신한카드',who:'수철'},clsT=null;
+var RD={homeTxns:1,homeClassify:1,homeFc:1,homeLoan:1};   // 읽기만 하는 함수(2026-12-14): 연결이 끊기면 다시 보내도 안전
 function run(fn,args,ok,fail){
   if(window.HHAPI){   // GitHub 페이지: 웹 앱에 키와 함께 요청
-    fetch(HHAPI.u,{method:'POST',body:JSON.stringify({k:HHAPI.k,fn:fn,args:args})}).then(function(r){return r.json();}).then(function(j){
-      if(j&&j.ok){ok&&ok(j.v);}else{fail&&fail({message:(j&&j.err)||'오류'});}
-    }).catch(function(e){fail&&fail({message:String(e&&e.message||e)});});return;}
+    // 읽기만 하는 함수(RD)는 연결 끊김·배포 중·못 읽는 응답이면 1.5초 뒤 두 번 더(항공권·매매일지와 같음). 쓰기는 한 번만(다시 보내면 두 번 적힐 수 있음).
+    // 저장(쓰기)이 끝날 때마다 HHW를 셈 → 앞의 불러오기 코드가 '돌아오면 새로'에서 이 화면이 저장해서 달라진 것과 다른 기기에서 바뀐 것을 가림
+    var n=0,rd=!!RD[fn],one=function(){n++;
+      fetch(HHAPI.u,{method:'POST',body:JSON.stringify({k:HHAPI.k,fn:fn,args:args})}).then(function(r){return r.json();})
+      .then(function(j){return {j:j};},function(e){if(rd&&n<3)return null;throw e;})
+      .then(function(x){if(!x){setTimeout(one,1500);return;}var j=x.j;
+        if(j&&j.ok){if(!rd)window.HHW=(window.HHW||0)+1;ok&&ok(j.v);}else{fail&&fail({message:(j&&j.err)||'오류'});}
+      }).catch(function(e){fail&&fail({message:String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':'')});});};
+    one();return;}
   if(!(window.google&&google.script&&google.script.run)){fail&&fail({message:'웹 앱에서만 쓸 수 있어요.'});return;}
   var r=google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){fail&&fail(e);});r[fn].apply(r,args);}
 // --- 저장은 뒤에서 차례로: 화면(겉값)을 먼저 바꾸고, 시트 저장은 한 건씩 이어서. 실패하면 그 뒤 작업까지 되돌리고 알림 ---
@@ -722,10 +759,11 @@ function planFill(t){var k=t[1],g=function(id){return document.getElementById(id
   if(k==='지출'){sb('fPay',t[4]);F.pay=t[4]||F.pay;}else{sb('fWho',t[5]||'기타');F.who=t[5]||'';}
   var fc=g('fCat');if(fc&&t[6]!==''&&t[6]!=null){fc.value=String(t[6]);if(fc.value!==String(t[6]))fc.value='__auto';subOpts(k,fc.value,t[7]||'');}
   nhHint();accDraw();hint();toast('예정에서 채웠어요 · 날짜·통장을 확인하고 저장하세요');}
-function drawForm(){var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.kind;
+function drawForm(){if(!ED&&F.kind==='조정')F.kind='지출';   // 새 거래엔 '조정' 버튼 없음(2026-12-15 사용자), 이미 있는 조정 줄을 고칠 때만 보임
+  var f=document.getElementById('inForm'),e=ED,k=e?e.kind:F.kind;
   var catOpts=k==='수입'?FM.incCats.map(function(c){return [c,c];}):k==='조정'?[]:Object.keys(D.catNames).map(function(c){return [c,c+' '+D.catNames[c]];});
   var curCat=e?e.cat:'';
-  var h=(e?'':'<button type="button" class="clipb" id="fClip">📋 카드 문자 붙여넣기 (신한·농협·구리, 여러 건도)</button><button type="button" class="clipb" id="fJpy" style="margin-top:6px">¥ 엔화로 적기 (엔화 현금 지갑)</button>')+'<div class="pick" id="fKind" style="margin-top:6px">'+FM.kinds.map(function(x){return '<button data-v="'+x+'"'+(x===k?' class="on"':'')+'>'+x+'</button>';}).join('')+'</div>'+
+  var h=(e?'':'<button type="button" class="clipb" id="fClip">📋 카드 문자 붙여넣기 (신한·농협·구리, 여러 건도)</button><button type="button" class="clipb" id="fJpy" style="margin-top:6px">¥ 엔화로 적기 (엔화 현금 지갑)</button>')+'<div class="pick" id="fKind" style="margin-top:6px">'+FM.kinds.filter(function(x){return x!=='조정'||(e&&e.kind==='조정');}).map(function(x){return '<button data-v="'+x+'"'+(x===k?' class="on"':'')+'>'+x+'</button>';}).join('')+'</div>'+
    (!e&&(k==='지출'||k==='수입')?'<button type="button" class="clipb" id="fPlan" style="margin-top:6px">📅 예정 '+k+'에서 고르기</button><div id="fPlanL" hidden></div>':'')+
    '<div class="two"><div><label>날짜</label><input type="date" id="fDate" value="'+(e?e.date:(F.date||today()))+'"></div><div><label>금액</label><input class="amt" id="fAmt" inputmode="numeric" placeholder="0" value="'+(e&&e.amt!==''?Number(e.amt).toLocaleString():'')+'"></div></div><div class="hint" id="fNh"></div>'+
    '<label>내용</label><input id="fText" autocomplete="off" placeholder="가게 이름 - 산 것" value="'+esc(e?e.text:'')+'"><div class="hint" id="fHint"></div>'+((e?e.kind:F.kind)==='지출'?'<button type="button" class="excb" id="fExc" title="같은 이름이 여러 분류일 수 있으면(예: 구리시청 = 주차비·대형폐기물) 켜 두세요. 자동으로 정하지 않고 매번 직접 골라요.">🔀 이 이름은 매번 직접 고르기</button>':'')+
@@ -819,7 +857,7 @@ function accSet(m,n){var b=accStrip(m);return n?(b?b+' ':'')+'통장: '+n:b;}
 function accDef(){var L=cashAccs();return L[0]?L[0].name:'';}
 function accDraw(){var w=document.getElementById('fAccW');if(!w)return;var q=function(id){var b=document.querySelector('#'+id+' button.on');return b?b.dataset.v:'';},k=q('fKind')||'지출',p=q('fPay');
   if(!((k==='지출'&&p==='현금')||k==='수입')){w.innerHTML='';return;}
-  var L=cashAccs(),cur=w.dataset.v;if(cur===undefined)cur=ED?accTag(ED.memo):(k==='지출'?accDef():'');
+  var L=cashAccs(),cur=w.dataset.v;if(cur===undefined)cur=ED?accTag(ED.memo):accDef();   // 새 거래는 지출(현금)·수입 모두 첫째 통장(직장인)이 기본(2026-12-15 사용자)
   w.innerHTML='<label>'+(k==='지출'?'어느 통장에서 뺄까요':'어느 통장에 넣을까요')+'</label><div class="pick" id="fAcc">'+L.map(function(a){return '<button type="button" data-v="'+esc(a.name)+'"'+(a.name===cur?' class="on"':'')+'>'+esc(a.name)+'</button>';}).join('')+
     '<button type="button" data-v=""'+(cur===''?' class="on"':'')+'>'+(k==='지출'?'안 뺌':'안 넣음')+'</button></div>';
   w.dataset.v=cur;w.querySelectorAll('button').forEach(function(b){b.onclick=function(){w.querySelectorAll('button').forEach(function(z){z.classList.remove('on');});b.classList.add('on');w.dataset.v=b.dataset.v;};});}
