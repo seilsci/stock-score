@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'12a87e1c',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'d03d5701',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -253,9 +253,13 @@ function renderList(){
   h+='</div><div class="foot" style="text-align:center;margin-top:12px"><span id="flNow">'+esc(v.now)+'</span> 기준 · <a href="#" data-a="rekey">주소·키 다시 입력</a><br><span id="flT" style="font-size:11px">'+esc(STAMP)+'</span></div>';
   app.innerHTML=h;fitLeg();
 }
-// 폰에서 편 글자: 기기 글꼴마다 폭이 달라(삼성 글꼴은 좁음) 실제로 재어 모든 줄이 들어가는 가장 큰 크기(0.25px 단위, 모든 줄 같은 크기)로
-function fitLeg(){var L=app.querySelectorAll('.leg');if(!L.length||innerWidth>759)return;L.forEach(function(e){e.style.fontSize='';});var f=parseFloat(getComputedStyle(L[0]).fontSize),n=0,over=function(){return [].some.call(L,function(e){return e.scrollWidth>e.clientWidth;});};
-  while(over()&&f>8&&n++<40){f-=.25;L.forEach(function(e){e.style.fontSize=f+'px';});}}
+// 폰에서 편 글자(2026-12-16): 기기 글꼴마다 폭이 달라(삼성 글꼴은 좁음) 가장 긴 꼴의 견본 줄(터미널 있는 편 + 7글자 항공사)을 실제로 재어
+// 그 견본이 한 줄에 들어가는 가장 큰 크기(0.25px 단위)로 모든 줄을 고정 → 어떤 여정이 생겨도 크기가 바뀌지 않음(사용자 "작게 하지말고"). 견본보다 긴 줄은 … 로 자름
+var LEGS='2027/01/22(금) 08:45~11:20 ICN(T1)-NRT(T2) YP731 · 유나이티드항공';
+function fitLeg(){var L=app.querySelectorAll('.leg');if(!L.length||innerWidth>759)return;L.forEach(function(e){e.style.fontSize='';});
+  var pr=document.createElement('div');pr.className='leg';pr.style.visibility='hidden';pr.innerHTML=esc(LEGS).replace(/ · (\S+)$/,' <span class="air">· $1</span>');L[0].parentNode.insertBefore(pr,L[0]);
+  var f=parseFloat(getComputedStyle(pr).fontSize),n=0;while(pr.scrollWidth>pr.clientWidth&&f>8&&n++<40){f-=.25;pr.style.fontSize=f+'px';}
+  pr.remove();L.forEach(function(e){e.style.fontSize=f+'px';});}
 window.addEventListener('resize',function(){clearTimeout(fitLeg.t);fitLeg.t=setTimeout(fitLeg,150);});
 try{document.fonts.ready.then(fitLeg);}catch(e){}   // 글꼴을 늦게 받으면 폭이 바뀜
 app.addEventListener('input',function(e){var k=e.target.getAttribute&&e.target.getAttribute('data-f');if(k&&AF)AF[k]=e.target.value;});
