@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com">
 <script>/* 처음 열기 자료(todoBoot)를 화면 코드(약 150KB)를 읽기 전에 먼저 요청(2026-12-14, 항공권 FL.boot·주식점수 LITE_P·순위컷 __GK와 같음).
    TDA.post = 서버 부르기: 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 1.5초 뒤 두 번 더(once면 한 번만: 쓰기는 다시 보내면 두 번 적힐 수 있음). TDA.B = 판 번호(build.py가 넣음) */
-var TDA={B:'b73196cf',boot:null,post:function(fn,args,u,k,once){var n=0;function one(){n++;
+var TDA={B:'c2f15d47',boot:null,post:function(fn,args,u,k,once){var n=0;function one(){n++;
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){try{return JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}})
     .catch(function(e){if(!once&&n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -14,6 +14,7 @@ var TDA={B:'b73196cf',boot:null,post:function(fn,args,u,k,once){var n=0;function
 <style>
 :root{--lkc:#1a6fd0;--errt:#b42318;--pr:#f2685a;--prl:#f7b3a8;--fe:#a3d9dc;--ov:#1fb0b6;--prs:#fde7e3;--s:#fff;--bg:#f4f5f7;--t1:#191919;--t2:#666;--t3:#999;--grid:#ececec;--c1:#257de0;--neg:#ec4647;--muted:#c9d6e6;--st:#16a34a;--dd:#e5484d;--me:#8b5cf6;--ok:#1a7f5a;--sel:#eef4fd;--chi:#e7eefb;--chit:#3d6db3;--errb:#fdecec;--mk:#e8731f;--tx:#a16207}
 @media (prefers-color-scheme:dark){:root{--lkc:#4a95ea;--errt:#f47a79;--pr:#e8685b;--prl:#8f4c45;--fe:#2e7376;--ov:#23a7ad;--prs:#3a2624;--s:#1d1f23;--bg:#121315;--t1:#f1f1f1;--t2:#a9a9a9;--t3:#777;--grid:#2c2f34;--c1:#4a95ea;--neg:#f0605f;--muted:#3a4452;--st:#2fb866;--dd:#f0605f;--me:#a283f8;--ok:#2a9d6f;--sel:#1f2b3a;--chi:#25344a;--chit:#a9c4ec;--errb:#3a2224;--mk:#f08a3c;--tx:#d59a2c}}
+html{scrollbar-gutter:stable}   /* 칸을 열고 닫아 세로 스크롤바가 생겼다 사라져도 가로 폭·단 위치가 안 움직이게(2026-12-16 사용자) */
 body{margin:0;background:var(--bg);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--t1)}
 button{font-family:inherit;cursor:pointer}
 .wrap{max-width:560px;margin:0 auto;padding:14px 12px 28px;box-sizing:border-box}
