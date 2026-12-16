@@ -15,6 +15,7 @@
 | 화면·속도(받기 다시 시도·돌아오면 새로·글꼴) | notes/09 |
 | AD9 묶음·시험 108·109(가장 김, 꼭 필요할 때만) | notes/10 |
 | 자료 위치 기준 | notes/11 |
+| 도구 목록(점검·미리보기·Lighthouse·가짜 자료 점검·받기 도구)·이어받기 체크리스트 | notes/14 |
 | household/·todo/·flight/ 화면 | household-ledger 저장소(여기 파일은 그쪽 build.py 결과라 직접 안 고침) |
 | 긴 기록·검증 교훈 | docs/NOTES.md, docs/LESSONS-decoder.md |
 (notes 12 = 옛 CLAUDE 원문)
