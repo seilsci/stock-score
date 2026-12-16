@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'cca1236f',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'5de8d73b',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -52,7 +52,7 @@ a{color:var(--c1)}
 .af{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:6px}.af label{display:block;font-size:12px;color:var(--t2)}.af .w2{grid-column:1/3}.af input,.af select{display:block;width:100%;box-sizing:border-box;margin-top:3px;border:1px solid var(--grid);border-radius:10px;padding:9px 10px;font-size:16px;font-family:inherit;background:var(--s);color:var(--t1)}.af input[autocapitalize]{text-transform:uppercase}.af3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .btn.go{background:var(--c1);color:#fff;font-weight:700}
 .tgrid{display:grid;grid-template-columns:1fr;gap:0 12px}@media (min-width:760px){.tgrid{grid-template-columns:1fr 1fr}}
-.tc{cursor:pointer}.tt{display:flex;justify-content:space-between;align-items:center;gap:8px}.tt b{font-size:18px}.leg{font-size:13.5px;margin-top:6px;line-height:1.45}
+.tc{cursor:pointer;display:flex;flex-direction:column}.tc>.pr{margin-bottom:10px}.tc>.btn.wide{margin-top:auto}.tt{display:flex;justify-content:space-between;align-items:center;gap:8px}.tt b{font-size:18px}.leg{font-size:13.5px;margin-top:6px;line-height:1.45}
 .pr{border-top:1px solid var(--grid);margin-top:10px;padding-top:8px}.pr .row{align-items:baseline}.spk{height:46px;margin-top:4px}.btn.wide{display:block;width:100%;margin:10px 0 0;padding:11px;font-size:14px}
 </style></head><body><div class="wrap" id="app"><div class="sub">불러오는 중…</div></div>
 <script>
