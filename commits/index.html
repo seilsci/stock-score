@@ -89,12 +89,23 @@ document.getElementById('rng').onclick=function(e){ var b=e.target.closest('butt
 // 사이트 순서 = 전체 누적 많은 순(범례·그래프 쌓는 순서(아래부터)·표 칸 모두 같게, 사용자 "순서 위도 맞춰주고 그래프에서도")
 function order(){ var cum=function(r){ var d=(D.repos[r[0]]||{days:{}}).days,n=0; for(var k in d) n+=d[k][0]; return n; };
   R.sort(function(a,b){ return cum(b)-cum(a); }); }
-function load(){ P_D.then(function(d){ D=d; addNew(); order(); draw(); }).catch(function(e){
-  document.getElementById('upd').innerHTML='<span class="err">자료를 못 받음('+String(e.message||e)+')<button onclick="P_D=fetchJ(\'data.json\');load()">다시 불러오기</button></span>'; }); }
+// 가계부와 같은 방식(2026-12-18 사용자 "최신확인중 저걸 커밋에 추가"): 지난번 자료(localStorage cs_data)로 바로 그리고 '↻ 최신 확인 중' 띠 →
+// 새 자료를 받으면 저장하고, 숫자가 바뀌었을 때만 다시 그림. 처음(저장된 것 없음)엔 받는 대로 그림.
+function pill(t,click){ var e=document.getElementById('csPill'); if(!t){ if(e) e.remove(); return; }
+  if(!e){ document.body.insertAdjacentHTML('beforeend','<div id="csPill" style="position:fixed;top:8px;right:8px;z-index:50;font:12px sans-serif;padding:6px 10px;border-radius:14px;background:rgba(40,40,40,.82);color:#fff"></div>'); e=document.getElementById('csPill'); }
+  e.textContent=t; e.style.cursor=click?'pointer':''; e.onclick=click||null; }
+function show(d){ D=d; addNew(); order(); draw(); }
+function got(p){ return p.then(function(d){ var t=JSON.stringify(d), o=null; try{ o=localStorage.getItem('cs_data'); localStorage.setItem('cs_data',t); }catch(e){}
+    if(!D||t!==o) show(d); pill(''); }).catch(function(e){
+    if(D){ pill('최신 자료를 못 받음 · 눌러서 다시',function(){ pill('↻ 최신 확인 중'); got(fetchJ('data.json')); }); return; }
+    document.getElementById('upd').innerHTML='<span class="err">자료를 못 받음('+String(e.message||e)+')<button onclick="load()">다시 불러오기</button></span>'; }); }
+function load(){ var old=null; try{ old=JSON.parse(localStorage.getItem('cs_data')||'null'); }catch(e){}
+  if(old&&old.repos&&!D){ show(old); pill('↻ 최신 확인 중'); }
+  got(P_D||fetchJ('data.json')); P_D=null; }
 load();
 // 새 판 확인(가계부 household/와 같은 방식): 옆의 version.txt가 이 파일의 판(PB, tools/dev/page_ver.py가 넣음)과 다르면 옛 파일(폰이 복원한 탭·브라우저 캐시)
 // → 파일을 새로 받아 새로고침(같은 판으로는 한 번만: 무한 새로고침 없음). 돌아왔을 때 5분 지났으면 자료(data.json)도 새로 받아 다시 그림.
-var PB='650d0994'; var VCK=0, LAST=Date.now();
+var PB='ba83f0c3'; var VCK=0, LAST=Date.now();
 function fresh(){ fetch(location.href,{cache:'reload'}).then(function(){ location.reload(); },function(){ location.reload(); }); }
 function verCheck(){ if(location.protocol==='file:'||Date.now()-VCK<30000) return; VCK=Date.now();
   fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(t){ t=String(t||'').trim();
@@ -102,7 +113,7 @@ function verCheck(){ if(location.protocol==='file:'||Date.now()-VCK<30000) retur
     try{ if(sessionStorage.getItem('csBuild')===t) return; sessionStorage.setItem('csBuild',t); }catch(e){ return; }
     fresh(); }).catch(function(){}); }
 function back(){ if(document.visibilityState==='hidden') return; verCheck();
-  if(Date.now()-LAST>300000){ LAST=Date.now(); fetchJ('data.json').then(function(d){ D=d; addNew(); order(); draw(); }).catch(function(){}); } }
+  if(Date.now()-LAST>300000){ LAST=Date.now(); pill('↻ 최신 확인 중'); got(fetchJ('data.json')); } }
 document.addEventListener('visibilitychange',back); addEventListener('focus',back);
 addEventListener('pageshow',function(e){ if(e.persisted){ VCK=0; LAST=0; back(); } });
 verCheck();
