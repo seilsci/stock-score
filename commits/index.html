@@ -26,7 +26,7 @@ h1{font-size:18px;margin:0;white-space:nowrap}.hd{display:flex;align-items:basel
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
 .rng{display:flex;gap:6px;margin-bottom:8px}.rng button{flex:1;padding:6px;border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:8px;font:inherit;font-size:12px}
 .rng button.on{background:var(--fg);color:var(--bg)}
-.leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin-top:6px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.leg{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:4px;font-size:10.5px;margin-top:6px;white-space:nowrap}.leg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:0}
 svg{display:block;width:100%;height:auto}#chart{width:100%}svg text{fill:var(--mut);font-size:10px}
 .tw{overflow-x:auto;padding:4px 8px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
 th,td{padding:5px 3px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left;color:var(--mut)}
@@ -68,9 +68,9 @@ function draw(){
     document.getElementById('tip').textContent=d+' · '+tot(d)+'개 — '+R.filter(function(r){ return day(r[0],d)[0]; }).map(function(r){ return r[1]+' '+day(r[0],d)[0]; }).join(', '); };
   document.getElementById('leg').innerHTML=R.map(function(r){ return '<span><i style="background:'+r[2]+'"></i>'+r[1]+'</span>'; }).join('');
   // 표: 가로 = 사이트, 세로 = 날짜(최근이 위, 커밋 없는 날은 뺌), 맨 위 줄 = 이 기간 합
-  //    칸 순서 = 전체 누적이 많은 사이트부터(사용자 "가로 왼쪽부터 누적으로 제일 커밋 많은순"). 위 두 줄 = 전체 누적, 고른 기간 합
+  //    칸 순서 = 전체 누적이 많은 사이트부터(order()). 위 두 줄 = 전체 누적, 고른 기간 합
   var cum=function(r){ var d=(D.repos[r[0]]||{days:{}}).days,n=0; for(var k in d) n+=d[k][0]; return n; };
-  var C=R.map(function(r){ return [r,cum(r)]; }).sort(function(a,b){ return b[1]-a[1]; }), T=C.map(function(x){ return x[0]; });
+  var T=R, C=R.map(function(r){ return [r,cum(r)]; });   // R은 order()가 이미 누적 많은 순으로 맞춤
   var sum=T.map(function(r){ var n=0; days.forEach(function(d){ n+=day(r[0],d)[0]; }); return n; }), gt=0; sum.forEach(function(n){ gt+=n; });
   var h='<thead><tr><th>날짜</th>'+T.map(function(r){ return '<th><i style="background:'+r[2]+'"></i>'+r[1]+'</th>'; }).join('')+'<th>합</th></tr>'
     +'<tr class="tot"><td>누적</td>'+C.map(function(x){ return '<td>'+x[1]+'</td>'; }).join('')+'<td>'+all+'</td></tr>'
@@ -82,12 +82,15 @@ function draw(){
 document.getElementById('rng').innerHTML=[[30,'30일'],[90,'90일'],[0,'전체']].map(function(a){ return '<button data-r="'+a[0]+'"'+(a[0]==RNG?' class="on"':'')+'>'+a[1]+'</button>'; }).join('');
 document.getElementById('rng').onclick=function(e){ var b=e.target.closest('button'); if(!b) return; RNG=+b.dataset.r;
   [].forEach.call(this.children,function(x){ x.classList.toggle('on',x===b); }); draw(); };
-function load(){ P_D.then(function(d){ D=d; draw(); }).catch(function(e){
+// 사이트 순서 = 전체 누적 많은 순(범례·그래프 쌓는 순서(아래부터)·표 칸 모두 같게, 사용자 "순서 위도 맞춰주고 그래프에서도")
+function order(){ var cum=function(r){ var d=(D.repos[r[0]]||{days:{}}).days,n=0; for(var k in d) n+=d[k][0]; return n; };
+  R.sort(function(a,b){ return cum(b)-cum(a); }); }
+function load(){ P_D.then(function(d){ D=d; order(); draw(); }).catch(function(e){
   document.getElementById('upd').innerHTML='<span class="err">자료를 못 받음('+String(e.message||e)+')<button onclick="P_D=fetchJ(\'data.json\');load()">다시 불러오기</button></span>'; }); }
 load();
 // 새 판 확인(가계부 household/와 같은 방식): 옆의 version.txt가 이 파일의 판(PB, tools/dev/page_ver.py가 넣음)과 다르면 옛 파일(폰이 복원한 탭·브라우저 캐시)
 // → 파일을 새로 받아 새로고침(같은 판으로는 한 번만: 무한 새로고침 없음). 돌아왔을 때 5분 지났으면 자료(data.json)도 새로 받아 다시 그림.
-var PB='62d99619'; var VCK=0, LAST=Date.now();
+var PB='909d15fa'; var VCK=0, LAST=Date.now();
 function fresh(){ fetch(location.href,{cache:'reload'}).then(function(){ location.reload(); },function(){ location.reload(); }); }
 function verCheck(){ if(location.protocol==='file:'||Date.now()-VCK<30000) return; VCK=Date.now();
   fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(t){ t=String(t||'').trim();
@@ -95,7 +98,7 @@ function verCheck(){ if(location.protocol==='file:'||Date.now()-VCK<30000) retur
     try{ if(sessionStorage.getItem('csBuild')===t) return; sessionStorage.setItem('csBuild',t); }catch(e){ return; }
     fresh(); }).catch(function(){}); }
 function back(){ if(document.visibilityState==='hidden') return; verCheck();
-  if(Date.now()-LAST>300000){ LAST=Date.now(); fetchJ('data.json').then(function(d){ D=d; draw(); }).catch(function(){}); } }
+  if(Date.now()-LAST>300000){ LAST=Date.now(); fetchJ('data.json').then(function(d){ D=d; order(); draw(); }).catch(function(){}); } }
 document.addEventListener('visibilitychange',back); addEventListener('focus',back);
 addEventListener('pageshow',function(e){ if(e.persisted){ VCK=0; LAST=0; back(); } });
 verCheck();
