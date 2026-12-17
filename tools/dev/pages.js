@@ -26,5 +26,12 @@ const srv = http.createServer((q, r) => {
       + (miss.length ? ' 없는 요소: ' + miss.join(', ') : '') + (scr ? ' 오류 상자: ' + scr.slice(0, 120) : '') };
   };
   for (const r of await Promise.all(PAGES.map(one))) { if (!r.ok) bad++; console.log(r.line); }
+  for (const pg of PAGES) {   // 판 번호(var PB)가 있는 페이지는 version.txt와 맞는지(tools/dev/page_ver.py --check와 같은 검사)
+    const f = path.join(ROOT, pg.replace(/\/$/, '/index.html')), h = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', m = h.match(/var PB='([0-9a-f]{8})';/g);
+    if (!m) continue;
+    const v = require('crypto').createHash('md5').update(h.replace(/var PB='[0-9a-f]{8}';/, "var PB='00000000';")).digest('hex').slice(0, 8);
+    const vf = path.join(path.dirname(f), 'version.txt'), cur = fs.existsSync(vf) ? fs.readFileSync(vf, 'utf8').trim() : '';
+    if (m.length !== 1 || !h.includes("var PB='" + v + "';") || cur !== v) { bad++; console.log('틀림 ' + pg + ' 판 번호가 옛것 → python3 tools/dev/page_ver.py ' + pg); }
+  }
   await b.close(); srv.close(); process.exit(bad ? 1 : 0);
 });

@@ -32,14 +32,14 @@ svg{display:block;width:100%;height:auto}#chart{width:100%}svg text{fill:var(--m
 th,td{padding:5px 3px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left;color:var(--mut)}
 th{color:var(--mut);font-weight:600;font-size:11px;vertical-align:bottom}th i{display:block;width:8px;height:8px;border-radius:2px;margin:0 0 3px auto}
 thead{position:sticky;top:0;background:var(--card)}tr.tot td{font-weight:700;color:var(--fg)}tr.tot:last-child td{border-bottom:2px solid var(--line)}
-#tip{font-size:12px;color:var(--mut);min-height:18px;margin-top:4px}
+#tip{font-size:12px;color:var(--mut);min-height:18px;margin-top:6px}
 .err{color:#c0392b}.err button{margin-left:8px}
 </style>
 </head>
 <body><div class="wrap">
 <div class="hd"><h1>커밋 기록</h1><div class="sub" id="upd">불러오는 중…</div></div>
 <div class="kpi" id="kpi"></div>
-<div class="card"><div class="rng" id="rng"></div><div id="chart"></div><div id="tip">막대를 누르면 그날 저장소별 수</div><div class="leg" id="leg"></div></div>
+<div class="card"><div class="rng" id="rng"></div><div id="chart"></div><div class="leg" id="leg"></div><div id="tip">막대를 누르면 그날 저장소별 수</div></div>
 <div class="card tw"><table id="tb"></table></div>
 </div>
 <script>
@@ -85,6 +85,20 @@ document.getElementById('rng').onclick=function(e){ var b=e.target.closest('butt
 function load(){ P_D.then(function(d){ D=d; draw(); }).catch(function(e){
   document.getElementById('upd').innerHTML='<span class="err">자료를 못 받음('+String(e.message||e)+')<button onclick="P_D=fetchJ(\'data.json\');load()">다시 불러오기</button></span>'; }); }
 load();
+// 새 판 확인(가계부 household/와 같은 방식): 옆의 version.txt가 이 파일의 판(PB, tools/dev/page_ver.py가 넣음)과 다르면 옛 파일(폰이 복원한 탭·브라우저 캐시)
+// → 파일을 새로 받아 새로고침(같은 판으로는 한 번만: 무한 새로고침 없음). 돌아왔을 때 5분 지났으면 자료(data.json)도 새로 받아 다시 그림.
+var PB='312332ba'; var VCK=0, LAST=Date.now();
+function fresh(){ fetch(location.href,{cache:'reload'}).then(function(){ location.reload(); },function(){ location.reload(); }); }
+function verCheck(){ if(location.protocol==='file:'||Date.now()-VCK<30000) return; VCK=Date.now();
+  fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(t){ t=String(t||'').trim();
+    if(!/^[0-9a-f]{8}$/.test(t)||t===PB) return;
+    try{ if(sessionStorage.getItem('csBuild')===t) return; sessionStorage.setItem('csBuild',t); }catch(e){ return; }
+    fresh(); }).catch(function(){}); }
+function back(){ if(document.visibilityState==='hidden') return; verCheck();
+  if(Date.now()-LAST>300000){ LAST=Date.now(); fetchJ('data.json').then(function(d){ D=d; draw(); }).catch(function(){}); } }
+document.addEventListener('visibilitychange',back); addEventListener('focus',back);
+addEventListener('pageshow',function(e){ if(e.persisted){ VCK=0; LAST=0; back(); } });
+verCheck();
 var rz; addEventListener('resize',function(){ clearTimeout(rz); rz=setTimeout(function(){ if(D) draw(); },200); });
 </script>
 </body></html>
