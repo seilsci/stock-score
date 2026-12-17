@@ -8,6 +8,7 @@
 | 매수·구매·판매·종목 범위·세금 규칙을 확인 | notes/13 (근거 01·02·05) |
 | 점수 모델 | notes/03 |
 | 매수·매도 시험(탈락 포함, 다시 하지 않기 전 확인) | notes/04, docs/EXP-ORDER.md |
+| 새 시험 만들기·PC에 넘기기·결과 정리 절차 | .claude/skills/stock-experiment/SKILL.md (스킬, 자동으로 불림) |
 | 세금·배당·현금 | notes/05 |
 | 수급·외부 자료, 키움 자동 주문(멈춤·폰 Termux 안) | notes/06 |
 | 해외 옛 기간 | notes/07 |
