@@ -43,7 +43,7 @@ thead{position:sticky;top:0;background:var(--card)}tr.tot td{font-weight:700;col
 <div class="card tw"><table id="tb"></table></div>
 </div>
 <script>
-var R=[['household-ledger','가계부','#2f6db5'],['stock-score','주식','#c0392b'],['decoder-helper','디코더','#e08e0b'],['seilsci-homepage','세일','#2a9d8f'],['galaxy-ko','순위','#7b5ea7'],['seil-ledger-appscript','장부','#8c6d46'],['seil-bizautomation-vba','VBA','#6b7a8f']];
+var R=[['household-ledger','가계부','#2f6db5'],['stock-score','주식','#c0392b'],['decoder-helper','디코더','#e08e0b'],['seilsci-homepage','세일','#2a9d8f'],['galaxy-ko','순위','#7b5ea7'],['seil-ledger-appscript','업무일지','#8c6d46'],['seil-bizautomation-vba','VBA','#6b7a8f']];
 var D,RNG=30;
 function kst(off){ var t=new Date(Date.now()+9*36e5-off*864e5); return t.toISOString().slice(0,10); }
 function addDay(s,n){ var t=new Date(s+'T00:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); }
@@ -87,7 +87,7 @@ function load(){ P_D.then(function(d){ D=d; draw(); }).catch(function(e){
 load();
 // 새 판 확인(가계부 household/와 같은 방식): 옆의 version.txt가 이 파일의 판(PB, tools/dev/page_ver.py가 넣음)과 다르면 옛 파일(폰이 복원한 탭·브라우저 캐시)
 // → 파일을 새로 받아 새로고침(같은 판으로는 한 번만: 무한 새로고침 없음). 돌아왔을 때 5분 지났으면 자료(data.json)도 새로 받아 다시 그림.
-var PB='312332ba'; var VCK=0, LAST=Date.now();
+var PB='62d99619'; var VCK=0, LAST=Date.now();
 function fresh(){ fetch(location.href,{cache:'reload'}).then(function(){ location.reload(); },function(){ location.reload(); }); }
 function verCheck(){ if(location.protocol==='file:'||Date.now()-VCK<30000) return; VCK=Date.now();
   fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(t){ t=String(t||'').trim();
