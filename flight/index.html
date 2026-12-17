@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'17b4b9b2',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'ad9a85fd',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -313,11 +313,16 @@ app.addEventListener('click',function(e){
 // 여정 바꾸기(목록 ↔ 자세히): 주소만 바꾸고(뒤로 가기 되게) 받은 자료로 다시 그림
 function go(key){TRIP=key;SEL='';SELU=false;SELC=null;RNG=0;VIEW='';CUU=false;try{history.pushState(null,'',key?'?t='+encodeURIComponent(key):location.pathname);}catch(e){}if(D){pickSel(D);render();}window.scrollTo(0,0);}
 window.addEventListener('popstate',function(){TRIP=tripUrl();SEL='';SELU=false;SELC=null;if(D){pickSel(D);render();}});
+// '↻ 최신 확인 중' 띠(가계부 hhPill과 같은 모양, 2026-12-18 사용자 "같은거 항공권도"): 지난 자료로 먼저 그렸거나 돌아와 다시 받을 때 띄우고, 받으면 지움.
+// 못 받으면 '눌러서 다시'(누르면 다시 받음)
+function pill(t,click){var e=document.getElementById('flPill');if(!t){if(e)e.remove();return;}
+  if(!e){document.body.insertAdjacentHTML('beforeend','<div id="flPill" style="position:fixed;top:8px;right:8px;z-index:50;font:12px sans-serif;padding:6px 10px;border-radius:14px;background:rgba(40,40,40,.82);color:#fff"></div>');e=document.getElementById('flPill');}
+  e.textContent=t;e.style.cursor=click?'pointer':'';e.onclick=click||null;}
 function poll(ms){clearTimeout(PT);PT=setTimeout(function(){load(false);},ms);}
 // 돌아오면 새로(2026-12-14 ⑧, 은하수 refreshIfStale와 같음): 화면을 다시 보거나(탭·앱 전환) 창을 누를 때 마지막으로 받은 지 5분이 지났거나 받기가 실패해 있으면 다시 받음.
 // 찍기를 기다리는 중(BUSY, 이미 20초마다 봄)·받는 중·저장 중이면 안 함. 뒤로 가기로 돌아온 화면(예전 그대로 되살아남)은 바로 새로
 function refreshIfStale(){if(document.visibilityState==='hidden'||!U||!K)return;verCheck();
-  if(BUSY||INFL||WR||ADD)return;if(LERR||LOADED&&Date.now()-LOADED>=5*60e3)load(false);}
+  if(BUSY||INFL||WR||ADD)return;if(LERR||LOADED&&Date.now()-LOADED>=5*60e3){if(D)pill('↻ 최신 확인 중');load(false);}}
 document.addEventListener('visibilitychange',refreshIfStale);window.addEventListener('focus',refreshIfStale);
 window.addEventListener('pageshow',function(e){if(e.persisted){LOADED=1;refreshIfStale();}});
 // 새 판 확인(2026-12-14 ⑫, 세일과학 홈페이지 version.txt와 같음): 이 파일의 판 번호(FL.B)와 서버의 version.txt가 다르면 한 번만 새로 받음.
@@ -331,7 +336,7 @@ function verCheck(){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(FL.B)|
 function load(first){
   var pre=first&&FL.boot,p=pre||FL.post('flightBoot',[],U,K),t0=pre?FL.T0:performance.now(),my=++LSEQ;FL.boot=null;clearTimeout(PT);INFL=1;
   p.then(function(j){
-    if(my!==LSEQ)return;INFL=0;
+    if(my!==LSEQ)return;INFL=0;pill('');
     if(!j||!j.ok){var er=new Error(j&&j.err==='badkey'?'키가 맞지 않아요.':(j&&j.err||'?'));er.srv=1;throw er;}
     var v=j.v,t1=performance.now(),u0=ui();if(WR&&D){v.paid=D.paid;v.trips=D.trips;}   // 산 값 저장 중이면 화면에 넣은 값 그대로
     var same=!!D&&DSIG===sig(v);D=v;LERR=false;LOADED=Date.now();if(/^(최신 자료를 못 받았어요|불러오지 못했어요)/.test(MSG))MSG='';
@@ -348,14 +353,14 @@ function load(first){
     var sv=j.ms||0,why='서버 '+f2(sv)+(v.hit?' 저장본':' 시트 읽음')+' · 오가는 시간 '+f2(j.rt-sv)+' · '+Math.max(1,Math.round((j.sz||0)/1024))+'KB'+(j.n>1?' · '+j.n+'번째에 받음':'');
     stamp(!first?'다시 받기 '+f2(t1-t0)+(same?' · 최신과 같음':'')+' ('+why+')':DREW?'지난 자료로 '+f2(DREW)+'에 띄움 · '+(same?'최신과 같음 ':'최신 받음 ')+f2(t1)+' ('+why+')':'열기 '+f2(performance.now())+' = 페이지 '+f2(t0)+' · 받기 '+f2(t1-t0)+' ('+why+') · 그리기 '+f2(rd));
     if(qb)poll(20000);
-  }).catch(function(x){if(my!==LSEQ)return;INFL=0;LERR=!x.srv;MSG=(D?'최신 자료를 못 받았어요: ':'불러오지 못했어요: ')+x.message;
+  }).catch(function(x){if(my!==LSEQ)return;INFL=0;LERR=!x.srv;pill(D&&!x.srv?'최신 자료를 못 받음 · 눌러서 다시':'',function(){pill('↻ 최신 확인 중');load(false);});MSG=(D?'최신 자료를 못 받았어요: ':'불러오지 못했어요: ')+x.message;
     if(D)render();else app.innerHTML='<div class="err">'+esc(MSG)+'</div><button class="btn" data-a="reload">다시 불러오기</button><button class="btn" data-a="rekey">주소·키 다시 입력</button>';
     if(BUSY)poll(30000);});   // 찍기를 기다리는 중이면 30초 뒤 다시
 }
 (function(){
   if(!U||!K){U=(prompt('가계부 웹 앱 주소(…/exec)')||'').trim();K=U?(prompt('키')||'').trim():'';if(!U||!K||!/^https:\/\/script\.google\.com\/.+\/exec$/.test(U)){U=K='';app.innerHTML='<div class="sub">가계부 웹 앱 주소(https://script.google.com/…/exec)와 키가 필요해요. 새로 고침하면 다시 물어봐요.</div>';return;}LS.setItem('hh_u',U);LS.setItem('hh_k',K);}
   try{D=JSON.parse(LS.getItem('fl_boot')||'null');}catch(e){D=null;}
-  if(D){D.nowq=null;pickSel(D);STAMP='최신 확인 중…';draw();DREW=performance.now();stamp('지난 자료로 '+f2(DREW)+'에 띄움 · 최신 확인 중…');}   // 지난 자료 먼저 띄우기(지난 '지금 찍기' 상태는 빼고)
+  if(D){D.nowq=null;pickSel(D);STAMP='최신 확인 중…';draw();DREW=performance.now();stamp('지난 자료로 '+f2(DREW)+'에 띄움 · 최신 확인 중…');pill('↻ 최신 확인 중');}   // 지난 자료 먼저 띄우기(지난 '지금 찍기' 상태는 빼고)
   load(true);verCheck();
 })();
 </script></body></html>
