@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'ab94db9b',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'12817c46',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -43,7 +43,6 @@ svg.pick,svg .cd{cursor:pointer}
 .btn{border:0;border-radius:10px;padding:7px 12px;font-size:12.5px;background:var(--box);color:var(--t1);margin:4px 4px 0 0}
 .err{background:var(--upb);color:var(--up);font-size:12.5px;border-radius:10px;padding:9px 11px;margin-top:10px}
 .okm{background:var(--dnb);color:var(--dn);font-size:12.5px;border-radius:10px;padding:9px 11px;margin-top:10px}
-details summary{cursor:pointer;color:var(--t2);font-size:12.5px;padding:4px 0}
 .lg{font-size:11.5px;line-height:1.45;color:var(--t2);border-bottom:1px solid var(--grid);padding:5px 0}
 a{color:var(--c1)}
 .back{display:inline-block;font-size:13px;text-decoration:none;margin-bottom:6px}
@@ -208,8 +207,7 @@ function render(){
   var q=v.nowq,qb=!!BUSY||!!(q&&(q.st==='wait'||q.st==='run'));
   if(v.has&&v.has.google)h+='<div style="margin-top:6px"><button class="btn" data-now="google"'+(qb?' disabled':'')+'>'+(qb?'찍는 중…':'지금 찍기')+'</button>'+
     (qb?'<span class="mu" style="font-size:12px">'+(q&&q.st==='run'?'서버가 찍는 중':'서버에 걸어 둠'+(q&&q.at&&q.st==='wait'?'('+esc(q.at)+')':''))+' · 보통 1~2분 · 화면을 닫아도 찍어요</span>':'')+'</div>';
-  var op=app.querySelector('details[open]')?' open':'';   // 다시 그려도 펼친 '최근 기록'은 그대로
-  h+='<details style="margin-top:8px"'+op+'><summary>최근 기록 '+Math.min(P.length,15)+'개</summary>'+P.slice(-15).reverse().map(function(p){return '<div class="lg"><b>'+esc(p.ts.slice(5))+'</b> · '+(p.amt?won(p.amt)+'원':'—')+(p.ver===1?' ●':'')+' · '+esc(p.out)+(p.back?' / '+esc(p.back):'')+(p.err?' · <span class="up">'+esc(p.err)+'</span>':'')+'</div>';}).join('')+'</details></div>';
+  h+='</div>';
   }
   // 가격 기록(2026-12-17 사용자 "듀엣하고 구글api로 받은거 둘다 적어줘 제목을 없애고"): Duet(시트 '항공권 Duet' 탭, 사이트 직접)과 Google(SerpApi) 줄을 시각순으로 섞어 최근 15개, 제목 없이 줄 앞 색 점·이름으로 가름
   var RC=DT.map(function(p){return{t:p.t,h:'<span style="color:'+DU+'">● Duet</span> <b>'+esc(p.ts.slice(5))+'</b> · <b style="color:var(--t1)">'+won(p.amt)+'원</b> · '+esc(p.place||'')+(p.fare?' · '+esc(p.fare):'')+(p.out||p.back?'<br>'+esc(p.out)+(p.back?' / '+esc(p.back):''):'')+(p.memo?'<br>'+esc(p.memo):'')};})
