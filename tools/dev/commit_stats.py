@@ -6,7 +6,7 @@
   claude = 작성자나 Co-Authored-By에 claude가 있는 커밋. 여기 없는 저장소는 기존 data.json 값을 그대로 둠.
   훅이 올리는 자동 커밋(제목 'commit-stats:')은 세지 않음.
   하루 칸 = [전체, claude, 자동, codex]. 자동 = 봇(GitHub Actions)·PC 시험 결과 커밋, codex = CODEX 저장소의 그 날짜 전 Claude 아닌 커밋
-  (사용자 2026-12-18 "5월은 chatgpt codex"). 화면의 Claude 비율 = claude / (전체 − 자동 − codex).
+  (사용자 2026-12-18 "5월은 chatgpt codex"). 지금 화면은 전체 수만 씀(Claude 비율 카드는 12-18 뺌, 다시 쓰면 claude / (전체 − 자동 − codex)).
 통과 기준: data.json이 만들어지고 days 합 = 저장소별 total, 출력 줄의 '오늘' 수가 git log로 센 것과 같음.
 """
 import json, os, subprocess, sys, datetime as dt

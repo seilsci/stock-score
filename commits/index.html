@@ -19,10 +19,10 @@ var P_D=fetchJ('data.json'); P_D.catch(function(){});
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 .wrap{max-width:900px;margin:0 auto;padding:16px}
-h1{font-size:18px;margin:0 0 2px}.sub{color:var(--mut);font-size:12px;margin-bottom:14px}
-.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
-.kpi div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
-.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}.kpi span{color:var(--mut);font-size:12px}
+h1{font-size:18px;margin:0;white-space:nowrap}.hd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}.sub{color:var(--mut);font-size:11px;text-align:right}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:flex;align-items:baseline;justify-content:space-between;gap:4px}
+.kpi b{font-size:16px;font-variant-numeric:tabular-nums}.kpi span{color:var(--mut);font-size:11px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
 .rng{display:flex;gap:6px;margin-bottom:8px}.rng button{flex:1;padding:6px;border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:8px;font:inherit;font-size:12px}
 .rng button.on{background:var(--fg);color:var(--bg)}
@@ -34,11 +34,10 @@ th{color:var(--mut);font-weight:600;font-size:11px;vertical-align:bottom}th i{di
 thead{position:sticky;top:0;background:var(--card)}tr.tot td{font-weight:700;color:var(--fg)}tr.tot:last-child td{border-bottom:2px solid var(--line)}
 #tip{font-size:12px;color:var(--mut);min-height:18px;margin-top:4px}
 .err{color:#c0392b}.err button{margin-left:8px}
-@media(max-width:520px){.kpi{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body><div class="wrap">
-<h1>커밋 기록</h1><div class="sub" id="upd">불러오는 중…</div>
+<div class="hd"><h1>커밋 기록</h1><div class="sub" id="upd">불러오는 중…</div></div>
 <div class="kpi" id="kpi"></div>
 <div class="card"><div class="rng" id="rng"></div><div id="chart"></div><div id="tip">막대를 누르면 그날 저장소별 수</div><div class="leg" id="leg"></div></div>
 <div class="card tw"><table id="tb"></table></div>
@@ -52,11 +51,10 @@ function day(r,d){ var x=D.repos[r]&&D.repos[r].days[d]; return x||[0,0]; }
 function tot(d){ var s=0; R.forEach(function(r){ s+=day(r[0],d)[0]; }); return s; }
 function draw(){
   var today=kst(0), first=today; R.forEach(function(r){ var k=Object.keys((D.repos[r[0]]||{days:{}}).days); if(k.length&&k[0]<first) first=k[0]; });
-  var all=0,cl=0,au=0,cx=0; R.forEach(function(r){ var d=(D.repos[r[0]]||{days:{}}).days; for(var k in d){ all+=d[k][0]; cl+=d[k][1]; au+=d[k][2]||0; cx+=d[k][3]||0; } });
-  var pct=function(c,n){ return n?(Math.floor(c/n*1000)/10)+'%':'-'; };   // 내림(99.95%를 100%로 보이지 않게)
-  document.getElementById('kpi').innerHTML=[[all.toLocaleString(),'누적'],[tot(today),'오늘'],[tot(kst(1)),'어제'],[pct(cl,all-au-cx),'Claude 비율']]
-    .map(function(a){ return '<div><b>'+a[0]+'</b><span>'+a[1]+'</span></div>'; }).join('');
-  document.getElementById('upd').textContent='갱신 '+D.updated+' KST · 시작 '+first+' · 비율은 자동(봇·PC 결과) '+au+'개·Codex '+cx+'개 빼고';
+  var all=0; R.forEach(function(r){ var d=(D.repos[r[0]]||{days:{}}).days; for(var k in d) all+=d[k][0]; });
+  document.getElementById('kpi').innerHTML=[[all.toLocaleString(),'누적'],[tot(today),'오늘'],[tot(kst(1)),'어제']]
+    .map(function(a){ return '<div><span>'+a[1]+'</span><b>'+a[0]+'</b></div>'; }).join('');
+  document.getElementById('upd').textContent='시작 '+first+' · 갱신 '+D.updated+' KST';
   var days=[]; var st=RNG?addDay(today,-RNG+1):first; for(var d=st;d<=today;d=addDay(d,1)) days.push(d);
   var max=1; days.forEach(function(d){ max=Math.max(max,tot(d)); });
   var c=document.getElementById('chart'),W=Math.max(300,c.clientWidth||880),H=Math.round(Math.min(260,Math.max(180,W*.45))),L=26,B=18,bw=(W-L)/days.length,s='';
