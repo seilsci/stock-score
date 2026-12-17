@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'12817c46',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'17b4b9b2',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -52,7 +52,7 @@ a{color:var(--c1)}
 .af{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:6px}.af label{display:block;font-size:12px;color:var(--t2)}.af .w2{grid-column:1/3}.af input,.af select{display:block;width:100%;box-sizing:border-box;margin-top:3px;border:1px solid var(--grid);border-radius:10px;padding:9px 10px;font-size:16px;font-family:inherit;background:var(--s);color:var(--t1)}.af input[autocapitalize]{text-transform:uppercase}.af3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .btn.go{background:var(--c1);color:#fff;font-weight:700}
 .tgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 12px}@media (min-width:760px){.tgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.air{color:var(--t2);font-weight:600}.tc{container-type:inline-size;cursor:pointer;display:flex;flex-direction:column}.tc>.pr{margin-bottom:10px}.tc>.btn.wide{margin-top:auto}.tt{display:flex;justify-content:space-between;align-items:center;gap:8px}.tt b{font-size:18px}.leg{font-size:13.5px;margin-top:6px;line-height:1.45}@media (max-width:759px){.leg{font-size:min(13.5px,3.6cqi);letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}   /* 폰(한 단): 편 한 줄. 3.6cqi에서 시작해 fitLeg가 이 기기 글꼴로 넘치지 않는 가장 큰 크기로 맞춤(2026-12-16) */
+.air{color:var(--t2);font-weight:600}.tc{container-type:inline-size;cursor:pointer;display:flex;flex-direction:column}.tc>.pr{margin-bottom:10px}.tc>.tb{margin-top:auto;display:flex;gap:6px;align-items:stretch}.tb .btn.wide{flex:1;margin:10px 0 0}.btn.del{margin:10px 0 0;padding:11px 12px;font-size:14px;color:#c0392b}.tt{display:flex;justify-content:space-between;align-items:center;gap:8px}.tt b{font-size:18px}.leg{font-size:13.5px;margin-top:6px;line-height:1.45}@media (max-width:759px){.leg{font-size:min(13.5px,3.6cqi);letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}   /* 폰(한 단): 편 한 줄. 3.6cqi에서 시작해 fitLeg가 이 기기 글꼴로 넘치지 않는 가장 큰 크기로 맞춤(2026-12-16) */
 .pr{border-top:1px solid var(--grid);margin-top:10px;padding-top:8px}.pr .row{align-items:baseline}.spk{height:46px;margin-top:4px}.btn.wide{display:block;width:100%;margin:10px 0 0;padding:11px;font-size:14px}
 </style></head><body><div class="wrap" id="app"><div class="sub">불러오는 중…</div></div>
 <script>
@@ -249,7 +249,7 @@ function renderList(){
       '<div class="pr">'+(dl?'<div class="row"><span><b style="color:'+DU+'">● Duet 직접</b> '+esc(dl.ts.slice(5).replace('-','.'))+'</span><b style="color:'+DU+';font-size:22px">'+won(dl.amt)+'원</b></div>':'<div class="row"><span><b style="color:'+DU+'">● Duet 직접</b></span><span class="mu">아직 없음</span></div>')+
       (gl?'<div class="row"><span>Google '+esc(gl.ts.slice(5).replace('-','.'))+(gl.once?' <small class="mu">(1회)</small>':'')+'</span><b style="font-size:17px">'+won(gl.amt)+'원</b></div>':'')+
       '<div class="row"><span>'+(paid?'산 값 '+won(paid)+'원':'아직 안 삼')+'</span>'+(paid&&ref?'<span class="tag '+(df<=0?'dn':'up')+'">'+(dl?'Duet':'Google')+' 기준 '+(df>0?'+':'−')+won(Math.abs(df))+(df<=0?'↓':'↑')+'</span>':'<span></span>')+'</div>'+spark(DT,g,paid)+'</div>'+
-      '<button class="btn wide" data-trip="'+esc(t.key)+'">📈 자세히 보기 (그래프·기록)</button></div>';});
+      '<div class="tb"><button class="btn wide" data-trip="'+esc(t.key)+'">📈 자세히 보기 (그래프·기록)</button>'+(t.main?'':'<button class="btn del" data-del="'+esc(t.key)+'" aria-label="여정 지우기"'+(WR?' disabled':'')+'>🗑 지우기</button>')+'</div></div>';});
   if(LT!=='past')h+=ADD?addForm(v):'<div class="card add" data-a="topen">+ 여정 추가</div>';
   h+='</div><div class="foot" style="text-align:center;margin-top:12px"><span id="flNow">'+esc(v.now)+'</span> 기준 · <a href="#" data-a="rekey">주소·키 다시 입력</a><br><span id="flT" style="font-size:11px">'+esc(STAMP)+'</span></div>';
   app.innerHTML=h;fitLeg();
@@ -271,6 +271,12 @@ app.addEventListener('click',function(e){
     var best=null,bd=1e9;sv.querySelectorAll('circle.pt').forEach(function(c){var dx=c.cx.baseVal.value-q.x,dy=c.cy.baseVal.value-q.y,d=dx*dx*4+dy*dy;if(d<bd){bd=d;best=c;}});
     if(best&&bd<2500){SEL=best.getAttribute('data-i');SELU=true;render();}return;}
   var cd=e.target.closest('rect.cd');if(cd){SELC=+cd.getAttribute('data-k');render();return;}
+  // 여정 지우기(2026-12-17 사용자 "지우는 버튼 만들어줘 간단하게" "한번은 정말로 지울꺼냐고 물어봐야해"): 한 번 묻고 → 서버 flightTripDel(같은 일정이면 두 번 와도 같은 결과)
+  var dl=e.target.closest('[data-del]');if(dl){e.preventDefault();if(WR)return;var dk=dl.getAttribute('data-del'),dt=(D&&D.trips||[]).filter(function(x){return String(x[0])===dk;})[0];
+    if(!confirm('이 여정 카드를 정말 지울까요?\n'+(dt&&dt[1]||dk)+'\n\n지우면 되돌릴 수 없어요(Duet 기록은 남아요).'))return;
+    WR++;MSG='';OKM='';render();
+    call('flightTripDel',[[dk]],{ka:1}).then(function(){WR--;if(D){D.trips=(D.trips||[]).filter(function(x){return String(x[0])!==dk;});try{LS.setItem('fl_boot',JSON.stringify(D));}catch(e){}}OKM='여정을 지웠어요.';draw();})
+      .catch(function(x){WR--;MSG='여정 지우기 실패: '+x.message;render();});return;}
   var tc=e.target.closest('[data-trip]');if(tc){e.preventDefault();go(tc.getAttribute('data-trip'));return;}
   var lt=e.target.closest('[data-lt]');if(lt){LT=lt.getAttribute('data-lt');render();return;}
   var b=e.target.closest('[data-rng],[data-a],[data-now],[data-view],[data-cu]');if(!b)return;
