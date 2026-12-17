@@ -31,7 +31,7 @@ svg{display:block;width:100%;height:auto}#chart{width:100%}svg text{fill:var(--m
 .tw{overflow-x:auto;padding:4px 8px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
 th,td{padding:5px 3px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left;color:var(--mut)}
 th{color:var(--mut);font-weight:600;font-size:11px;vertical-align:bottom}th i{display:block;width:8px;height:8px;border-radius:2px;margin:0 0 3px auto}
-thead{position:sticky;top:0;background:var(--card)}tr.tot td{font-weight:700;color:var(--fg);border-bottom:2px solid var(--line)}
+thead{position:sticky;top:0;background:var(--card)}tr.tot td{font-weight:700;color:var(--fg)}tr.tot:last-child td{border-bottom:2px solid var(--line)}
 #tip{font-size:12px;color:var(--mut);min-height:18px;margin-top:4px}
 .err{color:#c0392b}.err button{margin-left:8px}
 @media(max-width:520px){.kpi{grid-template-columns:repeat(2,1fr)}}
@@ -70,11 +70,15 @@ function draw(){
     document.getElementById('tip').textContent=d+' · '+tot(d)+'개 — '+R.filter(function(r){ return day(r[0],d)[0]; }).map(function(r){ return r[1]+' '+day(r[0],d)[0]; }).join(', '); };
   document.getElementById('leg').innerHTML=R.map(function(r){ return '<span><i style="background:'+r[2]+'"></i>'+r[1]+'</span>'; }).join('');
   // 표: 가로 = 사이트, 세로 = 날짜(최근이 위, 커밋 없는 날은 뺌), 맨 위 줄 = 이 기간 합
-  var sum=R.map(function(r){ var n=0; days.forEach(function(d){ n+=day(r[0],d)[0]; }); return n; }), gt=0; sum.forEach(function(n){ gt+=n; });
-  var h='<thead><tr><th>날짜</th>'+R.map(function(r){ return '<th><i style="background:'+r[2]+'"></i>'+r[1]+'</th>'; }).join('')+'<th>합</th></tr>'
-    +'<tr class="tot"><td>'+(RNG?RNG+'일':'전체')+'</td>'+sum.map(function(n){ return '<td>'+(n||'')+'</td>'; }).join('')+'<td>'+gt+'</td></tr></thead><tbody>';
+  //    칸 순서 = 전체 누적이 많은 사이트부터(사용자 "가로 왼쪽부터 누적으로 제일 커밋 많은순"). 위 두 줄 = 전체 누적, 고른 기간 합
+  var cum=function(r){ var d=(D.repos[r[0]]||{days:{}}).days,n=0; for(var k in d) n+=d[k][0]; return n; };
+  var C=R.map(function(r){ return [r,cum(r)]; }).sort(function(a,b){ return b[1]-a[1]; }), T=C.map(function(x){ return x[0]; });
+  var sum=T.map(function(r){ var n=0; days.forEach(function(d){ n+=day(r[0],d)[0]; }); return n; }), gt=0; sum.forEach(function(n){ gt+=n; });
+  var h='<thead><tr><th>날짜</th>'+T.map(function(r){ return '<th><i style="background:'+r[2]+'"></i>'+r[1]+'</th>'; }).join('')+'<th>합</th></tr>'
+    +'<tr class="tot"><td>누적</td>'+C.map(function(x){ return '<td>'+x[1]+'</td>'; }).join('')+'<td>'+all+'</td></tr>'
+    +(RNG?'<tr class="tot"><td>'+RNG+'일</td>'+sum.map(function(n){ return '<td>'+(n||'')+'</td>'; }).join('')+'<td>'+gt+'</td></tr>':'')+'</thead><tbody>';
   days.slice().reverse().forEach(function(d){ var t=tot(d); if(!t) return;
-    h+='<tr><td>'+(d.slice(0,4)==today.slice(0,4)?d.slice(5):d.slice(2))+'</td>'+R.map(function(r){ var n=day(r[0],d)[0]; return '<td>'+(n||'')+'</td>'; }).join('')+'<td><b>'+t+'</b></td></tr>'; });
+    h+='<tr><td>'+(d.slice(0,4)==today.slice(0,4)?d.slice(5):d.slice(2))+'</td>'+T.map(function(r){ var n=day(r[0],d)[0]; return '<td>'+(n||'')+'</td>'; }).join('')+'<td><b>'+t+'</b></td></tr>'; });
   document.getElementById('tb').innerHTML=h+'</tbody>';
 }
 document.getElementById('rng').innerHTML=[[30,'30일'],[90,'90일'],[0,'전체']].map(function(a){ return '<button data-r="'+a[0]+'"'+(a[0]==RNG?' class="on"':'')+'>'+a[1]+'</button>'; }).join('');
