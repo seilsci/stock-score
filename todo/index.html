@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://script.google.com"><link rel="preconnect" href="https://script.googleusercontent.com">
 <script>/* 처음 열기 자료(todoBoot)를 화면 코드(약 150KB)를 읽기 전에 먼저 요청(2026-12-14, 항공권 FL.boot·주식점수 LITE_P·순위컷 __GK와 같음).
    TDA.post = 서버 부르기: 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 1.5초 뒤 두 번 더(once면 한 번만: 쓰기는 다시 보내면 두 번 적힐 수 있음). TDA.B = 판 번호(build.py가 넣음) */
-var TDA={B:'d7c7c308',boot:null,post:function(fn,args,u,k,once){var n=0;function one(){n++;
+var TDA={B:'333faa16',boot:null,post:function(fn,args,u,k,once){var n=0;function one(){n++;
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]})}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){try{return JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}})
     .catch(function(e){if(!once&&n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -276,6 +276,10 @@ function everyRule(t){if(t.rep!=='마다')return null;var m=/(\d+)\s*(일|주|�
   return e;}
 function evSnap(e,x){for(var i=0;i<70;i++,x++){if(wd(x)!==e.w)continue;var p=ymdP(x),k=Math.ceil(p[2]/7),last=p[2]+7>mlen(p[0],p[1]);
     if(e.nth.indexOf(k)>=0||(last&&e.nth.indexOf(-1)>=0))return x;}return null;}
+function nthIn(y,m,n,w){var L=mlen(y,m),f=dayOf(y,m,1);if(n>0){var x=f+(w-wd(f)+7)%7+(n-1)*7;return x<=dayOf(y,m,L)?x:null;}var l=dayOf(y,m,L);return l-(wd(l)-w+7)%7;}
+// 'N개월마다 N째 요일'의 다음 회차: N째가 하나면 N개월 뒤 그 달의 N째 요일(1개월 셋째 월 = 매달 셋째 월, 2026-12-17 사용자), 여럿이면 N개월 뒤부터 처음 오는 것(당기지 않음)
+function evStep(e,x,km){var q=ymdP(x);if(e.nth.length!==1)return evSnap(e,addMon(q[0],q[1],q[2],km));
+  for(var mi=q[0]*12+q[1]-1+km,g=0;g<24;g++,mi+=km){var d=nthIn(Math.floor(mi/12),mi%12+1,e.nth[0],e.w);if(d!=null)return d;}return null;}
 function inMonth(t,y,m){var r=t.mr,L=mlen(y,m);
   if(r.k==='lt')return t.seil?seilLast(y,m):lastTrade(y,m);if(r.k==='ft')return t.seil?seilFirst(y,m):firstTrade(y,m);
   if(r.k==='last')return dayOf(y,m,L);if(r.k==='day')return dayOf(y,m,Math.min(r.n,L));
@@ -304,7 +308,7 @@ function inYear(t,Y){return t.lu?luToSolar(Y,t.m,t.d):dayOf(Y,t.m,Math.min(t.d,m
 function addMon(y,m,d,k){var mi=y*12+m-1+k,Y=Math.floor(mi/12),M=mi-Y*12+1;return dayOf(Y,M,Math.min(d,mlen(Y,M)));}
 function shDay(t,x){if(x==null)return x;if(t.seil)return t.shift==='prev'?seilPrev(x):seilNext(x);if(!t.shift)return x;return tripAdj(t.shift==='prev'?bizPrev(x):bizNext(x));}   // 휴일이면 다음/전 영업일(+여행 전 당김)
 function aftPend(t){var ds=aftDone(t),L=ds.length?ds[ds.length-1]:null;if(L==null)return shDay(t,t.s);var e=t.ev,q=ymdP(L),x;   // '한 날부터': 마지막으로 한 날 + N
-  if(e.u==='일'||e.u==='주')x=L+e.n*(e.u==='주'?7:1);else{x=addMon(q[0],q[1],q[2],e.n*(e.u==='년'?12:1));if(e.nth.length)x=evSnap(e,x);}return shDay(t,x);}
+  if(e.u==='일'||e.u==='주')x=L+e.n*(e.u==='주'?7:1);else{x=e.nth.length?evStep(e,L,e.n*(e.u==='년'?12:1)):addMon(q[0],q[1],q[2],e.n*(e.u==='년'?12:1));}return shDay(t,x);}
 function aftDone(t){return Object.keys(t.done).filter(function(k){return t.done[k];}).map(parseD).filter(function(x){return x!=null;}).sort(function(a,b){return a-b;});}
 function nextOcc(t,from){if(t.aft){var ds=aftDone(t);for(var i=0;i<ds.length;i++)if(ds[i]>=from)return ds[i];var pn=aftPend(t);return pn>=from&&!t.done[ymd(pn)]?pn:null;}
   if(t.seil&&(t.rep==='매일'||t.rep==='매주')){for(var z=rawOcc(t,from),gz=0;z!=null&&gz<400;z=rawOcc(t,z+1),gz++)if(seilDay(z))return z;return null;}   // '세일과학 영업일만'인 매일·매주: 영업일이 아닌 날은 건너뜀
@@ -321,7 +325,7 @@ function rawOcc(t,from){   // from 이후(그날 포함) 첫 번째 날(휴일 �
     case '마다':var e=t.ev;
       if(e.u==='일'||e.u==='주'){var st=e.n*(e.u==='주'?7:1);return t.s+Math.ceil((F-t.s)/st)*st;}
       var km=e.n*(e.u==='년'?12:1),k0;
-      if(e.nth.length){for(x=t.s,i=0;x!=null&&x<F&&i<2400;i++){var q=ymdP(x);x=evSnap(e,addMon(q[0],q[1],q[2],km));}return x;}
+      if(e.nth.length){for(x=evSnap(e,t.s),i=0;x!=null&&x<F&&i<2400;i++)x=evStep(e,x,km);return x;}   // 첫 회차도 시작 날짜부터 처음 오는 N째 요일
       k0=Math.max(0,Math.floor(((p[0]-t.y)*12+p[1]-t.m)/km)-1);
       for(i=0;i<4;i++){x=addMon(t.y,t.m,t.d,(k0+i)*km);if(x>=F)return x;}return null;
   }
