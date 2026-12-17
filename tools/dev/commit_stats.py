@@ -5,6 +5,8 @@
   /home/user(이 저장소의 부모) 아래 저장소들의 origin/main 기록을 KST 날짜별로 셈(merge 제외).
   claude = 작성자나 Co-Authored-By에 claude가 있는 커밋. 여기 없는 저장소는 기존 data.json 값을 그대로 둠.
   훅이 올리는 자동 커밋(제목 'commit-stats:')은 세지 않음.
+  하루 칸 = [전체, claude, 자동, codex]. 자동 = 봇(GitHub Actions)·PC 시험 결과 커밋, codex = CODEX 저장소의 그 날짜 전 Claude 아닌 커밋
+  (사용자 2026-12-18 "5월은 chatgpt codex"). 화면의 Claude 비율 = claude / (전체 − 자동 − codex).
 통과 기준: data.json이 만들어지고 days 합 = 저장소별 total, 출력 줄의 '오늘' 수가 git log로 센 것과 같음.
 """
 import json, os, subprocess, sys, datetime as dt
@@ -15,6 +17,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 BASE = os.path.dirname(ROOT)
 OUT = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else os.path.join(ROOT, 'commits', 'data.json')
 REPOS = ['household-ledger', 'stock-score', 'decoder-helper', 'seilsci-homepage', 'galaxy-ko', 'seil-ledger-appscript', 'seil-bizautomation-vba']
+AUTO_SUBJ = ('시험 결과 (',)            # PC stock_exp.bat가 올리는 결과 커밋
+CODEX = {'seilsci-homepage': '2026-06-01'}   # 이 날짜 전 Claude 아닌 커밋은 ChatGPT Codex
 KST = dt.timezone(dt.timedelta(hours=9))
 
 def git(r, *a):
@@ -24,13 +28,16 @@ def count(r, fetch):
     if fetch: subprocess.run(['git', '-C', r, 'fetch', '-q', 'origin', 'main'], capture_output=True, timeout=60)
     ref = 'origin/main' if git(r, 'rev-parse', '-q', '--verify', 'origin/main').strip() else 'HEAD'
     out = git(r, 'log', ref, '--no-merges', '--format=%at\x1f%an %ae\x1f%(trailers:key=Co-Authored-By,valueonly,separator=;)\x1f%s\x1e')
-    days = defaultdict(lambda: [0, 0])
+    days = defaultdict(lambda: [0, 0, 0, 0])
+    cx = CODEX.get(os.path.basename(r), '')
     for rec in out.split('\x1e'):
         p = rec.strip('\n').split('\x1f')
         if len(p) < 4 or not p[0].strip() or p[3].startswith('commit-stats:'): continue
         d = dt.datetime.fromtimestamp(int(p[0]), KST).strftime('%Y-%m-%d')
         days[d][0] += 1
         if 'claude' in (p[1] + p[2]).lower(): days[d][1] += 1
+        elif '[bot]' in p[1] or p[3].startswith(AUTO_SUBJ): days[d][2] += 1
+        elif d < cx: days[d][3] += 1
     return dict(sorted(days.items()))
 
 def main():
@@ -44,7 +51,8 @@ def main():
         res = list(ex.map(lambda n: count(os.path.join(BASE, n), fetch), names))
     for name, days in zip(names, res):
         data['repos'][name] = {'days': days}
-        print(f"{name:24} 누적 {sum(v[0] for v in days.values()):4}  오늘 {days.get(today, [0, 0])[0]:3}")
+        t = [sum(v[i] for v in days.values()) for i in range(4)]
+        print(f"{name:24} 누적 {t[0]:4}  오늘 {days.get(today, [0])[0]:3}  claude {t[1]:4}  자동 {t[2]:3}  codex {t[3]:3}")
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     s = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
     with open(OUT, 'w') as f: f.write(s + '\n')
