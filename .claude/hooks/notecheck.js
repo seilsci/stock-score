@@ -42,7 +42,7 @@ for (const r of repos) {
   if (fs.existsSync(skF)) { try { fs.unlinkSync(skF); } catch (e) {} ok(); continue; }
   if (!shas.length) { ok(); continue; }
   const files = new Set();
-  for (const s of shas) for (const f of (sh(`git diff-tree --no-commit-id --name-only -r ${s}`, r) || '').split('\n')) if (f) files.add(f);
+  for (const s of shas) for (const f of (sh(`git -c core.quotePath=false diff-tree --no-commit-id --name-only -r ${s}`, r) || '').split('\n')) if (f) files.add(f);
   const all = [...files], rec = all.filter(f => REC.test(f)), work = all.filter(f => !REC.test(f) && !SKIP.test(f));
   if (rec.length || !work.length) { ok(); continue; }
   bad.push(`- ${path.basename(r)}: Claude 커밋 ${shas.length}개, 바뀐 파일 ${work.length}개(${work.slice(0, 4).join(', ')}${work.length > 4 ? ' …' : ''})인데 notes·CLAUDE.md 기록 없음`);
