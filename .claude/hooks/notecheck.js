@@ -8,8 +8,8 @@
 //          커밋 안 한 변경은 안 봄(물어보려고 멈춘 중간 작업을 막지 않게). 막은 뒤 같은 턴에 다시 막지 않음(stop_hook_active).
 // 시험: echo '{"cwd":"'$PWD'"}' | node .claude/hooks/notecheck.js; echo $?   (0 = 통과·해당 없음, 2 = 막음)
 // 통과 기준: 범위 안 Claude 커밋에 기록 파일 변경이 1개 이상, 또는 기록 대상 파일 변경이 0개.
-// 커밋 기록 페이지(stock-score/commits/): 통과했고 새 Claude 커밋이 있었으면 stock-score/tools/dev/commit_stats.py로 data.json을 새로 세어
-//   그 파일 하나만 stock-score main에 올림(임시 index로 origin/main 위에 커밋 → 작업 브랜치·안 올린 작업은 건드리지 않음). 실패해도 막지 않음.
+// 커밋 기록 페이지(사이트 저장소 commits/, 사이트 = seilsci.github.io, 옮기기 전엔 stock-score): 통과했고 새 Claude 커밋이 있었으면 commit_stats.py로 data.json을 새로 세어
+//   그 파일 하나만 사이트 저장소 main에 올림(임시 index로 origin/main 위에 커밋 → 작업 브랜치·안 올린 작업은 건드리지 않음). 실패해도 막지 않음.
 const { execSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 
@@ -56,8 +56,10 @@ process.stderr.write('[기록 확인 훅] 올린 작업에 기록이 빠졌어�
   '\n→ 기록할 필요가 없는 변경이면 이유를 답에 쓰고 그 저장소에서 `touch .git/notecheck_skip`.\n');
 process.exit(2);
 
-function stats() {   // 커밋 기록 data.json만 stock-score main에 올림
-  const ss = path.join(parent, 'stock-score'), py = path.join(ss, 'tools/dev/commit_stats.py');
+function stats() {   // 커밋 기록 data.json만 사이트 저장소 main에 올림
+  // 사이트 저장소: seilsci.github.io로 옮겼으면 그쪽(tools/commit_stats.py), 아니면 stock-score(tools/dev/)
+  let ss = path.join(parent, 'seilsci.github.io'), py = path.join(ss, 'tools/commit_stats.py');
+  if (!fs.existsSync(py)) { ss = path.join(parent, 'stock-score'); py = path.join(ss, 'tools/dev/commit_stats.py'); }
   if (!fs.existsSync(py)) return;
   const gd = sh('git rev-parse --git-dir', ss); if (!gd) return;
   const gdir = path.resolve(ss, gd), tmp = path.join(gdir, 'cs_data.json'), env = 'GIT_INDEX_FILE="' + path.join(gdir, 'cs_index') + '" ';

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""저장소별 하루 커밋 수 → commits/data.json (commits/index.html이 그림)
+"""저장소별 하루 커밋 수 → <이 저장소>/commits/data.json (commits/index.html이 그림; 사이트를 seilsci.github.io로 옮기면 그쪽 tools/에 있음)
 언제: 2026-12-17 "한곳에서 누적해서 보고싶어서". Claude 작업이 끝날 때 notecheck 훅이 자동으로 부름(손으로 돌려도 됨).
 쓰는 법: python3 tools/dev/commit_stats.py [--no-fetch] [--out 파일]   (--out: 그 파일을 옛 값으로 읽고 거기에 씀, 훅이 씀)
   /home/user(이 저장소의 부모) 아래 저장소들의 origin/main 기록을 KST 날짜별로 셈(merge 제외).
@@ -15,7 +15,8 @@ import json, os, re, subprocess, sys, datetime as dt
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.abspath(__file__))
+while not os.path.isdir(os.path.join(ROOT, '.git')) and os.path.dirname(ROOT) != ROOT: ROOT = os.path.dirname(ROOT)   # 이 파일이 든 저장소(stock-score tools/dev/ 또는 seilsci.github.io tools/)
 BASE = os.path.dirname(ROOT)
 OUT = sys.argv[sys.argv.index('--out') + 1] if '--out' in sys.argv else os.path.join(ROOT, 'commits', 'data.json')
 AUTO_SUBJ = ('시험 결과 (',)            # PC stock_exp.bat가 올리는 결과 커밋
