@@ -1,0 +1,48 @@
+# 커밋 기록(commits/data.json)을 1시간마다 셈 — 어느 Claude 세션·PC·사람이 올렸든 맞춤(notecheck 훅은 훅이 있는 세션에서만 돎).
+# 언제: 2026-12-18 사용자 "왜 갱신이 안돼? 훅이 일안하는듯" → "Actions로 1시간마다 세게 해줘".
+# 필요한 Secret: STATS_TOKEN(읽기 전용 fine-grained 토큰, seilsci 저장소 전부 Contents: Read). 없으면 공개 저장소만 세고 비공개는 지난 값 그대로.
+# 세는 법은 tools/dev/commit_stats.py(옆 폴더의 저장소를 셈) — 여기선 저장소를 기록만(파일 없이, --filter=tree:0) 받아 옆에 둠.
+# 수가 그대로면 안 올림. 올리는 커밋 제목 'commit-stats:'은 세지 않음. 손으로: Actions → commit-stats → Run workflow.
+name: commit-stats
+on:
+  schedule: [{ cron: '17 * * * *' }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: commit-stats, cancel-in-progress: false }
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: '${{ github.event.repository.name }}', fetch-depth: 0 }
+      - name: 다른 저장소 기록 받기
+        env:
+          T: ${{ secrets.STATS_TOKEN }}
+          GH_TOKEN: ${{ secrets.STATS_TOKEN || github.token }}
+          SELF: ${{ github.event.repository.name }}
+        run: |
+          if [ -n "$T" ]; then
+            L=$(gh api 'user/repos?affiliation=owner&per_page=100' --jq '.[] | select(.owner.login=="seilsci") | .name')
+            H="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$T" | base64 -w0)"
+          else
+            echo "STATS_TOKEN 없음 → 공개 저장소만 셈"; L=$(gh api 'users/seilsci/repos?per_page=100' --jq '.[].name'); H=""
+          fi
+          for n in $L; do
+            [ "$n" = "$SELF" ] && continue
+            git -c http.extraheader="$H" clone -q --no-checkout --filter=tree:0 --single-branch -b main "https://github.com/seilsci/$n" "$n" 2>/dev/null && echo "받음 $n" || echo "건너뜀 $n(main 없음·권한 없음)"
+          done
+      - name: 세기·올리기
+        working-directory: ${{ github.event.repository.name }}
+        run: |
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for i in 1 2 3; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 tools/dev/commit_stats.py --no-fetch
+            # 'updated' 시각만 바뀐 건 안 올림
+            if python3 -c "import json,subprocess as s;a=json.load(open('commits/data.json'));b=json.loads(s.run(['git','show','HEAD:commits/data.json'],capture_output=True,text=True).stdout or '{}');exit(0 if a.get('repos')==b.get('repos') else 1)"; then echo "수 그대로"; exit 0; fi
+            git add commits/data.json && git commit -q -m "commit-stats: 커밋 기록 갱신(자동, Actions)"
+            git push -q origin HEAD:main && { echo "올림"; exit 0; }
+            sleep 5
+          done
+          exit 1
