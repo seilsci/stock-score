@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'7f131b24',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'9033362c',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -63,6 +63,8 @@ var SRC={google:{n:'Google',c:'#2563eb'}};   // 2026-12-14 사용자: Google만(
 var DU='#ea580c';   // Duet 직접 확인 색(2026-12-15): 서버 v.duet = '항공권 Duet' 탭의 모든 일정 줄 [시각,일정,확인한 곳,총액,가는 편,오는 편,운임,메모]
 // 여정 카드(2026-12-16): 주소에 ?t=일정 글자가 없으면 여정 카드 목록, 있으면 그 여정 자세히. v.trips = '항공권 일정' 탭 줄(지금 여정 v.main이 맨 앞)
 // [일정,이름,가는 편,오는 편,출발일,인원·운임,산 값,메모]. Google(SerpApi)은 지금 여정만 찍음, 다른 여정은 Duet 값만
+// 카드 추가·지우기 단추는 평소 숨김(2026-12-18 사용자 "카드 삭제 추가기능은 안보이게 해줘" — 카드는 스카이스캐너 목록·queue로 만듦), 주소 끝에 ?edit=1이면 보임
+var EDIT=/[?&]edit=1(&|$)/.test(location.search);
 function tripUrl(){try{return new URLSearchParams(location.search).get('t')||'';}catch(e){return '';}}
 function tripsOf(v){return (v.trips||[]).map(function(r){return{key:String(r[0]),name:r[1]||'',out:r[2]||'',back:r[3]||'',dep:String(r[4]||''),who:r[5]||'',paid:Number(r[6])||0,memo:r[7]||'',g:Number(r[8])||0,gts:String(r[9]||''),main:String(r[0])===v.main};});}
 function tripOf(v,key){return tripsOf(v).filter(function(t){return t.key===key;})[0]||null;}
@@ -247,15 +249,15 @@ function renderList(){
   if(MSG)h+='<div class="err">'+esc(MSG)+(LERR?'<br><button class="btn" data-a="reload">다시 불러오기</button>':'')+'</div>';
   if(OKM)h+='<div class="okm">'+esc(OKM)+'</div>';
   h+='<div class="lbar"><button data-lt="now" class="'+(LT!=='past'?'on':'')+'">추적 중 <b>'+now.length+'</b></button><button data-lt="past" class="'+(LT==='past'?'on':'')+'">지난 여정 <b>'+past.length+'</b></button><span>'+esc(String(v.now||'').slice(5).replace('-','.'))+' KST 기준</span></div><div class="tgrid">';
-  if(!L.length)h+='<div class="card mu" style="font-size:13px">'+(LT==='past'?'지난 여정이 없어요.':'추적 중인 여정이 없어요. 아래 \'+ 여정 추가\'로 날짜·편명을 넣으면 카드가 생겨요.')+'</div>';
+  if(!L.length)h+='<div class="card mu" style="font-size:13px">'+(LT==='past'?'지난 여정이 없어요.':'추적 중인 여정이 없어요.'+(EDIT?' 아래 \'+ 여정 추가\'로 날짜·편명을 넣으면 카드가 생겨요.':''))+'</div>';
   L.forEach(function(t){var DT=duetOf(v,t.key),dl=DT.length?DT[DT.length-1]:null,g=t.main?G:[],gl=g.length?g[g.length-1]:t.g?{amt:t.g,ts:t.gts,once:1}:null,paid=(t.main?v.paid:t.paid)||0,dd=ddayOf(t),ref=dl||gl,df=paid&&ref?ref.amt-paid:0;
     h+='<div class="card tc" data-trip="'+esc(t.key)+'"><div class="tt"><b>'+esc(t.name||t.key)+'</b>'+(dd!==null?'<span class="tag '+(dd>=0?'up':'')+'">'+(dd>=0?'D-'+dd:'지남')+'</span>':'')+'</div>'+
       '<div class="leg">'+legH(t.out)+'</div><div class="leg">'+legH(t.back)+'</div>'+(t.who?'<div class="foot" style="margin-top:4px">'+esc(t.who)+'</div>':'')+
       '<div class="pr">'+(dl?'<div class="row"><span><b style="color:'+DU+'">● Duet 직접</b> '+esc(dl.ts.slice(5).replace('-','.'))+'</span><b style="color:'+DU+';font-size:22px">'+won(dl.amt)+'원</b></div>':'<div class="row"><span><b style="color:'+DU+'">● Duet 직접</b></span><span class="mu">아직 없음</span></div>')+
       (gl?'<div class="row"><span>Google '+esc(gl.ts.slice(5).replace('-','.'))+(gl.once?' <small class="mu">(1회)</small>':'')+'</span><b style="font-size:17px">'+won(gl.amt)+'원</b></div>':'')+
       '<div class="row"><span>'+(paid?'산 값 '+won(paid)+'원':'아직 안 삼')+'</span>'+(paid&&ref?'<span class="tag '+(df<=0?'dn':'up')+'">'+(dl?'Duet':'Google')+' 기준 '+(df>0?'+':'−')+won(Math.abs(df))+(df<=0?'↓':'↑')+'</span>':'<span></span>')+'</div>'+spark(DT,g,paid)+'</div>'+
-      '<div class="tb"><button class="btn wide" data-trip="'+esc(t.key)+'">📈 자세히 보기 (그래프·기록)</button>'+(t.main?'':'<button class="btn del" data-del="'+esc(t.key)+'" aria-label="여정 지우기"'+(WR?' disabled':'')+'>🗑 지우기</button>')+'</div></div>';});
-  if(LT!=='past')h+=ADD?addForm(v):'<div class="card add" data-a="topen">+ 여정 추가</div>';
+      '<div class="tb"><button class="btn wide" data-trip="'+esc(t.key)+'">📈 자세히 보기 (그래프·기록)</button>'+(t.main||!EDIT?'':'<button class="btn del" data-del="'+esc(t.key)+'" aria-label="여정 지우기"'+(WR?' disabled':'')+'>🗑 지우기</button>')+'</div></div>';});
+  if(LT!=='past'&&EDIT)h+=ADD?addForm(v):'<div class="card add" data-a="topen">+ 여정 추가</div>';
   h+='</div><div class="foot" style="text-align:center;margin-top:12px"><span id="flNow">'+esc(v.now)+'</span> 기준 · <a href="#" data-a="rekey">주소·키 다시 입력</a><br><span id="flT" style="font-size:11px">'+esc(STAMP)+'</span></div>';
   app.innerHTML=h;fitLeg();
 }
