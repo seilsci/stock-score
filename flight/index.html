@@ -9,7 +9,7 @@
 // ka = 쓰기(지금 찍기·산 값): 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감, decoder-helper 기록 보내기와 같음).
 //      다시 시도할 땐 끔(keepalive로 Apps Script의 주소 넘김을 못 따라가는 브라우저가 있어도 두 번째에 받게. 서버 쪽 쓰기는 두 번 와도 같은 결과)
 // B = 판 번호(build.py --flight가 파일 내용으로 채움, version.txt와 비교해 새 판이면 새로 받음)
-var FL={T0:0,boot:null,B:'506ad0aa',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
+var FL={T0:0,boot:null,B:'90b54b18',post:function(fn,args,u,k,ka){var n=0;function one(){n++;var t=performance.now();
   return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&n===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(s){var j;try{j=JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}if(j&&typeof j==='object'){j.sz=s.length;j.rt=performance.now()-t;j.n=n;}return j;})
     .catch(function(e){if(n<3)return new Promise(function(z){setTimeout(z,1500);}).then(one);throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
@@ -95,9 +95,10 @@ function rowsOf(v){return (v.rows||[]).map(function(r,i){return{i:i,ts:String(r[
 // Duet 직접 확인(2026-12-15 사용자 "직접만 추적한거 반영하고 Duet이 직접했다고"): Google 점·캔들·기록 표와 섞지 않고 주황 점·따로 카드로
 // 카드 순서(2026-12-18 사용자 "첫번째 카드를 제외하고 가격낮은순으로 정렬하고 한번도 호출못해서 가격이 없는 카드는 숨겨줘"):
 // 지금 여정이 맨 앞, 나머지는 최근 값(Duet·스카이스캐너 > Google) 낮은 순, 값이 없는 카드는 모두 숨김("지금도 그렇게 해줘 가격없는거 숨기라는 의미")
-function lineup(v,T,G){var pr=function(t){var d=duetOf(v,t.key);if(d.length)return d[d.length-1].amt;var g=t.main?G:[];return g.length?g[g.length-1].amt:t.g||0;};
+// 카드 순서: 지금 여정 맨 앞, 나머지는 마지막 가격 낮은 순. 가격이 없거나 마지막 가격이 7일보다 오래된 카드는 숨김(2026-12-18 사용자 "1주일이상 가격 자료를 하나도 못받은 카드도 숨겨줘")
+function lineup(v,T,G){var wk=Date.now()-7*864e5,pr=function(t){var d=duetOf(v,t.key),gt=t.g&&t.gts?kms(t.gts):0;t.pt=Math.max(d.length?d[d.length-1].t:0,isFinite(gt)?gt:0);if(d.length)return d[d.length-1].amt;var g=t.main?G:[];return g.length?g[g.length-1].amt:t.g||0;};
   T.forEach(function(t){t.pr=pr(t);});
-  return T.filter(function(t){return t.main||t.pr>0;}).sort(function(a,b){return (b.main-a.main)||((a.pr>0?0:1)-(b.pr>0?0:1))||(a.pr-b.pr);});}
+  return T.filter(function(t){return t.main||(t.pr>0&&t.pt>=wk);}).sort(function(a,b){return (b.main-a.main)||((a.pr>0?0:1)-(b.pr>0?0:1))||(a.pr-b.pr);});}
 function duetOf(v,key){return (v.duet||[]).filter(function(r){return String(r[1])===key;}).map(function(r){return{ts:String(r[0]),t:kms(r[0]),place:r[2],amt:typeof r[3]==='number'?r[3]:Number(String(r[3]).replace(/[^\d.]/g,''))||0,out:r[4],back:r[5],fare:r[6],memo:r[7]};}).filter(function(p){return isFinite(p.t)&&p.amt>0;}).sort(function(a,b){return a.t-b.t;});}
 // 캔들에 쓰는 줄(출처가 Google 하나라 곧 Google 값 그대로; 여러 출처일 땐 출처별 최근 24시간 값 중 가장 싼 값)
 function minLine(P){var last={},out=[];P.forEach(function(p){last[p.src]=p;var m=null;for(var s in last){var q=last[s];if(p.t-q.t<=864e5&&(m===null||q.amt<m.amt))m=q;}if(m)out.push({t:p.t,v:m.amt,from:m});});return out;}
