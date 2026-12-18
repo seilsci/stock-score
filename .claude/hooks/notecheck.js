@@ -8,7 +8,7 @@
 //          커밋 안 한 변경은 안 봄(물어보려고 멈춘 중간 작업을 막지 않게). 막은 뒤 같은 턴에 다시 막지 않음(stop_hook_active).
 // 시험: echo '{"cwd":"'$PWD'"}' | node .claude/hooks/notecheck.js; echo $?   (0 = 통과·해당 없음, 2 = 막음)
 // 통과 기준: 범위 안 Claude 커밋에 기록 파일 변경이 1개 이상, 또는 기록 대상 파일 변경이 0개.
-// 커밋 기록 페이지(사이트 저장소 commits/, 사이트 = seilsci.github.io, 옮기기 전엔 stock-score): 통과했고 새 Claude 커밋이 있었으면 commit_stats.py로 data.json을 새로 세어
+// 커밋 기록(사이트 저장소 seilsci.github.io 첫 화면, 자료 data.json): 통과했고 새 Claude 커밋이 있었으면 commit_stats.py로 data.json을 새로 세어
 //   그 파일 하나만 사이트 저장소 main에 올림(임시 index로 origin/main 위에 커밋 → 작업 브랜치·안 올린 작업은 건드리지 않음). 실패해도 막지 않음.
 const { execSync } = require('child_process');
 const fs = require('fs'), path = require('path');
@@ -57,22 +57,21 @@ process.stderr.write('[기록 확인 훅] 올린 작업에 기록이 빠졌어�
 process.exit(2);
 
 function stats() {   // 커밋 기록 data.json만 사이트 저장소 main에 올림
-  // 사이트 저장소: seilsci.github.io로 옮겼으면 그쪽(tools/commit_stats.py), 아니면 stock-score(tools/dev/)
-  let ss = path.join(parent, 'seilsci.github.io'), py = path.join(ss, 'tools/commit_stats.py');
-  if (!fs.existsSync(py)) { ss = path.join(parent, 'stock-score'); py = path.join(ss, 'tools/dev/commit_stats.py'); }
+  // 사이트 저장소 seilsci.github.io가 옆에 clone돼 있을 때만(없으면 그 저장소 Actions가 1시간마다 셈)
+  const ss = path.join(parent, 'seilsci.github.io'), py = path.join(ss, 'tools/commit_stats.py');
   if (!fs.existsSync(py)) return;
   const gd = sh('git rev-parse --git-dir', ss); if (!gd) return;
   const gdir = path.resolve(ss, gd), tmp = path.join(gdir, 'cs_data.json'), env = 'GIT_INDEX_FILE="' + path.join(gdir, 'cs_index') + '" ';
   for (let i = 0; i < 2; i++) {
     sh('git fetch -q origin main', ss);
-    const prev = sh('git show origin/main:commits/data.json', ss) || '';
+    const prev = sh('git show origin/main:data.json', ss) || '';
     try { fs.writeFileSync(tmp, prev); } catch (e) { return; }
     if (sh(`python3 "${py}" --out "${tmp}"`, ss) === null) return;
     const now = fs.readFileSync(tmp, 'utf8'), body = s => s.replace(/"updated":"[^"]*",?/, '').trim();
     if (body(now) === body(prev)) return;   // 수가 그대로면 안 올림
     const blob = sh(`git hash-object -w "${tmp}"`, ss);
     if (!blob || sh(env + 'git read-tree origin/main', ss) === null) return;
-    if (sh(env + `git update-index --add --cacheinfo 100644,${blob},commits/data.json`, ss) === null) return;
+    if (sh(env + `git update-index --add --cacheinfo 100644,${blob},data.json`, ss) === null) return;
     const tree = sh(env + 'git write-tree', ss); if (!tree) return;
     const c = sh(`git commit-tree ${tree} -p origin/main -m "commit-stats: 커밋 기록 갱신(자동)"`, ss); if (!c) return;
     if (sh(`git push -q origin ${c}:refs/heads/main && echo y`, ss) === 'y') return;   // 거절(그새 main이 바뀜)되면 한 번 더
