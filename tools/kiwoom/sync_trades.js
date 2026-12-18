@@ -25,7 +25,7 @@ async function post(body) {
 let EXMAP = {}; try { const e = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.kiwoom_ex.json'), 'utf8')); Object.keys(e).forEach(site => { EXMAP[String(e[site].code).toUpperCase()] = site; }); } catch (e) {}   // 키움 티커(BRKb) → 사이트 티커(BRK B)
 (async () => {
   const dates = ONEDATE ? [ONEDATE] : Array.from({ length: DAYS }, (_, i) => kstDate(i));
-  let fx = 0; try { const { usQuote } = require('./kw'); } catch (e) {}
+  let fx = 0;
   const found = [];
   for (const d of dates) {
     // 미국

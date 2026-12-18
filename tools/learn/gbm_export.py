@@ -2,7 +2,6 @@
 # 쓰는 법(PC, data/ 필요, 손으로 — run.sh는 안 부름): node gbm_dump.js data/ev_all.csv → python3 gbm_export.py data → data/ext_scores.csv → 다음 7_backtest.js가 '9 외부 모델'로 비교. 트리 모델은 채택 보류(notes/14)
 import numpy as np, pandas as pd, warnings, lightgbm as lgb, sys
 warnings.filterwarnings('ignore')
-import sys
 S = (sys.argv[1] if len(sys.argv) > 1 else 'data').rstrip('/') + '/'
 d = pd.read_csv(S + 'ev_all.csv')
 d['Y'] = d.ym // 100
@@ -14,16 +13,6 @@ mac = [c for c in d.columns if c.startswith('m_')]
 d['arith'] = (np.exp(d.t12_fd.clip(-3, 3)) - 1).clip(-0.95, 4)
 d['mrank'] = d.groupby('ym').y.rank(pct=True) - 0.5
 d['mdm'] = d.y - d.groupby('ym').y.transform('mean')
-
-def zs(tr, te, cols):
-    lo = tr[cols].quantile(0.01); hi = tr[cols].quantile(0.99)
-    a = tr[cols].clip(lo, hi, axis=1); b = te[cols].clip(lo, hi, axis=1)
-    m = a.mean(); s = a.std().replace(0, 1)
-    return ((a - m) / s).fillna(0).values, ((b - m) / s).fillna(0).values
-
-def ridge(X, y, lam):
-    Xb = np.c_[np.ones(len(X)), X]; P = np.eye(Xb.shape[1]) * lam; P[0, 0] = 0
-    return np.linalg.solve(Xb.T @ Xb + P, Xb.T @ y)
 
 def run(name, fit_predict, cols, lab='y', years=range(2012, 2026)):
     out = []
@@ -50,11 +39,6 @@ def run(name, fit_predict, cols, lab='y', years=range(2012, 2026)):
     print(f"{name:34s} IC {e.ic:+.3f}/{l.ic:+.3f} | top4초과(산술) {e.top4:+.3f}/{l.top4:+.3f} | top4초과(log) {e.top4log:+.3f}/{l.top4log:+.3f} | 상위10% {e.top10:+.3f}/{l.top10:+.3f} | 하위10% {e.bot10:+.3f}/{l.bot10:+.3f}  (월 {len(R)})", flush=True)
     return r
 
-def f_ridge(lam):
-    def f(tr, te, cols, lab):
-        A, B = zs(tr, te, cols); w = ridge(A, tr[lab].clip(-2, 3).values if lab == 'y' else tr[lab].values, lam)
-        return np.c_[np.ones(len(B)), B] @ w
-    return f
 def f_lgb(params, rounds=300, objective='regression'):
     def f(tr, te, cols, lab):
         p = dict(objective=objective, learning_rate=0.03, num_leaves=8, max_depth=3, min_data_in_leaf=150, feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1, lambda_l2=10, verbose=-1, seed=1)

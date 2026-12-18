@@ -32,7 +32,7 @@ async function csv(id) {
     if (Object.keys(o).length) out[ym] = o;
   });
   fs.writeFileSync(path.join(DATA, 'rates.json'), JSON.stringify(out));
-  const ks = Object.keys(out).sort(); const f = k => out[k] || {};
+  const ks = Object.keys(out).sort();
   console.log(`금리 자료: ${ks[0]}~${ks[ks.length - 1]} ${ks.length}개월 → ${path.join(DATA, 'rates.json')}`);
   ks.slice(-6).forEach(k => console.log(k, JSON.stringify(out[k])));
 })();

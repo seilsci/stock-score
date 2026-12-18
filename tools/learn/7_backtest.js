@@ -641,7 +641,7 @@ if (process.env.MA_SWEEP === '1') {
   const mk = us => { const c = ym => topL(ym).filter(e => (e.r.x[US] === 1) === us); return summ(simulate(ym => c(ym).slice(0, 4), 4, C1, { ...o0, cand: c })).cagr; };
   res.kr = mk(false); res.us = mk(true);
   res.bottom = summ(simulate(ym => botL(ym).slice(0, 4), 4, C1, { ...o0, cand: botL })).cagr;
-  const rr = []; for (let sd = 1; sd <= (+process.env.MA_SEEDS || 20); sd++) { const rnd = rng(sd); const sh = ym => { const a = [...(byYm.get(ym) || [])], r = rng(sd * 7 + (ym % 997)); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }; rr.push(summ(simulate(ym => sh(ym).slice(0, 4), 4, C1, { ...o0, cand: sh })).cagr); }
+  const rr = []; for (let sd = 1; sd <= (+process.env.MA_SEEDS || 20); sd++) { const sh = ym => { const a = [...(byYm.get(ym) || [])], r = rng(sd * 7 + (ym % 997)); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }; rr.push(summ(simulate(ym => sh(ym).slice(0, 4), 4, C1, { ...o0, cand: sh })).cagr); }
   rr.sort((a, b) => a - b); res.rand = { med: rr[Math.floor(rr.length / 2)], p90: rr[Math.floor(rr.length * 0.9)], min: rr[0], max: rr[rr.length - 1], n: rr.length, beat: rr.filter(v => v >= res.cfgs[0].cagr).length };
   fs.writeFileSync(path.join(DATA, `masweep_${MAN}${res.tag}.json`), JSON.stringify(res));
   console.log(`\nMA${MAN} 끝: 즉시+tp2x ${(res.cfgs[0].cagr * 100).toFixed(1)}%, 무작위 중앙값 ${(res.rand.med * 100).toFixed(1)}%`);
@@ -1152,7 +1152,7 @@ if (process.env.STAGE3 !== '0') {
     const a = run(get, 'fd');
     return { fd: a, me: run(get, 'me'), kr: run(kr, 'fd'), us: run(us, 'fd'), ic: icOf(map), early: cagrOver(a.yearly, early), late: cagrOver(a.yearly, late) };
   }
-  const A = { n: 'A', cols: PRICE }, base = (extra) => ({ cols: PRICE, lam: 1000, tf: 'raw', ...extra });
+  const base = (extra) => ({ cols: PRICE, lam: 1000, tf: 'raw', ...extra });
   const SPECS = [   // [그룹, 이름, 점수 만드는 방법]
     ['0 기준', 'orig · 지금 사이트 모델 (정답 = 첫 10이평 이탈까지)', () => walk(base({ lab: 'orig' }))],
     ['1 정답을 실제 규칙 수익으로', 'me · 월말 진입 + 지금 판매 규칙', () => walk(base({ lab: 'me' }))],
@@ -1475,7 +1475,7 @@ if (process.env.STAGE12 !== '0') {
 const AD7 = { sec: null };
 if (process.env.STAGE13 !== '0') {
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
-  const B = +process.env.AD7_HALVES || 8, topL13 = ym => scored[kA].get(ym) || [];
+  const B = +process.env.AD7_HALVES || 8;
   const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
   const AL = {
     '종가>5>10>20이평': (o, k) => { const c = o.m.get(k), a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20); return (c != null && a != null && b != null && d != null) ? (c > a && a > b && b > d) : null; },
@@ -1503,7 +1503,7 @@ if (process.env.STAGE13 !== '0') {
     m.forEach(a => a.sort((x, y) => y.s - x.s)); mapCache.set(key, m); return m;
   };
   const run13 = (o, cand, N) => summ(simulate(ym => cand(ym).slice(0, N || 4), N || 4, C1, { lotSize: true, lotAll: true, fill: true, cand, firstDay: true, tpTrail: 2, grace: 2, graceRate: true, ...o }));
-  const SEC1 = '① 확인 매수 + 추가 매수', SEC2 = '② 정배열 정의', SEC3 = '③ 점수 기여';
+  const SEC1 = '① 확인 매수 + 추가 매수', SEC2 = '② 정배열 정의';
   const V = [];
   [0, 0.1].forEach(t => {
     const mp = getMap(t, '5>10>20이평'), cand = ym => mp.get(ym) || [], tn = `확인 매수(가상 +${t * 100}% 이상 + 5>10>20)`;
@@ -1537,7 +1537,6 @@ if (process.env.STAGE14 !== '0') {
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
   const B = +process.env.AD8_HALVES || 8, iVol = fi('volat12');
   const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
-  const aligned = (o, k) => { const a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20); return (a != null && b != null && d != null) ? (a > b && b > d) : null; };
   const alignMode = (mode, o, k) => {                                // 정배열 변형(튜닝 시험용): full = 5>10>20(현재), s5_10 = 5>10만, p20 = 5>10 이고 종가>20이평, none = 안 봄
     const a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20), c = o.m.get(k);
     if (mode === 'none') return true;
@@ -1998,7 +1997,7 @@ if (AD3.rows) {
 // ── 추가 매수 심화 보고
 if (AD2.sec) {
   const Rr = AD2.sec, pc1 = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%', pp = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%p';
-  const early = YEARS_ALL.filter(y => y <= 2019), late = YEARS_ALL.filter(y => y > 2019), mean = a => a.reduce((x, y) => x + y, 0) / a.length, first = Rr[0];
+  const early = YEARS_ALL.filter(y => y <= 2019), late = YEARS_ALL.filter(y => y > 2019), mean = a => a.reduce((x, y) => x + y, 0) / a.length;
   let cur = '';
   Rr.forEach(r => {
     if (r.sec !== cur) { cur = r.sec; log(''); log(`## 추가 매수 심화 ${cur}`); log('방식                                   전체    앞쪽    뒤쪽    낙폭    기준 대비 효과(종목 절반 되풀이 평균 · 표준편차 · 이긴 비율)'); }
@@ -2077,7 +2076,6 @@ if (WF.res) {
   };
   grp('익절 트레일', c => c.tp ? c.tp + 'x' : '없음', '없음', c => c.N + '|' + c.sl.n);
   grp('매도 방식  ', c => c.sl.n, '이탈 즉시', c => c.N + '|' + c.tp);
-  const rateNo = c => c.sl.g ? c.sl.g : 0;
   log('  (금리 규칙) 유예2: 금리 있음 − 없음 / 유예3: 금리 있음 − 없음');
   [2, 3].forEach(g => { const d = []; WF.cfgs.filter(c => c.sl.g === g && c.sl.r).forEach(c => { const b = find2(c, g); if (b) d.push(gm(c, R0.oosYears) - gm(b, R0.oosYears)); }); log(`    유예${g}: ${(d.reduce((a, b) => a + b, 0) / d.length * 100).toFixed(1)}%p  이긴 짝 ${(d.filter(v => v > 0).length / d.length * 100).toFixed(0)}%`); });
   function find2(c, g) { return WF.cfgs.find(x => x.N === c.N && x.tp === c.tp && x.sl.g === g && !x.sl.r); }

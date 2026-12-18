@@ -23,7 +23,7 @@ function feats(r, P, extra) {
 }
 // ── 로지스틱 회귀 실험
 function runLR(cols, o = {}) {
-  const sc = [], lab = [], keep = [];
+  const sc = [], lab = [];
   for (const Y of TEST) {
     let tr = trainSet(ALL, Y);
     if (o.window) tr = tr.filter(r => r.ym >= (Y - o.window) * 100);
@@ -42,7 +42,7 @@ function runLR(cols, o = {}) {
 }
 // ── 그레이디언트 부스팅(나무) 실험: 32칸 히스토그램, 로그 손실
 function runGB(cols, o) {
-  const sc = [], lab = [], keep = [];
+  const sc = [], lab = [];
   for (const Y of TEST) {
     const tr = trainSet(ALL, Y), te = L.filter(r => Math.floor(r.ym / 100) === Y);
     if (tr.length < 300 || !te.length) continue;

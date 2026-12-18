@@ -17,7 +17,7 @@ const needs={ // 코드 → [필요 자료(파일/폴더), 키 환경변수, 설
  '82':[[],[],''],'83':[[],[],''],'84':[[],[],'']};
 const canFetch=new Set(['304','305','16','17','72','18','91','93']);   // exp.sh가 먼저 받아 주는 것
 const rows=[];let bad=0;
-for(const [seq,code,date,...nm] of ord){
+for(const [seq,code,,...nm] of ord){
   const issues=[],notes=[];
   const c=code;
   const inList=bt.includes(seq);   // 이번에 돌릴 시험만 검사(목록에 없는 시험은 건너뜀)

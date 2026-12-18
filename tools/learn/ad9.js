@@ -7,7 +7,7 @@
 
 function build(c, which) {
   const { V, AD8, pool, simulate, simOpt, summ, C1, DEP, mi, ymOf, px, fx, ma10, maAtN, F, fi, US, TURN, ETF, hash01, rateJ, MACRO, scored, kA, byYm, CO_NAME, coKey, chg, rtk,
-    YEARS_ALL, log, cagrOver, END, rescore, ALL, dailyOf, score, z, prep, fitRidge, MK, divOf, fs, path, DATA, RAW } = c;
+    YEARS_ALL, log, cagrOver, END, rescore, ALL, dailyOf, score, z, prep, fitRidge, MK, divOf, fs, path, DATA } = c;
   const want = String(which).split(',').map(s => s.trim());
   const on = n => want.includes('all') || want.includes(String(n));
   const pc = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
@@ -89,7 +89,7 @@ function build(c, which) {
   const cloudTop = (o, k) => { const kk = k - 13, ta = midHL(o, kk, 5), ki = midHL(o, kk, 13), sb = midHL(o, kk, 26); if (ta == null || ki == null || sb == null) return null; return Math.max((ta + ki) / 2, sb); };    // 일목 구름(5·13·26개월, 13개월 이동)
   const r2K = (o, k, n = 12) => { const y = []; for (let j = n - 1; j >= 0; j--) { const v = cl(o, k - j); if (!(v > 0)) return null; y.push(Math.log(v)); } const xm = (n - 1) / 2, ym2 = y.reduce((s, v) => s + v, 0) / n; let sxy = 0, sxx = 0, syy = 0; y.forEach((v, i) => { sxy += (i - xm) * (v - ym2); sxx += (i - xm) ** 2; syy += (v - ym2) ** 2; }); return syy ? sxy * sxy / (sxx * syy) : null; };
   const betaK = (o, k, key, n = 36) => { const xs = [], ys = []; for (let j = 0; j < n; j++) { const a = cl(o, k - j), b2 = cl(o, k - j - 1), ia = idxAt(key, k - j), ib = idxAt(key, k - j - 1); if (!(a > 0 && b2 > 0 && ia > 0 && ib > 0)) continue; ys.push(a / b2 - 1); xs.push(ia / ib - 1); } if (xs.length < 18) return null; const mx = mean(xs), my = mean(ys); let sxy = 0, sxx = 0; xs.forEach((x, i) => { sxy += (x - mx) * (ys[i] - my); sxx += (x - mx) ** 2; }); return sxx ? sxy / sxx : null; };
-  const normS = y => String(y).replace(/[^A-Za-z0-9]/g, '').toUpperCase(), sfn = y => y.replace(/[^A-Za-z0-9.\-]/g, '_');
+  const sfn = y => y.replace(/[^A-Za-z0-9.\-]/g, '_');
   let SICJ = null; const sicG = y => { if (isKR(y)) return null; if (SICJ === null) { try { SICJ = JSON.parse(fs.readFileSync(path.join(DATA, 'sic.json'), 'utf8')); } catch (e) { SICJ = {}; } } const a = SICJ[sfn(y)]; return a && a.sic ? String(a.sic).padStart(4, '0').slice(0, 2) : null; };
   let BRD = null;                                                          // 시장 폭: 월별 이평 위 비율·신고가−신저가 수(범위 종목 전체)
   const breadth = k => { if (BRD === null) { BRD = new Map(); const syms = [...new Set(ALL.map(r => r.y))]; syms.forEach(y => { const o = px(y), keys = [...o.m.keys()].sort((a, b2) => a - b2); keys.forEach(kk => { const m = maAtN(o, kk, 10), c0 = o.m.get(kk); if (!(m > 0 && c0 > 0)) return; const e = BRD.get(kk) || { n: 0, up: 0, hi: 0, lo: 0 }; e.n++; if (c0 > m) e.up++; let h12 = -1, l12 = 1e18, ok = true; for (let j = 1; j <= 12; j++) { const v = o.m.get(kk - j); if (!(v > 0)) { ok = false; break; } h12 = Math.max(h12, v); l12 = Math.min(l12, v); } if (ok) { if (c0 > h12) e.hi++; if (c0 < l12) e.lo++; } BRD.set(kk, e); }); }); } const e = BRD.get(k); return e && e.n > 100 ? { up: e.up / e.n, nhnl: e.hi - e.lo } : null; };
@@ -384,7 +384,6 @@ function build(c, which) {
   // ═════ 묶음 13: 판매 규칙 2 — 5이평(③)을 여러 방향에서 흔들어 봄: 시장별 길이·두 이평 조합·금리 기간·익절·종목 수·문턱·재매수·손절·현금 굴리기·순위·타이밍·시장·무작위 순위
   if (on(13)) {
     const S = n => `13-${n}`;
-    const Cx = f => { const x = JSON.parse(JSON.stringify(C1)); f(x); return x; };
     const dd = p => ({ exitFn: h => (h.last <= h.peak * (1 - p) ? 'ddstop' : null) });
     const cashIdx = (key, w = 1) => ({ cashRetFn: k => { const a = idxAt(key, k), b = idxAt(key, k - 1); return a && b ? (a * (key === 'sp' || key === 'nq' ? fx(k) : 1)) / (b * (key === 'sp' || key === 'nq' ? fx(k - 1) : 1)) - 1 : 0; } });
     const cashMix = { cashRetFn: k => { const f = key => { const a = idxAt(key, k), b = idxAt(key, k - 1); return a && b ? (a * (key === 'sp' ? fx(k) : 1)) / (b * (key === 'sp' ? fx(k - 1) : 1)) - 1 : 0; }; return (f('sp') + f('ks')) / 2; } };
@@ -691,7 +690,6 @@ function build(c, which) {
     let nUs = 0, nSic = 0, nSp = 0; mBase.forEach(a => a.forEach(e => { if (!isKR(e.r.y)) { nUs++; if (sicGroup(e.r.y) != null) nSic++; if (spAddedYm(e.r.y) !== undefined) nSp++; } }));
     const diversify = (m, cap) => wrap(m, a => { const cnt = new Map(), first = [], rest = []; for (const e of a) { const g = sicGroup(e.r.y); if (g == null) { first.push(e); continue; } const c = cnt.get(g) || 0; if (c < cap) { first.push(e); cnt.set(g, c + 1); } else rest.push(e); } return first.concat(rest); });
     [1, 2].forEach(cap => { A10('E 업종 분산', `10이평 · 같은 업종(SIC 앞 2자리)은 한 달에 ${cap}종목까지 먼저 고르고 나머지는 뒤로`, diversify(mBase, cap)); A5('E 업종 분산', `5이평 · 같은 업종(SIC 앞 2자리)은 한 달에 ${cap}종목까지 먼저 고르고 나머지는 뒤로`, diversify(m5, cap)); });
-    const spf = (m, f) => wrap(m, a => a.filter(e => f(spAddedYm(e.r.y), ymOf(e.cj))));
     [['미래에 S&P500에 들어갈 종목은 제외(그 시점엔 편입 전)', (d, y) => !(d !== undefined && d > 0 && d > y)], ['S&P500에 이미 들어가 있던 미국 종목만(한국은 그대로, 편입 안 된 미국 종목 제외)', (d, y) => d === undefined ? false : d <= y], ['아직 S&P500 편입 전이던 종목만(대조, 한국은 그대로)', (d, y) => d !== undefined && d > y]].forEach(([nm, f], i) => {
       const f2 = (d, y) => d === undefined && !(nm.startsWith('S&P500에 이미') || nm.startsWith('아직')) ? true : f(d, y);
       const g2 = (m) => wrap(m, a => a.filter(e => isKR(e.r.y) ? true : f2(spAddedYm(e.r.y), ymOf(e.cj))));
@@ -1027,7 +1025,7 @@ function build(c, which) {
     const LISTCAP = new Map(); try { JSON.parse(fs.readFileSync(path.join(DATA, 'lists.json'), 'utf8')).forEach(x => LISTCAP.set(x.y, x.cap)); } catch (e) {}
     const nF = F.length;
     const newF = r => { const o = px(r.y), t0 = mi(r.ym), x = r.x.slice(); const c0 = cl(o, t0);
-      let mn = 1e18, mx = -1, pk = -1, mdd = 0, ok = true; for (let j = 11; j >= 0; j--) { const v = cl(o, t0 - j), l = o.lo.get(t0 - j); if (!(v > 0)) { ok = false; break; } if (l > 0) mn = Math.min(mn, l); pk = Math.max(pk, v); mdd = Math.min(mdd, v / pk - 1); }
+      let mn = 1e18, pk = -1, mdd = 0, ok = true; for (let j = 11; j >= 0; j--) { const v = cl(o, t0 - j), l = o.lo.get(t0 - j); if (!(v > 0)) { ok = false; break; } if (l > 0) mn = Math.min(mn, l); pk = Math.max(pk, v); mdd = Math.min(mdd, v / pk - 1); }
       x[nF] = ok && mn < 1e17 ? c0 / mn - 1 : NaN; x[nF + 1] = ok ? mdd : NaN;
       const dr = dailyRets(r.y, t0 - 2, t0); x[nF + 2] = dr && dr.length > 10 ? sdOf(dr) : NaN; const dr6 = dailyRets(r.y, t0 - 5, t0); x[nF + 3] = dr6 ? dr6.filter(v => v >= 0.29).length : NaN;
       const cap = LISTCAP.get(r.y); x[nF + 4] = cap > 0 && c0 > 0 && o.lastC > 0 ? Math.log10(cap * c0 / o.lastC) : NaN; const mo = r.ym % 100; x[nF + 5] = Math.sin(2 * Math.PI * mo / 12); x[nF + 6] = Math.cos(2 * Math.PI * mo / 12);
@@ -1193,7 +1191,7 @@ function build(c, which) {
         log('판매 이평 × 익절 (열 = 없음·1.5배·2.5배·3배; 2배는 위 표 유예 2달 열):'); [4, 5, 6, 7, 8, 10].forEach(N => log(`이평 ${String(N).padStart(2)}: ${[0, 1.5, 2.5, 3].map(t => cell('C', N, t)).join(' ')}`));
         const ycol = v => Yrs.map(y => v.full.yearly[y] ?? 0), M = G.map(ycol), nV = G.length, nY = Yrs.length;
         // 걸어가며 고르기: 그 전 연도 성과가 가장 좋은 설정을 다음 해에 씀(확장 창 / 최근 3년)
-        const wf = (mode) => { const chosen = [], base = V.find(v => v.name === '10이평 · 기준'); const res = []; for (let yi = 4; yi < nY; yi++) { let best = -1, bv = -1e9; for (let i = 0; i < nV; i++) { const lo = mode === 3 ? yi - 3 : 0; let p = 1; for (let j = lo; j < yi; j++) p *= 1 + M[i][j]; const sc2 = Math.pow(p, 1 / (yi - lo)); if (sc2 > bv) { bv = sc2; best = i; } } res.push(M[best][yi]); chosen.push(G[best].name.replace('격자', '')); } return { res, chosen }; };
+        const wf = (mode) => { const chosen = []; const res = []; for (let yi = 4; yi < nY; yi++) { let best = -1, bv = -1e9; for (let i = 0; i < nV; i++) { const lo = mode === 3 ? yi - 3 : 0; let p = 1; for (let j = lo; j < yi; j++) p *= 1 + M[i][j]; const sc2 = Math.pow(p, 1 / (yi - lo)); if (sc2 > bv) { bv = sc2; best = i; } } res.push(M[best][yi]); chosen.push(G[best].name.replace('격자', '')); } return { res, chosen }; };
         const cg = a => Math.pow(a.reduce((p, x) => p * (1 + x), 1), 1 / a.length) - 1;
         const w1 = wf(0), w3 = wf(3), mean0 = []; for (let yi = 4; yi < nY; yi++) mean0.push(mean(M.map(r => r[yi])));
         const bs = V.find(v => v.name === '10이평 · 기준'); const bY = bs ? Yrs.slice(4).map(y => bs.full.yearly[y] ?? 0) : null;
@@ -2856,7 +2854,6 @@ function build(c, which) {
         const ym = ymOf(k), a = ev.filter(e => e.ym === +ym), h = a.filter(e => e.has).length, n = (candOf(mBase)(ym) || []).length;
         log(`${ym}  ${String(a.length).padStart(10)}  ${String(h).padStart(9)}  ${String(a.length - h).padStart(9)}  ${String(n).padStart(8)}${k === mi(200501) ? '   ← 후보 0개였던 달' : ''}`);
       }
-      const n0 = [...new Set(ev.filter(e => e.y === 2004).map(e => e.has))];
       log(''); log(`## 79 판정: 2004년 돌파 이벤트 ${ev.filter(e => e.y === 2004).length}건 중 점수 있는 것 ${ev.filter(e => e.y === 2004 && e.has).length}건` + (ev.filter(e => e.y === 2004 && e.has).length === 0 && ev.some(e => e.y === 2004) ? ' → 2004년 돌파는 전부 점수가 없어 2005-01 확인 후보가 될 수 없음(시험 시작 효과 확인)' : ' → 점수 있는 2004년 돌파가 있음: 다른 원인 확인 필요'));
     }));
   }
@@ -2870,7 +2867,6 @@ function build(c, which) {
     const xv = (r, n) => { const v = r.x[X[n]]; return v == null || !isFinite(v) ? null : v; };
     const key = e => e.r.y + '|' + e.sym, hot = (a, ym, minN) => a.length >= minN && a.length > 0 && strongM(a[0].cj);
     const rerank = (minN, cmp) => wrap(mBase, (a, ym) => (hot(a, ym, minN) ? [...a].sort(cmp(a)) : a));
-    const nm = (c, n) => `${c} ${n}`;
     add(S('기준'), 'A2 지금 규칙(점수 순, 한국6·미국10)', { cand: candOf(mBase), o: oK });
     [1, 2, 3].forEach(sd => add(S('대조'), `대조: 강한 달·후보 10개 이상이면 무작위 순(씨앗 ${sd})`, { cand: rerank(10, a => (x, y) => hash01(x.r.y + '|' + x.cj + '|' + sd) - hash01(y.r.y + '|' + y.cj + '|' + sd)), o: oK }));
     add(S('대조'), '대조: 강한 달·후보 10개 이상이면 점수 낮은 순', { cand: rerank(10, a => (x, y) => x.s - y.s), o: oK });
@@ -3030,7 +3026,7 @@ function build(c, which) {
     });
     safe('104 회복 기간', () => {
       const eq = []; let idx = 1; arr.forEach(x => { idx *= 1 + x; eq.push(idx); });
-      let pk = 0, worst = 0, ws = 0, we = 0, pkI = 0;
+      let worst = 0, ws = 0, we = 0, pkI = 0;
       eq.forEach((v, i) => { if (v >= eq[pkI]) pkI = i; const dd = v / eq[pkI] - 1; if (dd < worst) { worst = dd; ws = pkI; we = i; } });
       let rec = null; for (let i = we; i < eq.length; i++) if (eq[i] >= eq[ws]) { rec = i - ws; break; }
       log(`[104] 최대 낙폭 ${pc(worst)}: 고점 뒤 ${we - ws}개월에 바닥, 고점 회복까지 ${rec == null ? '아직 못 함' : rec + '개월(고점 기준)'}`);
@@ -3077,7 +3073,7 @@ function build(c, which) {
       line('시총 상위 범위 전체 종목 동일 비중(비용 없음, 생존 편향 포함)', a);
     });
     safe('111 같은 기간 무작위 종목', () => {
-      const tr = (sm.trades || []).filter(t => t.ret != null && t.buyYm && t.sellYm), R = rng(5), strat = [], rnd = [];
+      const tr = (sm.trades || []).filter(t => t.ret != null && t.buyYm && t.sellYm), R = rng(5), strat = [];
       const sims = [];
       for (let it = 0; it < 200; it++) {
         const v = [];

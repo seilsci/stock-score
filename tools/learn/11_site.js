@@ -94,7 +94,6 @@ try {
 // 이번 exp_result.txt에 없는 시험(예: 지난번 묶음 41의 막대·손실 배수, 28의 범위 폭)은 지난 site_stats.json 값을 그대로 이어 씀
 try {
   const prev = JSON.parse(fs.readFileSync(path.join(__dirname, 'result', 'site_stats.json'), 'utf8'));
-  const keep = (g, re) => { Object.keys((prev[g]) || {}).filter(k => re.test(k) && text[k] === undefined && g === 'text' || (g === 'num' && re.test(k) && num[k] === undefined)).forEach(k => { (g === 'text' ? text : num)[k] = prev[g][k]; }); };
   const RE = /^(bTop|bIx|bAll|bRand|lossX|lossXpct|bigX|bwIx|bwAll|bwRand|cap[A-Z]\w*)$/;
   Object.keys(prev.text || {}).filter(k => RE.test(k) && text[k] === undefined).forEach(k => { text[k] = prev.text[k]; });
   Object.keys(prev.num || {}).filter(k => RE.test(k) && num[k] === undefined).forEach(k => { num[k] = prev.num[k]; });

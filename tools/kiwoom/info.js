@@ -62,7 +62,7 @@ async function fills(date) {
   const d = date || new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const r = await call('/api/dostk/acnt', 'kt00007', { ord_dt: d, qry_tp: '1', stk_bond_tp: '1', sell_tp: '0', stk_cd: '', fr_ord_no: '', dmst_stex_tp: 'KRX' });
   if (r.j.return_code !== 0) return fail('체결내역', r);
-  const [k, rows] = arrOf(r.j);
+  const [, rows] = arrOf(r.j);
   if (RAW) { console.log('최상위 필드:', Object.keys(r.j).join(', ')); console.log('줄 필드:', rows[0] ? Object.keys(rows[0]).join(', ') : '(내역 없음)'); }
   console.log('[주문·체결 내역]', d, rows.length + '건');
   rows.forEach(x => console.log((x.stk_nm || x.stk_cd || '') + ' ' + (x.io_tp_nm || x.sell_tp || '') + ' 주문' + fmt(x.ord_qty) + '주 체결' + fmt(x.cntr_qty) + '주 체결가 ' + fmt(x.cntr_pric || x.cntr_uv)));

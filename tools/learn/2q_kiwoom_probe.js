@@ -31,7 +31,6 @@ const log = s => { console.log(s); out.push(s); };
     if (only && only !== id) continue;
     log(`\n=== ${name} (${id}) ===`);
     for (const body of bodies) {
-      let shown = false;
       for (const p of paths) {
         let r; try { r = await call(p, id, body); } catch (e) { log(`  ${p} ${JSON.stringify(body)} → 오류 ${e.message.slice(0, 100)}`); await sleep(700); continue; }
         const [lk, L] = listOf(r.j), ok = r.j.return_code === 0;
@@ -40,7 +39,7 @@ const log = s => { console.log(s); out.push(s); };
           const f = L[0], l = L[L.length - 1];
           log('    첫 줄: ' + JSON.stringify(f).slice(0, 380));
           if (L.length > 1) log('    끝 줄: ' + JSON.stringify(l).slice(0, 200));
-          shown = true; break;
+          break;
         }
         await sleep(700);
       }
