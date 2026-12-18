@@ -41,7 +41,9 @@ const m = cmd.match(/(?:^|[;&|]\s*)cd\s+("([^"]+)"|'([^']+)'|([^\s;&|]+))/) || c
 if (m) { const d = (m[2] || m[3] || m[4]).replace(/^~(?=\/|$)/, process.env.HOME || '~'); dir = path.resolve(dir, d); }
 const sh = (c, cwd) => execSync(c, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 let root; try { root = sh('git rev-parse --show-toplevel', dir); } catch (e) { process.exit(0); }
-const rules = RULES[path.basename(root)]; if (!rules) process.exit(0);
+// 저장소 이름: GitHub 주소(origin)의 끝 이름, 없으면 폴더 이름 — 둘 다 소문자로(클라우드 Galaxy25-update·PC E:\02_회사홈페이지처럼 폴더 이름이 달라도 찾게, 2026-12-18)
+let rname = ''; try { rname = sh('git remote get-url origin', root).replace(/\.git$/, '').split(/[\/:]/).pop(); } catch (e) {}
+const rules = RULES[(rname || path.basename(root)).toLowerCase()] || RULES[path.basename(root).toLowerCase()]; if (!rules) process.exit(0);
 
 let files = [];
 try { files = sh('git diff --name-only origin/main...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard', root).split('\n').filter(Boolean); } catch (e) { process.exit(0); }
