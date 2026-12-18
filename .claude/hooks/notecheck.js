@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 작업 끝 기록 확인 훅(Claude Code Stop). 8곳 공통 파일 — household-ledger에서 고치고 `python3 tools/dev/common_sync.py --apply`로 나머지 7곳 .claude/hooks/에 복사.
+// 작업 끝 기록 확인 훅(Claude Code Stop). 9곳 공통 파일 — household-ledger에서 고치고 `python3 tools/dev/common_sync.py --apply`로 나머지 8곳 .claude/hooks/에 복사.
 // 언제: 2026-12-17 사용자 "작업 끝날 때 기록 빠졌는지 확인하는 훅 만들어줘". Claude가 답을 끝내려 할 때마다 돎.
 // 하는 일: Claude가 올린 커밋(본문에 Co-Authored-By: Claude) 중 지난 확인 이후 것을 모아, 코드·화면 파일은 바뀌었는데
 //          기록 파일(notes/·CLAUDE.md·docs/NOTES.md 등)이 하나도 안 바뀌었으면 끝내기를 막음(종료 코드 2 → Claude가 기록을 적고 올림).
