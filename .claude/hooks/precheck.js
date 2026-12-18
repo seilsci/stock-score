@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// 올리기 전 화면 점검 훅(Claude Code PreToolUse·Bash). 5곳 공통 파일 — household-ledger에서 고치고 같은 파일을 나머지 저장소 .claude/hooks/에 복사.
+// 올리기 전 점검 훅(Claude Code PreToolUse·Bash). 9곳 공통 파일 — household-ledger에서 고치고 `python3 tools/dev/common_sync.py --apply`로 나머지 8곳 .claude/hooks/에 복사.
+// 2026-12-18 사용자 "화면 점검 훅도 전부 넣어줘": 화면이 없는 저장소는 그 저장소의 문법·lint 점검을 돌림(RULES 아래 5곳).
 // 언제: 2026-12-17 사용자 "화면 고치면 자동으로 점검 도는 훅도 만들어줘". Claude가 git push·ship.sh를 실행하려 할 때만 돎.
 // 하는 일: 올릴 변경(origin/main 이후 커밋 + 아직 커밋 안 한 것)에 화면 파일이 있으면 그 저장소의 점검을 돌리고, 실패하면 push를 막음(종료 코드 2 → Claude가 오류를 보고 고침).
 //          같은 변경이 이미 통과했으면 다시 안 돌림(git 폴더의 precheck_ok). 점검에 필요한 프로그램(python3 등)이 없으면 경고만 하고 막지 않음.
@@ -19,6 +20,14 @@ const RULES = {
     [/^[^/]+\.(html|css|js)$/, 'node tools/dev/pages.js', '세 페이지 화면 점검(pages.js)'],
     [/^backtest\.html$/, 'node tools/check_page.js', '시험 카드 점검(check_page)'],
   ],
+  'galaxy-ko': [[/^(?!notes\/|\.claude\/|\.github\/)[^]+$/, 'set -o pipefail; h="$(md5sum docs/index.html docs/version.txt)"; bash tools/check.sh 2>&1 | tail -6 && { [ "$h" = "$(md5sum docs/index.html docs/version.txt)" ] || { echo "판 번호가 바뀜(stamp_version) → 커밋하고 다시 올리세요"; exit 1; }; }', 'tools/check.sh(문법·crawl 모의·화면·편집 시험)']],
+  'seilsci.github.io': [[/^(index\.html|data\.json|tools\/)/, 'node tools/screen_check.js', '첫 화면 오류 점검(screen_check)']],
+  'seil-ledger-appscript': [[/\.gs$/, 't=$(mktemp --suffix=.js); cat *.gs > "$t" && node --check "$t"; r=$?; rm -f "$t"; exit $r', '.gs 문법(합쳐서 node --check)']],
+  'seil-bizautomation-vba': [
+    [/\.bas$/, 'for f in modules/*.bas al/*.bas; do python3 -B tools/vba_tool.py check "$f" >/dev/null && python3 -B tools/vba_tool.py lint "$f" >/dev/null || { echo "✗ $f"; python3 -B tools/vba_tool.py check "$f"; python3 -B tools/vba_tool.py lint "$f"; exit 1; }; done', '.bas CP949·CRLF·Dim 중복(vba_tool)'],
+    [/\.py$/, 'PYTHONPYCACHEPREFIX=/tmp/pyc python3 -m py_compile py/*.py tools/*.py', '파이썬 문법'],
+  ],
+  'galaxy25-update': [[/\.py$/, 'PYTHONPYCACHEPREFIX=/tmp/pyc python3 -m py_compile *.py', '파이썬 문법']],
   'decoder-helper': [[/^(index\.html|style\.css|js\/)/, "mkdir -p tools/table/verify/out && node tools/table/verify/simx.js C 0 25 > tools/table/verify/out/tNC.0.json && node tools/table/verify/simx.js C 25 5 > tools/table/verify/out/tNC.1.json && SIMF=tNC node tools/table/verify/ui_plain.js 25 | tail -1 | tee /dev/stderr | grep -q '\"matchSim\":25,.*\"errs\":\\[\\]'", '일반 화면 25판(matchSim 25/25·errs [])']],
 };
 
