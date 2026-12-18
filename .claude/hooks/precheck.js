@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 올리기 전 점검 훅(Claude Code PreToolUse·Bash). 9곳 공통 파일 — household-ledger에서 고치고 `python3 tools/dev/common_sync.py --apply`로 나머지 8곳 .claude/hooks/에 복사.
+// household-ledger 점검은 임시 폴더에 만들어 봄(옆 seilsci.github.io가 없어도 되고 그 저장소 파일을 안 바꿈), 디코더는 /dev/stderr 대신 awk(훅 안엔 /dev/stderr 없음), 2026-12-18.
 // 2026-12-18 사용자 "화면 점검 훅도 전부 넣어줘": 화면이 없는 저장소는 그 저장소의 문법·lint 점검을 돌림(RULES 아래 5곳).
 // 언제: 2026-12-17 사용자 "화면 고치면 자동으로 점검 도는 훅도 만들어줘". Claude가 git push·ship.sh를 실행하려 할 때만 돎.
 // 하는 일: 올릴 변경(origin/main 이후 커밋 + 아직 커밋 안 한 것)에 화면 파일이 있으면 그 저장소의 점검을 돌리고, 실패하면 push를 막음(종료 코드 2 → Claude가 오류를 보고 고침).
@@ -13,8 +14,8 @@ const fs = require('fs'), path = require('path');
 const RULES = {
   'seilsci-homepage': [[/^(?!notes\/|\.github\/|\.claude\/)[^]*\.(html?|css|js)$/, 'node notes/tools/screen_check.js --changed', '화면 점검(screen_check, 오류 0)']],
   'household-ledger': [
-    [/^(apps-script\/Index\.html|tools\/pages\/(todo|index)\.html)$/, 'python3 tools/pages/build.py >/dev/null && python3 tools/pages/build.py --todo >/dev/null && python3 tools/pages/build.py --flight >/dev/null && { [ -f tools/test/data/export_all.json ] || [ -f tools/test/data/sample.json ] || node tools/test/make_sample.js >/dev/null; } && node tools/test/smoke.js', '실제 화면 파일로 smoke(화면 오류 0)'],
-    [/^(apps-script\/Flight\.gs|tools\/pages\/flight\.html)$/, 'node tools/test/flight_test.js && python3 tools/pages/build.py --flight >/dev/null && node tools/test/flight_page.js', '항공권 서버·화면 시험'],
+    [/^(apps-script\/Index\.html|tools\/pages\/(todo|index)\.html)$/, 'T=$(mktemp -d) && mkdir -p $T/household $T/todo $T/flight && python3 tools/pages/build.py $T/household/index.html >/dev/null && python3 tools/pages/build.py --todo $T/todo/index.html >/dev/null && python3 tools/pages/build.py --flight $T/flight/index.html >/dev/null && { [ -f tools/test/data/export_all.json ] || [ -f tools/test/data/sample.json ] || node tools/test/make_sample.js >/dev/null; } && STOCK_DIR=$T node tools/test/smoke.js; r=$?; rm -rf $T; exit $r', '실제 화면 파일로 smoke(화면 오류 0)'],
+    [/^(apps-script\/Flight\.gs|tools\/pages\/flight\.html)$/, 'T=$(mktemp -d) && mkdir -p $T/household $T/todo $T/flight && node tools/test/flight_test.js && python3 tools/pages/build.py --flight $T/flight/index.html >/dev/null && STOCK_DIR=$T node tools/test/flight_page.js; r=$?; rm -rf $T; exit $r', '항공권 서버·화면 시험'],
   ],
   'stock-score': [
     [/^[^/]+\.(html|css|js)$/, 'node tools/dev/pages.js', '세 페이지 화면 점검(pages.js)'],
@@ -28,7 +29,7 @@ const RULES = {
     [/\.py$/, 'PYTHONPYCACHEPREFIX=/tmp/pyc python3 -m py_compile py/*.py tools/*.py', '파이썬 문법'],
   ],
   'galaxy25-update': [[/\.py$/, 'PYTHONPYCACHEPREFIX=/tmp/pyc python3 -m py_compile *.py', '파이썬 문법']],
-  'decoder-helper': [[/^(index\.html|style\.css|js\/)/, "mkdir -p tools/table/verify/out && node tools/table/verify/simx.js C 0 25 > tools/table/verify/out/tNC.0.json && node tools/table/verify/simx.js C 25 5 > tools/table/verify/out/tNC.1.json && SIMF=tNC node tools/table/verify/ui_plain.js 25 | tail -1 | tee /dev/stderr | grep -q '\"matchSim\":25,.*\"errs\":\\[\\]'", '일반 화면 25판(matchSim 25/25·errs [])']],
+  'decoder-helper': [[/^(index\.html|style\.css|js\/)/, "mkdir -p tools/table/verify/out && node tools/table/verify/simx.js C 0 25 > tools/table/verify/out/tNC.0.json && node tools/table/verify/simx.js C 25 5 > tools/table/verify/out/tNC.1.json && SIMF=tNC node tools/table/verify/ui_plain.js 25 | tail -1 | awk '{print} /\"matchSim\":25,.*\"errs\":\\[\\]/{ok=1} END{exit !ok}'", '일반 화면 25판(matchSim 25/25·errs [])']],
 };
 
 let inp = {}; try { inp = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { process.exit(0); }
