@@ -16,7 +16,6 @@
 | AD9 묶음·시험 108·109(가장 김, 꼭 필요할 때만) | notes/10 |
 | 자료 위치 기준 | notes/11 |
 | 도구 목록(점검·미리보기·Lighthouse·가짜 자료 점검·받기 도구)·이어받기 체크리스트 | notes/14 |
-| household/·todo/·flight/·commits/ | 2026-12-18 seilsci.github.io 저장소로 옮김(여기엔 새 주소로 넘기는 페이지만, 고치지 않음) |
 | 긴 기록·검증 교훈 | docs/NOTES.md, docs/LESSONS-decoder.md |
 (notes 12 = 옛 CLAUDE 원문)
 

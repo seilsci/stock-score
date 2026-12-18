@@ -4,7 +4,7 @@
 # bash tools/dev/lighthouse.sh [--local] [페이지 …]
 #   기본: 실제 사이트 https://seilsci.github.io/stock-score/ 의 index.html journal.html backtest.html
 #   --local: 이 저장소를 작은 서버(127.0.0.1:8765)로 띄워 올리기 전 파일을 잼(gzip이 없어 큰 JSON을 받는 journal은 실제보다 훨씬 느림 → 전·후를 같은 곳에서 비교)
-#   가계부·할 일·항공권: bash tools/dev/lighthouse.sh household/ todo/ flight/
+#   다른 사이트는 전체 주소로: bash tools/dev/lighthouse.sh https://seilsci.github.io/household/ https://seilsci.github.io/todo/
 # 찍는 것: 점수 4개, FCP·LCP·TBT·CLS·SI, 가장 늦게 그려진 큰 요소(LCP), 감점 항목(나쁜 순 12개). 전체 JSON은 $LH_DIR(저장소 밖).
 # 환경 탓(실제 문제 아님): 방문 집계(cloud.umami.is)가 막혀 errors-in-console 0점·ERR_TUNNEL. 검색(SEO) 50~60은 일부러(noindex).
 # 2026-12-16 세 계정 판(tools/dev·household-ledger tools/test·tools/check)을 이것 하나로 합침.
@@ -21,7 +21,8 @@ if [ -n "$LOCAL" ]; then
 fi
 for P in $PAGES; do
   N=$(echo "$P" | tr -c 'A-Za-z0-9\n' _)
-  timeout 180 "$LH_DIR/node_modules/.bin/lighthouse" "$BASE$P" --quiet --output=json --output-path="$LH_DIR/$N.json" \
+  U=$BASE$P; [[ $P == http* ]] && U=$P
+  timeout 180 "$LH_DIR/node_modules/.bin/lighthouse" "$U" --quiet --output=json --output-path="$LH_DIR/$N.json" \
     --chrome-flags="--headless=new --no-sandbox" >/dev/null 2>&1 || { echo "$P: 실패"; continue; }
   node -e '
 const r=require(process.argv[1]),c=r.categories,a=r.audits,s=k=>Math.round((c[k]||{}).score*100);
