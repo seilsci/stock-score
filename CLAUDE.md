@@ -38,13 +38,13 @@
 
 ## Apps Script
 - apps-script/**를 main에 push → Actions(deploy-apps-script.yml, clasp)가 같은 웹 앱 주소로 새 버전 배포. 붙여넣기·배포 안내 안 함. `gh api repos/seilsci/stock-score/actions/runs?per_page=1`로 확인, 실패 때만 원인 + Code.gs 첨부.
-- 수동: mode=check(편집기와 비교)·pull(편집기 → 저장소). 사용자가 편집기에서 고쳤으면 먼저 pull. Secrets(CLASPRC_JSON·SCRIPT_ID·DEPLOYMENT_ID) 값은 묻지도 찍지도 않음. 웹 앱 액세스는 "모든 사용자".
+- 수동: mode=check(편집기와 비교)·pull(편집기 → 저장소). 사용자가 편집기에서 고쳤으면 먼저 pull. Secrets는 CLASPRC_JSON·SCRIPT_ID·DEPLOYMENT_ID. 웹 앱 액세스는 "모든 사용자".
 
 ## 학습·시험은 PC에서만
 - tools/learn/run.sh 전체 실행(학습·시뮬레이션)은 클라우드에서 절대 안 돌림(예외 없음). Claude는 코드 수정·결과 분석, 가벼운 한 줄 확인만.
 - PC는 main을 git pull하므로 코드를 main에 올린 뒤 "stock_exp.bat(시험)/stock_learn.bat(학습)을 켜 주세요"라고만 안내(git pull·명령어 안내 안 함). 돌릴 묶음은 tools/learn/exp_batches.txt(공백 구분, 비우면 전부)에 적어 main에.
 - stock_learn.bat = tools/learn/run_learn.bat(git pull && run.sh, 끝나면 result/ 자동 커밋·push, `--no-push`로 끔). PC 저장소 ~/stock-score. 진행 표시·실행 시간 기록(data/runtimes.txt, eta.js·plan.js) 규칙은 notes/08. 새 단계를 넣으면 plan.js names·run.sh mark도.
-- apix 키는 ~/apix-key.txt(저장소 밖)에만, 로그·커밋에 안 찍히게. 개인정보·시트 링크도 저장소에 넣지 않음. PC의 Claude Code는 크레딧 한정(/model Sonnet, 필요한 부분만 읽기).
+- apix 키는 ~/apix-key.txt(저장소 밖)에만, 로그·커밋에 안 찍히게. PC의 Claude Code는 크레딧 한정(/model Sonnet, 필요한 부분만 읽기).
 
 ## 화면
 - 새 페이지: 글꼴 줄(preconnect·preload, journal.html 머리 그대로 — theme.css는 12/14부터 글꼴을 안 부름)·화면 오류 상자(#scrErr).
