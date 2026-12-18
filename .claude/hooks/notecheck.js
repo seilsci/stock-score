@@ -14,7 +14,7 @@ const { execSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 
 const REC = /^(notes\/|CLAUDE\.md$|docs\/(NOTES|LESSONS[^/]*|EXP-ORDER|DESIGN)\.md$|\.claude\/skills\/)/; // 기록으로 치는 파일
-const SKIP = /^(queue\/|result\/|data\/|data\.json$|commits\/data\.json$|(household|todo|flight)\/|\.github\/workflows\/.*\.lock$)|(^|\/)(package-lock\.json|sitemap\.xml)$/; // 기록 없어도 되는 파일(자동·자료, 맨 위 data.json = 사이트 저장소 커밋 기록, household/·todo/·flight/ = 가계부 build.py 결과라 기록은 household-ledger에)
+const SKIP = /^(queue\/|result\/|data\/|data\.json$|(household|todo|flight)\/|\.github\/workflows\/.*\.lock$)|(^|\/)(package-lock\.json|sitemap\.xml)$/; // 기록 없어도 되는 파일(자동·자료, 맨 위 data.json = 사이트 저장소 커밋 기록, household/·todo/·flight/ = 가계부 build.py 결과라 기록은 household-ledger에)
 
 let inp = {}; try { inp = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { process.exit(0); }
 if (inp.stop_hook_active) process.exit(0);

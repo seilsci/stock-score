@@ -1,7 +1,7 @@
 // 화면을 고친 뒤 올리기 전 점검: 저장소 파일을 작은 http 서버로 열어 페이지마다 화면 오류(pageerror) 0·주요 요소가 있는지
 // node tools/dev/pages.js [폭=393] [페이지 …]   기본 index.html journal.html backtest.html (오류 있으면 종료 코드 1)
 // 자료는 실제 웹 앱(API)에서 받음(script.google.com은 클라우드에서 열려 있음). 방문 집계(umami)가 막힌 오류는 셈하지 않음.
-// 그림도 남김: SHOT=/경로 를 주면 페이지마다 PNG. 가계부·할 일·항공권은 household-ledger의 tools/test(모의 서버)로 시험.
+// 그림도 남김: SHOT=/경로 를 주면 페이지마다 PNG. 가계부·할 일은 household-ledger, 항공권은 flight-tracker의 tools/test(모의 서버)로 시험.
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..', '..'), W = +process.argv[2] || 393;
 const PAGES = process.argv.slice(3).length ? process.argv.slice(3) : ['index.html', 'journal.html', 'backtest.html'];
