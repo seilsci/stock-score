@@ -14,9 +14,9 @@ const fs = require('fs'), path = require('path');
 const RULES = {
   'seilsci-homepage': [[/^(?!notes\/|\.github\/|\.claude\/)[^]*\.(html?|css|js)$/, 'node notes/tools/screen_check.js --changed', '화면 점검(screen_check, 오류 0)']],
   'household-ledger': [
-    [/^(apps-script\/Index\.html|tools\/pages\/(todo|index)\.html)$/, 'T=$(mktemp -d) && mkdir -p $T/household $T/todo $T/flight && python3 tools/pages/build.py $T/household/index.html >/dev/null && python3 tools/pages/build.py --todo $T/todo/index.html >/dev/null && python3 tools/pages/build.py --flight $T/flight/index.html >/dev/null && { [ -f tools/test/data/export_all.json ] || [ -f tools/test/data/sample.json ] || node tools/test/make_sample.js >/dev/null; } && STOCK_DIR=$T node tools/test/smoke.js; r=$?; rm -rf $T; exit $r', '실제 화면 파일로 smoke(화면 오류 0)'],
-    [/^(apps-script\/Flight\.gs|tools\/pages\/flight\.html)$/, 'T=$(mktemp -d) && mkdir -p $T/household $T/todo $T/flight && node tools/test/flight_test.js && python3 tools/pages/build.py --flight $T/flight/index.html >/dev/null && STOCK_DIR=$T node tools/test/flight_page.js; r=$?; rm -rf $T; exit $r', '항공권 서버·화면 시험'],
+    [/^(apps-script\/Index\.html|tools\/pages\/(todo|index)\.html)$/, 'T=$(mktemp -d) && mkdir -p $T/household $T/todo && python3 tools/pages/build.py $T/household/index.html >/dev/null && python3 tools/pages/build.py --todo $T/todo/index.html >/dev/null && { [ -f tools/test/data/export_all.json ] || [ -f tools/test/data/sample.json ] || node tools/test/make_sample.js >/dev/null; } && STOCK_DIR=$T node tools/test/smoke.js; r=$?; rm -rf $T; exit $r', '실제 화면 파일로 smoke(화면 오류 0)'],
   ],
+  'flight-tracker': [[/^(apps-flight\/|tools\/pages\/flight\.html$)/, 'T=$(mktemp -d) && { [ -f tools/test/data/sample.json ] || node tools/test/make_sample.js >/dev/null; } && node tools/test/flight_test.js && python3 tools/pages/build.py $T/flight/index.html >/dev/null && STOCK_DIR=$T node tools/test/flight_page.js; r=$?; rm -rf $T; exit $r', '항공권 서버·화면 시험(2026-12-18 household-ledger에서 옮김)']],
   'stock-score': [
     [/^[^/]+\.(html|css|js)$/, 'node tools/dev/pages.js', '세 페이지 화면 점검(pages.js)'],
     [/^backtest\.html$/, 'node tools/check_page.js', '시험 카드 점검(check_page)'],
