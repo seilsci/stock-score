@@ -1,12 +1,15 @@
 // 화면을 고친 뒤 올리기 전 점검: 저장소 파일을 작은 http 서버로 열어 페이지마다 화면 오류(pageerror) 0·주요 요소가 있는지
 // node tools/dev/pages.js [폭=393] [페이지 …]   기본 index.html journal.html backtest.html (오류 있으면 종료 코드 1)
 // 자료는 실제 웹 앱(API)에서 받음(script.google.com은 클라우드에서 열려 있음). 방문 집계(umami)가 막힌 오류는 셈하지 않음.
-// 그림도 남김: SHOT=/경로 를 주면 페이지마다 PNG. 가계부·할 일은 household-ledger, 항공권은 flight-tracker의 tools/test(모의 서버)로 시험.
+// 판 번호 검사(page_ver.py --check)도 함. 그림도 남김: SHOT=/경로 를 주면 페이지마다 PNG. 가계부·할 일은 household-ledger, 항공권은 flight-tracker의 tools/test(모의 서버)로 시험.
 const http = require('http'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const ROOT = path.join(__dirname, '..', '..'), W = +process.argv[2] || 393;
 const PAGES = process.argv.slice(3).length ? process.argv.slice(3) : ['index.html', 'journal.html', 'backtest.html'];
 const MUST = { 'index.html': ['#hint'], 'journal.html': ['.tk'], 'backtest.html': ['h1'] };   // 있어야 할 요소(journal .tk = 자료를 받아 그리고 tk.js까지 돈 것). #scrErr(오류 상자)는 오류 때만 생김 → 생기면 실패
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain' };
+// 판 번호(새 판 자동 갱신) 먼저: 페이지·공용 js·css를 고치고 page_ver.py를 안 돌렸으면 실패(열린 폰 화면이 새 판을 못 받음)
+try { require('child_process').execFileSync('python3', [path.join(__dirname, 'page_ver.py'), '--check', ...PAGES], { cwd: ROOT, stdio: 'inherit' }); }
+catch (e) { if (e.status === 1) { console.log('틀림 판 번호 → python3 tools/dev/page_ver.py ' + PAGES.join(' ')); process.exit(1); } }
 const srv = http.createServer((q, r) => {
   const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'));
   if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }

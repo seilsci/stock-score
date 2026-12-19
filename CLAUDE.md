@@ -47,6 +47,7 @@
 
 ## 화면
 - 새 페이지: 글꼴 줄(preconnect·preload, journal.html 머리 그대로 — theme.css는 12/14부터 글꼴을 안 부름)·화면 오류 상자(#scrErr).
+- 페이지·공용 js·css를 고치면 커밋 전 `python3 tools/dev/page_ver.py index.html journal.html backtest.html`(판 번호 → 열린 화면이 새 판으로, pages.js가 검사). 새 페이지엔 맨 끝 새 판 확인 줄(index.html 것 그대로)도.
 - 자료 받기는 실패 때 1.5초 뒤 2번 더 + 원인·다시 불러오기 단추, 돌아오면 5분 지난 것만 새로(index getT·journal fetchJ, notes/09).
 
 ## 지금 (2026-12-17)

@@ -678,5 +678,15 @@ fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){
 }).catch(function(){});
 </script>
 <script defer src="fab.js?v=1127m"></script>
+<script>/* 새 판 확인(가계부·커밋 기록과 같은 방식, 2026-12-19): 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(PB, tools/dev/page_ver.py가 넣음)과 다르면
+   옛 파일(폰이 복원한 탭·브라우저 캐시) → 이 페이지와 같은 폴더 js·css를 새로 받아 새로고침(같은 판으로는 한 번만: 무한 새로고침 없음). 열 때·돌아올 때 확인, 30초에 한 번까지 */
+(function(){var PB='f5149446';var n=location.pathname.split('/').pop(),VF=(!n||n==='index.html')?'version.txt':n.replace(/\.html?$/,'')+'.ver.txt',VCK=0;
+function fresh(){var u=[location.href];document.querySelectorAll('script[src],link[rel=stylesheet]').forEach(function(e){var s=e.src||e.href;if(s&&s.indexOf(location.origin)===0)u.push(s)});
+  Promise.all(u.map(function(x){return fetch(x,{cache:'reload'}).catch(function(){})})).then(function(){location.reload()})}
+function chk(){if(location.protocol==='file:'||Date.now()-VCK<30000)return;VCK=Date.now();
+  fetch(VF+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){t=String(t||'').trim();
+    if(!/^[0-9a-f]{8}$/.test(t)||t===PB)return;try{if(sessionStorage.getItem('ssBuild'+VF)===t)return;sessionStorage.setItem('ssBuild'+VF,t)}catch(e){return}fresh()}).catch(function(){})}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk()});
+addEventListener('pageshow',function(e){if(e.persisted){VCK=0;chk()}});setTimeout(chk,3000)})();</script>
 </body>
 </html>
