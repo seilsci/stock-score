@@ -7,6 +7,7 @@
 //          같은 변경이 이미 통과했으면 다시 안 돌림(git 폴더의 precheck_ok). 점검에 필요한 프로그램(python3 등)이 없으면 경고만 하고 막지 않음.
 // 시험: echo '{"tool_input":{"command":"git push origin HEAD:main"},"cwd":"'$PWD'"}' | node .claude/hooks/precheck.js; echo $?   (0 = 통과·해당 없음, 2 = 막음)
 // 통과 기준: 화면 파일을 안 바꿨으면 아무것도 안 함, 바꿨으면 저장소 점검의 통과 기준(아래 RULES)과 같음.
+// 2026-12-20: household-ledger는 공통 화면 코드(tools/pages/common.js·common-end.html)와 build.py를 바꿔도 점검(사용자 "둘 다 해줘" — 공통 파일 분리 뒤 SAVE 오류가 점검 없이 올라간 일).
 const { execSync, spawnSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 
@@ -14,7 +15,7 @@ const fs = require('fs'), path = require('path');
 const RULES = {
   'seilsci-homepage': [[/^(?!notes\/|\.github\/|\.claude\/)[^]*\.(html?|css|js)$/, 'node notes/tools/screen_check.js --changed', '화면 점검(screen_check, 오류 0)']],
   'household-ledger': [
-    [/^(apps-script\/Index\.html|tools\/pages\/(todo|index)\.html)$/, 'T=$(mktemp -d) && mkdir -p $T/household $T/todo && python3 tools/pages/build.py $T/household/index.html >/dev/null && python3 tools/pages/build.py --todo $T/todo/index.html >/dev/null && { [ -f tools/test/data/export_all.json ] || [ -f tools/test/data/sample.json ] || node tools/test/make_sample.js >/dev/null; } && STOCK_DIR=$T node tools/test/smoke.js; r=$?; rm -rf $T; exit $r', '실제 화면 파일로 smoke(화면 오류 0)'],
+    [/^(apps-script\/Index\.html|tools\/pages\/(todo|index|common-end)\.html|tools\/pages\/(common\.js|build\.py))$/, 'T=$(mktemp -d) && mkdir -p $T/household $T/todo && python3 tools/pages/build.py $T/household/index.html >/dev/null && python3 tools/pages/build.py --todo $T/todo/index.html >/dev/null && { [ -f tools/test/data/export_all.json ] || [ -f tools/test/data/sample.json ] || node tools/test/make_sample.js >/dev/null; } && STOCK_DIR=$T node tools/test/smoke.js; r=$?; rm -rf $T; exit $r', '실제 화면 파일로 smoke(화면 오류 0)'],
   ],
   'flight-tracker': [[/^(apps-flight\/|tools\/pages\/flight\.html$)/, 'T=$(mktemp -d) && { [ -f tools/test/data/sample.json ] || node tools/test/make_sample.js >/dev/null; } && node tools/test/flight_test.js && python3 tools/pages/build.py $T/flight/index.html >/dev/null && STOCK_DIR=$T node tools/test/flight_page.js; r=$?; rm -rf $T; exit $r', '항공권 서버·화면 시험(2026-12-18 household-ledger에서 옮김)']],
   'stock-score': [
