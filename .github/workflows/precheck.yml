@@ -18,7 +18,7 @@ jobs:
         with: { node-version: '20' }
       - name: 화면 시험이 있으면 Playwright·시험용 크로미움 설치
         run: |
-          if grep -rqs --include=*.js "require('playwright')" . ; then
+          if grep -rqsE --include=*.js "require\(['\"]playwright['\"]\)" . ; then
             npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
           else echo "화면 시험 없음 → 건너뜀"; fi
       - name: 점검(.claude/hooks/precheck.js --ci)
