@@ -5,6 +5,8 @@ name: PR 점검
 on:
   pull_request:
     branches: [main]
+permissions:
+  contents: read   # 2026-12-20 읽기만(사용자 "넣어줘")
 concurrency:
   group: precheck-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -14,6 +16,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - name: 화면 시험이 있으면 Playwright·시험용 크로미움 설치
