@@ -33,6 +33,22 @@ const RULES = {
   'decoder-helper': [[/^(index\.html|style\.css|js\/)/, "mkdir -p tools/table/verify/out && node tools/table/verify/simx.js C 0 25 > tools/table/verify/out/tNC.0.json && node tools/table/verify/simx.js C 25 5 > tools/table/verify/out/tNC.1.json && SIMF=tNC node tools/table/verify/ui_plain.js 25 | tail -1 | awk '{print} /\"matchSim\":25,.*\"errs\":\\[\\]/{ok=1} END{exit !ok}'", '일반 화면 25판(matchSim 25/25·errs [])']],
 };
 
+// PR 점검(GitHub Actions, 2026-12-20 사용자 "걸어줘", "전체가 다 필요한데"): `node .claude/hooks/precheck.js --ci` = 이 저장소의 점검을 바뀐 파일과 상관없이 모두 돌림.
+// 필요한 프로그램이 없으면 건너뛰지 않고 실패. 홈페이지 screen_check는 전체(--changed 뺌). .github/workflows/precheck.yml(10곳 같은 파일)이 PR마다 부름.
+if (process.argv.includes('--ci')) {
+  const sh0 = c => execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const root0 = sh0('git rev-parse --show-toplevel'), name0 = (process.env.GITHUB_REPOSITORY || '').split('/').pop() || path.basename(root0);
+  const rules0 = RULES[name0.toLowerCase()];
+  if (!rules0) { console.log('[PR 점검] ' + name0 + ': 점검이 없어요'); process.exit(0); }
+  let bad = 0;
+  for (const [, c0, nm] of rules0) {
+    const c = c0.replace(' --changed', '');
+    console.log('[PR 점검] ' + nm + '\n$ ' + c);
+    const r = spawnSync('bash', ['-c', c], { cwd: root0, encoding: 'utf8', stdio: 'inherit', timeout: 900000 });
+    if (r.status !== 0) { console.log('✖ ' + nm + ' 실패(종료 ' + r.status + ')'); bad++; } else console.log('✔ ' + nm);
+  }
+  process.exit(bad ? 1 : 0);
+}
 let inp = {}; try { inp = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { process.exit(0); }
 const cmd = String((inp.tool_input || {}).command || '');
 if (!/\bgit\s+push\b|ship\.sh\b/.test(cmd)) process.exit(0);

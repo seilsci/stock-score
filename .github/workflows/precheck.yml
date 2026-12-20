@@ -1,0 +1,26 @@
+# PR마다 점검(2026-12-20 사용자 "걸어줘", "가계부만이 아니라 전체가 다 필요한데"): Duet(Claude Duet)이 올리는 PR도 그 저장소의 올리기 전 점검을 거치게.
+# 점검 내용은 PC 훅과 같은 .claude/hooks/precheck.js의 RULES(저장소마다 다름)를 --ci로 모두 돌림. Claude Code는 PC 훅이 같은 점검을 하고
+# main에 바로 올리므로 Actions 시간을 아끼려고 PR에만 돎. 서버·시트는 모두 모의. 실패하면 Duet은 머지하지 않음. 10곳 같은 파일.
+name: PR 점검
+on:
+  pull_request:
+    branches: [main]
+concurrency:
+  group: precheck-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  precheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: 화면 시험이 있으면 Playwright·시험용 크로미움 설치
+        run: |
+          if grep -rqs --include=*.js "require('playwright')" . ; then
+            npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+          else echo "화면 시험 없음 → 건너뜀"; fi
+      - name: 점검(.claude/hooks/precheck.js --ci)
+        env: { TZ: Asia/Seoul }
+        run: node .claude/hooks/precheck.js --ci
