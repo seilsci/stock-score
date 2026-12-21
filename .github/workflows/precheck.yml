@@ -1,6 +1,7 @@
 # PR마다 점검(2026-12-20 사용자 "걸어줘", "가계부만이 아니라 전체가 다 필요한데"): Duet(Claude Duet)이 올리는 PR도 그 저장소의 올리기 전 점검을 거치게.
 # 점검 내용은 PC 훅과 같은 .claude/hooks/precheck.js의 RULES(저장소마다 다름)를 --ci로 모두 돌림. Claude Code는 PC 훅이 같은 점검을 하고
-# main에 바로 올리므로 Actions 시간을 아끼려고 PR에만 돎. 서버·시트는 모두 모의. 실패하면 Duet은 머지하지 않음. 10곳 같은 파일.
+# main에 바로 올리므로 Actions 시간을 아끼려고 PR에만 돎. 서버·시트는 모두 모의. 실패하면 Duet은 머지하지 않음. 10곳 같은 파일(household-ledger에서 고치고 common_sync --apply).
+# 2026-12-21 Node 20 경고 → checkout@v5·setup-node@v5(액션 자체가 node24), 시험용 Node도 22(사용자 "Node 20 경고도 고쳐줘").
 name: PR 점검
 on:
   pull_request:
@@ -15,10 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: '20' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
       - name: 화면 시험이 있으면 Playwright·시험용 크로미움 설치
         run: |
           if grep -rqsE --include=*.js "require\(['\"]playwright['\"]\)" . ; then
