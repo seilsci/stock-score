@@ -15,7 +15,7 @@ const fs = require('fs'), http = require('http'), path = require('path'), { chro
 const STOCK = process.env.STOCK_DIR || path.join(__dirname, '..', '..', '..', 'seilsci.github.io');   // 화면 저장소(build.py와 같은 곳, 2026-12-18 옮김)
 const APPS = { hh: ['https://example.test/exec', 'apps-script/home.gs'], td: ['https://td.test/exec', 'apps-todo/todos.gs'], fl: ['https://fl.test/exec', 'apps-flight/trips.gs'], st: [/^https:\/\/script\.google\.com\/macros\//, 'apps-script/signal.gs'], dc: [/^https:\/\/script\.google\.com\/macros\//, 'apps-script/Code.gs'] };   // 화면이 기억하는 이름(hh_u·hh_k …, 주식·디코더는 화면에 적힌 주소) → [시험 주소, 그 서버에만 있는 파일]
 const READ = /^(homeBoot|homeTxns|homeClassify|homeFc|homeLoan|homeStock|tdBoot|todoHh|txChunks|txSearch|flightBoot|load|\?.*)$/;   // 읽기만 하는 것(주식의 GET은 '?lite'처럼 물음표 + 첫 이름)
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain' };
+const TYPE = { '.html': 'text/html', '.htm': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.txt': 'text/plain' };
 function web(root, bad) {
   const st = { bad: bad || {} }, srv = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html'), f = path.join(root, u), send = (c, t, b) => { r.writeHead(c, { 'content-type': t + '; charset=utf-8' }); r.end(b); }, x = st.bad[u.slice(1)];
@@ -66,7 +66,8 @@ const stepOf = (log, P) => async (name, fn) => {
   const n0 = P.errs.length; let r; try { r = await fn(); } catch (e) { r = String(e && e.message || e).split('\n')[0]; }
   const e = P.errs.slice(n0); if (e.length) r = '화면 오류: ' + e.join(' | '); const ok = r === undefined || r === true; log((ok ? '✔ ' : '✖ ') + name + (ok ? '' : ' — ' + r)); if (!ok) FAILS.push(name);
 };
-function runAll(jobs) {
+function runAll(jobs) {   // 'node page_fail.js 0,2' = 그 차례의 묶음만(하나만 다시 볼 때)
+  const only = process.argv.slice(2).filter(a => /^\d+(,\d+)*$/.test(a)).join().split(',').filter(Boolean); if (only.length) jobs = jobs.filter((f, i) => only.includes(String(i)));
   const L = jobs.map(() => []), show = () => L.forEach(a => a.forEach(s => console.log(s)));
   return Promise.all(jobs.map((f, i) => f(s => L[i].push(s)))).then(() => { show(); if (!L.some(a => a.length)) FAILS.push('돌린 걸음이 없음'); console.log(FAILS.length ? '실패 ' + FAILS.length + '개' : '모두 통과'); process.exit(FAILS.length ? 1 : 0); }, e => { show(); console.error(e); process.exit(1); });
 }
