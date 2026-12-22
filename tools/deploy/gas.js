@@ -2,13 +2,15 @@
 // 서버(Apps Script) 배포 한 벌 — 가계부·할 일·항공권·주식·디코더 공통(원본은 household-ledger, 다른 저장소에는 tools/dev/common_sync.py --apply가 복사)
 // 언제 썼나: 2026-12-22 서버를 역할별 파일로 나누면서. 그 전엔 배포 설정 5개가 명령을 따로 적어 두어 파일이 늘면 하나씩 고쳐야 했고, 올린 뒤 정말 도는지는 사람이 봐야 했음
 // 하는 일(deploy): ① 편집기 코드·지금 버전을 받아 두고 지금 웹 앱을 한 번 불러 봄. 편집기에서 손으로 고친 것(= 배포된 버전과 다른 것)이 있으면 덮지 않고 멈춤
-//                ② 저장소 파일(apps-common + 서버 폴더)로 통째로 바꿔 올림 ③ 새 버전을 만들어 같은 웹 앱 주소에 검(옛 버전은 그대로 남음)
-//                ④ 웹 앱을 실제로 불러 새 판이 답하는지 봄 ⑤ 안 되면 받아 둔 코드·앞 버전으로 되돌리고 실패로 끝냄
-//                ⑥ 되면 바꾸기 바로 전에 받아 둔 답과 견줌(실제 자료): 다른 칸 이름과 개수만 찍음. 뜻한 변경도 나오므로 되돌리지는 않음 → 로그의 '앞 판과 답'을 사람이 봄(2026-12-22 사용자 "의도해서 바꾼 것 말고는 화면과 결과가 전과 같아야 해")
+//                ② 저장소 파일(apps-common + 서버 폴더)로 통째로 바꿔 올리고 새 버전을 만듦(옛 버전은 그대로 남음)
+//                ③ 새 버전을 확인용 주소(웹 앱 배포를 잠깐 하나 더 만들었다가 지움)에서 먼저 불러 답하는지 보고, 지금 판의 답과 견줌(실제 자료). 다른 칸 이름과 개수만 찍음
+//                   — 뜻한 변경도 나오므로 멈추지는 않음 → 로그의 '앞 판과 답'을 사람이 봄(2026-12-22 사용자 "의도해서 바꾼 것 말고는 화면과 결과가 전과 같아야 해")
+//                ④ 쓰던 주소에 새 버전을 걸고 불러 새 판이 답하는지 봄(바꾼 뒤 20초쯤은 구글이 옛 판·새 판을 번갈아 답함) ⑤ 안 되면 받아 둔 코드·앞 버전으로 되돌리고 실패로 끝냄
 // 판 번호: config.gs의 BUILD_ 값을 올릴 때 코드 내용으로 만든 번호로 바꿔 넣음 → 코드가 바뀌면 서버 저장본(6시간)을 저절로 버림(손으로 번호 올리는 것을 잊을 일이 없음)
-// 쓰는 법: GitHub Actions(.github/workflows/deploy-apps-script.yml)에서만 — node tools/deploy/gas.js <deploy|check|pull|back> [서버 이름…]
+// 쓰는 법: GitHub Actions(.github/workflows/deploy-apps-script.yml)에서만 — node tools/deploy/gas.js <deploy|check|pull|back|diff> [서버 이름…]
 //          check = 지금 배포된 버전 번호·편집기와 저장소가 같은지 보기만 · pull = 편집기에서 고친 것을 저장소 폴더로(커밋은 워크플로가) · 이름을 비우면 전부(BEFORE = 앞 커밋이 있으면 그 뒤로 바뀐 서버만)
 //          back 가계부=255 = 그 버전으로 되돌림(편집기 코드·웹 앱 둘 다). 버전 번호는 배포 로그와 notes/작업기록.md에(2026-12-22 사용자 "적어 둔 버전으로 되돌리고")
+//          diff 가계부=255 = 그 버전(확인용 주소로 잠깐)과 지금 웹 앱의 답을 실제 자료로 견주기만 함(아무것도 안 바꿈)
 //          손으로 돌린 deploy는 편집기에서 고친 것도 덮음(덮기 전에 그 코드를 버전으로 남겨 둠)
 // 통과 기준: 서버마다 '✔ … 새 판이 답함', 종료 코드 0. 시험: node tools/deploy/gas_test.js(가짜 구글)
 // 구글 API를 바로 부름(clasp 설치 20초 없음). 비밀값·스크립트 ID·웹 앱 주소·응답 내용은 찍지 않음(크기·시간·오류 글만)
@@ -80,7 +82,7 @@ function changes(from, to, W) {
 // 권한이 필요한 구글 서비스 가운데 새로 쓰는 것(있으면 시트에서 한 번 권한 허용이 필요할 수 있음)
 const services = files => new Set(files.filter(f => f.type === 'SERVER_JS').flatMap(f => f.source.replace(/\/\/.*$/gm, '').match(/\b(SpreadsheetApp|UrlFetchApp|MailApp|GmailApp|DriveApp|ScriptApp|CalendarApp|DocumentApp|FormApp|SlidesApp)(?=\.)/g) || []));
 
-// ---------- 웹 앱을 실제로 불러 보기: 두 번(처음 = 저장본 없이 계산, 다음 = 저장본) ----------
+// ---------- 웹 앱을 실제로 불러 보기: 두 번(처음 = 저장본 없이 계산, 다음 = 저장본). build를 주면 두 번 다 그 판이 답해야 함 ----------
 async function ask(t, url) {
   const t0 = Date.now(), r = await fetch(url + (t.get || ''), t.call ? { method: 'POST', body: JSON.stringify({ k: E[t.key], fn: t.call, args: [], b: 1 }) } : {}), s = await r.text(), ms = Date.now() - t0;
   let j = {}; try { j = JSON.parse(s); } catch (e) { if (t.call) throw new Error('답을 못 읽음(HTTP ' + r.status + ')'); }
@@ -90,8 +92,10 @@ async function ask(t, url) {
 }
 async function live(t, url, build, tries) {
   for (let n = 1; ; n++) {
-    try { const a = await ask(t, url); if (build && a.b !== build) throw new Error('아직 옛 판이 답함'); const b = await ask(t, url); return { text: [a, b].map(x => x.ms + 'ms' + (x.inner === undefined ? '' : '(서버 ' + x.inner + ')')).join(' → ') + ' · ' + b.kb + 'KB', once: a.once }; }
-    catch (e) { if (n >= tries) { e.live = true; throw e; } await sleep(5000); }
+    try {
+      const r = []; while (r.length < 2) { const a = await ask(t, url); if (build && a.b !== build) throw new Error('아직 옛 판이 답함'); r.push(a); }
+      return { text: r.map(x => x.ms + 'ms' + (x.inner === undefined ? '' : '(서버 ' + x.inner + ')')).join(' → ') + ' · ' + r[1].kb + 'KB', once: r[0].once };
+    } catch (e) { if (n >= tries) { e.live = true; throw e; } await sleep(5000); }
   }
 }
 
@@ -108,7 +112,7 @@ function differ(a, b, p, out) {
   new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => { if (!/^(build|tdbuild|b|made)$/.test(k)) differ(a[k], b[k], p + (Array.isArray(a) ? '[]' : '.' + (/^[a-z]\w{0,15}$/i.test(k) ? k : '*')), out); });
   return out;
 }
-const compare = (t, was, now) => t.same.map((c, i) => {
+const compare = (t, was, now) => (t.same || []).map((c, i) => {
   const nm = t.call ? c[0] : c || '(기본)', d = was[i] && now[i] ? differ(was[i], now[i], '', {}) : null, L = d && Object.keys(d);
   return nm + (!d ? ' 못 견줌(' + (was[i] ? '새 판' : '앞 판') + '이 답을 안 줌)' : !L.length ? ' 같음' : ' 다름(' + L.slice(0, 12).map(k => k + (d[k] > 1 ? ' ×' + d[k] : '')).join(', ') + (L.length > 12 ? ' 외 ' + (L.length - 12) + '가지' : '') + ')');
 }).join(' · ');
@@ -117,30 +121,38 @@ const compare = (t, was, now) => t.same.map((c, i) => {
 async function open(nm, t) {
   const id = E[t.id], dep = E[t.dep], say = sayOf(nm); if (!id) throw new Error('Secrets ' + t.id + '가 없어요.');
   const at = n => api('GET', id + '/content' + (n ? '?versionNumber=' + n : '')).then(r => r.files), [files, d0] = await Promise.all([at(), dep && api('GET', id + '/deployments/' + dep)]), c = (d0 && d0.deploymentConfig) || {}, ver = c.versionNumber;
+  const stamp = new Date().toISOString().slice(0, 16) + 'Z ' + (E.GITHUB_SHA || '').slice(0, 7);
   return {
     id, dep, say, at, files, ver, about: String(c.description || '').slice(0, 60), hand: ver ? changes(await at(ver), files, ['편집기에서 만든 파일', '편집기에서 고친 파일', '편집기에서 지운 파일']) : '',
-    url: WEB + dep + '/exec', stamp: new Date().toISOString().slice(0, 16) + 'Z ' + (E.GITHUB_SHA || '').slice(0, 7), manifest: (files.find(f => f.name === 'appsscript') || {}).source,
+    url: WEB + dep + '/exec', stamp, manifest: (files.find(f => f.name === 'appsscript') || {}).source,
     put: L => api('PUT', id + '/content', { files: L.map(f => ({ name: f.name, type: f.type, source: f.source })) }), save: d => api('POST', id + '/versions', { description: d }).then(r => r.versionNumber),
-    point: (n, d) => api('PUT', id + '/deployments/' + dep, { deploymentConfig: { scriptId: id, versionNumber: n, manifestFileName: 'appsscript', description: d } })
+    point: (n, d) => api('PUT', id + '/deployments/' + dep, { deploymentConfig: { scriptId: id, versionNumber: n, manifestFileName: 'appsscript', description: d } }),
+    // 버전 n을 확인용 주소에 잠깐 걸고 fn(그 주소) → 끝나면 그 배포만 지움(쓰던 주소·버전은 안 건드림). 못 만들면(배포 20개 한도 등) 알리고 넘어감
+    trial: async (n, fn) => {
+      let d; try { d = await api('POST', id + '/deployments', { versionNumber: n, manifestFileName: 'appsscript', description: '확인용(곧 지움) ' + stamp }); } catch (e) { return say('⚠ 확인용 주소를 못 만듦: ' + e.message); }
+      try { return await fn(WEB + d.deploymentId + '/exec'); } finally { await api('DELETE', id + '/deployments/' + d.deploymentId).catch(e => say('⚠ 확인용 배포를 못 지움(편집기 → 배포 관리에서 지워 주세요): ' + e.message)); }
+    }
   };
 }
 async function deploy(nm, t) {
-  const { dep, say, files: old, ver: v0, hand, url, stamp, manifest, put, save, point } = await open(nm, t), nw = local(t, manifest);
+  const { dep, say, files: old, ver: v0, hand, url, stamp, manifest, put, save, point, trial } = await open(nm, t), nw = local(t, manifest);
   if (hand && E.BEFORE) throw new Error('편집기에서 고친 것이 있어 멈춤(그대로 올리면 사라짐): ' + hand + ' — Actions에서 mode=pull로 저장소에 가져오거나, 버려도 되면 mode=deploy로 다시');
   if (hand) say('⚠ 편집기에서 고친 것을 덮음(버전 ' + await save('편집기에서 고친 것 보관 ' + stamp) + '로 남겨 둠): ' + hand);
   say('파일 ' + nw.files.length + '개 · ' + (changes(old, nw.files, ['새로', '바뀜', '없앰']) || '편집기와 같음'));
   const s0 = services(old), s1 = [...services(nw.files)].filter(x => !s0.has(x)); if (s1.length) say('⚠ 새로 쓰는 서비스 ' + s1.join('·') + ' — 확인이 안 되면 편집기에서 아무 함수나 한 번 돌려 권한을 허용해야 해요');
   if (!dep) { await put(nw.files); say(t.dep + '가 아직 없어 올리기만 함(첫 웹 앱 배포는 편집기에서)'); return; }
-  let before = '', was; try { before = (await live(t, url, '', 2)).text; say('앞 판(버전 ' + v0 + '): ' + before); was = await answers(t, url); } catch (e) { say('⚠ 앞 판부터 확인이 안 됨: ' + e.message); }
+  let before = '', moved = false; try { before = (await live(t, url, '', 2)).text; say('앞 판(버전 ' + v0 + '): ' + before); } catch (e) { say('⚠ 앞 판부터 확인이 안 됨: ' + e.message); }
   try {
     await put(nw.files);
-    const v = await save('auto ' + stamp); await point(v, 'auto ' + stamp);
+    const v = await save('auto ' + stamp);
+    if (before) await trial(v, async u => { say('확인용 주소에서 새 판: ' + (await live(t, u, nw.build, 6)).text); if (t.same) say('앞 판과 답(실제 자료): ' + compare(t, await answers(t, url), await answers(t, u))); });
+    moved = true; await point(v, 'auto ' + stamp);
     const r = await live(t, url, nw.build, 8); say('✔ 새 판이 답함(버전 ' + (v0 ? v0 + ' → ' : '') + v + (nw.build ? ', 판 ' + nw.build : '') + '): ' + r.text + (r.once ? ' · 안 끝난 한 번만 정리: ' + (r.once.join(' ') || '없음') : ''));
-    if (was && was.length) say('앞 판과 답(실제 자료): ' + compare(t, was, await answers(t, url)));
   } catch (e) {
     e.said = true; say('✖ 배포 실패: ' + e.message);
     if (!before && e.live) { say('앞 판도 확인이 안 됐던 것이라 되돌리지 않음 — 웹 앱 배포·키(Secrets)를 확인하세요.'); throw e; }
-    await put(old); if (v0) await point(v0, '되돌림 ' + stamp);   // 자동 실행·시트 메뉴는 편집기 코드로, 웹 앱은 버전으로 돌므로 둘 다
+    await put(old); if (!moved) { say('↩ 받아 둔 코드로 되돌림(쓰던 주소는 아직 안 바꿔서 버전 ' + v0 + ' 그대로)'); throw e; }
+    if (v0) await point(v0, '되돌림 ' + stamp);   // 자동 실행·시트 메뉴는 편집기 코드로, 웹 앱은 버전으로 돌므로 둘 다
     say('↩ 받아 둔 코드와 버전 ' + v0 + '로 되돌림' + (before ? ': ' + await live(t, url, '', 5).then(r => '앞 판이 다시 답함 ' + r.text, x => '⚠ 되돌린 뒤에도 답이 없음 ' + x.message) : ''));
     throw e;
   }
@@ -149,6 +161,11 @@ async function back(nm, t, n) {   // 적어 둔 버전으로: 편집기 코드(�
   if (!(n > 0)) throw new Error('되돌릴 버전을 적어 주세요. 예: ' + nm + '=12');
   const { say, ver, hand, at, url, stamp, put, save, point } = await open(nm, t), files = await at(n); if (hand) say('편집기에서 고친 것은 버전 ' + await save('편집기에서 고친 것 보관 ' + stamp) + '로 남겨 둠: ' + hand);
   await put(files); await point(n, '되돌림 ' + stamp); say('↩ 버전 ' + ver + ' → ' + n + '로 되돌림: ' + (await live(t, url, '', 8)).text);
+}
+async function diff(nm, t, n) {   // 적어 둔 버전과 지금 웹 앱의 답 견주기(읽기만): 배포한 뒤에도 전과 같은지 다시 볼 때
+  if (!(n > 0)) throw new Error('견줄 버전을 적어 주세요. 예: ' + nm + '=12');
+  const { say, ver, url, trial } = await open(nm, t);
+  if (!await trial(n, async u => { await live(t, u, '', 6); say('버전 ' + n + '과 지금(버전 ' + ver + ')의 답(실제 자료): ' + compare(t, await answers(t, u), await answers(t, url))); return true; })) throw new Error('견주지 못했어요.');
 }
 async function check(nm, t, pull) {
   const { say, files: old, ver, about, hand, manifest } = await open(nm, t), nw = local(t, manifest), W = ['편집기에만', '다름', '저장소에만'];
@@ -171,12 +188,12 @@ function touched(all) {
 }
 (async () => {
   const [mode, ...only] = process.argv.slice(2), repo = (E.GITHUB_REPOSITORY || path.basename(ROOT)).split('/').pop(), all = TARGETS[repo.toLowerCase()];
-  if (!all || !['deploy', 'check', 'pull', 'back'].includes(mode) || (mode === 'back' && !only.length)) { console.error('사용법: node tools/deploy/gas.js <deploy|check|pull> [' + Object.keys(all || {}).join('|') + '] 또는 back 서버=버전'); process.exit(2); }
+  if (!all || !['deploy', 'check', 'pull', 'back', 'diff'].includes(mode) || (/^(back|diff)$/.test(mode) && !only.length)) { console.error('사용법: node tools/deploy/gas.js <deploy|check|pull> [' + Object.keys(all || {}).join('|') + '] 또는 <back|diff> 서버=버전'); process.exit(2); }
   const names = only.length ? only : mode === 'deploy' ? touched(all) : Object.keys(all); if (!names.length) return console.log('바뀐 서버 없음');
   await login();
   await Promise.all(names.map(async x => {   // 서버끼리는 서로 안 기다림
     const [nm, n] = x.split('=');
-    try { if (!all[nm]) throw new Error('없는 서버'); await (mode === 'deploy' ? deploy(nm, all[nm]) : mode === 'back' ? back(nm, all[nm], +n) : check(nm, all[nm], mode === 'pull')); }
+    try { if (!all[nm]) throw new Error('없는 서버'); await (mode === 'deploy' ? deploy(nm, all[nm]) : mode === 'back' ? back(nm, all[nm], +n) : mode === 'diff' ? diff(nm, all[nm], +n) : check(nm, all[nm], mode === 'pull')); }
     catch (e) { process.exitCode = 1; if (!e.said) sayOf(nm)('✖ ' + e.message); }
   }));
 })().catch(e => { console.error('✖ ' + e.message); process.exit(1); });
