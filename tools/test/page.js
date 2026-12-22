@@ -1,4 +1,4 @@
-// 화면 시험 도우미: 모의 서버(mock.js)에 붙인 페이지를 Playwright로 엶 — 가계부·할 일(household-ledger)·항공권(flight-tracker)·주식(stock-score)·디코더(decoder-helper)·순위컷(galaxy-ko, 서버 없이 web만) 공통(원본은 household-ledger, common_sync.py가 복사)
+// 화면 시험 도우미: 모의 서버(mock.js)에 붙인 페이지를 Playwright로 엶 — 가계부·할 일(household-ledger)·항공권(flight-tracker)·주식(stock-score)·디코더(decoder-helper)·순위컷(galaxy-ko)·커밋 기록(seilsci.github.io, 둘은 서버 없이 web만) 공통(원본은 household-ledger, common_sync.py가 복사)
 // const { openPage, servers } = require('./page'); const srv = servers(); const { b, p, errs, calls } = await openPage(srv, { page: 'household', width: 393 });
 // 요청은 실제처럼 그 서버의 doPost·doGet으로 감(키 확인·api_() 목록·오류 글까지 그대로). 실제 시트에는 아무것도 안 감
 // page: 'household' | 'todo' | 'flight'. 먼저 build.py로 화면 저장소 쪽 파일을 만들어 둘 것(STOCK_DIR, 기본 ../seilsci.github.io). 주식·디코더는 page 대신 url(web으로 연 주소)
@@ -7,6 +7,7 @@
 // o.fail = 처음 n번 연결 실패, o.failFn = {함수 이름: n} 그 함수만 처음 n번 연결 실패,
 // o.cut = {함수 이름 또는 '*'(전부)·save(읽기 말고 저장만): 'cut' 보내기 전에 끊김 | 'lost' 서버는 다 했는데 답만 못 받음 | 'html' 서버는 다 했는데 구글 오류 쪽이 옴 | 'err' 서버가 거절} — 시험 도중에 바꿔도 됨(그때부터),
 // o.url = file:// 대신 이 주소로 엶(새 판 확인처럼 http가 필요한 시험), o.init = 페이지 코드보다 먼저 돌릴 함수(예: fetch 기록), o.now = 화면 시계를 이 때로 고정(서버는 servers(…, {now: () => 때}), o.flow = 고정하지 않고 이 때부터 흐르게 — Date.now()를 번호로 쓰는 화면), o.query = 주소 뒤에 붙일 글, o.block = 바깥 주소(글꼴·통계)는 모두 막음
+// o.quick = 다시 시도 간격(공통 pgTry의 1.5초)을 기다리지 않음(간격이 맞는지는 pages_common.js가 봄),
 // 가계부 화면은 저장마다 '먼저 보이기(show)' 뒤 '되돌리기(undo)'를 한 번 해 보고 화면 자료(D·TXC)가 처음과 같은지 봄 → 다르면 돌려주는 errs에 '되돌리기가 …'로(저장에 실패했을 때 화면에 틀린 값이 남는 것, 2026-12-22)
 // 시험을 걸음으로 적기: runAll([async log => { const step = stepOf(log, P); await step('무엇이 어떻게', async () => { eq(본 값, 이어야 할 값, '무엇'); if (!await wait(p, 조건)) return '틀린 까닭'; }); await P.b.close(); }, …]) → 동시에 돌리고 걸음마다 ✔·✖, 화면 오류가 나면 그 걸음이 실패, 실패가 있으면 종료 코드 1
 // 돌려주는 calls = 부른 함수 이름 차례대로('(실패)이름' = 끊은 것), by = {hh: [...], td: [...], fl: [...]} 서버마다
@@ -38,6 +39,7 @@ async function openPage(srv, o) {
   p.on('pageerror', e => errs.push(String(e)));
   await p.addInitScript(a => a.forEach(([k, u]) => { if (localStorage.getItem(k + '_u') === null) { localStorage.setItem(k + '_u', u); localStorage.setItem(k + '_k', 'x'); } }), ks.filter(k => typeof APPS[k][0] === 'string').map(k => [k, APPS[k][0]]));
   if (o.now) await p.clock[o.flow ? 'setSystemTime' : 'setFixedTime'](new Date(o.now)); if (o.init) await p.addInitScript(o.init);
+  if (o.quick) await p.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 1500 ? 20 : ms, ...a); });   // 화면 시계(clock)보다 뒤에 넣어야 먹음
   if (o.block) await p.route(u => /^http/.test(u.protocol) && !(o.url || '').startsWith(u.origin), r => r.abort());
   for (const k of ks) { by[k] = []; await p.route(APPS[k][0], async r => {
     const say = s => { calls.push(s); by[k].push(s); }, req = r.request(), fn = nameOf(req);
