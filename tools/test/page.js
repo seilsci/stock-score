@@ -1,7 +1,7 @@
-// 화면 시험 도우미: 모의 서버(mock.js)에 붙인 페이지를 Playwright로 엶 — 가계부·할 일(household-ledger)·항공권(flight-tracker)·주식(stock-score)·순위컷(galaxy-ko, 서버 없이 web만) 공통(원본은 household-ledger, common_sync.py가 복사)
+// 화면 시험 도우미: 모의 서버(mock.js)에 붙인 페이지를 Playwright로 엶 — 가계부·할 일(household-ledger)·항공권(flight-tracker)·주식(stock-score)·디코더(decoder-helper)·순위컷(galaxy-ko, 서버 없이 web만) 공통(원본은 household-ledger, common_sync.py가 복사)
 // const { openPage, servers } = require('./page'); const srv = servers(); const { b, p, errs, calls } = await openPage(srv, { page: 'household', width: 393 });
 // 요청은 실제처럼 그 서버의 doPost·doGet으로 감(키 확인·api_() 목록·오류 글까지 그대로). 실제 시트에는 아무것도 안 감
-// page: 'household' | 'todo' | 'flight'. 먼저 build.py로 화면 저장소 쪽 파일을 만들어 둘 것(STOCK_DIR, 기본 ../seilsci.github.io). 주식은 page 대신 url(web으로 연 주소)
+// page: 'household' | 'todo' | 'flight'. 먼저 build.py로 화면 저장소 쪽 파일을 만들어 둘 것(STOCK_DIR, 기본 ../seilsci.github.io). 주식·디코더는 page 대신 url(web으로 연 주소)
 // web(폴더, {바꿀 주소: 상태 번호 또는 글}) → {url, close, bad}: 그 폴더를 여는 작은 http 서버(자료 파일을 fetch하는 화면·새 판 확인). bad는 시험 도중에 바꿔도 됨
 // o.delay = 응답 지연(ms, 또는 {함수 이름: ms}), o.hold = 이 약속(Promise)이 끝날 때까지 답을 붙잡음(받는 동안의 화면을 볼 때 — 시간으로 재면 PC가 느릴 때 놓침, 2026-12-22),
 // o.fail = 처음 n번 연결 실패, o.failFn = {함수 이름: n} 그 함수만 처음 n번 연결 실패,
@@ -12,7 +12,7 @@
 // 돌려주는 calls = 부른 함수 이름 차례대로('(실패)이름' = 끊은 것), by = {hh: [...], td: [...], fl: [...]} 서버마다
 const fs = require('fs'), http = require('http'), path = require('path'), { chromium } = require('playwright');   // 모의 서버(mock.js)는 servers()를 부를 때만 — 서버가 없는 저장소(순위컷)도 씀
 const STOCK = process.env.STOCK_DIR || path.join(__dirname, '..', '..', '..', 'seilsci.github.io');   // 화면 저장소(build.py와 같은 곳, 2026-12-18 옮김)
-const APPS = { hh: ['https://example.test/exec', 'apps-script/home.gs'], td: ['https://td.test/exec', 'apps-todo/todos.gs'], fl: ['https://fl.test/exec', 'apps-flight/trips.gs'], st: [/^https:\/\/script\.google\.com\/macros\//, 'apps-script/signal.gs'] };   // 화면이 기억하는 이름(hh_u·hh_k …, 주식은 화면에 적힌 주소) → [시험 주소, 그 서버에만 있는 파일]
+const APPS = { hh: ['https://example.test/exec', 'apps-script/home.gs'], td: ['https://td.test/exec', 'apps-todo/todos.gs'], fl: ['https://fl.test/exec', 'apps-flight/trips.gs'], st: [/^https:\/\/script\.google\.com\/macros\//, 'apps-script/signal.gs'], dc: [/^https:\/\/script\.google\.com\/macros\//, 'apps-script/Code.gs'] };   // 화면이 기억하는 이름(hh_u·hh_k …, 주식·디코더는 화면에 적힌 주소) → [시험 주소, 그 서버에만 있는 파일]
 const READ = /^(homeBoot|homeTxns|homeClassify|homeFc|homeLoan|homeStock|tdBoot|todoHh|txChunks|txSearch|flightBoot|load|\?.*)$/;   // 읽기만 하는 것(주식의 GET은 '?lite'처럼 물음표 + 첫 이름)
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.txt': 'text/plain' };
 function web(root, bad) {
@@ -30,13 +30,13 @@ function servers(sheets, opt) {
 }
 // 화면이 보낸 요청 하나 → 서버의 답 글자
 const answer = (ctx, req) => { const raw = req.postData(); return (raw === null ? ctx.doGet({ parameter: Object.fromEntries(new URL(req.url()).searchParams) }) : ctx.doPost({ postData: { contents: raw } })).getContent(); };
-const nameOf = req => { const raw = req.postData(); if (raw === null) return '?' + (new URL(req.url()).search.slice(1).split('=')[0]); try { const b = JSON.parse(raw); return b.fn || b.op || ''; } catch (e) { return ''; } };
+const nameOf = req => { const raw = req.postData(); if (raw === null) return '?' + (new URL(req.url()).search.slice(1).split('=')[0]); try { const b = JSON.parse(raw); return b.fn || b.op || ''; } catch (e) { return '기록'; } };   // JSON이 아닌 글 = 디코더의 판 기록
 async function openPage(srv, o) {
   o = o || {};
   const b = o.browser || await chromium.launch(), c = o.context || await b.newContext({ viewport: { width: o.width || 393, height: o.height || 900 } });
   const p = await c.newPage(), errs = [], calls = [], by = {}, ks = Object.keys(srv); let nf = 0; const nff = {};
   p.on('pageerror', e => errs.push(String(e)));
-  await p.addInitScript(a => a.forEach(([k, u]) => { if (localStorage.getItem(k + '_u') === null) { localStorage.setItem(k + '_u', u); localStorage.setItem(k + '_k', 'x'); } }), ks.filter(k => k !== 'st').map(k => [k, APPS[k][0]]));
+  await p.addInitScript(a => a.forEach(([k, u]) => { if (localStorage.getItem(k + '_u') === null) { localStorage.setItem(k + '_u', u); localStorage.setItem(k + '_k', 'x'); } }), ks.filter(k => typeof APPS[k][0] === 'string').map(k => [k, APPS[k][0]]));
   if (o.now) await p.clock[o.flow ? 'setSystemTime' : 'setFixedTime'](new Date(o.now)); if (o.init) await p.addInitScript(o.init);
   if (o.block) await p.route(u => /^http/.test(u.protocol) && !(o.url || '').startsWith(u.origin), r => r.abort());
   for (const k of ks) { by[k] = []; await p.route(APPS[k][0], async r => {

@@ -1,4 +1,4 @@
-// Apps Script 흉내(가계부·할 일·항공권·주식 서버 공통 — 원본은 household-ledger, 다른 저장소에는 common_sync.py가 복사)
+// Apps Script 흉내(가계부·할 일·항공권·주식·디코더 서버 공통 — 원본은 household-ledger, 다른 저장소에는 common_sync.py가 복사)
 // - 서버 코드: gsFiles(폴더)가 .gs를 파일마다 따로 읽힘(진짜처럼 이름을 함께 쓰는 한 공간, 옆에 apps-common/이 있으면 그 5개도). server(폴더, 시트, 속성, 옵션) → 함수를 그대로 부를 수 있는 ctx
 // - 시트 = data/export_all.json(HH_DATA로 바꿈), 없으면 make_sample.js가 만든 가짜(날짜는 날짜 부분만 → 한국 자정 일련번호), 시트·스크립트 시간대 모두 Asia/Seoul
 // - Sheets API: 값 batchGet/get(UNFORMATTED+SERIAL, FORMULA)·batchUpdate(RAW) — 실제처럼 줄 끝 빈칸·끝 빈 줄을 뺀 들쭉날쭉한 줄로, 없는 탭이 섞이면 통째로 실패
@@ -59,6 +59,7 @@ function mk(code, sheets, PROPS, opt) {
   let CD;
   const raw = x => x instanceof FC ? x.v : x;
   const out = x => { x = raw(x); return x instanceof SC ? new CD(wallToUtc(SHEET_TZ, Math.round((x.s - 25569) * 864e5))) : x; };
+  const shown = x => { x = raw(x); return x === undefined || x === null ? '' : x instanceof SC ? new Date(Math.round((x.s - 25569) * 864e5)).toISOString().slice(0, 19).replace('T', ' ') : typeof x === 'boolean' ? String(x).toUpperCase() : String(x); };
   const inn = x => isD(x) ? toSC(x) : x === undefined || x === null ? '' : typeof x === 'string' && /^=./.test(x) ? new FC(x, 0) : typeof x === 'string' && x[0] === "'" ? x.slice(1) : x;   // 실제처럼: '=…'는 수식 칸(계산은 안 하고 0), 앞의 '는 글자로 두라는 표시(칸에는 안 남음)
   const keep = (was, x) => typeof x === 'number' && was instanceof SC ? new SC(x) : x;   // 날짜 서식이 걸린 칸에 숫자를 넣으면 실제처럼 날짜로 보임(서식은 칸에 남음)
   const flag = (w, c) => { if (!w._t) Object.defineProperty(w, '_t', { value: {} }); w._t[c] = 1; };   // 글자 서식('@')인 칸은 줄에 적어 둠
@@ -82,6 +83,7 @@ function mk(code, sheets, PROPS, opt) {
         __r: [r, c, nr, nc], getSheet: () => sheet(n), getRow: () => r, getColumn: () => c, getNumRows: () => nr, getNumColumns: () => nc, getLastRow: () => r + nr - 1, getLastColumn: () => c + nc - 1,
         getValues: () => { C.ssRead++; C.ssCells += nr * nc; return each(x => x === undefined ? '' : out(x)); },
         getValue: () => { C.ssRead++; C.ssCells++; const x = (d[r - 1] || [])[c - 1]; return x === undefined ? '' : out(x); },
+        getDisplayValues: () => { C.ssRead++; C.ssCells += nr * nc; return each(shown); }, getDisplayValue: () => { C.ssRead++; C.ssCells++; return shown((d[r - 1] || [])[c - 1]); },   // 보이는 글자(날짜는 서식과 상관없이 '2026-12-22 17:10:00' 꼴로)
         getFormulas: () => { C.ssRead++; C.ssCells += nr * nc; return each(x => x instanceof FC ? x.f : ''); },
         setValues: v => { size(v); put((i, j) => v[i][j]); }, setValue: x => put(() => x), setFormulas: v => { size(v); put((i, j) => v[i][j]); }, setFormula: x => put(() => x),
         clearContent: () => put(() => ''), clearContents: () => put(() => ''), clear: () => put(() => ''),

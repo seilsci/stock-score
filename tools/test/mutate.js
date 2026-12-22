@@ -1,7 +1,7 @@
 // 서버 코드를 일부러 한 군데씩 틀리게 바꿔 시험이 잡아내는지, 시험이 아예 안 지나는 줄은 어디인지
-// (가계부·할 일·항공권·주식 서버 공통 — 원본은 household-ledger, 다른 저장소에는 common_sync.py가 복사)
+// (가계부·할 일·항공권·주식·디코더 서버 공통 — 원본은 household-ledger, 다른 저장소에는 common_sync.py가 복사)
 // 언제 썼나: 2026-12-22 사용자 "일부러 코드를 틀리게 바꿔 보고 시험이 잡아내는지도 확인해 줘". same_result.js가 '모두 같음'이어도 시험이 안 지나는 줄은 틀려도 모름
-// 쓰는 법: ① node tools/test/mutate.js <household|todo|flight|stock> --cov   시험이 한 번도 안 지나는 줄만(빠름)
+// 쓰는 법: ① node tools/test/mutate.js <household|todo|flight|stock|decoder> --cov   시험이 한 번도 안 지나는 줄만(빠름)
 //          ② node tools/test/mutate.js <이름> [--n 400] [--seed 1] [--fn 함수,함수] [--file 파일] [--case 일,일]   한 군데씩 바꿔 봄(n = 몇 군데나, 0 = 전부. 400에 1분쯤)
 // 하는 일: 비교 뒤집기(=== → !==, < → <=), && ↔ ||, + ↔ -, 숫자 하나 더하기, true ↔ false, ! 빼기, 부르는 줄(검사·저장본 버리기 등) 하나 빼기 → 그 자리를 지나는 일만 돌려 저장해 둔 결과(cases/<이름>.json)·규칙과 견줌
 // 보는 법: '못 잡음' = 그 줄이 틀려도 시험이 통과함 → 그 길을 지나는 일을 cases/<이름>.js에 더함. 바꿔도 뜻이 같은 줄(예: 빈 목록이면 어차피 0)은 그대로 둠

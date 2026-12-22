@@ -1,7 +1,7 @@
 // 서버 코드를 고친 뒤 예전과 같은 결과를 내는지: 같은 일을 옛 폴더·새 폴더로 돌려 응답·시트 전체·속성·자동 실행을 비교하고 시트 호출 수를 나란히 찍음
-// (가계부·할 일·항공권·주식 서버 공통 — 원본은 household-ledger, 다른 저장소에는 common_sync.py가 복사. 일 목록은 저장소마다 tools/test/cases/<이름>.js)
+// (가계부·할 일·항공권·주식·디코더 서버 공통 — 원본은 household-ledger, 다른 저장소에는 common_sync.py가 복사. 일 목록은 저장소마다 tools/test/cases/<이름>.js)
 // 언제 썼나: 2026-12-17 대출 저장을 한 번 읽기·한 번 쓰기로 고칠 때, 2026-12-22 서버를 공통 파일(apps-common/)·역할별 파일로 나눌 때(API 함수 전부 + 틀린 값 넣기)
-// 쓰는 법: ① 고친 뒤 늘(push 전 훅·PR 점검이 돌림): node tools/test/same_result.js - <household|todo|flight|stock> [일 이름…]
+// 쓰는 법: ① 고친 뒤 늘(push 전 훅·PR 점검이 돌림): node tools/test/same_result.js - <household|todo|flight|stock|decoder> [일 이름…]
 //             저장해 둔 결과(cases/<이름>.json)와 같은지 + 파일을 거꾸로 읽혀도 같은지 + 아래 규칙. 일부러 바꿔서 달라졌으면 ②로 무엇이 달라졌는지 본 뒤 끝에 --save를 붙여 새로 적고 같은 커밋에
 //          ② 옛것과 자세히: git archive origin/main | tar x -C <빈 폴더> 뒤 → node tools/test/same_result.js <그 폴더> <이름> [일 이름…] -v
 //          ③ 시트를 몇 번 부르나: --req = 요청(함수)별 '읽기 · 칸 직접 읽기 · 쓰기 · flush' 표(①이면 지금, ②면 옛 → 새), --from = 걸음마다 어느 코드 줄이 불렀는지
