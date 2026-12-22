@@ -87,6 +87,7 @@ function mk(code, sheets, PROPS, opt) {
       getLastRow: () => { C.ssLast++; return lastRow(d); }, getMaxRows: () => grid[n], getMaxColumns: () => 26, getLastColumn: () => Math.max(0, ...d.map(r => { let k = r.length; while (k > 0 && empty(raw(r[k - 1]))) k--; return k; })),
       insertRowsAfter: (a, m) => { C.ssRow++; d.splice(a, 0, ...(a < d.length ? Array.from({ length: m }, () => []) : [])); grid[n] += m; }, insertRowBefore: a => { C.ssRow++; d.splice(a - 1, 0, []); grid[n]++; },
       getRange: (a, b, c2, d2) => { if (typeof a !== 'string') return R(a, b, c2, d2); const p = parseA1(a), r1 = p.r1 === null ? grid[n] : p.r1; return R(p.r0, p.c0, r1 - p.r0 + 1, p.c1 - p.c0 + 1); },
+      getRangeList: L => ({ setNumberFormat: f => L.forEach(a => sheet(n).getRange(a).setNumberFormat(f)) }),
       getDataRange: () => R(1, 1, Math.max(1, lastRow(d)), Math.max(1, ...d.map(r => r.length))), setFrozenRows() { }, setColumnWidth() { }, getActiveRange: () => R(...(opt.active || [n, 2, 1, 1, 1]).slice(1)),
       appendRow: v => { C.ssWrite++; const k = lastRow(d); while (d.length > k) d.pop(); d[k] = v.map(inn); if (d.length > grid[n]) grid[n] = d.length; }
     };

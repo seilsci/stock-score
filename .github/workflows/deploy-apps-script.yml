@@ -1,7 +1,7 @@
 # 서버(Apps Script) 배포 — 가계부·할 일·항공권·주식·디코더 저장소가 같은 파일을 씀(원본은 household-ledger, tools/dev/common_sync.py --apply가 복사). 하는 일은 tools/deploy/gas.js 머리말
 # main에 서버 코드가 올라오면 바뀐 서버만 배포 → 확인용 주소에서 먼저 불러 보고 지금 답과 견줌 → 쓰던 주소에 걸고 다시 확인 → 안 되면 앞 판으로 되돌림(웹 앱 주소 그대로)
 # 편집기에서 손으로 고친 것이 있으면 덮지 않고 멈춤 → pull로 가져온 뒤 다시
-# 손으로 돌릴 때(mode): check = 지금 배포된 버전 번호·편집기와 저장소 비교만 · pull = 편집기에서 고친 코드를 저장소로 가져와 커밋 · deploy = 이 저장소의 서버 전부 다시 배포 · back = 적어 둔 버전으로 되돌림(server에 가계부=255처럼) · diff = 그 버전과 지금 답을 실제 자료로 견주기만
+# 손으로 돌릴 때(mode): check = 지금 배포된 버전 번호·편집기와 저장소 비교만 · pull = 편집기에서 고친 코드를 저장소로 가져와 커밋 · deploy = 이 저장소의 서버 전부 다시 배포 · back = 적어 둔 버전으로 되돌림(server에 가계부=255처럼) · diff = 그 버전과 지금 답을 실제 자료로 견주기만 · bench = 가짜 자료를 넣은 시험용 시트에서 저장·열기 시간 재기(tools/deploy/bench.js 머리말)
 # Secrets: CLASPRC_JSON(구글 로그인), 서버마다 …SCRIPT_ID(프로젝트 설정의 스크립트 ID)·…DEPLOYMENT_ID(배포 관리의 배포 ID)·…KEY(웹 앱 키). 이 저장소에 없는 것은 빈 값
 name: Apps Script 배포
 on:
@@ -12,10 +12,10 @@ on:
     inputs:
       mode:
         type: choice
-        options: [check, pull, deploy, back, diff]
+        options: [check, pull, deploy, back, diff, bench]
         default: check
       server:
-        description: 서버 이름(비우면 전부). back·diff이면 서버=버전, 예) 가계부=255 할일=10 (버전은 배포 로그·notes/작업기록.md)
+        description: 서버 이름(비우면 전부). back·diff이면 서버=버전, 예) 가계부=255 할일=10. bench이면 시트=<시험용 시트 ID> 가계부=255 가계부 (버전은 배포 로그·notes/작업기록.md)
         default: ''
 permissions:
   contents: write   # pull이 커밋할 때만 씀

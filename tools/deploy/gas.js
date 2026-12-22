@@ -7,10 +7,11 @@
 //                   — 뜻한 변경도 나오므로 멈추지는 않음 → 로그의 '앞 판과 답'을 사람이 봄(2026-12-22 사용자 "의도해서 바꾼 것 말고는 화면과 결과가 전과 같아야 해")
 //                ④ 쓰던 주소에 새 버전을 걸고 불러 새 판이 답하는지 봄(바꾼 뒤 4~60초는 구글이 옛 판·새 판을 번갈아 답함 → 그동안은 4분까지 기다림) ⑤ 안 되면 받아 둔 코드·앞 버전으로 되돌리고 실패로 끝냄
 // 판 번호: config.gs의 BUILD_ 값을 올릴 때 코드 내용으로 만든 번호로 바꿔 넣음 → 코드가 바뀌면 서버 저장본(6시간)을 저절로 버림(손으로 번호 올리는 것을 잊을 일이 없음)
-// 쓰는 법: GitHub Actions(.github/workflows/deploy-apps-script.yml)에서만 — node tools/deploy/gas.js <deploy|check|pull|back|diff> [서버 이름…]
+// 쓰는 법: GitHub Actions(.github/workflows/deploy-apps-script.yml)에서만 — node tools/deploy/gas.js <deploy|check|pull|back|diff|bench> [서버 이름…]
 //          check = 지금 배포된 버전 번호·편집기와 저장소가 같은지 보기만 · pull = 편집기에서 고친 것을 저장소 폴더로(커밋은 워크플로가) · 이름을 비우면 전부(BEFORE = 앞 커밋이 있으면 그 뒤로 바뀐 서버만)
 //          back 가계부=255 = 그 버전으로 되돌림(편집기 코드·웹 앱 둘 다). 버전 번호는 배포 로그와 notes/작업기록.md에(2026-12-22 사용자 "적어 둔 버전으로 되돌리고")
 //          diff 가계부=255 = 그 버전(확인용 주소로 잠깐)과 지금 웹 앱의 답을 실제 자료로 견주기만 함(아무것도 안 바꿈)
+//          bench 시트=<ID> 가계부=258 가계부 = 저장·열기 시간을 가짜 자료를 넣은 시험용 시트에서 재기(bench.js 머리말)
 //          손으로 돌린 deploy는 편집기에서 고친 것도 덮음(덮기 전에 그 코드를 버전으로 남겨 둠)
 // 통과 기준: 서버마다 '✔ … 새 판이 답함', 종료 코드 0. 시험: node tools/deploy/gas_test.js(가짜 구글)
 // 구글 API를 바로 부름(clasp 설치 20초 없음). 비밀값·스크립트 ID·웹 앱 주소·응답 내용은 찍지 않음(크기·시간·오류 글만)
@@ -194,9 +195,12 @@ function touched(all) {
     return Object.keys(all).filter(k => L.some(f => f.startsWith(all[k].dir + '/') || (f.startsWith('apps-common/') && fs.existsSync(path.join(ROOT, 'apps-common'))) || (all[k].also && all[k].also.test(f))));
   } catch (e) { return Object.keys(all); }
 }
-(async () => {
-  const [mode, ...only] = process.argv.slice(2), repo = (E.GITHUB_REPOSITORY || path.basename(ROOT)).split('/').pop(), all = TARGETS[repo.toLowerCase()];
-  if (!all || !['deploy', 'check', 'pull', 'back', 'diff'].includes(mode) || (/^(back|diff)$/.test(mode) && !only.length)) { console.error('사용법: node tools/deploy/gas.js <deploy|check|pull> [' + Object.keys(all || {}).join('|') + '] 또는 <back|diff> 서버=버전'); process.exit(2); }
+const servers = () => TARGETS[(E.GITHUB_REPOSITORY || path.basename(ROOT)).split('/').pop().toLowerCase()];   // 이 저장소의 서버들
+module.exports = { all: servers, open, local, sleep };   // bench.js가 씀
+if (require.main === module) (async () => {
+  const [mode, ...only] = process.argv.slice(2), all = servers();
+  if (!all || !['deploy', 'check', 'pull', 'back', 'diff', 'bench'].includes(mode) || (/^(back|diff|bench)$/.test(mode) && !only.length)) { console.error('사용법: node tools/deploy/gas.js <deploy|check|pull> [' + Object.keys(all || {}).join('|') + '] 또는 <back|diff> 서버=버전 또는 bench 시트=<ID> 서버[=버전]…'); process.exit(2); }
+  if (mode === 'bench') { if (!fs.existsSync(path.join(__dirname, 'bench.js'))) throw new Error('이 저장소에는 속도 재기(bench.js)가 없어요.'); await login(); return require('./bench.js')(only); }
   const names = only.length ? only : mode === 'deploy' ? touched(all) : Object.keys(all); if (!names.length) return console.log('바뀐 서버 없음');
   await login();
   await Promise.all(names.map(async x => {   // 서버끼리는 서로 안 기다림
