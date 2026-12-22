@@ -67,13 +67,13 @@ function tpInfo_(mon) {
 var RATES_ = null;
 function rates_() {
   if (RATES_) return RATES_;
-  var by = jsonOf_(cacheGet_('rates')) || {}, ym = ym_(); RATES_ = { now: ym, by: by, ok: true }; if (Object.keys(by).length) return RATES_;
+  var C = cacheGet_('rates'), by = jsonOf_(C.str) || {}, ym = ym_(); RATES_ = { now: ym, by: by, ok: true }; if (Object.keys(by).length) return RATES_;
   try {
     UrlFetchApp.fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd=' + ymAdd_(ym, -36) + '-01', { headers: CFG.UA }).getContentText().split('\n').slice(1).forEach(function (l) {
       var p = l.trim().split(','); if (p[1] && p[1] !== '.') by[p[0].slice(0, 7)] = +p[1];   // 날짜순이라 마지막에 남는 것이 그달 마지막 값
     });
   } catch (e) { console.log('금리를 못 받음: ' + e); }
-  RATES_.ok = Object.keys(by).length > 0; if (RATES_.ok) cachePut_('rates', JSON.stringify(by));
+  RATES_.ok = Object.keys(by).length > 0; if (RATES_.ok) cachePut_('rates', JSON.stringify(by), '', C.gen);
   return RATES_;
 }
 function rateAt_(back) { var R = rates_(), m = ymAdd_(R.now, -back), a = R.by[m], b = R.by[ymAdd_(m, -6)]; return a !== undefined && b !== undefined && a > b; }   // back달 전에 금리가 오르는 중이었는지(6달 전 달말보다 높음)

@@ -80,15 +80,16 @@ function wOld_(W) {
     sh.getRange(w.r, w.c, w.rows.length, w.rows[0].length).setValues(w.rows.map(function (row) { return row.map(function (x) { return blank_(x) ? '' : typeof x === 'object' && x.d ? ymdDate_(x.d) : typeof x === 'object' && x.f ? x.f : typeof x === 'string' && /^['=]/.test(x) ? "'" + x : x; }); }));   // 앞에 ' = 글자 그대로(수식으로 안 바뀌고 따옴표도 안 빠짐)
   });
   var D = wDels_(W); for (var nm in D) delRows_(sheet_(nm), D[nm]);
+  SpreadsheetApp.flush();
 }
 function wGrow_(W) {   // 시트 줄이 모자라면 200줄 여유로 늘림
-  var need = {}; W.forEach(function (w) { need[w.name] = Math.max(need[w.name] || 0, w.del || w.clear ? 0 : w.r + (w.rows ? w.rows.length : 1) - 1); });
+  var need = {}, grown = false; W.forEach(function (w) { need[w.name] = Math.max(need[w.name] || 0, w.del || w.clear ? 0 : w.r + (w.rows ? w.rows.length : 1) - 1); });
   for (var nm in need) {
     var sh = sheet_(nm), mr = sh.getMaxRows(), more = need[nm] - mr + 200; if (need[nm] <= mr) continue;
-    sh.insertRowsAfter(mr, more);
+    sh.insertRowsAfter(mr, more); grown = true;
     if (typeof wGrown_ === 'function') wGrown_(sh, mr, more);
   }
-  SpreadsheetApp.flush();
+  if (grown) SpreadsheetApp.flush();
 }
 
 // ---------- 설정 탭 ----------

@@ -9,9 +9,9 @@ function load(name) { const file = path.join(CASES, name + '.js'); return name &
 
 const plain = v => v === undefined ? null : JSON.parse(JSON.stringify(v, (k, x) => x instanceof M.SC ? M.norm(x) : x));
 const BUG = /is not defined|is not a function|Cannot read|Cannot set|is not iterable|call stack|Invalid array length|범위와 값 크기|Invalid values/;   // 사용자에게 주는 안내가 아니라 코드가 틀린 것
-// 요청 하나(걸음)의 시트 호출 수: [읽기(API), 칸 직접 읽기, 쓰기, flush] — 업무일지처럼 읽기 1·쓰기 1이 목표
-const TRACE = ['apiBatchGet', 'apiGet', 'ssRead', 'ssLast', 'apiWrite', 'ssWrite', 'ssFmt', 'ssRow', 'flush'], CNT = ['읽기', '칸 읽기', '쓰기', 'flush'];
-const callsOf = (a, b) => { const d = k => b[k] - a[k]; return [d('apiBatchGet') + d('apiGet'), d('ssRead') + d('ssLast'), d('apiWrite') + d('ssWrite') + d('ssFmt') + d('ssRow'), d('flush')]; };
+// 요청 하나(걸음)가 구글을 부른 수: [시트 읽기(API), 칸 직접 읽기, 시트 쓰기, flush, 저장본, 속성] — 시트는 업무일지처럼 읽기 1·쓰기 1이 목표, 저장본·속성도 한 번에 30~60ms라 셈
+const TRACE = ['apiBatchGet', 'apiGet', 'ssRead', 'ssLast', 'apiWrite', 'ssWrite', 'ssFmt', 'ssRow', 'flush'], CNT = ['읽기', '칸 읽기', '쓰기', 'flush', '저장본', '속성'];
+const callsOf = (a, b) => { const d = k => b[k] - a[k]; return [d('apiBatchGet') + d('apiGet'), d('ssRead') + d('ssLast'), d('apiWrite') + d('ssWrite') + d('ssFmt') + d('ssRow'), d('flush'), d('cacheGet') + d('cachePut'), d('prop') + d('propW')]; };
 
 // 일의 처음 상태: 시트·속성·mock 옵션(아직 서버는 안 만듦). 일마다 따로 → 앞의 일이 고친 값이 남지 않게 줄까지 새로 만듦
 function start(K, name) {
@@ -62,6 +62,7 @@ function run(K, files, name, how) {
   try { c.run(x); } catch (e) { if (e && e.stop) throw e; steps.push(['시험이 멈춤', { 오류: String(e && e.stack || e).split('\n').slice(0, 3).join(' ') }]); }
   if (ctx.__lock.on || ctx.LOCKED_) steps.push(['잠금이 안 풀림', ctx.__lock.on || 'LOCKED_']);
   if (isNew && ctx.__lock.twice) rule.push('쥔 채 같은 잠금을 또 잡음: ' + ctx.__lock.twice);
+  if (isNew && ctx.__lock.late) rule.push('SpreadsheetApp으로 쓴 것을 반영(flush)하지 않은 채 ' + ctx.__lock.late + ' — 실제로는 옛 값이 보일 수 있음');
   const tabs = tabsOf(K, sheets), P = Object.assign({}, props); for (const k in P) if (ctx.BUILD_ && P[k] === ctx.BUILD_) P[k] = 'BUILD_';   // 판 번호는 늘 바뀌니 이름으로
   const C = Object.assign({}, ctx.__C);
   if (isNew) {
@@ -79,9 +80,9 @@ function diff(a, b, p, out) {
 }
 
 // ---------- 저장해 둔 결과(cases/<이름>.json) ----------
-// 일마다 [걸음별, 탭별, 그 밖] 짧은 해시(값은 안 적음, 무엇이 달라졌는지는 옛 폴더와 비교) + 걸음별 시트 호출 수 '읽기.칸 읽기.쓰기.flush'
+// 일마다 [걸음별, 탭별, 그 밖] 짧은 해시(값은 안 적음, 무엇이 달라졌는지는 옛 폴더와 비교) + 걸음별로 구글을 부른 수 '읽기.칸 읽기.쓰기.flush.저장본.속성'
 const hash = v => require('crypto').createHash('sha1').update(JSON.stringify(v === undefined ? null : v)).digest('hex').slice(0, 6);
-const snapOf = r => [r.steps.map(s => hash(s[1])).join(' '), Object.keys(r.tabs).map(n => n + '=' + hash(r.tabs[n])).join(' · '), '속성=' + hash(r.P) + ' · 자동 실행=' + hash(r.T) + ' · 메일=' + hash(r.mails) + ' · 알림=' + hash(r.alerts), r.steps.map(s => (s[2] || [0, 0, 0, 0]).join('.')).join(' ')];
+const snapOf = r => [r.steps.map(s => hash(s[1])).join(' '), Object.keys(r.tabs).map(n => n + '=' + hash(r.tabs[n])).join(' · '), '속성=' + hash(r.P) + ' · 자동 실행=' + hash(r.T) + ' · 메일=' + hash(r.mails) + ' · 알림=' + hash(r.alerts), r.steps.map(s => (s[2] || CNT.map(() => 0)).join('.')).join(' ')];
 const readSnaps = f => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
 // 저장해 둔 것(old)과 다른 곳. fewer = 호출 수가 줄어든 걸음을 담을 목록
 function snapDiff(old, r, now, fewer) {
@@ -92,7 +93,7 @@ function snapDiff(old, r, now, fewer) {
   if (!old[3]) out.push('시트 호출 기준이 없음(--save)');
   const more = [], c = (old[3] || '').split(' ');
   if (old[3] && a.length === r.steps.length) r.steps.forEach((s, i) => { const was = (c[i] || '').split('.').map(Number); (s[2] || []).forEach((n, k) => { if (n > was[k]) more.push((i + 1) + '번째 ' + s[0].slice(0, 40) + ' ' + CNT[k] + ' ' + was[k] + '→' + n); else if (n < was[k]) fewer.push(s[0]); }); });
-  return (out.length ? ['저장해 둔 결과와 다름: ' + out.slice(0, 8).join(' / ') + (out.length > 8 ? ' 외 ' + (out.length - 8) : '')] : []).concat(more.length ? ['시트 호출이 기준보다 늘어남: ' + more.slice(0, 6).join(' / ') + (more.length > 6 ? ' 외 ' + (more.length - 6) : '') + ' — 어디서인지는 --from'] : []);
+  return (out.length ? ['저장해 둔 결과와 다름: ' + out.slice(0, 8).join(' / ') + (out.length > 8 ? ' 외 ' + (out.length - 8) : '')] : []).concat(more.length ? ['구글을 부른 수가 기준보다 늘어남: ' + more.slice(0, 6).join(' / ') + (more.length > 6 ? ' 외 ' + (more.length - 6) : '') + ' — 어디서인지는 --from'] : []);
 }
 
 // ---------- 일을 나눠 동시에 ----------

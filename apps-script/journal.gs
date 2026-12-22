@@ -8,7 +8,7 @@
 // =====================================================
 
 function myRead_() {   // → {rev, txt: JSON 글자(없으면 ''), miss: 탭이 없음}
-  var S = snapRead_(['my'], true);
+  var S = snapRead_(['my']);
   return { rev: +padRow_(S.my[0], 2)[1] || 0, txt: S.my.slice(1).map(function (r) { return padRow_(r, 1)[0]; }).join(''), miss: S.miss.length > 0 };
 }
 function myLoad_() { var R = withLock_(myRead_, 15000); return { ok: true, rev: R.rev, data: jsonOf_(R.txt) }; }

@@ -3,24 +3,23 @@
 // FILE   : site.gs
 // ROLE   : 사이트·매매일지·주문 도구가 읽는 답(신호 목록·그래프·마감 직전 후보)을 시트에서 만들어 저장본에 넣음
 // RULES  : 두 탭을 한 번에 읽어 네 가지 답을 함께 만든다. 시트를 고치지 않는다
-//          저장본은 시트를 쓴 쪽(update.gs)이 siteDrop_로 버린다. 읽기 시작한 뒤에 버려졌으면 넣지 않는다(genPut_) → 갱신 전 답이 남지 않음
+//          저장본은 다섯 가지가 세대 하나('site')를 같이 쓰고, 시트를 쓴 쪽(update.gs)이 siteDrop_로 한꺼번에 버린다. 읽기 시작한 뒤에 버려졌으면 넣어도 안 쓰인다(utils.gs 세대) → 갱신 전 답이 남지 않음
 //          답의 칸 이름은 index.html·journal.html·tools/kiwoom·tools/check가 그대로 씀 → 바꾸면 그쪽도 같이
 // =====================================================
 
-// sig 기본(그래프 포함, 매매일지) · lite 그래프를 뺀 목록(종목 화면의 첫 답, 작음) · ch 그 목록의 그래프 · pre 마감 직전 후보 · all 모든 종목(부를 때만 만듦)
-var SITE_ = ['sig', 'lite', 'ch', 'pre', 'all'];
-function siteText_(kind) { return cacheGet_('site_' + kind, BUILD_) || buildSite_(kind === 'all')[kind]; }
-function siteDrop_() { SITE_.forEach(function (k) { genDrop_('site_' + k); }); }
+// 답의 종류: sig 기본(그래프 포함, 매매일지) · lite 그래프를 뺀 목록(종목 화면의 첫 답, 작음) · ch 그 목록의 그래프 · pre 마감 직전 후보 · all 모든 종목(부를 때만 만듦)
+function siteText_(kind) { var C = cacheGet_('site_' + kind, BUILD_, 'site'); return C.str || buildSite_(C.gen, kind === 'all')[kind]; }
+function siteDrop_() { return genDrop_('site'); }   // 새 세대 번호를 돌려줌
 function siteTrig_() { return trigEnsure_('warmSite', function (t) { return t.everyHours(4); }); }   // 저장본은 6시간 보관
 
-function buildSite_(all) {   // → {종류: JSON 글자}
-  var kinds = all ? ['all'] : SITE_.slice(0, 4), gen = kinds.map(function (k) { return gen_('site_' + k); }), S = siteRead_(), sig = sigObj_(S, all);
+function buildSite_(gen, all) {   // → {종류: JSON 글자}. gen = 시트를 읽기 전에 받은 저장본 세대
+  var S = siteRead_(), sig = sigObj_(S, all);
   var o = all ? { all: sig } : { sig: sig, lite: liteObj_(sig), ch: chObj_(sig), pre: preObj_(S) };
-  kinds.forEach(function (k, i) { o[k] = JSON.stringify(o[k]); genPut_('site_' + k, o[k], BUILD_, gen[i]); });
+  for (var k in o) { o[k] = JSON.stringify(o[k]); cachePut_('site_' + k, o[k], BUILD_, gen); }
   return o;
 }
 function siteRead_() {   // → {updated: {탭: 갱신 시각}, rows: [HEAD 이름을 단 종목 줄]}, 빈 탭은 빠짐
-  var S = snapRead_(['kr', 'us'], true), out = { updated: {}, rows: [] };
+  var S = snapRead_(['kr', 'us']), out = { updated: {}, rows: [] };
   [['kr', '한국'], ['us', '미국']].forEach(function (t) {
     var L = S[t[0]]; if (L.length < 2) return;
     out.updated[t[1]] = cellTime_(padRow_(L[0], STAMP_COL_ + 1)[STAMP_COL_]);

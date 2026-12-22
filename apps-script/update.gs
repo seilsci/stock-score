@@ -32,7 +32,7 @@ function update_(k) {
     T.note(addDiv_(M, list, rows)); T.lap('배당률');
     if (M.flow) { T.note(flowCheck_(rows)); T.lap('수급확인'); }
     writeTab_(M.tab, rows.sort(function (x, y) { return y['시총'] - x['시총']; })); T.lap('시트쓰기' + (sheetsApi_() ? '' : '(API 안 됨 → 기존 방식)'));
-    try { buildSite_(); T.lap('미리채움'); if (siteTrig_()) T.note('4시간 미리채움 설치'); } catch (e) { T.note('미리채움 실패: ' + e); }   // 첫 방문자가 기다리지 않게. 안 돼도 갱신은 끝난 것
+    try { buildSite_(gen_('site')); T.lap('미리채움'); if (siteTrig_()) T.note('4시간 미리채움 설치'); } catch (e) { T.note('미리채움 실패: ' + e); }   // 첫 방문자가 기다리지 않게. 안 돼도 갱신은 끝난 것
     log_(M.job, '후보 ' + mons.length + ' → ' + rows.length + '종목, ' + b.name + ' 대체 ' + (retry.length - fail) + ', 실패 ' + fail + ', ' + T.sec() + '초 ' + T.text());
   } catch (e) { log_(M.job, '멈춤: ' + (e && e.message || e)); throw e; }
 }
@@ -41,7 +41,7 @@ function monthly_(list, from) { return fetchAll_(list.map(from.url)).map(functio
 // ---------- 배당률(%) ----------
 // 천천히 바뀌니 시트의 앞 값을 다시 쓰고 종목마다 7일에 한 번만 새로 받음(앞 값이 없으면 바로). 배당이 없으면 0 → 아직 못 받은 빈칸과 구분
 function addDiv_(M, list, rows) {
-  var S = snapRead_([['code', "'" + M.tab + "'!B2:B", 2, 1], ['div', "'" + M.tab + "'!S2:S", 2, 1]], true), old = {}, day = Math.floor(Date.now() / 864e5), need = [];
+  var S = snapRead_([['code', "'" + M.tab + "'!B2:B", 2, 1], ['div', "'" + M.tab + "'!S2:S", 2, 1]]), old = {}, day = Math.floor(Date.now() / 864e5), need = [];
   S.code.forEach(function (r, i) { var y = (S.div[i] || [])[0]; if (!blank_(y) && !isNaN(+y)) old[String(r[0])] = +y; });
   var turn = function (c) { var h = 0; for (var i = 0; i < c.length; i++) h += c.charCodeAt(i); return (h + day) % 7 === 0; };   // 종목마다 다른 요일
   rows.forEach(function (r, i) { var c = String(r['코드']); if (old[c] !== undefined) r['배당률'] = old[c]; if (old[c] === undefined || turn(c)) need.push(i); });
@@ -76,7 +76,7 @@ function writeTab_(tab, rows) {
 }
 
 // ---------- 로그 탭 ----------
-function log_(what, msg) { var sh = ss_().getSheetByName('로그'); if (sh) sh.appendRow([kst_(null, 'yyyy-MM-dd HH:mm:ss'), what, msg]); }   // 따로 쓰는 까닭: 시트 쓰기가 끝난 뒤 걸린 시간을 적음
+function log_(what, msg) { var sh = ss_().getSheetByName('로그'); if (sh) { sh.appendRow([kst_(null, 'yyyy-MM-dd HH:mm:ss'), what, msg]); SpreadsheetApp.flush(); } }   // 따로 쓰는 까닭: 시트 쓰기가 끝난 뒤 걸린 시간을 적음
 function timer_() {   // 단계별 걸린 시간: lap(이름) = 앞 단계가 끝난 뒤부터
   var t0 = Date.now(), t = t0, parts = [], sec = function (a) { return ((Date.now() - a) / 1000).toFixed(1); };
   return {

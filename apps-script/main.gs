@@ -22,7 +22,7 @@ function setup() {
 function updateKR() { update_('KR'); }
 function updateUS() { update_('US'); }
 function updateAll() { var T = timer_(); updateKR(); updateUS(); log_('updateAll', '합계 ' + T.sec() + '초'); }   // 한국·미국을 한 번에(손으로 돌릴 때)
-function warmSite() { try { buildSite_(); } catch (e) { log_('warmSite', '미리채움 실패: ' + e); } }          // 4시간마다: 저장본(6시간 보관)을 미리 다시 만들어 언제 열어도 시트 읽기를 기다리지 않게
+function warmSite() { try { buildSite_(siteDrop_()); } catch (e) { log_('warmSite', '미리채움 실패: ' + e); } }          // 4시간마다: 저장본(6시간 보관)을 미리 다시 만들어 언제 열어도 시트 읽기를 기다리지 않게
 
 // ?cancel 주문 취소 단추 · q 종목 찾기 · live 지금 값 · px 직전 종가 · flow 외국인·기관 · hold 보유 종목, 나머지는 시트로 만든 답(site.gs): pre · all · lite · ch · 없으면 sig
 function doGet(e) {
