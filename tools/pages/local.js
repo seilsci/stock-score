@@ -200,3 +200,16 @@ function bigNum(v, us) {
   if (v >= 1e8) return pgNum(Math.round(v / 1e8)) + '억원';
   return pgNum(Math.round(v / 1e4)) + '만원';
 }
+
+//@css 색 읽기: theme.css의 색 이름(--fg 등) → 지금 밝기 모드의 값(그래프를 그릴 때)
+function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+//@chk 새 판 확인 켜기: 열고 3초 뒤·돌아올 때 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(pb)과 다르면 한 번만 새로 받아 새로고침(공통 pgVer).
+// 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거")
+function verOn(pb) {
+  var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
+  function busy() { return pgTyping() || !!document.querySelector('#sc-modal.open'); }
+  function chk() { pgVer({ ver: pb, file: f, key: 'ssBuild' + f, busy: busy }); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') chk(); });
+  addEventListener('pageshow', function (e) { if (e.persisted) { pgVer.t = 0; chk(); } }); setTimeout(chk, 3000);
+}

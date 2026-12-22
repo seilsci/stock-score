@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,score,cut,txt — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,score,cut,txt,css,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
+function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
 function pgSoon(busy,go){if(pgSoon.w)return;var t=function(){if(busy&&busy())return;clearInterval(pgSoon.w);go();};pgSoon.w=setInterval(t,1500);t();}
 function pgFresh(){var u=[location.href];document.querySelectorAll('script[src],link[rel=stylesheet]').forEach(function(e){var s=e.src||e.href;if(s&&s.indexOf(location.origin)===0)u.push(s);});
   Promise.all(u.map(function(x){return fetch(x,{cache:'reload'}).catch(function(){});})).then(function(){location.reload();});}
@@ -193,6 +194,14 @@ function bigNum(v, us) {
   if (v >= 1e12) return (v / 1e12).toFixed(2) + '조원';
   if (v >= 1e8) return pgNum(Math.round(v / 1e8)) + '억원';
   return pgNum(Math.round(v / 1e4)) + '만원';
+}
+function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function verOn(pb) {
+  var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
+  function busy() { return pgTyping() || !!document.querySelector('#sc-modal.open'); }
+  function chk() { pgVer({ ver: pb, file: f, key: 'ssBuild' + f, busy: busy }); }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') chk(); });
+  addEventListener('pageshow', function (e) { if (e.persisted) { pgVer.t = 0; chk(); } }); setTimeout(chk, 3000);
 }
 /*@common-end*/</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -827,7 +836,6 @@ function loadBars(cb){                       // 월봉 묶음(12.8MB, 받는 크
   if(!BARS_P) BARS_P = fetch('tools/learn/result/bars.json').then(function(r){ return r.text(); }).then(function(t){ var m=/^\{"_s":(\d),/.exec(t), b=m&&cutMap(t,m[0].length,']'); if(b) b._s=+m[1]; BARS=b||JSON.parse(t); }).catch(function(){ BARS={_s:6}; });
   BARS_P.then(cb);
 }
-function cssv(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 function unpackBars(raw, s){                 // [ym, 시가, 고가, 저가, 종가, 거래량, ...](s=6), 거래량 없는 s=5, 옛 형식 [ym, 종가, ...](s=2) → 배열들
   var u={yms:[],o:[],h:[],l:[],c:[],v:[],pos:{}}, full=s>=5;
   for(var i=0;i<raw.length;i+=s){
@@ -3067,12 +3075,6 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 </script>
 <script defer src="tk.js?v=4"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인 = 공통 pgVer(맨 위 @common, 2026-12-19): 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(PB, tools/pages/page_ver.py가 넣음)과 다르면 한 번만 새로 받아 새로고침.
-   열 때·돌아올 때 확인. 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거") */
-(function(){var PB='20831825';var n=location.pathname.split('/').pop(),VF=(!n||n==='index.html')?'version.txt':n.replace(/\.html?$/,'')+'.ver.txt';
-function busy(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||document.querySelector('#sc-modal.open'));}
-function chk(){pgVer({ver:PB,file:VF,key:'ssBuild'+VF,busy:busy})}
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk()});
-addEventListener('pageshow',function(e){if(e.persisted){pgVer.t=0;chk()}});setTimeout(chk,3000)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='b7bc15fd';verOn(PB)})();</script>
 </body>
 </html>

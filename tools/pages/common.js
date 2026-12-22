@@ -24,6 +24,7 @@ function pgPill(t,click){var e=document.getElementById('pg-pill');if(!t){if(e)e.
 
 //@ver 자동 새로고침(2026-12-18~19 사용자 "눌러서 새로고침 안나오게 그냥 새로고침", "1분이면 의미없어요 바로 해줘요"):
 // pgSoon(busy, go) = 쓰는 중(busy()가 참: 창·입력 칸이 열려 있거나 저장 중)이면 1.5초마다 보다가 끝나자마자 go, 아니면 바로. 한 번에 하나만.
+function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
 function pgSoon(busy,go){if(pgSoon.w)return;var t=function(){if(busy&&busy())return;clearInterval(pgSoon.w);go();};pgSoon.w=setInterval(t,1500);t();}
 // pgFresh = 캐시를 건너뛰고 이 페이지와 같은 사이트의 js·css를 새로 받은 뒤 새로고침(폰이 복원한 옛 탭·브라우저 캐시)
 function pgFresh(){var u=[location.href];document.querySelectorAll('script[src],link[rel=stylesheet]').forEach(function(e){var s=e.src||e.href;if(s&&s.indexOf(location.origin)===0)u.push(s);});
