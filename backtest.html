@@ -1,7 +1,25 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/* 화면 오류 상자: 화면 코드가 고장 났을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var m=String(ev.message||"");if(!m||m==="Script error.")return;var t="화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode("이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);});</script>
+<meta charset="utf-8"><script>/*@common err,ver,txt — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+/* 화면 오류 상자: 화면 코드가 고장 났을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var m=String(ev.message||"");if(!m||m==="Script error.")return;var t="화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode("이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);});
+function pgSoon(busy,go){if(pgSoon.w)return;var t=function(){if(busy&&busy())return;clearInterval(pgSoon.w);go();};pgSoon.w=setInterval(t,1500);t();}
+function pgFresh(){var u=[location.href];document.querySelectorAll('script[src],link[rel=stylesheet]').forEach(function(e){var s=e.src||e.href;if(s&&s.indexOf(location.origin)===0)u.push(s);});
+  Promise.all(u.map(function(x){return fetch(x,{cache:'reload'}).catch(function(){});})).then(function(){location.reload();});}
+function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||Date.now()-(pgVer.t||0)<30000)return;pgVer.t=Date.now();
+  fetch((o.file||'version.txt')+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){t=String(t||'').trim();
+    if(!/^[0-9a-f]{8}$/.test(t)||t===o.ver)return;
+    try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
+    if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function bigNum(v, us) {
+  if (!(v > 0)) return '-';
+  if (us) return '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : Math.round(v));
+  if (v >= 1e12) return (v / 1e12).toFixed(2) + '조원';
+  if (v >= 1e8) return Math.round(v / 1e8).toLocaleString() + '억원';
+  return Math.round(v / 1e4).toLocaleString() + '만원';
+}
+/*@common-end*/</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive,nosnippet">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="icon" href="icon-192.png" sizes="192x192"><link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -602,7 +620,6 @@ a14:{t:'미리 확보한 세금 몫은 4월 말 구매에 쓰지 않는다',w:'2
 
 (function(){
   var m=document.getElementById('bt-m'), c=document.getElementById('bt-c');
-  function esc(t){ return String(t).replace(/[&<>]/g,function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]; }); }
   function open(k){ var d=DET[k]; if(!d) return;
     c.innerHTML='<h2>'+esc(d.t)+'</h2><div class="w">'+esc(d.w)+'</div><table class="bt-dt"><tr><th>시험한 것</th><th>결과</th><th>메모</th></tr>'
       +d.r.map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2]||'')+'</td></tr>'; }).join('')+'</table><div class="c">'+esc(d.c)+'</div>';
@@ -678,18 +695,12 @@ fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){
 }).catch(function(){});
 </script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(가계부·커밋 기록과 같은 방식, 2026-12-19): 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(PB, tools/dev/page_ver.py가 넣음)과 다르면
-   옛 파일(폰이 복원한 탭·브라우저 캐시) → 이 페이지와 같은 폴더 js·css를 새로 받아 새로고침(같은 판으로는 한 번만: 무한 새로고침 없음). 열 때·돌아올 때 확인, 30초에 한 번까지.
-   쓰는 중(입력 칸에 치는 중·점수 창이 열림)이 아니면 바로, 쓰는 중이면 끝나자마자(가계부 reloadSoon과 같음, 2026-12-19 사용자 "가계부에 했던거" — 예전엔 치는 중에도 바로 새로고침) */
-(function(){var PB='6326b95d';var n=location.pathname.split('/').pop(),VF=(!n||n==='index.html')?'version.txt':n.replace(/\.html?$/,'')+'.ver.txt',VCK=0;
-function fresh(){var u=[location.href];document.querySelectorAll('script[src],link[rel=stylesheet]').forEach(function(e){var s=e.src||e.href;if(s&&s.indexOf(location.origin)===0)u.push(s)});
-  Promise.all(u.map(function(x){return fetch(x,{cache:'reload'}).catch(function(){})})).then(function(){location.reload()})}
+<script>/* 새 판 확인 = 공통 pgVer(맨 위 @common, 2026-12-19): 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(PB, tools/pages/page_ver.py가 넣음)과 다르면 한 번만 새로 받아 새로고침.
+   열 때·돌아올 때 확인. 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거") */
+(function(){var PB='e23015e2';var n=location.pathname.split('/').pop(),VF=(!n||n==='index.html')?'version.txt':n.replace(/\.html?$/,'')+'.ver.txt';
 function busy(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||document.querySelector('#sc-modal.open'));}
-var RW=0;function soon(go){if(RW)return;var t=function(){if(busy())return;clearInterval(RW);go()};RW=setInterval(t,1500);t()}
-function chk(){if(location.protocol==='file:'||Date.now()-VCK<30000)return;VCK=Date.now();
-  fetch(VF+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){t=String(t||'').trim();
-    if(!/^[0-9a-f]{8}$/.test(t)||t===PB)return;try{if(sessionStorage.getItem('ssBuild'+VF)===t)return;sessionStorage.setItem('ssBuild'+VF,t)}catch(e){return}soon(fresh)}).catch(function(){})}
+function chk(){pgVer({ver:PB,file:VF,key:'ssBuild'+VF,busy:busy})}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk()});
-addEventListener('pageshow',function(e){if(e.persisted){VCK=0;chk()}});setTimeout(chk,3000)})();</script>
+addEventListener('pageshow',function(e){if(e.persisted){pgVer.t=0;chk()}});setTimeout(chk,3000)})();</script>
 </body>
 </html>

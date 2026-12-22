@@ -3,7 +3,7 @@
 // FILE   : score.gs
 // ROLE   : 월봉 → 점수 0~100(학습한 모델로 '크게 벌 돌파'일수록 높게, 학습 표본 가운데 몇 % 자리인지)
 // RULES  : 모델은 PC에서 학습해 저장소에 올린 것(tools/learn/result)을 받아 씀. 지표 계산(feats_)은 tools/learn/3_build.js와 같아야 한다
-//          index.html·journal.html의 '점수 설명'도 같은 식이라 여기를 바꾸면 같이(시험은 tools/dev/pages.js)
+//          화면의 점수 풀이(tools/pages/local.js, 목록·매매일지가 같이 씀)도 같은 식이라 여기를 바꾸면 같이 — 같은지 `node tools/test/score_same.js`
 // =====================================================
 
 function avg_(a) { var t = 0; a.forEach(function (x) { t += x; }); return t / a.length; }

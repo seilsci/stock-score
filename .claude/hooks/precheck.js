@@ -17,23 +17,24 @@ const GS = /^(apps-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|same_result|gs_ch
 const RULES = {
   'seilsci-homepage': [[/^(?!notes\/|\.github\/|\.claude\/)[^]*\.(html?|css|js)$/, 'node notes/tools/screen_check.js --changed', '화면 점검(screen_check, 오류 0)']],
   'household-ledger': [
-    [/^(apps-script\/Index\.html|apps-common\/|tools\/pages\/(todo\.html|common-end\.html|common\.js|build\.py)|tools\/test\/(mock|page|make_sample|smoke)\.js)/, 'T=$(mktemp -d) && mkdir -p $T/household $T/todo && python3 tools/pages/build.py $T/household/index.html >/dev/null && python3 tools/pages/build.py --todo $T/todo/index.html >/dev/null && STOCK_DIR=$T node tools/test/smoke.js; r=$?; rm -rf $T; exit $r', '실제 화면 파일로 smoke(화면 오류 0)'],
+    [/^(apps-script\/Index\.html|apps-common\/|tools\/pages\/(todo\.html|common-end\.html|common\.js|build\.py|page_ver\.py)|tools\/test\/(mock|page|make_sample|smoke)\.js)/, 'T=$(mktemp -d) && mkdir -p $T/household $T/todo && python3 tools/pages/build.py $T/household/index.html >/dev/null && python3 tools/pages/build.py --todo $T/todo/index.html >/dev/null && STOCK_DIR=$T node tools/test/smoke.js; r=$?; rm -rf $T; exit $r', '실제 화면 파일로 smoke(화면 오류 0)'],
     [GS, 'node tools/test/gs_check.js', '서버 파일끼리 이름 겹침(gs_check)'],
     [GS, 'node tools/test/same_result.js - household', '가계부 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [GS, 'node tools/test/same_result.js - todo', '할 일 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [/^tools\/deploy\//, 'node tools/deploy/gas_test.js', '배포 도구 시험(gas_test)'],
   ],
   'flight-tracker': [
-    [/^(apps-(flight|common)\/|tools\/pages\/(flight\.html|build\.py)$|tools\/test\/)/, 'T=$(mktemp -d) && mkdir -p $T/flight && python3 tools/pages/build.py $T/flight/index.html >/dev/null && STOCK_DIR=$T node tools/test/flight_page.js; r=$?; rm -rf $T; exit $r', '항공권 화면 시험(flight_page)'],
+    [/^(apps-(flight|common)\/|tools\/pages\/(flight\.html|build\.py|common\.js|page_ver\.py)$|tools\/test\/)/, 'T=$(mktemp -d) && mkdir -p $T/flight && python3 tools/pages/build.py $T/flight/index.html >/dev/null && STOCK_DIR=$T node tools/test/flight_page.js; r=$?; rm -rf $T; exit $r', '항공권 화면 시험(flight_page)'],
     [GS, 'node tools/test/gs_check.js && node tools/test/flight_test.js', '항공권 서버 시험(gs_check·flight_test)'],
     [GS, 'node tools/test/same_result.js - flight', '항공권 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
   ],
   'stock-score': [
-    [/^[^/]+\.(html|css|js)$/, 'node tools/dev/pages.js', '세 페이지 화면 점검(pages.js)'],
+    [/^([^/]+\.(html|css|js)$|tools\/pages\/)/, 'node tools/dev/pages.js', '세 페이지 화면 점검(pages.js)'],
     [/^backtest\.html$/, 'node tools/check_page.js', '시험 카드 점검(check_page)'],
+    [/^(apps-script\/.*\.gs|tools\/pages\/local\.js|tools\/test\/score_same\.js)$/, 'node tools/test/score_same.js', '서버 점수 = 화면 점수(score_same)'],
     [GS, 'node tools/test/gs_check.js && node tools/test/same_result.js - stock', '서버 이름 겹침·저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
   ],
-  'galaxy-ko': [[/^(?!notes\/|\.claude\/|\.github\/)[^]+$/, 'set -o pipefail; h="$(md5sum docs/index.html docs/version.txt)"; bash tools/check.sh 2>&1 | tail -6 && { [ "$h" = "$(md5sum docs/index.html docs/version.txt)" ] || { echo "판 번호가 바뀜(stamp_version) → 커밋하고 다시 올리세요"; exit 1; }; }', 'tools/check.sh(문법·crawl 모의·화면·편집 시험)']],
+  'galaxy-ko': [[/^(?!notes\/|\.claude\/|\.github\/)[^]+$/, 'set -o pipefail; h="$(md5sum docs/index.html docs/version.txt)"; bash tools/check.sh 2>&1 | tail -6 && { [ "$h" = "$(md5sum docs/index.html docs/version.txt)" ] || { echo "공통 코드·판 번호가 바뀜(page_ver) → 커밋하고 다시 올리세요"; exit 1; }; }', 'tools/check.sh(문법·crawl 모의·화면·편집 시험)']],
   'seilsci.github.io': [[/^(index\.html|data\.json|tools\/)/, 'node tools/screen_check.js', '첫 화면 오류 점검(screen_check)']],
   'seil-ledger-appscript': [[/\.gs$/, 't=$(mktemp --suffix=.js); cat *.gs > "$t" && node --check "$t"; r=$?; rm -f "$t"; exit $r', '.gs 문법(합쳐서 node --check)']],
   'seil-bizautomation-vba': [
@@ -41,7 +42,7 @@ const RULES = {
     [/\.py$/, 'PYTHONPYCACHEPREFIX=/tmp/pyc python3 -m py_compile py/*.py tools/*.py', '파이썬 문법'],
   ],
   'galaxy25-update': [[/\.py$/, 'PYTHONPYCACHEPREFIX=/tmp/pyc python3 -m py_compile *.py', '파이썬 문법']],
-  'decoder-helper': [[/^apps-script\/.*\.gs$/, 't=$(mktemp --suffix=.js); cat apps-script/*.gs > "$t" && node --check "$t"; r=$?; rm -f "$t"; exit $r', '.gs 문법(node --check)'], [/^(index\.html|style\.css|js\/)/, "mkdir -p tools/table/verify/out && node tools/table/verify/simx.js C 0 25 > tools/table/verify/out/tNC.0.json && node tools/table/verify/simx.js C 25 5 > tools/table/verify/out/tNC.1.json && SIMF=tNC node tools/table/verify/ui_plain.js 25 | tail -1 | awk '{print} /\"matchSim\":25,.*\"errs\":\\[\\]/{ok=1} END{exit !ok}'", '일반 화면 25판(matchSim 25/25·errs [])']],
+  'decoder-helper': [[/^(index\.html$|tools\/pages\/)/, 'python3 -B tools/pages/page_ver.py --check index.html', '공통 화면 코드(page_ver --check)'], [/^apps-script\/.*\.gs$/, 't=$(mktemp --suffix=.js); cat apps-script/*.gs > "$t" && node --check "$t"; r=$?; rm -f "$t"; exit $r', '.gs 문법(node --check)'], [/^(index\.html|style\.css|js\/)/, "mkdir -p tools/table/verify/out && { node tools/table/verify/simx.js C 0 25 > tools/table/verify/out/tNC.0.json & a=$!; node tools/table/verify/simx.js C 25 5 > tools/table/verify/out/tNC.1.json && wait $a; } && SIMF=tNC node tools/table/verify/ui_plain.js 25 | tail -1 | awk '{print} /\"matchSim\":25,.*\"errs\":\\[\\]/{ok=1} END{exit !ok}'", '일반 화면 25판(matchSim 25/25·errs [])']],
 };
 
 // 명령 하나를 돌려 {status, out}. 시간을 넘기면 그 명령이 띄운 것까지 멈춤

@@ -46,8 +46,8 @@
 - apix 키는 ~/apix-key.txt(저장소 밖)에만, 로그·커밋에 안 찍히게. PC의 Claude Code는 크레딧 한정(/model Sonnet, 필요한 부분만 읽기).
 
 ## 화면
-- 새 페이지: 글꼴 줄(preconnect·preload, journal.html 머리 그대로 — theme.css는 12/14부터 글꼴을 안 부름)·화면 오류 상자(#scrErr).
-- 페이지·공용 js·css를 고치면 커밋 전 `python3 tools/dev/page_ver.py index.html journal.html backtest.html`(판 번호 → 열린 화면이 새 판으로, pages.js가 검사). 새 페이지엔 맨 끝 새 판 확인 줄(index.html 것 그대로)도.
+- 새 페이지: 글꼴 줄(preconnect·preload, journal.html 머리 그대로 — theme.css는 12/14부터 글꼴을 안 부름)·맨 앞 공통 코드 자리(`/*@common err,ver */`, index.html 4째 줄 꼴 — 오류 상자·다시 시도·새 판 확인, 원본 household-ledger tools/pages/common.js라 여기서 안 고침). 두 쪽 이상이 같이 쓰는 이 저장소 코드(점수 풀이·설명 나무)는 tools/pages/local.js에만(서버 score.gs와 같은지 `node tools/test/score_same.js`).
+- 페이지·공용 js·css를 고치면 커밋 전 `python3 tools/pages/page_ver.py index.html journal.html backtest.html`(공통 코드·판 번호 → 열린 화면이 새 판으로, pages.js가 검사). 새 페이지엔 맨 끝 새 판 확인 줄(index.html 것 그대로)도.
 - 자료 받기는 실패 때 1.5초 뒤 2번 더 + 원인·다시 불러오기 단추, 돌아오면 5분 지난 것만 새로(index getT·journal fetchJ, notes/09).
 
 ## 지금 (2026-12-17)

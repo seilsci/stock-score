@@ -1,0 +1,187 @@
+// 주식 세 쪽 가운데 두 곳 이상이 같이 쓰는 화면 코드(2026-12-22, 목록 index.html과 매매일지 journal.html에 똑같이 두 벌 있던 것 — 한쪽만 고치면 같은 종목 점수가 쪽마다 달라짐).
+// 쓰는 법: 페이지 맨 앞 @common 줄에 구역 이름을 적고 `python3 tools/pages/page_ver.py index.html journal.html backtest.html`이 넣음(page_ver.py 머리 ①). 줄 전체가 주석인 줄은 빼고 넣음.
+// 여러 저장소가 같이 쓰는 것은 common.js(원본 household-ledger)로.
+
+//@score 점수 풀이: 지표 → 예측값 → 0~100 점수와 항목별 몫. 페이지의 전역 W(선형 모델 weights.json)·G(트리 모델 gbm.json, 채택 전이면 null)를 읽음
+function avg_(a) { var t = 0; a.forEach(function (x) { t += x; }); return t / a.length; }
+// 지표 계산: 시트(apps-script/score.gs feats_)·학습(tools/learn/3_build.js)과 같은 식(같은지 `node tools/test/score_same.js`). d = 월봉 차트 [[ym, 시, 고, 저, 종, 거래량]...], r = 시트 행(시장·종류만 읽음)
+function featsOf(d, r) {
+  var mon = d.map(function (x) { var e = function (v) { return v === '' || v == null ? null : +v; };
+    return { open: e(x[1]), high: e(x[2]), low: e(x[3]), close: +x[4], vol: +x[5] || 0 }; });
+  var n = mon.length; if (n < 25) return null;
+  var c = mon.map(function (x) { return x.close; });
+  var ma = c.map(function (x, i) { return i >= 9 ? avg_(c.slice(i - 9, i + 1)) : null; });
+  var above = c.map(function (x, i) { return ma[i] == null ? null : x > ma[i]; });
+  var i = n - 1, v = mon.map(function (x) { return x.vol || 0; });
+  var vAvg = avg_(v.slice(i - 12, i)) || 1;
+  var v3 = avg_(v.slice(i - 2, i + 1)), v12 = avg_(v.slice(i - 14, i - 2)) || 1;
+  var hi24 = Math.max.apply(null, mon.slice(i - 24, i).map(function (x) { return x.high; }));
+  var hi36 = Math.max.apply(null, mon.slice(Math.max(0, i - 36), i).map(function (x) { return x.high; }));
+  var lr = []; for (var k = i - 11; k <= i; k++) lr.push(Math.log(c[k] / c[k - 1]));
+  var mm = avg_(lr), volat = Math.sqrt(lr.reduce(function (t, x) { return t + (x - mm) * (x - mm); }, 0) / 12);
+  var ma12 = avg_(c.slice(i - 11, i + 1)), ma24 = avg_(c.slice(i - 23, i + 1));
+  var ma60 = n >= 60 ? avg_(c.slice(i - 59, i + 1)) : ma12;
+  var last = mon[i];
+  var cross = 0, ab = 0, below = 0;
+  for (var k = i - 24; k < i; k++) { if (above[k] !== above[k - 1]) cross++; if (above[k]) ab++; }
+  for (var k = i - 1; k >= 0 && above[k] === false; k--) below++;
+  var hl = (last.high - last.low) || 1, up = 0, mu = 0;
+  for (var k = i - 5; k <= i; k++) { if (c[k] > c[k - 1]) up++; if (ma[k] > ma[k - 1]) mu++; }
+  var pf = 0;
+  for (var k = Math.max(11, i - 36); k < i - 1; k++)
+    if (c[k - 1] <= ma[k - 1] && c[k] > ma[k]) { for (var j = k + 1; j <= Math.min(k + 3, i - 1); j++) if (!above[j]) { pf++; break; } }
+  return {
+    gap: c[i] / ma[i] - 1, slope1: ma[i] / ma[i - 1] - 1, slope3: ma[i] / ma[i - 3] - 1,
+    cross24: cross, below: below, above24: ab / 24, c_ma12: c[i] / ma12 - 1, ma10_ma24: ma[i] / ma24 - 1,
+    vol: Math.log((last.vol + 1) / (vAvg + 1)), vol3: Math.log((v3 + 1) / (v12 + 1)),
+    body: (c[i] - last.open) / last.open, upwick: (last.high - Math.max(last.open, c[i])) / hl,
+    lowwick: (Math.min(last.open, c[i]) - last.low) / hl, range: hl / last.open,
+    ret1: c[i] / c[i - 1] - 1, ret3: c[i] / c[i - 3] - 1, ret12: c[i] / c[i - 12] - 1,
+    high24: c[i] / hi24 - 1, dd36: c[i] / hi36 - 1, volat12: volat,
+    idx_above: 0, idx_slope: 0, idx_ret12: 0,
+    us: r['시장'] === 'US' ? 1 : 0, etf: r['종류'] === 'stock' ? 0 : 1,
+    turn: Math.log10(avg_(v.slice(i - 12, i)) * c[i] + 1), up6: up, slope6: ma[i] / ma[i - 6] - 1,
+    c_ma60: c[i] / ma60 - 1, hi12_break: c[i] >= Math.max.apply(null, mon.slice(i - 12, i).map(function (x) { return x.high; })) ? 1 : 0,
+    vol_max36: last.vol / (Math.max.apply(null, v.slice(Math.max(0, i - 36), i)) || 1),
+    prev_fail: pf, ma_up6: mu, close_pos: (c[i] - last.low) / hl, gap_prev: c[i - 1] / ma[i - 1] - 1
+  };
+}
+// 트리 점수 모델(gbm.json): 있으면 이것으로, 없으면 선형 모델(weights.json)로
+function gbmX(fv) { return G.feats.map(function (p) { var v = fv[p.f]; if (v == null || isNaN(v)) return p.m; return Math.min(p.hi, Math.max(p.lo, v)); }); }
+function gbmEval(x) {
+  var s = G.init;
+  for (var i = 0; i < G.trees.length; i++) { var T = G.trees[i], nd = 0; while (T.f[nd] >= 0) nd = x[T.f[nd]] <= T.t[nd] ? T.l[nd] : T.r[nd]; s += T.v[nd]; }
+  return s;
+}
+// 항목별 몫(샤플리): 기준 종목(지표 중앙값)에서 시작해 항목을 하나씩 실제 값으로 바꿀 때 점수가 오른 만큼을, 바꾸는 순서를 섞어 평균. 합 = 최종 − 기준
+function gbmShapley(x0) {
+  var n = G.feats.length, ref = G.feats.map(function (p) { return p.med != null ? p.med : p.m; }), P = 300, idx = [], seed = 12345, phiS = [], phiR = [], i, k;
+  for (i = 0; i < n; i++) { idx.push(i); phiS.push(0); phiR.push(0); }
+  var rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  for (var t = 0; t < P; t++) {
+    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); var tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
+    var cur = ref.slice(), r = G.base, sc = rawToScore(r);
+    for (i = 0; i < n; i++) {
+      var j = idx[i]; if (x0[j] === cur[j]) continue;
+      cur[j] = x0[j]; var r2 = gbmEval(cur), sc2 = rawToScore(r2);
+      phiR[j] += r2 - r; phiS[j] += sc2 - sc; r = r2; sc = sc2;
+    }
+  }
+  return { pts: phiS.map(function (v) { return v / P; }), raw: phiR.map(function (v) { return v / P; }) };
+}
+function gbmExplain(fv, light) {
+  var x = gbmX(fv), raw = gbmEval(x), out = { raw: raw, score: Math.round(rawToScore(raw)), base: rawToScore(G.base), b: G.base, items: [] };
+  if (light) return out;
+  var sh = gbmShapley(x);
+  G.feats.forEach(function (p, i) { out.items.push({ f: p.f, v: fv[p.f] == null || isNaN(fv[p.f]) ? p.m : fv[p.f], contrib: sh.raw[i], pts: sh.pts[i] }); });
+  return out;
+}
+// 예측값 → 점수(0~100): 시트와 같은 표(pct)로 바꿈
+function rawToScore(raw) {
+  var pct = G ? G.pct : W.pct, lo = 0, hi = pct.length - 1;
+  while (lo < hi) { var mid = (lo + hi) >> 1; if (pct[mid] < raw) lo = mid + 1; else hi = mid; }
+  return lo / (pct.length - 1) * 100;
+}
+// 항목별 "점수 몫": 기준값에서 시작해 항목을 하나씩 더할 때 점수가 오른 만큼을, 더하는 순서를 1500번 섞어 평균냄(샤플리 값).
+// 어떤 순서로 더해도 합은 (최종 점수 - 기준 점수)가 되고, 순서에 따른 유불리가 없음
+function shapleyPoints(contribs, b) {
+  var n = contribs.length, phi = [], P = 1500, idx = [], seed = 12345, i, k;
+  for (i = 0; i < n; i++) { phi.push(0); idx.push(i); }
+  var rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  for (var t = 0; t < P; t++) {
+    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); var tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
+    var r = b, prev = rawToScore(b);
+    for (i = 0; i < n; i++) { r += contribs[idx[i]]; var cur = rawToScore(r); phi[idx[i]] += cur - prev; prev = cur; }
+  }
+  return phi.map(function (x) { return x / P; });
+}
+// 지표 값 모음 fv → { raw 예측값, score 점수, base 기준 점수, b 기준값, items [{f 지표, v 값, contrib 가감, pts 점수 몫}] }. light = 점수만 필요할 때(몫은 안 셈)
+function explainFv(fv, light) {
+  if (G) return gbmExplain(fv, light);
+  var raw = W.b, items = [];
+  W.feats.forEach(function (w) {
+    var v = fv[w.f]; if (v == null || isNaN(v)) v = w.m;
+    var c = (Math.min(w.hi, Math.max(w.lo, v)) - w.m) / w.sd * w.w;
+    raw += c; items.push({ f: w.f, v: v, contrib: c });
+  });
+  if (!light) { var pts = shapleyPoints(items.map(function (x) { return x.contrib; }), W.b); items.forEach(function (x, i) { x.pts = pts[i]; }); }
+  return { raw: raw, score: Math.round(rawToScore(raw)), base: rawToScore(W.b), b: W.b, items: items };
+}
+// 항목 이름·풀이·묶음. 달을 가리키는 말만 쪽마다 다름(목록은 '이번 달', 매매일지는 '그달') → 목록 쪽이 자기 말로 바꿔 씀
+var GROUPS = [
+  ['추세·이평선', ['gap', 'gap_prev', 'slope1', 'slope3', 'slope6', 'ma10_ma24', 'c_ma12', 'c_ma60', 'ma_up6', 'above24', 'cross24', 'below', 'prev_fail']],
+  ['가격 모멘텀·위치', ['ret1', 'ret3', 'ret12', 'up6', 'high24', 'dd36', 'hi12_break']],
+  ['매수 달 캔들 모양', ['body', 'upwick', 'lowwick', 'range', 'close_pos']],
+  ['거래량·거래대금', ['vol', 'vol3', 'vol_max36', 'turn']],
+  ['변동성', ['volat12']],
+  ['시장·종목 구분', ['us', 'etf', 'idx_above', 'idx_slope', 'idx_ret12']]
+];
+var FD = {
+  gap: '종가가 10이평보다 얼마나 위인지', gap_prev: '전달 종가가 전달 10이평 대비 어디였는지', slope1: '10이평의 1개월 기울기', slope3: '10이평의 3개월 기울기',
+  slope6: '10이평의 6개월 기울기', ma10_ma24: '10이평 ÷ 24이평', c_ma12: '종가 ÷ 12이평', c_ma60: '종가 ÷ 60이평(데이터 짧으면 12이평)',
+  ma_up6: '최근 6개월 중 10이평이 오른 달', above24: '최근 24개월 중 종가가 10이평 위였던 비율', cross24: '최근 24개월 이평 교차 횟수',
+  below: '직전까지 10이평 아래였던 연속 개월', prev_fail: '최근 3년 돌파 후 3개월 안에 깨진 횟수',
+  ret1: '최근 1개월 수익률', ret3: '최근 3개월 수익률', ret12: '최근 12개월 수익률', up6: '최근 6개월 중 오른 달',
+  high24: '24개월 고점 대비', dd36: '36개월 최고점 대비 낙폭', hi12_break: '12개월 신고가 돌파 여부',
+  body: '캔들 몸통(시가→종가)', upwick: '윗꼬리 비율', lowwick: '아랫꼬리 비율', range: '고가-저가 변동폭', close_pos: '고저 범위 중 종가 위치',
+  vol: '그달 거래량 ÷ 최근 12개월 평균', vol3: '최근 3개월 ÷ 그 전 거래량', vol_max36: '그달 거래량 ÷ 36개월 최대', turn: '월 거래대금 크기',
+  volat12: '최근 12개월 월간 변동성', us: '미국 종목 여부', etf: 'ETF·ETN 여부',
+  idx_above: '시장 지수가 10이평 위인지', idx_slope: '시장 지수 이평 기울기', idx_ret12: '시장 지수 12개월 수익'
+};
+var FN = {
+  gap: '이평 대비 위치', gap_prev: '전달 이평 대비', slope1: '이평 기울기(1개월)', slope3: '이평 기울기(3개월)', slope6: '이평 기울기(6개월)',
+  ma10_ma24: '10이평/24이평', c_ma12: '12이평 대비 종가', c_ma60: '60이평 대비 종가', ma_up6: '이평 상승 개월', above24: '이평 위 비율(24개월)',
+  cross24: '이평 교차 횟수', below: '이평 아래 연속', prev_fail: '돌파 실패 횟수', ret1: '1개월 수익률', ret3: '3개월 수익률', ret12: '12개월 수익률',
+  up6: '6개월 중 상승 달', high24: '24개월 고점 대비', dd36: '36개월 최고점 낙폭', hi12_break: '12개월 신고가', body: '캔들 몸통', upwick: '윗꼬리',
+  lowwick: '아랫꼬리', range: '변동폭', close_pos: '종가 위치', vol: '거래량 변화', vol3: '단기 거래량', vol_max36: '최대 거래량 대비',
+  turn: '거래대금 크기', volat12: '12개월 변동성', us: '미국 종목', etf: 'ETF 여부', idx_above: '지수 이평 위', idx_slope: '지수 기울기', idx_ret12: '지수 12개월 수익'
+};
+// 지표 값을 읽을 수 있는 글로
+function fmtF(f, v) {
+  if (f === 'us' || f === 'etf' || f === 'hi12_break' || f === 'idx_above') return v ? '예' : '아니오';
+  if (f === 'cross24' || f === 'prev_fail') return v + '회';
+  if (f === 'below' || f === 'up6' || f === 'ma_up6') return v + '개월';
+  if (f === 'above24' || f === 'upwick' || f === 'lowwick' || f === 'close_pos' || f === 'vol_max36') return (v * 100).toFixed(0) + '%';
+  if (f === 'vol' || f === 'vol3') return '×' + Math.exp(v).toFixed(2);
+  if (f === 'turn') return '10^' + v.toFixed(1);
+  return (v > 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
+}
+function sgn(x) { return (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x * 100).toFixed(1); }
+function sp(x) { return (x > 0.05 ? '+' : x < -0.05 ? '−' : '') + Math.abs(x).toFixed(1) + '점'; }
+
+// 점수 나무 HTML(안내 두 줄 + 최종 점수 + 묶음별 가지). e = explainFv 결과, note(x) = 항목 값 글(없으면 fmtF)
+function scoreTree(e, note) {
+  var byF = {}; e.items.forEach(function (x) { byF[x.f] = x; });
+  var gs = GROUPS.map(function (g) {
+    var its = g[1].map(function (k) { return byF[k]; }).filter(Boolean).sort(function (a, b) { return Math.abs(b.pts) - Math.abs(a.pts); });
+    return { n: g[0], items: its, sum: its.reduce(function (t, x) { return t + x.pts; }, 0) };
+  }).sort(function (a, b) { return Math.abs(b.sum) - Math.abs(a.sum); });
+  var maxG = Math.max.apply(null, gs.map(function (g) { return Math.abs(g.sum); })) || 1;
+  var maxF = Math.max.apply(null, e.items.map(function (x) { return Math.abs(x.pts); })) || 1;
+  var bar = function (x, m) { var w = Math.min(50, Math.abs(x) / m * 50); return '<div class="tr-bar"><i class="' + (x >= 0 ? 'pos' : 'neg') + '" style="width:' + w + '%"></i></div>'; };
+  var total = e.score - Math.round(e.base);
+  var h = '<div class="sc-sub" style="color:var(--fg);background:var(--chip);border-radius:8px;padding:8px 10px"><b>참고용입니다.</b> 점수는 돌파한 달 시점의 "예상 수익의 순위"이며 올라갈 확률이 아닙니다. 최근 확인(같은 후보에서 순위만 무작위로 600번 섞어 비교)에서는 점수가 수익을 더 올려 주지는 못했고(연평균은 무작위와 구분 안 됨), 대신 큰 손실과 낙폭을 줄이는 일을 했어요(최대 낙폭 −20% 대 무작위 중앙 −28%). 성적은 소수의 대박 거래에 크게 기대고, 상장폐지 종목이 빠진 자료(영향은 연 1%p 안팎)라 앞으로를 보장하지 않습니다.</div><div class="sc-sub">평범한 신호의 점수(기준)에서 시작해, 항목마다 점수를 올리고 내려서 최종 점수가 됩니다. 아래 숫자가 <b>그 항목이 점수를 몇 점 올리거나 내렸는지</b>예요. 항목을 눌러 펼쳐 보세요.</div>'
+    + '<div class="tr-root"><span class="big">' + e.score + '점</span><span>= 기본점수 ' + Math.round(e.base) + '점 ' + (total >= 0 ? '+ ' : '− ') + Math.abs(total) + '점<br><span class="meta">학습 때 신호 중 상위 ' + Math.max(1, 100 - e.score) + '%</span></span></div>'
+    + '<div class="tr-kids">'
+    + '<div class="tr-node"><div class="tr-base"><span><b>기본점수</b> <span class="meta">(평균적인 매수 신호, 예측 수익 ' + sgn(e.b) + '%)</span></span><b>' + Math.round(e.base) + '점</b></div></div>';
+  gs.forEach(function (g, gi) {
+    h += '<div class="tr-node"><details class="tr-g"' + (gi < 2 ? ' open' : '') + '><summary><span class="nm2">' + g.n + '</span>' + bar(g.sum, maxG)
+      + '<span class="tr-v ' + (g.sum >= 0 ? 'p' : 'n') + '">' + sp(g.sum) + '</span></summary><div class="tr-kids">';
+    g.items.forEach(function (x) {
+      h += '<div class="tr-node"><div class="tr-f"><div><div class="fn">' + FN[x.f] + ' <span class="meta">' + (note ? note(x) : fmtF(x.f, x.v)) + '</span></div><div class="fd">' + FD[x.f] + '</div></div>'
+        + bar(x.pts, maxF) + '<span class="tr-v ' + (x.pts >= 0 ? 'p' : 'n') + '">' + sp(x.pts) + '</span></div></div>';
+    });
+    h += '</div></details></div>';
+  });
+  return h + '</div>';
+}
+
+//@txt 글자: 화면에 넣을 때 태그 막기 · 거래대금 줄여 쓰기(한국 조·억·만원, 미국 B·M·K)
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function bigNum(v, us) {
+  if (!(v > 0)) return '-';
+  if (us) return '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : Math.round(v));
+  if (v >= 1e12) return (v / 1e12).toFixed(2) + '조원';
+  if (v >= 1e8) return Math.round(v / 1e8).toLocaleString() + '억원';
+  return Math.round(v / 1e4).toLocaleString() + '만원';
+}
