@@ -341,7 +341,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       for (let li = 0; li < list.length; li++) {
         if (fill && slots <= 0) break;
         const { r } = list[li];
-        if (eqSel && !eqSel.set.has(r.y)) continue;           // eqSet: 확정된 종목만
+        if (eqSel && !eqSel.set.has(r.y)) continue;           // 확정된 종목만
         if (holds.some(h => h.y === r.y)) continue;           // 이미 가진 종목은 또 사지 않음(매수 후보에서 뺌)
         if (opt.banMonths && (banUntil.get(r.y) || 0) > k) continue;      // 판 뒤 banMonths달은 다시 안 삼
         if (opt.failP && hash01(r.y + '|' + k + '|' + (opt.failSeed || 1)) < opt.failP) continue;      // 주문 실패 시험: 확률로 이 종목은 못 사고 다음 순위로
@@ -902,7 +902,7 @@ progress('슬리피지 실험', 1); process.stdout.write('\n');
 
 // ── 3. 샘플 외 검증: 2011~2020 학습, 2021~2026 시험
 // BT_START=2021로 설정하고 채점·시뮬 재실행
-const OOS_START = 202101, OOS_START_Y = 2021;
+const OOS_START = 202101;
 const OOS_START_K = mi(OOS_START);
 // 2021 이후만 시뮬 (scored는 그대로지만 2021 이전 채점에 미래가 안 섞임: 이미 시간 순서 검증)
 function simulateOOS(pickFn, N, C, opt = {}) {

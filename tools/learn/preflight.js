@@ -7,7 +7,7 @@ const onSet=new Set([...ad.matchAll(/on\((\d+)\)/g)].map(m=>m[1]));
 const nameSet=new Set([...ex.matchAll(/\[(\d+)\]="/g)].map(m=>m[1]));
 const special=new Set(['71','50','69','97','81','98','90','84','15','28','85','61','38','89','88','87','86']);
 const old=new Set('44 45 46 47 48 62 75 76 77 78 79 80'.split(' ')),legacy=new Set('51 52 53 54 55 56 57 58 59 60'.split(' '));
-const D=path.join(__dirname,'data');const has=f=>fs.existsSync(path.join(__dirname,f));
+const has=f=>fs.existsSync(path.join(__dirname,f));
 const needs={ // 코드 → [필요 자료(파일/폴더), 키 환경변수, 설명]
  '35':[['data/krx_flow'],[], '한국 수급'],'36':[['data/krx_flow'],[],''],'37':[['data/krx_flow'],[],''],
  '64':[['data/dart'],['DART_KEY'],'DART 재무'],'94':[['data/dart_iss'],['DART_KEY'],'DART 증자·사채'],'96':[['data/dart_ev'],['DART_KEY'],'DART 지분 공시'],

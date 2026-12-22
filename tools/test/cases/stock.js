@@ -1,6 +1,5 @@
 // 주식 서버(apps-script/)로 돌려 볼 일들 — same_result.js가 옛·새 서버에 똑같이 시켜 비교(시세·목록·금리·수급·배당·메일 모두 가짜, 바깥으로 나가는 요청 없음)
 // 월봉은 씨앗 번호로 만든 가짜 흐름. PICK = 신호가 고루 나오게 고른 번호(매수·매도·유예·위·아래 × 확인·근접·익절 도달·하락, 상장 1~30달짜리, 2003년부터 있는 것)
-const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..', '..', '..');
 const NOW = Date.UTC(2026, 11, 22, 8, 10), MIN = 60000, HOUR = 60 * MIN, DAY = 24 * HOUR;   // 시계 고정 2026-12-22 17:10 KST
 const PICK = {
   KOSPI: [20, 29, 53, 106, 4432, 44, 86, 116, 94, 569, 2, 7, 9, 23, 46, 11, 22, 33, 110, 121, 132, 143, 5, 10, 30, 9001, 9002, 9003, 9009, 31, 62, 69, 2339, 3, 12, 14, 9000, 55, 66, 77, 88, 99],
@@ -8,7 +7,7 @@ const PICK = {
   US: [52, 87, 174, 229, 281, 159, 167, 179, 2459, 1810, 25, 26, 27, 352, 363, 341, 374, 385, 396, 78, 91, 125, 9005, 9007, 9015, 9018, 178, 217, 252, 348, 160, 199, 203, 32, 35, 38, 276]
 };
 const rnd = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const r2 = x => Math.round(x * 100) / 100, p2 = n => String(n).padStart(2, '0'), won = n => String(n).replace(/\B(?=(\d{3})+$)/g, ','), ymOf = i => Math.floor(i / 12) * 100 + i % 12 + 1, LAST = 2026 * 12 + 11;
+const r2 = x => Math.round(x * 100) / 100, won = n => String(n).replace(/\B(?=(\d{3})+$)/g, ','), ymOf = i => Math.floor(i / 12) * 100 + i % 12 + 1, LAST = 2026 * 12 + 11;
 const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 5000; };
 // 씨앗 → 월봉 [{ym, o, h, l, c, v}](끝 = 2026-12)
 const LEN = [1, 2, 9, 10, 11, 12, 24, 25, 26, 30], BARS = new Map();
@@ -53,7 +52,7 @@ function fake(o) {
   };
   const trend = code => { const n = seedOf(code), s = [[1, 1], [1, -1], [-1, -1], [-1, 1]][n % 4]; return n % 10 === 7 ? out(500, '') : n % 10 === 9 ? out(200, []) : out(200, Array.from({ length: 30 }, (_, k) => { const d = new Date(Date.UTC(2026, 11, 21) - k * DAY); return { bizdate: d.toISOString().slice(0, 10).replace(/-/g, ''), closePrice: won(50000 + n % 1000), foreignerPureBuyQuant: (s[0] > 0 ? '+' : '-') + won(1000 + k * 100), organPureBuyQuant: (s[1] > 0 ? '+' : '-') + won(20000 - k * 300) }; })); };
   const div = (code, key) => { const n = seedOf(code); return n % 19 === 0 ? out(500, '') : n % 13 === 0 ? out(200, { [key]: [{ code: 'per', value: '10' }] }) : n % 29 === 0 ? out(200, '<html>') : out(200, { [key]: [{ code: 'per', value: '9.9' }, { code: 'dividendYieldRatio', value: n % 6 ? (n % 500) / 100 + '%' : 'N/A' }] }); };
-  const page = (L, q) => ({ stocks: L.slice((+q.page - 1) * +q.pageSize, +q.page * +q.pageSize) }), kst = ms => new Date(ms + 9 * HOUR);
+  const page = (L, q) => ({ stocks: L.slice((+q.page - 1) * +q.pageSize, +q.page * +q.pageSize) });
   const krList = mk => PICK[mk].map((n, i) => ({ itemCode: kr6(n), stockName: '종목 ' + n, stockEndType: n % 7 ? 'stock' : 'etf', marketValue: won((mk === 'KOSPI' ? 900000 : 500000) - i * 1001) })).concat({ itemCode: '999999', stockName: '가짜 국고채 10년', stockEndType: 'etf', marketValue: '99' }, { itemCode: '999998', stockName: '가짜 레버리지', stockEndType: 'etf', marketValue: '98' });
   const usList = ex => PICK.US.filter((n, i) => i % 3 === ['NASDAQ', 'NYSE', 'AMEX'].indexOf(ex)).map(n => { const c = n === 276 ? 'BRK B' : abc(n); return { symbolCode: c, reutersCode: n === 276 ? 'BRKb' : c + '.O', stockName: '미국 ' + n, stockEndType: n % 7 ? 'stock' : undefined, marketValue: won(4e9 - n * 1e5), localTradedAt: '2026-12-21T16:00:00-05:00' }; }).concat({ symbolCode: 'MUNI', reutersCode: 'MUNI', stockName: 'Fake Municipal Income Fund', marketValue: '9,000,000' }, { symbolCode: 'ZERO', reutersCode: 'ZERO', stockName: '값 없음', marketValue: '' });
   const real = Object.fromEntries(Object.keys(SEED).map(c => [c.replace('BRK B', 'BRKb'), c]));

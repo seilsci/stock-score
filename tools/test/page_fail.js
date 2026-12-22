@@ -55,9 +55,9 @@ async function book(log) {   // 매매일지(모두 보는 화면)
   w.close(); await P.b.close();
 }
 async function mine(log) {   // 내 일지(?x=1): 두 기기 + 서버
-  const srv = stock({ 내일지: [['내일지', 5], [JSON.stringify({ v: 1, trades: [T(1, 'B', 10, 1000)], del: [], init: null, dep: null, cash: 0, start: null, sts: 0 })]] }), w = await web(ROOT), cut = {}, on = { key: 'x' };
+  const srv = stock({ 내일지: [['내일지', 5], [JSON.stringify({ v: 1, trades: [T(1, 'B', 10, 1000)], del: [], init: null, dep: null, cash: 0, start: null, sts: 0 })]] }), w = await web(ROOT), cut = {};
   const init = `if(location.search.includes('x=1')&&localStorage.getItem('jkey')===null)localStorage.setItem('jkey','x');`;
-  const A = await open(srv, w, 'journal.html', { cut, query: '?x=1', init }), { p, calls } = A, step = stepOf(log, A), B = await open(srv, w, 'journal.html', { browser: A.b, query: '?x=1', init }), q = B.p;
+  const A = await open(srv, w, 'journal.html', { cut, query: '?x=1', init }), { p } = A, step = stepOf(log, A), B = await open(srv, w, 'journal.html', { browser: A.b, query: '?x=1', init }), q = B.p;
   [p, q].forEach(x => x.on('dialog', d => d.accept().catch(() => { })));
   const saved = () => { const r = JSON.parse(srv.st.doPost({ postData: { contents: JSON.stringify({ k: 'x', op: 'load' }) } }).getContent()); return r.data; }, ids = () => saved().trades.map(t => t.id).sort(), msg = x => x.$eval('#my-sync-t', e => e.textContent);
   const ready = x => wait(x, () => typeof MY !== 'undefined' && /동기화됨/.test(document.getElementById('my-sync-t').textContent) && document.querySelector('.tk'), null, 12000), here = x => x.evaluate(() => MY.map(t => t.id).sort());
@@ -66,7 +66,7 @@ async function mine(log) {   // 내 일지(?x=1): 두 기기 + 서버
   const names = () => saved().trades.map(t => t.name).sort(), del = (x, n) => x.evaluate(n => { const t = MY.find(z => z.name === n); syncMsg('…'); document.querySelector('[data-del="' + t.id + '"]').click(); }, n);
   await step('내 일지: 두 기기에서 같은 체결이 보임', async () => { if (!await ready(p) || !await ready(q)) return '동기화가 안 끝남: ' + await msg(p); eq([await here(p), await here(q)], [[1], [1]], '[이 기기, 다른 기기]'); });
   await step('내 일지: 넣으면 서버에 한 번', async () => { await add(p, '첫째'); if (!await synced(p)) return await msg(p); eq(names(), ['가짜 1', '첫째'], '서버'); });
-  await step('내 일지: 빈 값·0·음수·글자는 안 받음', async () => { const n = saved().trades.length, bad = []; for (const f of [{ q: '' }, { q: '0' }, { q: '-3' }, { p: '' }, { p: '0' }, { d: '' }]) if (!await add(p, '이상한 값', f)) bad.push(JSON.stringify(f)); if (!await add(p, '')) { const k = await p.evaluate(() => { const $ = i => document.getElementById(i); $('my-k').value = ''; $('my-n').value = ''; $('my-add').click(); return $('my-msg').textContent; }); if (!k) bad.push('이름·코드 없음'); } eq(bad, [], '그냥 받은 값'); await p.waitForTimeout(900); });
+  await step('내 일지: 빈 값·0·음수·글자는 안 받음', async () => { const bad = []; for (const f of [{ q: '' }, { q: '0' }, { q: '-3' }, { p: '' }, { p: '0' }, { d: '' }]) if (!await add(p, '이상한 값', f)) bad.push(JSON.stringify(f)); if (!await add(p, '')) { const k = await p.evaluate(() => { const $ = i => document.getElementById(i); $('my-k').value = ''; $('my-n').value = ''; $('my-add').click(); return $('my-msg').textContent; }); if (!k) bad.push('이름·코드 없음'); } eq(bad, [], '그냥 받은 값'); await p.waitForTimeout(900); });
   for (const how of ['cut', 'html', 'lost', 'err']) await step('내 일지: 저장이 ' + how + ' → 이 기기에 남고, 돌아오면 서버에 한 줄', async () => {
     cut.save = how; await add(p, '끊김 ' + how); if (!await wait(p, () => /실패/.test(document.getElementById('my-sync-t').textContent), null, 6000)) return '알림: ' + await msg(p); eq((await p.evaluate(() => MY.map(t => t.name))).filter(n => n === '끊김 ' + how).length, 1, '이 기기'); delete cut.save;
     await pull(p); if (!await synced(p)) return await msg(p); eq(names().filter(n => n === '끊김 ' + how).length, 1, '서버'); });

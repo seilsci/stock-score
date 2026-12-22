@@ -2,7 +2,7 @@
 //   금액 = 일별 순매수 수량 × 그날 종가의 합(묶음 38: KRX 금액과 '같은 방향' 판단 일치 97~99%). 대상 = data/lists.json의 한국 종목.
 //   채우는 달: KRX 마지막 달 다음 ~ 지난달(이번 달은 진행 중이라 제외). 이미 _done인 달은 건너뜀. stock_learn(run.sh)이 받기 단계에서 실행.
 //   NV_FROM=YYYYMM 으로 시작 달 지정 가능, NV_CONC=8 동시 요청 수
-const { fs, path, DATA, pool, sleep, progress } = require('./common');
+const { fs, path, DATA, pool, sleep } = require('./common');
 const KD = path.join(DATA, 'krx_flow'), ND = path.join(DATA, 'nv_flow'); fs.mkdirSync(ND, { recursive: true });
 const nextYm = ym => (ym % 100 === 12 ? ym + 89 : ym + 1);
 const num = s => +String(s == null ? '' : s).replace(/[,+%\s]/g, '') || 0;

@@ -2,7 +2,7 @@
 //   - 키 없음. SEC 규칙: 초당 10건 이하, 요청 머리말(User-Agent)에 알아볼 수 있는 이름. 연락처를 넣으려면 환경변수 SEC_UA="이름 메일" (저장소에는 넣지 않음)
 //   - 각 값에 "공시한 날(filed)"을 같이 저장 → fund.js가 신호 시점에 이미 공시된 값만 씀(미래 정보 차단). 정정 공시(재작성)는 각각 따로 남김.
 //   - 이미 받은 종목은 건너뜀(끊겨도 다시 돌리면 이어서). 한국은 아직 없음(DART는 다음 단계).
-const { fs, path, DATA, pool, sleep, progress } = require('./common');
+const { fs, path, DATA, pool, sleep } = require('./common');
 const UA = process.env.SEC_UA || 'stock-score-research (personal research, no commercial use)';
 const DIR = path.join(DATA, 'sec'); fs.mkdirSync(DIR, { recursive: true });
 const file = y => path.join(DIR, y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json');

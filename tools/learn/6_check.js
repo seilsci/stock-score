@@ -4,7 +4,7 @@
 const { fs, path, DATA, progress } = require('./common');
 const { prep, z, fitRidge, score, spearman } = require('./ml');
 const { load, trainSet, modelDefs } = require('./data');
-const { F, L: ALL } = load(), fi = n => F.indexOf(n);
+const { F, L: ALL } = load();
 const L = ALL.filter(r => r.t !== null);
 const clipT = t => Math.max(-2, Math.min(3, t));
 const yrs = [...new Set(L.map(r => Math.floor(r.ym / 100)))].sort();

@@ -385,7 +385,7 @@ function build(c, which) {
   if (on(13)) {
     const S = n => `13-${n}`;
     const dd = p => ({ exitFn: h => (h.last <= h.peak * (1 - p) ? 'ddstop' : null) });
-    const cashIdx = (key, w = 1) => ({ cashRetFn: k => { const a = idxAt(key, k), b = idxAt(key, k - 1); return a && b ? (a * (key === 'sp' || key === 'nq' ? fx(k) : 1)) / (b * (key === 'sp' || key === 'nq' ? fx(k - 1) : 1)) - 1 : 0; } });
+    const cashIdx = key => ({ cashRetFn: k => { const a = idxAt(key, k), b = idxAt(key, k - 1); return a && b ? (a * (key === 'sp' || key === 'nq' ? fx(k) : 1)) / (b * (key === 'sp' || key === 'nq' ? fx(k - 1) : 1)) - 1 : 0; } });
     const cashMix = { cashRetFn: k => { const f = key => { const a = idxAt(key, k), b = idxAt(key, k - 1); return a && b ? (a * (key === 'sp' ? fx(k) : 1)) / (b * (key === 'sp' ? fx(k - 1) : 1)) - 1 : 0; }; return (f('sp') + f('ks')) / 2; } };
     const mkRule = (N, g, rt, tp, buf, months) => ({ tp, grace: g, rate: rt, ...(rt ? { rateFn: chg('dgs10', months || 6) } : {}), rateName: rt ? `국채10년 ${months || 6}개월` : '금리 없음', exitMaN: N, ...(buf ? { exitBuf: buf } : {}) });
     const cache = {};

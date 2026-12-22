@@ -23,7 +23,6 @@ function walk(cols, lam) {
   return { sp: spearman(sc, tg), top: q[0].ml, q, sc, tg };
 }
 
-const all = quint(L.map(() => 0), L.map(r => r.t));
 const win = L.filter(r => r.t > 0).length / L.length, gm = Math.exp(L.reduce((a, r) => a + r.t, 0) / L.length) - 1;
 log(`# 월봉 10이평 매수 신호 — 수익 예측 학습 보고서 (${new Date().toISOString().slice(0, 10)})`);
 log(`수익 확정 신호 ${L.length}건 · 수익 낸 비율 ${(win * 100).toFixed(1)}% · 평균 수익(기하) ${pct(gm)} (기준선)`);

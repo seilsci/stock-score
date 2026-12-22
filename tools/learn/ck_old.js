@@ -1,6 +1,6 @@
 // 묶음 48(확인용 분석, 백테스트 아님): data_2003 월봉·장부로 ① 월 적립 IRR(2005~) ② 크게 폭락한 종목(고점 대비 −80%) 534개 같은 규칙 재생 ③ 지금 거래정지인 코스피·코스닥 종목(네이버)이 후보였는지·정지 전에 팔았는지
 // 쓰는 법: DATA=data_2003 node ck_old.js   (네이버 접속 필요: 클라우드는 NODE_USE_ENV_PROXY=1)
-const fs = require('fs'), path = require('path');
+const path = require('path');
 const D = process.env.DATA || path.join(__dirname, 'data_2003');
 const R = require(path.join(D, 'rates.json')), bars = require(path.join(D, 'bars.json'));
 const prevYm = ym => (ym % 100 === 1 ? ym - 89 : ym - 1);
