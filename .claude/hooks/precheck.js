@@ -25,7 +25,7 @@ const RULES = {
     [GS, 'node tools/test/gs_check.js', '서버 파일끼리 이름 겹침(gs_check)'],
     [GS, 'node tools/test/same_result.js - household', '가계부 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [GS, 'node tools/test/same_result.js - todo', '할 일 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
-    [/^(tools\/deploy\/|\.github\/workflows\/deploy)/, 'node tools/deploy/gas_test.js', '배포 도구 시험(gas_test)'],
+    [/^(tools\/deploy\/|\.github\/workflows\/deploy|apps-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run)\.js))/, 'node tools/deploy/gas_test.js', '배포 도구 시험(gas_test, 진짜 서버 코드를 고쳐 보며 시험)'],
     [/^tools\/(queue\/|test\/queue_test)/, 'node tools/test/queue_test.js', '큐 시험(queue_test)'],
     [/^\.claude\/hooks\/|hook_test/, 'node tools/test/hook_test.js', '훅 시험(hook_test)'],
   ],
