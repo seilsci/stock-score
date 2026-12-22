@@ -62,13 +62,6 @@ h1{font-size:18px;margin:0 0 2px;text-align:center}
 .bt-bar b{text-align:right;font-variant-numeric:tabular-nums}
 .bt-note{font-size:11.5px;color:var(--mut);line-height:1.7;margin:8px 0 0}
 /* 채택 타임라인 */
-.bt-tl{position:relative;margin-left:8px;padding-left:18px;border-left:2px solid var(--ok)}
-.bt-ev{position:relative;background:var(--card);border:1px solid var(--line);padding:10px 12px;margin:0 0 10px}
-.bt-ev:before{content:'';position:absolute;left:-26px;top:14px;width:12px;height:12px;border-radius:50%;background:var(--ok);border:2px solid var(--bg)}
-.bt-ev .d{font-size:11px;color:var(--mut)}
-.bt-ev strong{display:block;font-size:14.5px;margin:1px 0 3px}
-.bt-ev p{margin:0;font-size:12.5px;color:var(--mut);line-height:1.6}
-.bt-ev .ef{display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--ok)}
 /* 탈락 묶음 */
 .bt-grp{margin:0 0 14px}
 .bt-grp h2{font-size:13.5px;margin:0 0 6px;color:var(--fg)}
@@ -77,7 +70,7 @@ h1{font-size:18px;margin:0 0 2px;text-align:center}
 .bt-x strong{display:block;font-size:13px}
 .bt-x span{display:block;font-size:11.5px;color:var(--mut);line-height:1.5;margin-top:2px}
 .bt-x b{font-size:12px;color:var(--no);font-variant-numeric:tabular-nums}
-.bt-t{text-decoration:none;font-size:10.5px;font-weight:400;color:var(--mut);margin-left:4px}.bt-x.info{border-left-color:var(--mut)}.bt-x.info b{color:var(--mut)}@media (prefers-color-scheme:dark){.bt-n{color:var(--mut) !important}}.bt-nm{letter-spacing:-.3px;font-size:10px}
+.bt-x.info{border-left-color:var(--mut)}.bt-x.info b{color:var(--mut)}@media (prefers-color-scheme:dark){.bt-n{color:var(--mut) !important}}
 .bt-n{font-style:normal;display:inline-block;min-width:22px;margin-right:6px;padding:0 5px;background:var(--line);color:#4d473b;font-size:11px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
 .bt-x.ok{border-left-color:var(--ok)}.bt-x.ok b{color:var(--ok)}
 .bt-x.hold{border-left-color:var(--hold)}.bt-x.hold b{color:#8a5a00}@media (prefers-color-scheme:dark){.bt-x.hold b{color:var(--hold)}}
@@ -94,12 +87,7 @@ h1{font-size:18px;margin:0 0 2px;text-align:center}
 .oy-s{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .oy-s div{border:1px solid var(--line);padding:8px}.oy-s span{display:block;font-size:11px;color:var(--mut)}
 .oy-s b{display:block;font-size:20px;color:var(--buy);margin:2px 0}.oy-s b.n{color:var(--sell)}.oy-s small{font-size:10.5px;color:var(--mut)}
-.bt-yr{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;background:var(--card);border:1px solid var(--line)}
-.bt-yr th,.bt-yr td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line)}
-.bt-yr th:first-child,.bt-yr td:first-child{text-align:left}
-.bt-yr th{font-size:11.5px;color:var(--mut);font-weight:600}
 .p{color:var(--buy)}.n{color:var(--sell)}
-.bt-yr tr.sum td{font-weight:700;border-top:2px solid var(--fg)}
 /* 교훈 */
 .bt-y9{background:var(--card);border:1px solid var(--line);padding:12px;margin:10px 0 0}
 .y9-h{font-weight:700;font-size:14px;margin-bottom:8px}.y9-h em{font-style:normal;font-weight:400;font-size:11.5px;color:var(--mut);margin-left:6px}
@@ -131,22 +119,8 @@ h1{font-size:18px;margin:0 0 2px;text-align:center}
 .nx-s{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.nx-s div{border:1px solid var(--line);padding:8px;text-align:center}
 .nx-s span{display:block;font-size:11px;color:var(--mut)}.nx-s b{display:block;font-size:17px;margin-top:2px}
 @media(max-width:360px){.nx-r{grid-template-columns:96px 1fr 80px}}
-.bt-cs{background:var(--card);border:1px solid var(--line);padding:12px}
-.cs-t{font-size:13px;line-height:1.5;margin-bottom:8px}.cs-t b{color:var(--acc)}
-.cs-lg{display:flex;gap:12px;font-size:11px;color:var(--mut);margin-bottom:6px}.cs-lg i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px}
-.cs-lg .now,.cs-b.now i{background:var(--line)}.cs-lg .new,.cs-b.new i{background:var(--buy)}
-.cs-r{padding:5px 0;border-top:1px solid var(--line)}.cs-r>span{display:block;font-size:12px;font-weight:600;margin-bottom:2px}
-.cs-bs{position:relative;background:linear-gradient(var(--line),var(--line)) 50% 0/1px 100% no-repeat}
-.cs-b{position:relative;height:13px;margin:2px 0;font-size:10.5px;font-variant-numeric:tabular-nums}
-.cs-b i{position:absolute;top:1px;bottom:1px}.cs-b i.dn{opacity:.85}.cs-b em{position:absolute;top:-1px;font-style:normal;white-space:nowrap;color:var(--mut)}.cs-b.new em{color:var(--fg);font-weight:700}
-.cs-s{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.cs-s div{border:1px solid var(--line);padding:8px;text-align:center}
-.cs-s span{display:block;font-size:11px;color:var(--mut)}.cs-s b{display:block;font-size:14.5px;margin-top:2px;color:var(--buy)}
-.cs-w{margin-top:10px;background:var(--seg);padding:8px 10px;font-size:12px}.cs-w ul{margin:4px 0 0;padding-left:16px;line-height:1.55}
-.bt-ls{margin:0;padding:0;list-style:none}
-.bt-ls li{background:var(--card);border:1px solid var(--line);padding:9px 12px;margin:0 0 6px;font-size:13px;line-height:1.6}
-.bt-ls li b{color:var(--acc)}
-.bt-ev,.bt-x{cursor:pointer}.bt-ev:hover,.bt-x:hover{outline:1px solid var(--fg)}
-.bt-ev:after,.bt-x:after{content:'자세히 ›';position:absolute;right:10px;bottom:8px;font-size:10.5px;color:var(--mut)}.bt-x{position:relative;padding-bottom:20px}.bt-x:not([data-k]):after{display:none}.bt-x:not([data-k]){padding-bottom:8px}
+.bt-x{cursor:pointer}.bt-x:hover{outline:1px solid var(--fg)}
+.bt-x:after{content:'자세히 ›';position:absolute;right:10px;bottom:8px;font-size:10.5px;color:var(--mut)}.bt-x{position:relative;padding-bottom:20px}.bt-x:not([data-k]):after{display:none}.bt-x:not([data-k]){padding-bottom:8px}
 #bt-m{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:flex-end;justify-content:center}
 #bt-m.on{display:flex}
 #bt-b{background:var(--card);width:100%;max-width:680px;max-height:82vh;overflow:auto;padding:14px 16px 20px;border-top:3px solid var(--fg)}
@@ -161,10 +135,10 @@ h1{font-size:18px;margin:0 0 2px;text-align:center}
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="theme.css?v=1214f">
-<style>.bt-cs,.cs-s div,.cs-w,.bt-nx,.nx-s div,.lg-c,.bt-y9,.y9-c,.bt-k,.bt-bars,.bt-ev,.bt-x,.bt-yr,.bt-ls li{border-radius:0}</style>
+<link rel="stylesheet" href="theme.css?v=1223a">
+<style>.bt-nx,.nx-s div,.lg-c,.bt-y9,.y9-c,.bt-k,.bt-bars,.bt-x{border-radius:0}</style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
-<style>.cv .bt-ev,.cv .bt-x,.cv .bt-cs,.cv .bt-ls li,.cv .bt-yr,.cv .lg-c{content-visibility:auto;contain-intrinsic-size:auto 110px}</style>
+<style>.cv .bt-x,.cv .lg-c{content-visibility:auto;contain-intrinsic-size:auto 110px}</style>
 <script>/* 새로 열 때만: 화면 밖 카드의 자리 잡기를 첫 그림 뒤로 미룸(첫 그림이 4배 느린 폰 속도로 540 → 320ms, 2026-12-23). 첫 그림 뒤 바로 풀어서 높이·▼ 단추는 그대로. 뒤로 가기·새로고침·#자리로 열 때는 보던 자리를 맞춰야 해서 안 함 */
 if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='navigate'){document.documentElement.classList.add('cv');document.addEventListener('DOMContentLoaded',function(){requestAnimationFrame(function(){setTimeout(function(){document.documentElement.classList.remove('cv')},0)})})}</script>
 </head>
@@ -550,12 +524,6 @@ x44:{t:'폭락 종목·거래정지 점검',w:'2026-11-28 · PC(백테스트 아
  ['지금 거래정지 코스피·코스닥(자료 있는 22개)','정지 때 보유로 표시된 종목 1개','드래곤플라이(나머지 21개는 정지 전에 정리됨)'],
  ['월 적립 IRR(장부 평가금 기준)','2008말 −5% · 2011말 +5.5% · 2015말 +7.3% · 2020말 +17.5% · 2026-10 +21.6%','2005~2026-10, 최종 약 43.8억']],
  c:'폭락 종목에 바닥까지 물려 있는 경우는 없었고, 거래정지 직전 보유도 1/22로 드묾. 갑작스러운 정지 위험은 남음.'},
-x45:{t:'옛 시험 PC 재확인',w:'2026-11-28 · PC',r:[
- ['한·미 비율 고정(51)','최종 평가액 A 14.5억 vs 최고 고정 13.7억','고정 비율은 모두 열세'],['역배열 즉시 판매(52)','R1 +21.9 · R2 +22.1 · R3 +21.5% (기준 +22.2%)','차이 없음'],
- ['후보 묶기(53)','돌파만 +15.0% · 둘 다 +12.5% (확인만 +22.2%)','채택 안 함'],['합치기(54)·재투자 비중(55)','합칠수록 나쁨 · 신규 95~0% −0.2~−6.4%p','채택 안 함'],
- ['걸어가며 고르기(56·60)','+16.0% vs 고정 +24.2%','설정을 사후에 고른 효과가 큼'],['산 달 말 판매 건너뛰기(57)·같은 회사(58)','−1.2%p · +0.0%p',''],
- ['점수 재학습 28가지(59)','기준 대비 일관 우위 변형 없음','점수 모델 그대로'],['새 규칙 매도·자금·비용·세금(105·106)','A +23.8%, 변형 대부분 −1~−7%p','익절 2.5배·VIX 병용 등 소수는 +2~3%p지만 한쪽 기간만']],
- c:'모든 재확인에서 결론이 이전과 같음. 규칙 고정.'},
 a10:{t:'배당과 배당세를 일지에 넣는다',w:'2026-11-28 · 사용자 요청(실제 투자와 맞춤) · 클라우드 장부',r:[
  ['받은 배당(세후) 합계, 2011-12~2026-10','약 1.18억원','1,819건. 미국 15%·한국 15.4% 원천징수 반영'],
  ['연말 금융소득 누적(배당 + 해외형 ETF 차익, 세전)','2022 1,001만 · 2023 1,248만 · 2024 2,768만 · 2025 3,627만','2024년부터 2,000만원 초과 → 금융소득종합과세 대상 규모'],
@@ -709,6 +677,6 @@ fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){
 }).catch(function(){});
 </script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='494cd0e0';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='535efe8a';verOn(PB)})();</script>
 </body>
 </html>

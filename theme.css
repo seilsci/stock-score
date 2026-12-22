@@ -5,16 +5,16 @@
 body{font-family:'Noto Sans KR',sans-serif !important;background:var(--bg) !important}
 h1,.sec-title,.rc-t,.st-t,.my-t,.ch-n,.rc-g{font-family:'Noto Serif KR',serif !important;font-weight:700;letter-spacing:-.2px}
 h1{font-size:24px;border-bottom:3px double var(--fg);padding-bottom:8px}
-.nav,.amt-card,.my-card,#start-card,#cum-card,#yr-card,#ret-card,#mt-card,#sum-card,#hold-panel,#sold-list,#chart-box,.chart,.list,.jf-c,.jf-tl,.inf-card,.inf-note,.jlink,.jf{border:none !important;border-top:2px solid var(--fg) !important;border-bottom:1px solid var(--line) !important;border-radius:0 !important;box-shadow:none !important;background:transparent !important}
+.nav,.amt-card,.my-card,#start-card,#cum-card,#yr-card,#ret-card,#mt-card,#sum-card,#hold-panel,#sold-list,.chart,.list,.jf-c,.jf-tl,.inf-card,.inf-note,.jf{border:none !important;border-top:2px solid var(--fg) !important;border-bottom:1px solid var(--line) !important;border-radius:0 !important;box-shadow:none !important;background:transparent !important}
 .tab,.ntab,.yr-btn,.mo-btn,.my-seg button,.mt-tabs button,.sd-btn,.seg button{border:none !important;border-bottom:2px solid transparent !important;border-radius:0 !important;background:transparent !important;font-family:'Noto Serif KR',serif;font-weight:700}
 .seg{background:transparent !important;border-bottom:1px solid var(--line) !important;border-radius:0 !important}
 .tab.on,.ntab.on,.yr-btn.sel,.mo-btn.sel,.sd-btn.sel,.mt-tabs button.on,.seg button.on{background:transparent !important;color:var(--acc) !important;border-bottom:3px solid var(--acc) !important}
 input,select,textarea{border:none !important;border-bottom:1.5px solid var(--fg) !important;border-radius:0 !important;background:transparent !important}
 .my-add{background:var(--fg) !important;color:var(--bg) !important;border:none !important;border-radius:0 !important}
 /* 태그는 박스 없이 그냥 글씨 */
-.tag,.tag.yu,.rtag,.rtag.tp{background:transparent !important;border:none !important;border-radius:0 !important;padding:0 !important;box-shadow:none !important}
-.tag.yu,.rtag.tp{color:#1f4e8c !important}
-@media (prefers-color-scheme:dark){.tag.yu,.rtag.tp{color:#7db1ee !important}}
+.tag,.tag.yu{background:transparent !important;border:none !important;border-radius:0 !important;padding:0 !important;box-shadow:none !important}
+.tag.yu{color:#1f4e8c !important}
+@media (prefers-color-scheme:dark){.tag.yu{color:#7db1ee !important}}
 /* 연·월 버튼 칸 맞춤: 같은 폭 6칸 */
 .yr-row,.mo-row{display:grid !important;grid-template-columns:repeat(6,1fr);gap:4px 0 !important}
 .yr-btn,.mo-btn{text-align:center;padding-left:0 !important;padding-right:0 !important;white-space:nowrap;font-variant-numeric:tabular-nums}

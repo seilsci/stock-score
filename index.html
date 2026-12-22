@@ -274,23 +274,16 @@ h1{font-size:20px;margin:0}
 .ch-l span{white-space:nowrap}
 .ch-l i{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
 canvas{display:block;width:100%;height:230px}
-#ctip{position:fixed;z-index:300;display:none;pointer-events:none;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-variant-numeric:tabular-nums}
-#ctip table{border-collapse:collapse;margin-top:4px}
 .cinfo{display:none;margin-top:6px;padding:6px 10px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;font-size:12px;font-variant-numeric:tabular-nums}
 .cinfo .ci-h{margin-bottom:3px}
 .cinfo .ci-g{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
 .cinfo .ci-g>div{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
 .cinfo .ci-g>div>span:first-child{color:var(--mut)}
-#ctip td{padding:1px 0}
-#ctip td:first-child{color:var(--mut);padding-right:14px}
-#ctip td+td{text-align:right;padding-left:10px;white-space:nowrap}
 .row{cursor:pointer}
 .row.sel{background:var(--chip)}
 footer{padding:0 16px 28px;color:var(--mut);font-size:12px;line-height:1.6}
 a{color:inherit}
 
-.jlink{display:flex;align-items:center;justify-content:space-between;margin:2px 0 12px;padding:11px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px;text-decoration:none;color:var(--fg)}
-.jlink:hover{background:var(--chip)}
 .tag.yu{background:#fef3c7;color:#92400e}
 @media(prefers-color-scheme:dark){.tag.yu{background:#3d2800;color:#fbbf24}}
 /* 점수 설명(나무) */
@@ -381,7 +374,7 @@ a{color:inherit}
 .dq .mo{margin-top:10px;text-align:center;font-size:12px;color:var(--mut)}
 .dq .mo b{color:var(--fg)}
 </style>
-<link rel="stylesheet" href="theme.css?v=1214f">
+<link rel="stylesheet" href="theme.css?v=1223a">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
 <body>
@@ -777,7 +770,7 @@ function loadCharts(p) {
 render();
 if (CH_P) loadCharts(CH_P);
 if (cached) document.getElementById('upd').textContent += ' · 새 데이터 확인 중…';
-// 목록 받기. 받은 글자가 지금 그린 것과 같으면 다시 그리지 않고 '확인 중' 글만 지움(2026-12-14, 순위컷 applyData와 같음)
+// 목록 받기. 받은 글자가 지금 그린 것과 같으면 다시 그리지 않고 '확인 중' 글만 지움(2026-12-14, 순위컷과 같음)
 var loadedAt = 0, LITE_LOADING = false;
 function loadLite(p) {
   LITE_LOADING = true;
@@ -823,6 +816,6 @@ fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){
 </script>
 <script defer src="tidy.js"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c61e160f';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='0eccad73';verOn(PB)})();</script>
 </body>
 </html>
