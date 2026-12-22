@@ -37,10 +37,13 @@ async function openPage(srv, o) {
   const b = o.browser || await chromium.launch(), c = o.context || await b.newContext({ viewport: { width: o.width || 393, height: o.height || 900 } });
   const p = await c.newPage(), errs = [], calls = [], by = {}, ks = Object.keys(srv); let nf = 0; const nff = {};
   p.on('pageerror', e => errs.push(String(e)));
+  // 창이 열리고 0.05초 뒤 커서를 옮기는 화면은 컴퓨터가 바쁠 때 적던 글이 딴 칸으로 감 → 빈 채면 한 번 더 적음(2026-12-23 smoke가 가끔 실패하던 까닭)
+  const fill = p.fill.bind(p); p.fill = async (sel, v, q) => { await fill(sel, v, q); if (v !== '' && await p.$eval(sel, e => e.value) === '') await fill(sel, v, q); };
   await p.addInitScript(a => a.forEach(([k, u]) => { if (localStorage.getItem(k + '_u') === null) { localStorage.setItem(k + '_u', u); localStorage.setItem(k + '_k', 'x'); } }), ks.filter(k => typeof APPS[k][0] === 'string').map(k => [k, APPS[k][0]]));
   if (o.now) await p.clock[o.flow ? 'setSystemTime' : 'setFixedTime'](new Date(o.now)); if (o.init) await p.addInitScript(o.init);
   if (o.quick) await p.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 1500 ? 20 : ms, ...a); });   // 화면 시계(clock)보다 뒤에 넣어야 먹음
-  if (o.block) await p.route(u => /^http/.test(u.protocol) && !(o.url || '').startsWith(u.origin), r => r.abort());
+  // 바깥으로는 아무것도 안 보냄(글꼴만 받고, block이면 글꼴도 막음): 시험이 진짜 서버에 기록을 넣거나 방문 수를 올리지 않게(2026-12-22 디코더 시험 23판이 진짜 기록 시트에 들어감)
+  await p.route(u => /^http/.test(u.protocol) && !(o.url || '').startsWith(u.origin) && (o.block || !/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)), r => r.abort());
   for (const k of ks) { by[k] = []; await p.route(APPS[k][0], async r => {
     const say = s => { calls.push(s); by[k].push(s); }, req = r.request(), fn = nameOf(req);
     if (o.fail && nf < o.fail) { nf++; say('(실패)'); return r.abort('failed'); }

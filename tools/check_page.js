@@ -28,6 +28,7 @@ C.ok.forEach(x=>{if(!/\bok\b/.test(x.cls))err.push('채택 구간인데 ok 표�
 C.info.forEach(x=>{if(!/\binfo\b/.test(x.cls))warn.push('기록 구간인데 info 표시 아님: 시험 '+x.n)});
 // 4 상세(data-k) 연결
 const keys=[...s.matchAll(/data-k="([^"]+)"/g)].map(m=>m[1]);
+if(!keys.length)err.push('상세를 여는 카드(data-k)가 하나도 없음');
 const dat=s.match(/<script>[\s\S]*?<\/script>/g)||[];
 const js=dat.join('\n');
 [...new Set(keys)].forEach(k=>{if(!new RegExp('(^|[\\n,{ ])'+k+'\\s*:\\s*\\{\\s*t:').test(js))err.push('상세 데이터 없음: data-k='+k)});

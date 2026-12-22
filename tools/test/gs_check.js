@@ -65,6 +65,7 @@ function check(dir) {
   const bad = [], list = d => fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.gs')).sort().map(f => path.join(d, f)) : [];
   const own = list(dir), common = path.basename(dir) === COMMON ? [] : list(path.join(path.dirname(dir), COMMON)).filter(() => own.length > 1);   // 파일이 하나뿐인 서버(디코더)는 공통 파일을 안 씀
   const F = common.concat(own).map(p => ({ p, n: path.relative(ROOT, p), src: fs.readFileSync(p, 'utf8'), common: common.includes(p) })), where = {};
+  if (!own.length) bad.push('볼 .gs 파일이 없음(폴더 이름이 바뀌었거나 비었음)');   // 아무것도 안 보고 통과하지 않게
   const names = new Set(), P = (f, msg) => bad.push(f.n + (msg.line ? ':' + msg.line : '') + '  ' + (msg.t || msg));
   F.forEach(f => {
     let sc; try { sc = new vm.Script(f.src, { filename: f.p }); } catch (e) { P(f, '문법 오류: ' + e.message + ((e.stack || '').match(/:(\d+)\n/) ? ' (' + RegExp.$1 + '행)' : '')); f.skip = true; return; }
