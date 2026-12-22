@@ -24,15 +24,17 @@ function mySave_(b) {
 }
 
 // 보유 수량 × 직전 마감 종가(미국은 환율) → {ok, value 원, n 평가한 종목 수, miss [값을 못 구한 코드], asof 가장 오래된 종가 날짜}
+// 하나도 못 구했거나 환율을 못 받았으면 오류로 답함(시세 사이트가 안 될 때 0원이나 한국 주식만의 값이 가계부에 적히지 않게)
 function myValue_() {
   var R = withLock_(myRead_, 15000), d = jsonOf_(R.txt); if (!R.txt) return { ok: false, err: 'nodata' }; if (!d) return { ok: false, err: 'badjson' };
   var open = myOpen_(d), yc = function (c) { return /^\d{6}$/.test(c) ? c : c.replace(/[\s.]+/g, '-'); };   // 'BRK B'·'BRK.B' → 야후 'BRK-B'
-  var px = pxRows_(open.map(function (p) { return yc(p.code); }).filter(String).slice(0, 24).concat('KRW=X').join(',')), fx = px['KRW=X'] && px['KRW=X'].px, out = { ok: true, value: 0, n: 0, miss: [], asof: '' };
+  var px = pxRows_(open.map(function (p) { return yc(p.code); }).filter(String).slice(0, 24).concat('KRW=X').join(',')), fx = px['KRW=X'] && px['KRW=X'].px, out = { ok: true, value: 0, n: 0, miss: [], asof: '' }, noFx = false;
   open.forEach(function (p) {
     var q = p.code && px[yc(p.code)], won = q && q.cur === 'KRW'; if (!q || !(q.px > 0)) { out.miss.push(p.code || '(코드 없음)'); return; }
-    if (!won && !(fx > 0)) { out.miss.push(p.code + ' 환율'); return; }
+    if (!won && !(fx > 0)) { noFx = true; return; }
     out.value += p.qty * q.px * (won ? 1 : fx); out.n++; if (!out.asof || q.date < out.asof) out.asof = q.date;
   });
+  if (noFx || (open.length && !out.n)) return { ok: false, err: '종가를 못 받았어요' };
   out.value = Math.round(out.value); return out;
 }
 function myOpen_(d) {   // 체결(side B 매수·S 매도, D 배당은 뺌) → 아직 가진 것 [{code, qty}]. 가진 것보다 많이 판 체결은 0까지만

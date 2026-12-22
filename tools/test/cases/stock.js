@@ -79,10 +79,16 @@ function fake(o) {
   return (url, a) => { const r = ask(url); if (r.getResponseCode() >= 400 && !(a && a.muteHttpExceptions)) throw new Error('Request failed for ' + url.slice(0, 40) + ' returned code ' + r.getResponseCode()); return r; };   // 실제처럼: 오류를 안 받겠다고 하지 않으면 멈춤
 }
 // ---------- 부르는 법: 화면·주문 프로그램·가계부가 부르는 그대로 ----------
-const get = (x, k, q) => x.rec('doGet_' + k + (q && Object.keys(q)[0] !== k ? ' ' + JSON.stringify(q) : ''), () => { const r = x.ctx.doGet(q === null ? undefined : { parameter: q || { [k]: '1' } }); return r.html !== undefined ? { 화면: r.html } : r.getContent(); });
-const send = (x, b, raw) => x.rec('doPost_' + (b && b.op || '없음'), () => x.ctx.doPost({ postData: { contents: raw || JSON.stringify(b && Object.assign({ k: 'mk' }, b)) } }).getContent());
+// 이름 'doGet.live'·'doPost.save'(점 뒤는 robust.js가 종류를 나누는 데만 씀) → 답 글자, 주문 취소 화면은 {화면: html}
+const ask = (ctx, fn, v) => {
+  if (/^doPost/.test(fn)) return ctx.doPost({ postData: { contents: JSON.stringify(v) } }).getContent();
+  const r = ctx.doGet(v === null ? undefined : { parameter: v }); return r.html !== undefined ? { 화면: r.html } : r.getContent();
+};
+const get = (x, k, q) => x.ask('doGet_' + k + (q && Object.keys(q)[0] !== k ? ' ' + JSON.stringify(q) : ''), 'doGet.' + k, q === null ? null : q || { [k]: '1' });
+const send = (x, b, raw) => raw || !b ? x.rec('doPost_없음', () => x.ctx.doPost({ postData: { contents: raw || 'null' } }).getContent()) : x.ask('doPost_' + (b.op || '없음'), 'doPost.' + (b.op || '없음'), Object.assign({ k: 'mk' }, b));
 const site = x => ['sig', 'lite', 'ch', 'pre', 'all'].forEach(k => get(x, k, k === 'sig' ? {} : undefined));
 const asked = (x, re) => { const L = x.o.net.log.splice(0).filter(u => re.test(u)).sort(); x.rec('물은 곳', () => L); };
+const cut = (x, re, from, to) => { const f = fake(x.o); let n = 0; x.o.fetch = (u, a) => { if (re.test(u) && n++ >= (from || 0) && !(n > to)) throw new Error('Address unavailable: ' + u.slice(0, 30)); return f(u, a); }; };   // re에 맞는 주소가 from번째부터 to번까지 연결이 안 됨(비우면 늘)
 const text = (x, k) => x.ctx.doGet({ parameter: { [k]: '1' } }).getContent();
 const HEAD = ['시장', '코드', '이름', '종류', '시총', '시총단위', '최근종가', '10이평', '전달종가', '전달10이평', '신호', '기준일', '개월수', '차트', '점수', '확인', '익절', '판매이평', '배당률', '', '갱신', '2026-12-21 17:09'];
 const CH = JSON.stringify(bars(20).slice(-30).map(z => [z.ym, z.o, z.h, z.l, z.c, z.v])), R = (o, us) => { const d = Object.assign({ 시장: us ? 'US' : 'KOSPI', 코드: '000020', 이름: '종목 20', 종류: 'stock', 시총: 900000, 시총단위: '억원', 최근종가: 100, '10이평': 90.5, 전달종가: 80, 전달10이평: 85, 신호: '위', 기준일: '2026-12-21', 개월수: 47 }, o); return HEAD.slice(0, 19).map(h => d[h] === undefined ? '' : d[h]); };
@@ -98,8 +104,17 @@ module.exports = {
   bars, seedOf, PICK, fake, WEIGHTS, kr6, abc,
   dir: 'apps-script', sheets: base, props: { MY_KEY: 'mk' }, now: NOW, opt: { spare: 990 }, ignore: ['b'],   // spare = 탭의 빈 줄(실제 시트처럼 1,000줄쯤)
   setup: (ctx, o) => { o.net = Object.assign({ up: 1, log: [], rate: 'wave' }, o.net0); o.fetch = fake(o); },
+  ask, codes: ['nokey', 'badkey', 'badop', 'conflict', 'nodata', 'badjson', 'nobatch'],   // 화면·주문 프로그램·가계부가 알아듣는 오류 말
+  logs: ['로그'],   // 멈춰도 까닭을 적는 탭
+  okBad: [['update ⇒ 잠그기 전에', '1분 동안 받는 일이라 배당률만 먼저 읽고 잠그지 않음. 그 탭은 하루 한 번 이 함수만 씀(update.gs RULES)'], ['setup ⇒ ', '처음 한 번 편집기에서 손으로 — 안 되면 오류가 보여야 함'], ['doGet.live ⇒ URI malformed', '반쪽 그림 글자는 주소로 올 수 없음']],
+  // 바깥 사이트가 안 될 때(robust.js): fetchAll은 하나만 연결이 안 돼도 전체가 오류로 멈춤
+  net: Object.fromEntries(Object.entries({
+    '연결이 안 될 때': () => { throw new Error('Address unavailable: https://query1.finance.yahoo.com'); }, 'HTML 오류 쪽': () => [502, '<html>Bad Gateway</html>'], '너무 자주 물었다고 할 때': () => [429, '{"error":"Too Many Requests"}'], '200인데 HTML': () => [200, '<html>점검 중</html>'], '빈 답': () => [200, ''],
+    '모르는 꼴의 답': u => [200, JSON.stringify(/chart\/foreign|trend/.test(u) ? [{}, null] : /chart/.test(u) ? { chart: { result: [{}] } } : /marketValue/.test(u) ? { stocks: [{}] } : { items: [null, {}, [[]]], result: { areas: [{}, { datas: [{}] }] }, totalInfos: [null], stockItemTotalInfos: {} })]
+  }).map(([k, f]) => [k, o => { const was = o.fetch; o.fetch = (u, a) => { const [code, t] = f(u); if (code >= 400 && !(a && a.muteHttpExceptions)) throw new Error('Request failed for ' + u.slice(0, 40) + ' returned code ' + code); return { getResponseCode: () => code, getContentText: () => t }; }; return () => { o.fetch = was; }; }])),
   before: x => { if (x.sheets.한국 && x.sheets.미국) x.ctx.warmSite(); },   // 저장본을 먼저 채워 둠 → 갱신이 저장본을 안 버리면 after에서 드러남
-  after: x => {   // 저장본 = 지금 시트로 새로 만든 것
+  after: (x, name) => {   // 저장본 = 지금 시트로 새로 만든 것
+    if (name === 'robust') x.o.fetch = fake(x.o);   // 금리는 바깥에 다시 물어야 해서, 바깥 장애 시험이라도 견줄 때는 되는 것으로
     const K = ['sig', 'lite', 'ch', 'pre', 'all'], a = K.map(k => text(x, k)); x.ctx.CacheService.getScriptCache()._m.clear(); x.ctx.__fresh(); return K.filter((k, i) => text(x, k) !== a[i]).map(k => '저장본이 지금 시트와 다름: ' + k);
   },
   tidy: tabs => { (tabs.로그 || []).forEach(r => { if (typeof r[2] === 'string') r[2] = r[2].replace(/ \[.*$/, ''); }); return tabs; },   // 걸린 시간 줄은 코드 구조에 따라 달라 뺌
@@ -132,6 +147,20 @@ module.exports = {
     value: { prep: book({ del: [9], trades: [T(1, '2026-11-02', '000020', 'B', 10), T(2, '2026-11-03', '000020', 'S', 4), T(3, '2026-11-03', 'BRK.B', 'B', 2.5, 'USD'), T(4, '2026-11-04', 'fc', 'B', 3, 'USD'), T(5, '2026-10-01', 'FC', 'S', 99, 'USD'), T(6, '2026-11-05', '000109', 'B', 7), T(7, '2026-11-05', '', 'B', 1, 'KRW', '코드 없는 것'), T(8, '2026-11-05', 'NOPE', 'B', 1, 'USD'), T(9, '2026-11-06', '000053', 'B', 100), T(10, '2026-11-07', '000029', 'D', 5), T(11, '2026-11-08', '000086', 'B', 1), T(12, '2026-11-09', '000086', 'S', 1)] }),
       run: x => { send(x, { op: 'value' }); x.later(7 * HOUR); send(x, { op: 'value' }); x.o.net.off = /KRW/; send(x, { op: 'value' }); x.o.net.off = /yahoo/; send(x, { op: 'value' }); } },
     valueNone: { prep: book({ trades: [T(1, '2026-11-02', '000020', 'B', 1), T(2, '2026-11-02', '000020', 'S', 5)] }), run: x => { send(x, { op: 'value' }); } },
+    // 받는 곳이 연결이 안 될 때: 한 번이면 다시 물어 다 받음 · 늘 안 되면 다른 곳으로 · 둘 다 안 되거나 빠지는 종목이 많으면(5분의 1 넘게) 시트를 그대로 둠
+    netOnce: { run: x => { cut(x, /finance\.yahoo/, 45, 46); x.call('updateKR'); asked(x, /chart/); cut(x, /raw\.github|trend/, 0, 1); x.call('updateKR'); site(x); } },
+    netDead: { run: x => { cut(x, /finance\.yahoo/); x.call('updateAll'); asked(x, /chart/); site(x); send(x, { op: 'value' }); get(x, 'live', { live: '000020,000109,FC' }); get(x, 'hold', { hold: '000020.KS' }); } },
+    netAll: { run: x => { cut(x, /finance\.yahoo|fchart|foreign/); x.call('updateKR'); x.call('updateUS'); site(x); cut(x, /marketValue/); x.call('updateKR'); x.o.fetch = fake(x.o); x.o.net.off = /marketValue/; x.o.net.bad = '{"stocks":null}'; x.call('updateKR'); site(x); } },
+    netPart: { run: x => { const L = PICK.KOSPI.filter(n => n % 34).map(kr6), go = n => { x.o.net.off = new RegExp('yahoo|symbol=(' + L.slice(0, n).join('|') + ')&'); x.call('updateKR'); site(x); }; go(12); go(11); } },
+    oddRow: { run: x => { const f = x.o.fetch; x.o.fetch = (u, a) => /foreign\/item\/FC|000020\/trend/.test(u) ? { getResponseCode: () => 200, getContentText: () => '[null]' } : f(u, a); x.call('updateUS'); get(x, 'flow', { flow: '000020,000109' }); site(x); } },   // 한 종목의 답만 이상한 꼴
+    cacheDown: { run: x => { x.o.cacheDown = true; site(x); get(x, 'live', { live: '000020' }); get(x, 'flow', { flow: '000109' }); x.call('updateKR'); x.o.cacheDown = false; x.call('warmSite'); site(x); } },   // 못 버린 저장본은 4시간마다 도는 warmSite가 바꿈
+    // 두 기기: 다른 기기가 먼저 저장했으면 그 자료를 돌려줌 · 저장하는 사이에 끼어들지 못함
+    two: { run: x => { const B = x.other(), P = b => JSON.parse(ask(B, 'doPost', Object.assign({ k: 'mk' }, b))), rev = P({ op: 'load' }).rev; let r; send(x, { op: 'save', base: rev, data: { a: 1 } }); x.rec('다른 기기가 앞의 번호로 저장', () => P({ op: 'save', base: rev, data: { b: 1 } }));
+      x.midRead(() => { r = P({ op: 'save', base: 9e15, data: { c: 1 } }); }); send(x, { op: 'save', base: 9e15, data: { d: 1 } }); x.rec('저장하는 사이에 다른 기기', () => r); send(x, { op: 'load' }); } },
+    lostSave: { opt: { apiLost: 1 }, run: x => { send(x, { op: 'save', base: 1700000000000, data: { a: 1, b: '가'.repeat(90000) } }); send(x, { op: 'load' }); x.o.apiLost = 1; x.call('updateKR'); site(x); } },   // 다 쓰였는데 답만 못 받음
+    cancelMid: { run: x => { const B = x.other(), PS = x.ctx.PropertiesService, g = PS.getScriptProperties; send(x, { op: 'notify', batch: 'z' }); const t = JSON.parse(x.props.B_z).t; let on = true;
+      PS.getScriptProperties = () => { const p = g(); return Object.assign({}, p, { setProperties: o => { if (on) { on = false; ask(B, 'doGet', { cancel: 'z', t }); } return p.setProperties(o); } }); };   // 상태를 읽은 뒤·쓰기 바로 전에
+      send(x, { op: 'notify', batch: 'z' }); send(x, { op: 'status', batch: 'z' }); send(x, { op: 'notify', batch: 'z' }); } },   // 알림을 보내는 사이에 취소를 누름 → 취소가 남아야 함
     live: { run: x => { const L = '000020, 000109,000002,fc,BRK-B,KRW=X,NOPE,,999997'; get(x, 'live', { live: L }); x.o.net.up = 2; get(x, 'live', { live: L }); x.later(4000); x.ctx.CacheService.getScriptCache()._m.clear(); get(x, 'live', { live: L }); get(x, 'live', { live: Array.from({ length: 40 }, (_, i) => kr6(i)).join(',') }); get(x, 'live', { live: ',' }); } },
     px: { run: x => { const L = '000020,000109,FC,BRK-B,KRW=X,NOPE,000009,BRK B'; get(x, 'px', { px: L }); x.later(7 * HOUR); get(x, 'px', { px: L }); x.later(8 * HOUR); get(x, 'px', { px: L }); get(x, 'px', { px: ',' }); } },
     flow: { run: x => { get(x, 'flow', { flow: '000020,000109, 000031,000069,FC,000147,000019,abc' }); x.o.net.off = /trend/; get(x, 'flow', { flow: '000020,000109, 000031,000069,FC,000147,000019,abc' }); get(x, 'flow', { flow: '000053' }); get(x, 'flow', { flow: 'FC' }); } },

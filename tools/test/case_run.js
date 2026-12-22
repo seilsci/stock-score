@@ -1,7 +1,7 @@
 // 서버 시험의 공통 부분: 일 목록(cases/<이름>.js)의 일 하나를 모의 서버로 돌려 걸음마다 답·시트 전체·속성·자동 실행을 모음
 // (가계부·할 일·항공권·주식·디코더·업무일지 서버 공통 — 원본은 household-ledger, 다른 저장소에는 common_sync.py가 복사)
 // 쓰는 곳: same_result.js(저장해 둔 결과와 견주기) · robust.js(이상한 값·없는 탭·끊김) · mutate.js(일부러 틀리게 바꿔 보기)
-// 일 목록 파일 K = { dir: 서버 폴더, sheets(M): 가짜 시트, props, now: 시계 고정, opt: mock 옵션, setup(ctx, o), ignore·viaApi: 견줄 때 빼는 칸, before·step·after: 아래 규칙, tidy(tabs), cases: {이름: {run(x), prep?, sheets?, props?, opt?, now?, tag?}} }
+// 일 목록 파일 K = { dir: 서버 폴더, sheets(M): 가짜 시트, props, now: 시계 고정, opt: mock 옵션, setup(ctx, o), ask: 부르는 꼴이 다를 때, ignore·viaApi: 견줄 때 빼는 칸, before·step·after: 아래 규칙, tidy(tabs), cases: {이름: {run(x), prep?, sheets?, props?, opt?, now?, tag?}} }
 const fs = require('fs'), path = require('path'), M = require('./mock');
 const ROOT = path.join(__dirname, '..', '..'), CASES = path.join(__dirname, 'cases');
 const names = () => fs.readdirSync(CASES).filter(f => /\.js$/.test(f)).map(f => f.replace(/\.js$/, ''));
@@ -41,7 +41,8 @@ function run(K, files, name, how) {
     ctx, sheets, props, o, M,
     post: (fn, ...a) => rec(fn + JSON.stringify(a).slice(0, 90), () => { if (how.onPost) how.onPost(x, fn, a); return M.post(ctx, fn, ...a); }),   // 화면이 부르는 함수
     call: (fn, ...a) => rec(fn, () => { if (typeof ctx[fn] !== 'function') throw new Error('함수 없음: ' + fn); if (how.onPost && /^[a-z].*[^_]$/i.test(fn)) how.onPost(x, fn, a, true); return ctx[fn](...a); }),          // 메뉴·자동 실행 함수(이름이 바뀌면 안 되는 것)
-    raw: (fn, ...a) => M.post(ctx, fn, ...a),   // 적지 않고 부르기(after에서 확인용)
+    ask: (label, fn, ...a) => rec(label, () => { if (how.onPost) how.onPost(x, fn, a); return K.ask(ctx, fn, ...a); }),   // 부르는 꼴이 다른 서버(주식의 doGet·doPost): 일 목록의 ask(ctx, 이름, 값들) → 답
+    raw: (fn, ...a) => K.ask ? K.ask(ctx, fn, ...a) : M.post(ctx, fn, ...a),   // 적지 않고 부르기(after에서 확인용)
     rec,   // 이름, 할 일 → 그 밖의 부르기(주식의 doGet·doPost처럼 꼴이 다른 것)를 한 걸음으로 적음
     edit: (tab, r, c0, rows) => {   // 시트에서 손으로 고칠 때(onEdit): Sheets API 권한이 없음
       const rg = ctx.SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tab).getRange(r, c0, rows.length, rows[0].length), no = () => { throw new Error('권한 없음'); }, S0 = ctx.Sheets; rg.setValues(rows);

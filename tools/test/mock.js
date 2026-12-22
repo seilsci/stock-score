@@ -99,7 +99,7 @@ function mk(code, sheets, PROPS, opt) {
       getRange: (a, b, c2, d2) => { if (typeof a !== 'string') return R(a, b, c2, d2); const p = parseA1(a), r1 = p.r1 === null ? grid[n] : p.r1; return R(p.r0, p.c0, r1 - p.r0 + 1, p.c1 - p.c0 + 1); },
       getRangeList: L => ({ setNumberFormat: f => L.forEach(a => sheet(n).getRange(a).setNumberFormat(f)) }),
       getDataRange: () => R(1, 1, Math.max(1, lastRow(d)), Math.max(1, ...d.map(r => r.length))), setFrozenRows() { }, setColumnWidth() { }, getActiveRange: () => R(...(opt.active || [n, 2, 1, 1, 1]).slice(1)),
-      appendRow: v => { C.ssWrite++; const k = lastRow(d); while (d.length > k) d.pop(); d[k] = v.map(inn); if (d.length > grid[n]) grid[n] = d.length; }
+      appendRow: v => { opt.append = true; opt.appends = (opt.appends || 0) + 1; wr('ssWrite'); opt.append = false; const k = lastRow(d); while (d.length > k) d.pop(); d[k] = v.map(inn); if (d.length > grid[n]) grid[n] = d.length; }
     };
   };
   const pad = (x, n) => String(x).padStart(n || 2, '0');

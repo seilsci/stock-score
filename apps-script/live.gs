@@ -9,8 +9,8 @@
 function codes_(list, max) { return String(list).split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(String).slice(0, max); }
 // 같은 물음이 겹치면(여러 기기·잦은 새로고침) sec초 동안 같은 답(바깥 부르기 한도 보호) → JSON 글자
 function shortCache_(key, sec, fn) {
-  var cache = CacheService.getScriptCache(), fits = key.length <= 250, hit = fits && cache.get(key); if (hit) return hit;   // 저장본 열쇠는 250자까지
-  var s = JSON.stringify(fn()); if (fits && s.length < CACHE_CHUNK_) cache.put(key, s, sec); return s;
+  var fits = key.length <= 250, hit = fits && cacheDo_(function (c) { return c.get(key); }); if (hit) return hit;   // 저장본 열쇠는 250자까지
+  var s = JSON.stringify(fn()); if (fits && s.length < CACHE_CHUNK_) cacheDo_(function (c) { c.put(key, s, sec); }); return s;
 }
 // 야후에 한꺼번에 물어 코드마다 처음 되는 답: pick(chart.result[0], 야후 이름)이 준 값
 function yahooEach_(codes, query, pick) {

@@ -4,7 +4,7 @@
 // 쓰는 법: node tools/test/robust.js <household|todo|flight|stock> [함수 이름…] [-v]   (일 목록 cases/<이름>.js에서 화면·메뉴·자동 실행이 부르는 진짜 요청을 모아, 요청마다 아래처럼 망가뜨려 봄)
 // 하는 일: ① 값 하나씩을 빈 값·잘못된 날짜·금액·엉뚱한 꼴로 ② 탭 하나씩을 없애거나 비워서 ③ 잠금이 안 풀릴 때 · 구글 시트 API가 안 될 때 · 저장본(캐시)이 안 될 때 · 속성이나 자동 실행을 못 쓸 때 ④ 바깥 사이트가 안 될 때(일 목록의 net = {무엇: o => 되돌리는 함수})
 // 규칙: 코드 오류(영어)가 그대로 나가지 않음 · 오류로 답했으면 시트가 그대로 · 시트에 NaN·undefined 같은 글자가 안 남음 · 저장본 = 새로 계산한 것(일 목록의 after) · 잠금이 풀림 · 쓰기는 잠금을 쥔 채, 쥔 뒤에 읽은 것으로
-// 통과 기준: 마지막 줄 '문제 0', 종료 코드 0. 까닭이 있어 봐주는 것은 일 목록의 okBad(['함수 ⇒ 글의 일부', 까닭])에 적음
+// 통과 기준: 마지막 줄 '문제 0', 종료 코드 0. 까닭이 있어 봐주는 것은 일 목록의 okBad(['함수 ⇒ 글의 일부', 까닭])에 적음, 사람에게 안 보이고 부른 프로그램이 알아듣는 오류 말은 codes에
 const path = require('path'), R = require('./case_run'), M = require('./mock');
 const args = process.argv.slice(2), VERB = args.includes('-v'), [NAME, ...ONLY] = args.filter(a => a !== '-v'), L = R.load(NAME);
 if (!L) { console.error('사용법: node tools/test/robust.js <' + R.names().join('|') + '> [함수…] [-v]'); process.exit(2); }
@@ -25,12 +25,12 @@ const shape = v => Array.isArray(v) ? '[' + v.slice(0, 2).map(shape).join() + ']
 
 // ---------- 한 번 불러 보고 규칙 확인 ----------
 const DIRTY = /NaN|undefined|\[object |Invalid Date/, GOOGLE = /^(Service |The service is|Empty response)/;   // 구글이 안 된다고 알리는 말은 그대로 보여 줌
-const real = (now, was) => { const o = {}; for (const n in now) if (was[n]) o[n] = now[n]; return JSON.stringify(o); };   // 없던 탭을 새로 만들어 둔 것(제목 줄·처음 자료)은 바뀐 것으로 안 봄
+const real = (now, was) => { const o = {}; for (const n in now) if (was[n] && !(K.logs || []).includes(n)) o[n] = now[n]; return JSON.stringify(o); };   // 없던 탭을 새로 만들어 둔 것(제목 줄·처음 자료)과 기록 탭(logs)에 멈춘 까닭을 적은 것은 바뀐 것으로 안 봄
 function probe(x, fn, a, what, how) {   // how.auto: 화면이 아니라 메뉴·자동 실행이 부르는 함수. 돌려줌 = 걸린 것들
-  const C = x.ctx.__C, w0 = WRITES.reduce((s, k) => s + C[k], 0), back = x.ctx.__hold(), P0 = Object.assign({}, x.props), T0 = x.o.triggers.slice(), N0 = x.o.net && Object.fromEntries(Object.entries(x.o.net).map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v])), bad = [];
-  let r; if (how.auto) { x.ctx.__fresh(); try { r = { ok: true, v: x.ctx[fn](...a) }; } catch (e) { r = { ok: false, err: String(e && e.message || e) }; } } else try { r = x.raw(fn, ...a); } catch (e) { r = { ok: false, err: '답이 JSON이 아님: ' + (e && e.message) }; }
-  const wrote = WRITES.reduce((s, k) => s + C[k], 0) !== w0, say = m => bad.push(fn + ' ' + what + ' ⇒ ' + m);
-  if (!r.ok && !GOOGLE.test(r.err) && (R.BUG.test(r.err) || !/[가-힣]/.test(r.err))) say('코드 오류가 그대로 나감: ' + String(r.err).slice(0, 120));
+  const C = x.ctx.__C, w0 = WRITES.reduce((s, k) => s + C[k], 0), A0 = x.o.appends || 0, back = x.ctx.__hold(), P0 = Object.assign({}, x.props), T0 = x.o.triggers.slice(), N0 = x.o.net && Object.fromEntries(Object.entries(x.o.net).map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v])), bad = [];
+  let r; if (how.auto) { x.ctx.__fresh(); try { r = { ok: true, v: x.ctx[fn](...a) }; } catch (e) { r = { ok: false, err: String(e && e.message || e) }; } } else try { r = x.raw(fn, ...a); if (typeof r === 'string') r = JSON.parse(r); if (!r || r.ok !== false) r = { ok: true, v: r }; } catch (e) { r = { ok: false, err: String(e && e.message || e) }; }
+  const cnt = WRITES.reduce((s, k) => s + C[k], 0) - w0, wrote = cnt > 0, put = cnt > (x.o.appends || 0) - A0, say = m => bad.push(fn + ' ' + what + ' ⇒ ' + m);
+  if (!r.ok && !GOOGLE.test(r.err) && !(K.codes || []).includes(r.err) && (R.BUG.test(r.err) || !/[가-힣]/.test(r.err))) say('코드 오류가 그대로 나감: ' + String(r.err).slice(0, 120));
   if (x.ctx.__lock.on) { say('잠금이 안 풀림'); x.ctx.__lock.on = 0; x.ctx.__lock.held = {}; }
   if (wrote) {
     const now = R.tabsOf(K, x.sheets), was = how.was;
@@ -43,12 +43,12 @@ function probe(x, fn, a, what, how) {   // how.auto: 화면이 아니라 메뉴�
   }
   for (const k in x.props) delete x.props[k]; Object.assign(x.props, P0); x.o.triggers.splice(0, x.o.triggers.length, ...T0);
   ['getScriptCache', 'getDocumentCache'].forEach((k, i) => { const m = x.ctx.CacheService[k]()._m; m.clear(); how.cache[i].forEach(z => m.set(z[0], z[1])); }); if (N0) Object.assign(x.o.net, N0);
-  return { bad, r, wrote };
+  return { bad, r, wrote, put };
 }
-// 쓰기는 잠금을 쥔 채, 잠금을 쥔 뒤에 읽은 것으로(두 곳에서 동시에 저장해도 서로 안 덮게)
+// 쓰기는 잠금을 쥔 채, 잠금을 쥔 뒤에 읽은 것으로(두 곳에서 동시에 저장해도 서로 안 덮게, appendRow는 읽지 않고 맨 아래에 붙이기만 해 뺌)
 function lockRule(x, fn, a) {
   const LK = x.ctx.__lock, bad = new Set(); let early = false, inside = false;
-  x.o.onCall = k => { if (READS.includes(k)) { if (LK.on) inside = true; else early = true; } if (WRITES.includes(k)) { if (!LK.on) bad.add(fn + ' ⇒ 잠금 없이 시트에 씀(' + k + ')'); else if (early && !inside) bad.add(fn + ' ⇒ 잠그기 전에 읽은 것으로 씀'); } };
+  x.o.onCall = k => { if (READS.includes(k)) { if (LK.on) inside = true; else early = true; } if (WRITES.includes(k) && !x.o.append) { if (!LK.on) bad.add(fn + ' ⇒ 잠금 없이 시트에 씀(' + k + ')'); else if (early && !inside) bad.add(fn + ' ⇒ 잠그기 전에 읽은 것으로 씀'); } };
   return () => { x.o.onCall = null; return [...bad]; };
 }
 
@@ -66,7 +66,7 @@ function work(job) {
     bends(a).forEach(b => go(b[0], b[1], {}));
     const back = x.ctx.__hold(), clear = () => ['getScriptCache', 'getDocumentCache'].forEach(k => x.ctx.CacheService[k]()._m.clear());   // 탭은 저장본이 없을 때 없앰(있으면 옛 저장본과 다른 것이 당연함)
     Object.keys(x.sheets).forEach(t => { clear(); delete x.sheets[t]; go("'" + t + "' 탭이 없을 때", a, { was: R.tabsOf(K, x.sheets), cache: [[], []] }); back(); clear(); x.sheets[t].length = 0; go("'" + t + "' 탭이 비었을 때", a, { was: R.tabsOf(K, x.sheets), cache: [[], []] }); back(); });
-    if (base.wrote) { x.o.lockBusy = true; const p = go('다른 저장이 안 끝날 때', a, {}); if (p.r.ok && p.wrote) out.push(fn + ' ⇒ 잠금을 못 잡았는데 시트에 씀'); x.o.lockBusy = false; x.o.saveDown = true; go('구글이 쓰기를 안 받을 때', a, {}); x.o.saveDown = false; }
+    if (base.wrote) { x.o.lockBusy = true; const p = go('다른 저장이 안 끝날 때', a, {}); if (p.r.ok && p.put) out.push(fn + ' ⇒ 잠금을 못 잡았는데 시트에 씀'); x.o.lockBusy = false; x.o.saveDown = true; go('구글이 쓰기를 안 받을 때', a, {}); x.o.saveDown = false; }
     x.o.apiDown = true; go('시트 API가 안 될 때', a, {}); x.o.apiDown = false;
     x.o.cacheDown = true; const c = go('저장본(캐시)이 안 될 때', a, { after: false }); x.o.cacheDown = false; if (base.r.ok && !c.r.ok) out.push(fn + ' 저장본(캐시)이 안 될 때 ⇒ ' + (c.wrote ? '저장은 됐는데 오류로 답함' : '열지 못함') + ': ' + String(c.r.err).slice(0, 60));
     [['propDown', '속성을 못 쓸 때'], ['trigDown', '자동 실행을 못 만들 때']].forEach(([k, what]) => { x.o[k] = true; const p = go(what, a, {}); x.o[k] = false; if (base.r.ok && !p.r.ok && p.wrote) out.push(fn + ' ' + what + ' ⇒ 저장은 됐는데 오류로 답함: ' + String(p.r.err).slice(0, 60)); });

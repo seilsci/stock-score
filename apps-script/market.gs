@@ -3,28 +3,32 @@
 // FILE   : market.gs
 // ROLE   : 바깥 시세 자료 받기 — 시총 순위(네이버), 월봉(야후·네이버), 외국인·기관 순매수(네이버)
 // RULES  : 주소와 응답 모양은 여기만 안다. 월봉은 어디서 받아도 같은 꼴 [{ym 'YYYYMM', date, open, high, low, close, vol}](오래된 것부터, 마지막 = 이번 달 최근 값)
-//          여러 개는 fetchAll_로 한꺼번에(하나씩 돌며 받지 않는다). 못 받은 것은 null, 부른 쪽이 정한다
+//          여러 개는 fetchAll_로 한꺼번에(하나씩 돌며 받지 않는다). 못 받은 것(오류 답·연결 안 됨)은 null, 부른 쪽이 정한다
 // =====================================================
 
 function num_(v) { return amt_(v) || 0; }   // '1,234'·'+5' → 숫자, 못 읽으면 0
 function round_(x) { return blank_(x) || !isFinite(x) ? '' : Math.round(x * 100) / 100; }   // 소수 둘째 자리까지, 값이 없으면 빈칸
 
-function fetchAll_(urls, size) {   // → 주소마다 글자(200이 아니면 null). size = 한꺼번에 받는 수(비우면 CFG.BATCH)
-  var out = [], n = size || CFG.BATCH;
+var NET_ERR_ = '';   // 마지막 연결 오류(목록을 못 받아 멈출 때 까닭으로 적음)
+function fetchAll_(urls, size) {   // → 주소마다 글자(200이 아니거나 연결이 안 되면 null). size = 한꺼번에 받는 수(비우면 CFG.BATCH)
+  var out = [], n = size || CFG.BATCH, down = 0;
   for (var i = 0; i < urls.length; i += n) {
-    UrlFetchApp.fetchAll(urls.slice(i, i + n).map(function (u) { return { url: u, headers: CFG.UA, muteHttpExceptions: true }; }))
-      .forEach(function (r) { out.push(r.getResponseCode() === 200 ? r.getContentText() : null); });
+    var ask = urls.slice(i, i + n).map(function (u) { return { url: u, headers: CFG.UA, muteHttpExceptions: true }; }), got = null;
+    // 하나만 연결이 안 돼도 묶음 전체가 오류로 멈춤 → 다시 물음. 모두 세 번이면 그곳이 안 되는 것으로 보고 나머지는 못 받은 것으로(하루 갱신이 실행 시간 한도를 넘지 않게)
+    while (!got && down < 3) try { got = UrlFetchApp.fetchAll(ask); } catch (e) { down++; NET_ERR_ = String(e && e.message || e).slice(0, 120); console.log('연결이 안 됨 ' + down + '번: ' + NET_ERR_); }
+    ask.forEach(function (x, k) { out.push(got && got[k].getResponseCode() === 200 ? got[k].getContentText() : null); });
   }
   return out;
 }
 
 // ---------- 시총 순위 ----------
-// 순위 쪽들을 한꺼번에 받음. 못 받은 쪽은 한 번 더, 그래도 안 되면 멈춤(그냥 가면 그 쪽의 100종목이 조용히 빠짐 — 시트는 어제 것 그대로 둠)
+// 순위 쪽들을 한꺼번에 받음 → 쪽마다 종목 목록. 못 받은 쪽은 한 번 더, 그래도 안 되면 멈춤(그냥 가면 그 쪽의 100종목이 조용히 빠짐 — 시트는 어제 것 그대로 둠)
 function pages_(urls) {
-  var got = fetchAll_(urls).map(jsonOf_), bad = [];
-  got.forEach(function (d, i) { if (!d) bad.push(i); });
-  if (bad.length) fetchAll_(bad.map(function (i) { return urls[i]; })).forEach(function (t, k) { got[bad[k]] = jsonOf_(t); });
-  return got.map(function (d, i) { if (!d) throw new Error('시총 목록을 못 받았어요(' + urls[i].replace(/^.*(KOSPI|KOSDAQ|NASDAQ|NYSE|AMEX).*page=(\d+).*$/, '$1 $2쪽') + ').'); return d.stocks || []; });
+  var list = function (t) { var d = jsonOf_(t); return d && Array.isArray(d.stocks) ? d.stocks : null; }, got = fetchAll_(urls).map(list), bad = [];
+  got.forEach(function (L, i) { if (!L) bad.push(i); });
+  if (bad.length) fetchAll_(bad.map(function (i) { return urls[i]; })).forEach(function (t, k) { got[bad[k]] = list(t); });
+  got.forEach(function (L, i) { if (!L) throw new Error('시총 목록을 못 받았어요(' + urls[i].replace(/^.*(KOSPI|KOSDAQ|NASDAQ|NYSE|AMEX).*page=(\d+).*$/, '$1 $2쪽') + ').' + (NET_ERR_ ? ' ' + NET_ERR_ : '')); });
+  return got;
 }
 function naverTop_(market, n) {   // 코스피·코스닥 앞 n개(제외 종목 빼고)
   var url = function (p) { return 'https://m.stock.naver.com/api/stocks/marketValue/' + market + '?page=' + p + '&pageSize=100'; }, urls = [], out = [];
@@ -91,6 +95,6 @@ function flowUrl_(code) { return 'https://m.stock.naver.com/api/stock/' + code +
 // 그 달(ym 'YYYYMM') 금액 합 {fv 외국인, iv 기관, days}(없으면 null). 금액 = 일별 순매수 수량 × 그날 종가(KRX 금액과 판단 일치 97~99%, tools/learn/2l_flow_naver.js)
 function flowSum_(txt, ym) {
   var a = jsonOf_(txt), o = { fv: 0, iv: 0, days: 0 };
-  (Array.isArray(a) ? a : []).forEach(function (x) { if (String(x.bizdate).indexOf(ym) !== 0) return; var p = num_(x.closePrice); o.fv += num_(x.foreignerPureBuyQuant) * p; o.iv += num_(x.organPureBuyQuant) * p; o.days++; });
+  (Array.isArray(a) ? a : []).forEach(function (x) { if (!x || String(x.bizdate).indexOf(ym) !== 0) return; var p = num_(x.closePrice); o.fv += num_(x.foreignerPureBuyQuant) * p; o.iv += num_(x.organPureBuyQuant) * p; o.days++; });
   return o.days ? o : null;
 }

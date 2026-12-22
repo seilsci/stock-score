@@ -4,7 +4,7 @@
 // ROLE   : 하루 한 번 시장 하나를 갱신 — 목록 → 월봉 → 신호·점수 → 배당률 → 수급 → 시트에 한 번 쓰기 → 사이트 답 미리 채움
 // RULES  : 두 시장이 같은 차례(update_)를 탄다. 시장마다 다른 것은 market_ 표에만 둔다
 //          시트는 처음에 두 열만 읽고(배당률) 끝에 한 번 쓴다(지우기 + 새 줄 + 갱신 시각이 다 되거나 하나도 안 됨). 받는 1분 동안 잠그지 않는다
-//          목록을 못 받으면 시트를 건드리지 않고 멈춘다
+//          목록을 못 받거나 월봉을 못 받은 종목이 많으면 시트를 건드리지 않고 멈춘다(앞의 것이 그대로 남음)
 // =====================================================
 
 function market_(k) {
@@ -27,16 +27,16 @@ function update_(k) {
     mons.forEach(function (m, i) { if (!m) retry.push(i); });
     if (retry.length) { monthly_(retry.map(function (i) { return list[i]; }), b).forEach(function (m, j) { mons[retry[j]] = m; }); T.lap(b.name + '대체(' + retry.length + '개)'); }
     list = list.filter(function (s, i) { if (mons[i]) rows.push(makeRow_(s, mons[i])); return mons[i]; }); T.lap('계산·점수');
+    var fail = mons.length - rows.length; if (!rows.length || fail * 5 > mons.length) throw new Error('월봉을 못 받은 종목이 많아 시트를 그대로 뒀어요(' + mons.length + '개 중 ' + fail + '개).' + (NET_ERR_ ? ' ' + NET_ERR_ : ''));   // 평소엔 0개, 받는 곳 하나가 통째로 안 돼도 8~14%
     T.note(model_() ? '' : '⚠ 점수 모델을 못 받아 점수 빈칸'); T.note(rates_().ok ? '' : '⚠ 금리를 못 받아 오르는 중 아님으로');
     T.note(addDiv_(M, list, rows)); T.lap('배당률');
     if (M.flow) { T.note(flowCheck_(rows)); T.lap('수급확인'); }
     writeTab_(M.tab, rows.sort(function (x, y) { return y['시총'] - x['시총']; })); T.lap('시트쓰기' + (sheetsApi_() ? '' : '(API 안 됨 → 기존 방식)'));
     try { buildSite_(); T.lap('미리채움'); if (siteTrig_()) T.note('4시간 미리채움 설치'); } catch (e) { T.note('미리채움 실패: ' + e); }   // 첫 방문자가 기다리지 않게. 안 돼도 갱신은 끝난 것
-    var fail = mons.length - rows.length;
     log_(M.job, '후보 ' + mons.length + ' → ' + rows.length + '종목, ' + b.name + ' 대체 ' + (retry.length - fail) + ', 실패 ' + fail + ', ' + T.sec() + '초 ' + T.text());
   } catch (e) { log_(M.job, '멈춤: ' + (e && e.message || e)); throw e; }
 }
-function monthly_(list, from) { return fetchAll_(list.map(from.url)).map(function (t, i) { return from.parse(t, list[i]); }); }
+function monthly_(list, from) { return fetchAll_(list.map(from.url)).map(function (t, i) { try { return from.parse(t, list[i]); } catch (e) { return null; } }); }   // 한 종목의 답이 이상해도 그 종목만 못 받은 것으로
 
 // ---------- 배당률(%) ----------
 // 천천히 바뀌니 시트의 앞 값을 다시 쓰고 종목마다 7일에 한 번만 새로 받음(앞 값이 없으면 바로). 배당이 없으면 0 → 아직 못 받은 빈칸과 구분
