@@ -60,7 +60,8 @@ function mk(code, sheets, PROPS, opt) {
   const grid = {}, ids = {}; let idNext = 100, sent = 0; for (const k in sheets) grid[k] = sheets[k].length + (opt.spare === undefined ? 50 : opt.spare);
   const cols = {}, view = {}; for (const k in sheets) cols[k] = (opt.cols || {})[k] || sheets[k].reduce((m, r) => Math.max(m, r ? r.length : 0), 26);
   // SpreadsheetApp으로 쓴 것은 모아 두었다가 flush·SpreadsheetApp으로 읽기·실행이 끝날 때 시트에 반영됨 → 그 전에 API를 부르거나 잠금을 풀면 실제로는 옛 값이 읽힐 수 있음(LK.late, case_run이 잡음)
-  let done = 0; const wrote = () => C0.ssWrite + C0.ssFmt + C0.ssRow, seen = k => { C[k]++; done = wrote(); }, late = how => { if (wrote() !== done && !LK.late) LK.late = how; };
+  // 줄·칸 늘리기와 새 탭은 모으지 않고 바로 반영됨(2026-12-23 진짜 구글에서 재 봄: 늘리고 바로 API로 써도 됨. 칸을 고친 것은 옛 값이 보임) → 앞서 모아 둔 것이 없으면 봐줌(grew)
+  let done = 0; const wrote = () => C0.ssWrite + C0.ssFmt + C0.ssRow, seen = k => { C[k]++; done = wrote(); }, late = how => { if (wrote() !== done && !LK.late) LK.late = how; }, grew = f => { const clean = wrote() === done; f(); if (clean) done = wrote(); };
   const tabOf = n => n in sheets ? n : Object.keys(sheets).find(k => k.toLowerCase() === String(n).toLowerCase()), at = rg => { const p = parseA1(rg), n = tabOf(p.n); if (!n) throw new Error('Unable to parse range: ' + rg); return Object.assign(p, { n, c1: p.c1 || cols[n] }); };   // 실제처럼: 없는 탭이면 오류
   const idOf = n => ids[n] || (ids[n] = idNext += 7), byId = (i, q) => { const n = Object.keys(sheets).find(k => idOf(k) === i); if (!n) throw new Error('Invalid requests[' + q + ']: No grid with id: ' + i); return n; };
   let CD;
@@ -109,10 +110,10 @@ function mk(code, sheets, PROPS, opt) {
       copyTo: () => { const m = n + '의 사본'; sheets[m] = cloneSheets({ d }).d; grid[m] = grid[n]; cols[m] = cols[n]; return sheet(m); },
       deleteRow: i => del(i, 1), deleteRows: (i, k) => del(i, k), clearContents: () => { wr('ssWrite'); d.length = 0; }, clear: () => { wr('ssWrite'); d.length = 0; },
       getLastRow: () => { seen('ssLast'); return lastRow(d); }, getMaxRows: () => grid[n], getMaxColumns: () => cols[n], getLastColumn: () => Math.max(0, ...d.map(r => { let k = r.length; while (k > 0 && blank(r[k - 1])) k--; return k; })),
-      insertColumnsAfter: (a, m) => { wr('ssRow'); d.forEach(r => { if (r && r.length > a) r.splice(a, 0, ...Array(m).fill('')); }); cols[n] += m; },
+      insertColumnsAfter: (a, m) => { grew(() => wr('ssRow')); d.forEach(r => { if (r && r.length > a) r.splice(a, 0, ...Array(m).fill('')); }); cols[n] += m; },
       getFilter: () => { const f = (view[n] || {}).filter; return f ? { getRange: () => R(...f.box), remove: () => { C.ssFmt++; delete view[n].filter; }, setColumnFilterCriteria: (c, x) => { C.ssFmt++; f.by[c] = x; }, removeColumnFilterCriteria: c => { C.ssFmt++; delete f.by[c]; } } : null; },   // 열마다 걸린 조건(수식 글)
       showColumns: (c, k = 1) => hide(c, k, false), hideColumns: (c, k = 1) => hide(c, k, true),
-      insertRowsAfter: (a, m) => { wr('ssRow'); d.splice(a, 0, ...(a < d.length ? Array.from({ length: m }, () => []) : [])); grid[n] += m; }, insertRowBefore: a => { wr('ssRow'); d.splice(a - 1, 0, []); grid[n]++; },
+      insertRowsAfter: (a, m) => { grew(() => wr('ssRow')); d.splice(a, 0, ...(a < d.length ? Array.from({ length: m }, () => []) : [])); grid[n] += m; }, insertRowBefore: a => { wr('ssRow'); d.splice(a - 1, 0, []); grid[n]++; },
       getRange: (a, b, c2, d2) => { if (typeof a !== 'string') return R(a, b, c2, d2); const p = parseA1(a), r1 = p.r1 === null ? grid[n] : p.r1; return R(p.r0, p.c0, r1 - p.r0 + 1, p.c1 - p.c0 + 1); },
       getRangeList: L => ({ setNumberFormat: f => L.forEach(a => sheet(n).getRange(a).setNumberFormat(f)) }),
       getDataRange: () => R(1, 1, Math.max(1, lastRow(d)), Math.max(1, ...d.map(r => r.length))), setFrozenRows() { }, setColumnWidth() { }, getActiveRange: () => R(...(opt.active || [n, 2, 1, 1, 1]).slice(1)),
@@ -212,7 +213,7 @@ function mk(code, sheets, PROPS, opt) {
   const lockOf = k => () => ({ waitLock() { C.lock++; if (busy(k)) throw new Error('Lock timeout'); take(k); }, tryLock: () => { C.lock++; if (busy(k)) return false; take(k); return true; }, releaseLock() { if (LK.held[k] && LK.by[k] === ME) { if (k === 'script') late('잠금을 풂'); LK.held[k]--; LK.on--; } }, hasLock: () => !!LK.held[k] && LK.by[k] === ME });
   const SS = { getId: () => 'x', getName: () => '시험', getSheetByName: sheet, getSpreadsheetTimeZone: () => { C.tzAsk++; return SHEET_TZ; }, setSpreadsheetTimeZone: z => { SHEET_TZ = z; }, getSheets: () => Object.keys(sheets).map(sheet), getActiveSheet: () => sheet((opt.active || [])[0]) || sheet(Object.keys(sheets)[0]),
     getRange: a => { const p = at(a); return sheet(p.n).getRange(a); },
-    insertSheet: n => { if (tabOf(n)) throw new Error('A sheet with the name "' + n + '" already exists.'); wr('ssRow'); sheets[n] = []; grid[n] = 1000; cols[n] = 26; return sheet(n); }, deleteSheet: s => { C.ssRow++; delete sheets[s.getName()]; } };
+    insertSheet: n => { if (tabOf(n)) throw new Error('A sheet with the name "' + n + '" already exists.'); grew(() => wr('ssRow')); sheets[n] = []; grid[n] = 1000; cols[n] = 26; return sheet(n); }, deleteSheet: s => { C.ssRow++; delete sheets[s.getName()]; } };
   const ctx = {
     console: { log: opt.log ? (...a) => console.log('  [log]', ...a.map(x => String(x).slice(0, 300))) : () => { } }, JSON,
     Math: opt.seed === undefined ? Math : (() => { let s = opt.seed; return Object.create(Math, { random: { value: () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296 } }); })(),

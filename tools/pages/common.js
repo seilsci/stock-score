@@ -47,3 +47,6 @@ function pgAsk(q,cur,go){var v=prompt(q,cur===undefined||cur===null?'':cur);if(v
 // 페이지는 window.SAVE = {begin, close, queue, say}를 정함(꼭 window.에 — 할 일 화면 코드는 함수 안이라 var면 여기서 안 보임, 2026-12-20). say = 알림 글(pgAsk도 씀)
 // 순서: ① 되돌릴 상태 떠 두기(SAVE.begin) ② 창을 바로 닫기 ③ 화면 값 먼저 ④ 시트 저장은 뒤에서 — 끝나면 서버가 돌려준 값·줄만 반영(목록 다시 받기·전체 다시 그리기 없음), 실패하면 되돌리고 알림
 function saveNow(j){if(SAVE.begin)SAVE.begin();if(j.close!==false&&SAVE.close)SAVE.close();if(j.show)j.show();SAVE.queue(j);}
+// pgRest(go) = 저장 줄이 빌 때마다 부름: 3초 조용하면 go()를 한 번(그 전에 화면을 떠나면 바로 go(1)). 뒤에서 저장본을 새로 만들어 다음에 열 때 시트를 기다리거나 옛 자료로 떴다가 새로고침하지 않게(2026-12-23)
+function pgRest(go){clearTimeout(pgRest.t);pgRest.go=go;pgRest.t=setTimeout(function(){pgRest.t=0;go();},3000);}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&pgRest.t){clearTimeout(pgRest.t);pgRest.t=0;pgRest.go(1);}});
