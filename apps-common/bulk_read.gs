@@ -20,7 +20,7 @@ function sheetsApi_() { return typeof Sheets !== 'undefined' && !NO_API_; }
 // SpreadsheetApp으로 쓴 것은 쓴 함수가 끝에서 flush해 두었다고 봄(여기서 늘 부르면 바뀐 것이 없어도 55~114ms)
 // 열 차례(COLUMNS)로 받는 까닭: 거래 탭(1만 7천 줄)처럼 줄이 많으면 줄 차례보다 15~20% 빠름(2026-12-23 진짜 서버에서 잼, 작은 탭은 같음)
 function snapRead_(keys) {
-  var S = { api: false, miss: [], from: {} }, all = keys.map(function (k) { return typeof k === 'string' ? [k].concat(SNAP_[k]) : k; }), nameOf = function (d) { return d[1].replace(/^'(.+)'!.*$/, '$1'); }; if (!all.length) return S;
+  var S = { miss: [], from: {} }, all = keys.map(function (k) { return typeof k === 'string' ? [k].concat(SNAP_[k]) : k; }), nameOf = function (d) { return d[1].replace(/^'(.+)'!.*$/, '$1'); }; if (!all.length) return S;
   var ss = ss_(); all.forEach(function (d) { S.from[d[0]] = d[2]; });
   if (sheetsApi_()) {
     for (var use = all, t = 0; t < 2 && use.length; t++) {
@@ -28,7 +28,7 @@ function snapRead_(keys) {
         var vr = Sheets.Spreadsheets.Values.batchGet(ss.getId(), { ranges: use.map(function (d) { return d[1]; }), majorDimension: 'COLUMNS',
           valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' }).valueRanges || [];
         if (vr.length !== use.length) break;
-        all.forEach(function (d) { S[d[0]] = []; if (use.indexOf(d) < 0) S.miss.push(d[0]); }); use.forEach(function (d, i) { S[d[0]] = rowsOf_(vr[i].values || []); }); S.api = true; return S;
+        all.forEach(function (d) { S[d[0]] = []; if (use.indexOf(d) < 0) S.miss.push(d[0]); }); use.forEach(function (d, i) { S[d[0]] = rowsOf_(vr[i].values || []); }); return S;
       } catch (e) { Logger.log('Sheets API 읽기 실패' + (t ? ' → 기존 방식' : '') + ': ' + e); }
       if (t === 0) {   // 두 번 읽는 까닭: 없는 탭이 하나라도 섞이면 통째로 실패함 → 있는 탭만 한 번 더(탭이 다 있으면 1번)
         var have = {}; ss.getSheets().forEach(function (sh) { have[sh.getName()] = 1; });
