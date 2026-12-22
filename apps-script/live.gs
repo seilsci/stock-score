@@ -12,10 +12,12 @@ function shortCache_(key, sec, fn) {
   var fits = key.length <= 250, hit = fits && cacheDo_(function (c) { return c.get(key); }); if (hit) return hit;   // 저장본 열쇠는 250자까지
   var s = JSON.stringify(fn()); if (fits && s.length < CACHE_CHUNK_) cacheDo_(function (c) { c.put(key, s, sec); }); return s;
 }
-// 야후에 한꺼번에 물어 코드마다 처음 되는 답: pick(chart.result[0], 야후 이름)이 준 값
-function yahooEach_(codes, query, pick) {
-  var ask = [], out = {}; codes.forEach(function (c) { (/^\d{6}$/.test(c) ? [c + '.KS', c + '.KQ'] : [c]).forEach(function (y) { ask.push([c, y]); }); });
-  fetchAll_(ask.map(function (a) { return yahooUrl_(a[1], query); }), 50).forEach(function (t, i) { var c = ask[i][0], r = jsonOf_(t), v = null; if (out[c] || !r) return; try { v = pick(r.chart.result[0], ask[i][1]); } catch (e) { } if (v) out[c] = v; });
+function isKr_(c) { return /^\d{6}$/.test(c); }
+// 야후에 한꺼번에 물어 코드마다 처음 되는 답: pick(chart.result[0], 야후 이름)이 준 값. more = 같이 물을 다른 주소 [주소, 답 글자를 받는 함수]
+function yahooEach_(codes, query, pick, more) {
+  var ask = [], out = {}; codes.forEach(function (c) { (isKr_(c) ? [c + '.KS', c + '.KQ'] : [c]).forEach(function (y) { ask.push([c, y]); }); });
+  var got = fetchAll_(ask.map(function (a) { return yahooUrl_(a[1], query); }).concat(more ? [more[0]] : []), 51); if (more) more[1](got.pop());
+  got.forEach(function (t, i) { var c = ask[i][0], r = jsonOf_(t), v = null; if (out[c] || !r) return; try { v = pick(r.chart.result[0], ask[i][1]); } catch (e) { } if (v) out[c] = v; });
   return out;
 }
 function curOf_(y, m) { return /\.(KS|KQ)$/.test(y) ? 'KRW' : (m.currency || 'USD'); }
@@ -28,21 +30,22 @@ function searchRows_(q) {
     flat.forEach(function (x) {
       if (Array.isArray(x)) x = { name: x[0], code: x[1], typeCode: x[2], nationCode: x[4] };   // 옛 모양(배열)도 받음
       var code = String(x && x.code || '').toUpperCase(), name = String(x && x.name || ''); if (!name || !/^[0-9A-Z.\-]{1,12}$/.test(code) || seen[code]) return; seen[code] = 1;
-      out.push({ code: code, name: name, mk: !/^\d{6}$/.test(code) && x.nationCode !== 'KOR' ? 'US' : /KOSDAQ|코스닥/i.test(x.typeCode || '') ? 'KOSDAQ' : 'KOSPI' });
+      out.push({ code: code, name: name, mk: !isKr_(code) && x.nationCode !== 'KOR' ? 'US' : /KOSDAQ|코스닥/i.test(x.typeCode || '') ? 'KOSDAQ' : 'KOSPI' });
     });
     return out.slice(0, 10);
   } catch (e) { return []; }
 }
 
-// 지금 값 {코드: {px, prev 전일 종가, chg·pct 전일 대비, cur, src, t}}, 3초 기억. 한국은 네이버(거의 실시간), 없거나 미국은 야후(약 15분 늦음)
+// 지금 값 {코드: {px, prev 전일 종가, chg·pct 전일 대비, cur, src, t}}, 3초 기억. 한국은 네이버(거의 실시간), 미국은 야후(약 15분 늦음) — 둘을 한꺼번에 물음. 네이버에 없는 한국 종목만 야후에 또 물음
 function liveRows_(list) { var codes = codes_(list, 25); return shortCache_('lv:' + codes.join(','), 3, function () { return liveFetch_(codes); }); }
 function liveFetch_(codes) {
-  var out = {}, now = Date.now(), kr = codes.filter(function (c) { return /^\d{6}$/.test(c); });
+  var out = {}, now = Date.now(), kr = codes.filter(isKr_), us = codes.filter(function (c) { return !isKr_(c); });
   var quote = function (px, prev, cur, src) { return { px: px, prev: prev > 0 ? prev : null, chg: prev > 0 ? px - prev : null, pct: prev > 0 ? (px / prev - 1) * 100 : null, cur: cur, src: src, t: now }; };
-  if (kr.length) try {
-    JSON.parse(fetchAll_(['https://polling.finance.naver.com/api/realtime?query=SERVICE_ITEM:' + kr.join(',')])[0]).result.areas.forEach(function (a) { (a.datas || []).forEach(function (d) { if (d.cd && +d.nv > 0) out[d.cd] = quote(+d.nv, +d.pcv, 'KRW', 'naver'); }); });
-  } catch (e) { }   // 안 되면 야후로
-  return Object.assign(out, yahooEach_(codes.filter(function (c) { return !out[c]; }), 'range=1d&interval=5m', function (r, y) { var m = r.meta, px = +m.regularMarketPrice; return px > 0 ? quote(px, +(m.chartPreviousClose || m.previousClose), curOf_(y, m), 'yahoo') : null; }));
+  var yahoo = function (list, more) { return yahooEach_(list, 'range=1d&interval=5m', function (r, y) { var m = r.meta, px = +m.regularMarketPrice; return px > 0 ? quote(px, +(m.chartPreviousClose || m.previousClose), curOf_(y, m), 'yahoo') : null; }, more); };
+  var naver = function (t) { try { JSON.parse(t).result.areas.forEach(function (a) { (a.datas || []).forEach(function (d) { if (d.cd && +d.nv > 0) out[d.cd] = quote(+d.nv, +d.pcv, 'KRW', 'naver'); }); }); } catch (e) { } };
+  var url = 'https://polling.finance.naver.com/api/realtime?query=SERVICE_ITEM:' + kr.join(','), got = yahoo(us, kr.length ? [url, naver] : null), none = function (o) { return !Object.keys(o).length; };
+  if (kr.length && us.length && none(out) && none(got)) { naver(fetchAll_([url])[0]); got = yahoo(us); }   // 한쪽에 아예 연결이 안 되면 같이 물은 답이 모두 비어서 옴 → 따로따로 다시
+  return Object.assign(out, got, yahoo(kr.filter(function (c) { return !out[c]; })));
 }
 
 // 직전 마감 종가 {코드: {px, date 거래소 날짜, cur, key 야후 이름}}. 오늘 장이 아직 안 끝났으면 오늘 봉은 뺌(체결 평가용)
@@ -67,6 +70,6 @@ function holdRows_(list) {
 
 // 이번 달 외국인·기관 순매수 금액(원) {코드: {fv, iv, days}}, 한국 코드 12개까지, 60초 기억. update.gs flowCheck_와 같은 계산(flowSum_)
 function flowRows_(list) {
-  var codes = codes_(list, 1e3).filter(function (c) { return /^\d{6}$/.test(c); }).slice(0, 12); if (!codes.length) return {};
+  var codes = codes_(list, 1e3).filter(isKr_).slice(0, 12); if (!codes.length) return {};
   return shortCache_('fl:' + codes.join(','), 60, function () { var out = {}, ym = kst_(null, 'yyyyMM'); fetchAll_(codes.map(flowUrl_)).forEach(function (t, i) { var f = flowSum_(t, ym); if (f) out[codes[i]] = { fv: Math.round(f.fv), iv: Math.round(f.iv), days: f.days }; }); return out; });
 }
