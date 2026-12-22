@@ -176,12 +176,27 @@ function scoreTree(e, note) {
   return h + '</div>';
 }
 
-//@txt 글자: 화면에 넣을 때 태그 막기 · 거래대금 줄여 쓰기(한국 조·억·만원, 미국 B·M·K)
+//@cut 큰 자료 글자 {이름: 배열, …}를 통째로 풀지 않고 이름마다 잘라만 둠 → cutGet으로 쓸 때 그 종목만 풂(여는 동안 쓰는 것은 몇 종목뿐)
+// i = 첫 이름의 따옴표 자리, end = 배열이 끝나는 글자(']' 또는 배열 안 배열이면 ']]'). 꼴이 다르거나 끝이 잘렸으면 null → 부르는 쪽이 통째로 풀어 오류를 가림
+function cutMap(t, i, end) {
+  var o = {}, a, z, k, n;
+  while (t.charAt(i) === '"') {
+    a = t.indexOf('":[', i); if (a < 0) return null;
+    n = t.charAt(a + 3) === ']' ? 1 : end.length; z = n === 1 ? t.indexOf(']', a) : t.indexOf(end, a); k = t.slice(i + 1, a); if (z < 0 || /["\\]/.test(k)) return null;
+    i = z + n; o[k] = t.slice(a + 2, i); if (t.charAt(i) !== ',') break; i++;
+  }
+  return t.charAt(i) === '}' ? o : null;
+}
+function cutGet(o, k) { var v = o[k]; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } o[k] = v; } return v || null; }
+
+//@txt 글자: 화면에 넣을 때 태그 막기 · 달러 · 거래대금 줄여 쓰기(한국 조·억·만원, 미국 B·M·K)
+// 달러: 소수 둘째 자리까지 = toLocaleString('en-US', {소수 2자리})와 같은 글자(120만 값으로 견줌). 그것은 부를 때마다 숫자 틀을 새로 만들어 느림. 'e2'로 자리를 옮겨 반올림해야 1.005 같은 값도 같음
+function usd2(v) { var a = Math.abs(v), r = Math.round(+(a + 'e2')) / 100; return (v < 0 ? '-' : '') + (r === r ? r : a).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ','); }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function bigNum(v, us) {
   if (!(v > 0)) return '-';
   if (us) return '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : Math.round(v));
   if (v >= 1e12) return (v / 1e12).toFixed(2) + '조원';
-  if (v >= 1e8) return Math.round(v / 1e8).toLocaleString() + '억원';
-  return Math.round(v / 1e4).toLocaleString() + '만원';
+  if (v >= 1e8) return pgNum(Math.round(v / 1e8)) + '억원';
+  return pgNum(Math.round(v / 1e4)) + '만원';
 }

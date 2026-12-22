@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,score,txt — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,num,score,cut,txt — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgSoon(busy,go){if(pgSoon.w)return;var t=function(){if(busy&&busy())return;clearInterval(pgSoon.w);go();};pgSoon.w=setInterval(t,1500);t();}
@@ -12,6 +12,7 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
     if(!/^[0-9a-f]{8}$/.test(t)||t===o.ver)return;
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
     if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
+function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
 function avg_(a) { var t = 0; a.forEach(function (x) { t += x; }); return t / a.length; }
 function featsOf(d, r) {
   var mon = d.map(function (x) { var e = function (v) { return v === '' || v == null ? null : +v; };
@@ -173,13 +174,24 @@ function scoreTree(e, note) {
   });
   return h + '</div>';
 }
+function cutMap(t, i, end) {
+  var o = {}, a, z, k, n;
+  while (t.charAt(i) === '"') {
+    a = t.indexOf('":[', i); if (a < 0) return null;
+    n = t.charAt(a + 3) === ']' ? 1 : end.length; z = n === 1 ? t.indexOf(']', a) : t.indexOf(end, a); k = t.slice(i + 1, a); if (z < 0 || /["\\]/.test(k)) return null;
+    i = z + n; o[k] = t.slice(a + 2, i); if (t.charAt(i) !== ',') break; i++;
+  }
+  return t.charAt(i) === '}' ? o : null;
+}
+function cutGet(o, k) { var v = o[k]; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } o[k] = v; } return v || null; }
+function usd2(v) { var a = Math.abs(v), r = Math.round(+(a + 'e2')) / 100; return (v < 0 ? '-' : '') + (r === r ? r : a).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ','); }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function bigNum(v, us) {
   if (!(v > 0)) return '-';
   if (us) return '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : Math.round(v));
   if (v >= 1e12) return (v / 1e12).toFixed(2) + '조원';
-  if (v >= 1e8) return Math.round(v / 1e8).toLocaleString() + '억원';
-  return Math.round(v / 1e4).toLocaleString() + '만원';
+  if (v >= 1e8) return pgNum(Math.round(v / 1e8)) + '억원';
+  return pgNum(Math.round(v / 1e4)) + '만원';
 }
 /*@common-end*/</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -193,13 +205,18 @@ function bigNum(v, us) {
 // 시트 자료를 글꼴·스타일보다 먼저 요청: 목록(lite, 차트를 뺀 작은 자료)과 월봉 차트(ch)를 따로 받음.
 // 차트는 이 기기에 저장해 둔 것이 없을 때만 바로 받고, 있으면 목록의 갱신 시각을 보고 시트가 바뀌었을 때만 다시 받음
 var API = 'https://script.google.com/macros/s/AKfycbwneUZ409vUCsLONb7sBwv7zeVeo0CGtxXfMsou-bAm6OOW4q4l1RGzQ89ZKVHQ2jyS/exec';
-// 받기(2026-12-14): 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 1.5초 뒤 두 번 더(공통 pgTry). 글자 그대로 돌려줌(목록은 지난번 글자와 같은지 비교)
-function getT(u) {
-  return pgTry(function () { return fetch(u).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) { JSON.parse(t); return t; }); });
+// 받기(2026-12-14): 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 1.5초 뒤 두 번 더(공통 pgTry). read가 없으면 글자 그대로 돌려줌(목록은 지난번 글자와 같은지 비교)
+function getT(u, read) {
+  return pgTry(function () { return fetch(u).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(read || function (t) { JSON.parse(t); return t; }); });
+}
+// 월봉 차트 글자(1.5MB) → {updated, charts: {'시장|코드': 월봉}, t: 받은 글자}. 월봉은 종목마다 잘라만 두고 그릴 때 풂(cutMap·cutGet) — 여는 동안 쓰는 것은 하나뿐
+function chOf(t) {
+  var i = t.indexOf(',"charts":{'), c = i > 0 && cutMap(t, i + 11, ']]'), d = JSON.parse(c ? t.slice(0, i) + '}' : t);
+  if (c) d.charts = c; if (d && d.charts) d.t = t; return d;
 }
 var LITE_P = getT(API + '?lite=1'), CH_P = null;
 LITE_P.catch(function () {});
-try { if (!localStorage.getItem('dataChU')) { CH_P = getT(API + '?ch=1').then(JSON.parse); CH_P.catch(function () {}); } } catch (e) {}
+try { if (!localStorage.getItem('dataChU')) { CH_P = getT(API + '?ch=1', chOf); CH_P.catch(function () {}); } } catch (e) {}
 </script>
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 theme.css → 글꼴 CSS를 다 받아야 첫 화면이 그려짐). 글꼴이 늦으면 기본 글꼴로 먼저 보임 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -452,10 +469,10 @@ function provisional(d) {
 }
 function cap(r) {
   var c = +r['시총'];
-  if (r['시총단위'] === '억원') return c >= 10000 ? (c / 10000).toFixed(1) + '조' : c.toLocaleString() + '억';
-  return c >= 10000 ? (c / 10000).toFixed(2) + '조$' : c.toLocaleString() + '억$';
+  if (r['시총단위'] === '억원') return c >= 10000 ? (c / 10000).toFixed(1) + '조' : pgNum(c) + '억';
+  return c >= 10000 ? (c / 10000).toFixed(2) + '조$' : pgNum(c) + '억$';
 }
-function px(r, kr) { return kr ? Math.round(r['최근종가']).toLocaleString() + '원' : '$' + (+r['최근종가']).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function px(r, kr) { return kr ? pgNum(Math.round(r['최근종가'])) + '원' : '$' + usd2(+r['최근종가']); }
 
 function render() {
   document.querySelectorAll('.tab[data-m]').forEach(function (t) { t.classList.toggle('on', t.dataset.m === M); });
@@ -532,8 +549,8 @@ window.addEventListener('resize', function () { drawChart(); });
 /* ───── 월봉 차트 (캔버스) ───── */
 function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
 function fmtP(v, kr) {
-  if (kr) return Math.round(v).toLocaleString();
-  return v >= 1000 ? Math.round(v).toLocaleString() : v.toFixed(v >= 100 ? 1 : 2);
+  if (kr) return pgNum(Math.round(v));
+  return v >= 1000 ? pgNum(Math.round(v)) : v.toFixed(v >= 100 ? 1 : 2);
 }
 function drawChart() {
   var cv = document.getElementById('cv'), cn = document.getElementById('cn'), cp = document.getElementById('cp');
@@ -548,7 +565,7 @@ function drawChart() {
   var xs2 = (r['신호'] === '매도' || r['신호'] === '유예') && +r['판매이평'] > 0, gp = (r['최근종가'] / (xs2 ? r['판매이평'] : r['10이평']) - 1) * 100, gl2 = xs2 ? (r['시장'] === 'US' ? '10이평 ' : '6이평 ') : '10이평 ';
   cp.innerHTML = px(r, kr) + ' <span class="meta gap ' + (r['신호'] === '매수' || r['신호'] === '확인' ? 'b' : 's') + '">' + gl2 +
                  (gp > 0 ? '+' : '') + gp.toFixed(1) + '%</span>';
-  var d = r['차트'];
+  var d = chart(r);
   if (!d || !d.length) { g.fillStyle = css('--mut'); g.font = '13px sans-serif'; g.textAlign = 'center';
     g.fillText(CH_LOADING ? '차트 불러오는 중…' : '차트 데이터 없음', W / 2, H / 2); return; }
   // 빈 시가·고가·저가는 종가로 메움
@@ -630,7 +647,7 @@ var CTIP = null;
 function hideTip() { var cv = document.getElementById('cv'); if (cv && cv._hi != null) { cv._hi = null; drawChart(); } }
 function chartTip(cv, ev, i) {
   var G = cv._g, x = G.bars[i], prev = i > 0 ? G.bars[i - 1] : null, m = G.mas[i], kr = G.kr;
-  var fm = function (v) { return kr ? Math.round(v).toLocaleString() + '원' : '$' + (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var fm = function (v) { return kr ? pgNum(Math.round(v)) + '원' : '$' + usd2(+v); };
   var cc = function (v) { return '<span style="color:' + (v >= 0 ? 'var(--buy)' : 'var(--sell)') + '">' + (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%</span>'; };
   var ym = String(x[0]);
   if (!CTIP) { CTIP = true; document.addEventListener('pointerdown', function (e) { if (e.target.tagName !== 'CANVAS' && e.pointerType !== 'touch') hideTip(); }); }
@@ -639,7 +656,7 @@ function chartTip(cv, ev, i) {
   cv._info.innerHTML = '<div class="ci-h"><b>' + ym.slice(0, 4) + '-' + ym.slice(4) + '</b></div><div class="ci-g">' +
     C2('시가', fm(x[1])) + C2('종가', '<b>' + fm(x[4]) + '</b>') + C2('고가', fm(x[2])) + C2('저가', fm(x[3])) +
     (prev ? C2('전월 대비', '', cc(x[4] / prev[4] - 1)) : '') + (x[5] > 0 ? C2('거래대금', '≈ ' + bigNum(x[5] * x[4], !kr)) : '') +
-    (x[5] > 0 ? C2('거래량', Math.round(x[5]).toLocaleString() + '주') : '') +
+    (x[5] > 0 ? C2('거래량', pgNum(Math.round(x[5])) + '주') : '') +
     (G.mas6 && G.mas6[i] != null ? C2('6이평', fm(G.mas6[i]), cc(x[4] / G.mas6[i] - 1)) : '') +
     (m != null ? C2('10이평', fm(m), cc(x[4] / m - 1)) : '') + '</div>';
   cv._info.style.display = 'block';
@@ -692,8 +709,8 @@ GROUPS[2][0] = '이번 달 캔들 모양'; FD.gap = '최근 종가가 10이평�
 
 // 지표별 가감과 최종 점수
 function explain(r) {
-  if ((!W && !G) || !r['차트'] || !r['차트'].length) return null;
-  var ch = r['돌파월'] ? r['차트'].filter(function (x) { return +x[0] <= +r['돌파월']; }) : r['차트'];   // 돌파 후 +10%·정배열 후보의 점수는 돌파한 달 시점 값
+  var ch = chart(r); if ((!W && !G) || !ch || !ch.length) return null;
+  if (r['돌파월']) ch = ch.filter(function (x) { return +x[0] <= +r['돌파월']; });   // 돌파 후 +10%·정배열 후보의 점수는 돌파한 달 시점 값
   var f = featsOf(ch, r); if (!f) return null;
   return explainFv(f, false);
 }
@@ -702,7 +719,7 @@ function fmtV(x) { return x.f.indexOf('idx_') === 0 ? '반영 안 함' : fmtF(x.
 function showScore(r) {
   var body = document.getElementById('sc-body'), modal = document.getElementById('sc-modal');
   SC_WAIT = null;
-  if ((!r['차트'] || !r['차트'].length) && CH_LOADING) {            // 월봉 차트를 아직 받는 중: 받으면 이 창을 다시 그림
+  if (CH_LOADING && !(chart(r) || '').length) {            // 월봉 차트를 아직 받는 중: 받으면 이 창을 다시 그림
     SC_WAIT = r; body.innerHTML = '<h2>' + esc(r['이름']) + ' 점수</h2><div class="sc-sub">월봉 차트를 받는 중이에요. 잠시만 기다려 주세요…</div>';
     modal.classList.add('open'); return;
   }
@@ -735,23 +752,20 @@ try {
   if (c0 && c0.rows) { DATA = c0; cached = true; LT = t0; }
   localStorage.removeItem('dataCache');                                                                    // 2MB가 넘어 저장 공간을 차지하므로 지움
 } catch (e) {}
-try { CH = JSON.parse(localStorage.getItem('dataCh') || 'null'); CHU = CH && CH.charts ? JSON.stringify(CH.updated) : ''; } catch (e) { CH = null; }
-function attachCharts() {                     // 받아 둔 월봉 차트를 목록 행에 붙임(시장|코드)
-  if (!DATA || !CH || !CH.charts) return;
-  DATA.rows.forEach(function (r) { var c = CH.charts[r['시장'] + '|' + r['코드']]; if (c) r['차트'] = c; });
-}
+try { CH = chOf(localStorage.getItem('dataCh') || 'null'); CHU = CH && CH.charts ? JSON.stringify(CH.updated) : ''; } catch (e) { CH = null; }
+function chart(r) { var c = CH && CH.charts && cutGet(CH.charts, r['시장'] + '|' + r['코드']); return c || r['차트']; }   // 이 줄의 월봉. 예전 방식 저장분은 줄 안에 들어 있음
 function loadCharts(p) {
   CH_LOADING = true;
-  (p || getT(API + '?ch=1').then(JSON.parse)).then(function (c) {
+  (p || getT(API + '?ch=1', chOf)).then(function (c) {
     if (!c || !c.charts) throw 0;
-    CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); attachCharts(); drawChart();
+    CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); drawChart();
     var mo = document.getElementById('sc-modal');
-    if (SC_WAIT && mo.classList.contains('open')) { var w = SC_WAIT; if (!w['차트']) w['차트'] = c.charts[w['시장'] + '|' + w['코드']]; showScore(w); }
-    try { localStorage.setItem('dataCh', JSON.stringify(c)); localStorage.setItem('dataChU', CHU); }
+    if (SC_WAIT && mo.classList.contains('open')) showScore(SC_WAIT);
+    try { localStorage.setItem('dataCh', c.t); localStorage.setItem('dataChU', CHU); }
     catch (e) { try { localStorage.removeItem('dataCh'); localStorage.removeItem('dataChU'); } catch (e2) {} }   // 저장 공간이 모자라면 다음에 다시 받음
   }).catch(function () { CH_LOADING = false; drawChart(); if (SC_WAIT) { var w = SC_WAIT; SC_WAIT = null; showScore(w); } });
 }
-attachCharts(); render();
+render();
 if (CH_P) loadCharts(CH_P);
 if (cached) document.getElementById('upd').textContent += ' · 새 데이터 확인 중…';
 // 목록 받기. 받은 글자가 지금 그린 것과 같으면 다시 그리지 않고 '확인 중' 글만 지움(2026-12-14, 순위컷 applyData와 같음)
@@ -763,7 +777,7 @@ function loadLite(p) {
     LITE_LOADING = false; loadedAt = Date.now();
     if (t === LT && DATA) { var u = document.getElementById('upd'); u.textContent = u.textContent.replace(' · 새 데이터 확인 중…', '').replace(' (새로고침 실패, 지난 데이터)', ''); }
     else {
-      DATA = d; LT = t; attachCharts(); render();
+      DATA = d; LT = t; render();
       try { localStorage.setItem('dataLite', t); } catch (e) {}
     }
     if (!CH_LOADING && JSON.stringify(d.updated) !== CHU) loadCharts();       // 차트는 시트가 새로 갱신됐을 때만 다시 받음(받는 중이면 그대로)
@@ -802,7 +816,7 @@ fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){
 <script defer src="fab.js?v=1127m"></script>
 <script>/* 새 판 확인 = 공통 pgVer(맨 위 @common, 2026-12-19): 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(PB, tools/pages/page_ver.py가 넣음)과 다르면 한 번만 새로 받아 새로고침.
    열 때·돌아올 때 확인. 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거") */
-(function(){var PB='2da531a0';var n=location.pathname.split('/').pop(),VF=(!n||n==='index.html')?'version.txt':n.replace(/\.html?$/,'')+'.ver.txt';
+(function(){var PB='12c87624';var n=location.pathname.split('/').pop(),VF=(!n||n==='index.html')?'version.txt':n.replace(/\.html?$/,'')+'.ver.txt';
 function busy(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||document.querySelector('#sc-modal.open'));}
 function chk(){pgVer({ver:PB,file:VF,key:'ssBuild'+VF,busy:busy})}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk()});

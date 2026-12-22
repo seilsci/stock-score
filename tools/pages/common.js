@@ -36,6 +36,9 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
     if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
 
+//@num 숫자 글자: 천 단위 쉼표 = toLocaleString()과 같은 글자. toLocaleString은 처음 부를 때 언어 자료를 읽어 느림(2026-12-23 폰 속도로 잼: 첫 번 44 → 1ms, 2만 번 980 → 31ms). 빼기 기호·단위는 쪽마다 붙임
+function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
+
 //@amt 금액 입력(2026-12-22 사용자 "코드 실수를 줄이고 같은 작업 같은 결과"): 글자에서 숫자를 읽는 규칙 한 벌 — 서버 amt_·needAmt_(apps-common)와 같음.
 // pgAmt('1,234원') = 1234, 숫자가 하나도 없으면 NaN(글자만 적은 것을 0이나 '지우기'로 저장하지 않게). 문자·표에서 뽑은 숫자나 날짜가 섞인 칸에는 쓰지 않음
 function pgAmt(v){return /\d/.test(v)?Number(String(v).replace(/[^\d.-]/g,'')):NaN;}
