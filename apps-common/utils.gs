@@ -57,33 +57,42 @@ function propsPut_(o) {
 // 새 값은 조각을 다 넣은 뒤에 key를 바꾸고 옛 조각을 지움 → 덮어쓰는 중에 읽어도 섞인 값을 받지 않음(옛 조각이 지워졌으면 없는 것으로)
 var CACHE_SEC_ = 21600, CACHE_CHUNK_ = 30000;   // 조각 글자 수: 한글은 글자당 3바이트 → 3만 자 = 90KB(9만 자로 두면 한글이 많은 자료는 저장이 조용히 실패)
 function cacheGet_(key, tag) {
-  var cache = CacheService.getScriptCache(), h = String(cache.get(key) || '').split('|'), n = Number(h[0] || 0);
-  if (!(n > 0)) return null;
-  if (tag !== undefined && h.slice(2).join('|') !== tag) return null;
-  var keys = cacheParts_(key, h, n), got = cache.getAll(keys), parts = keys.map(function (k) { return got[k]; });
-  return parts.every(function (x) { return x; }) ? parts.join('') : null;
+  return cacheDo_(function (cache) {
+    var h = String(cache.get(key) || '').split('|'), n = Number(h[0] || 0);
+    if (!(n > 0)) return null;
+    if (tag !== undefined && h.slice(2).join('|') !== tag) return null;
+    var keys = cacheParts_(key, h, n), got = cache.getAll(keys), parts = keys.map(function (k) { return got[k]; });
+    return parts.every(function (x) { return x; }) ? parts.join('') : null;
+  }, null);
 }
 function cachePut_(key, str, tag) {
-  try {
-    var cache = CacheService.getScriptCache(), h = String(cache.get(key) || '').split('|'), n0 = Number(h[0] || 0);
+  cacheDo_(function (cache) {
+    var h = String(cache.get(key) || '').split('|'), n0 = Number(h[0] || 0);
     var ver = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), put = {}, parts = chunks_(str, CACHE_CHUNK_), cnt = parts.length;
     cacheParts_(key, [cnt, ver], cnt).forEach(function (k, j) { put[k] = parts[j]; });
     cache.putAll(put, CACHE_SEC_); cache.put(key, cnt + '|' + ver + (tag !== undefined ? '|' + tag : ''), CACHE_SEC_);
     if (n0 > 0) cache.removeAll(cacheParts_(key, h, n0));
-  } catch (e) { console.log('저장본 ' + key + ' 넣기 실패(다음에 다시 계산): ' + e); }
+  });
 }
+// 저장본을 쓰는 곳은 모두 이것으로: 구글 캐시가 잠깐 안 되면 한 번 더 해 보고, 그래도 안 되면 없는 셈 치고(d를 돌려주고) 요청은 그대로 함
+// 까닭: 시트에는 이미 써졌는데 저장본을 못 버려 '오류'로 답하면, 다시 눌러 두 번 저장됨(2026-12-22)
+function cacheDo_(fn, d) {
+  for (var k = 0; k < 2; k++) try { return fn(CacheService.getScriptCache()); } catch (e) { console.log('저장본이 안 됨' + (k ? '(없는 셈 치고 계속)' : ' → 한 번 더') + ': ' + e); }
+  return d;
+}
+function cacheDrop_(key) { cacheDo_(function (cache) { cache.remove(key); }); }
 function cacheParts_(key, h, n) { var o = []; for (var i = 0; i < n; i++) o.push(key + '_' + (h[1] ? h[1] + '_' : '') + i); return o; }
 
 // 저장본 세대: 시트가 바뀔 때마다 새 번호. 계산을 시작할 때 번호를 기억했다가(gen_) 끝에 같을 때만 넣음(genPut_)
 // → 계산하는 동안 다른 저장이 끼어도 저장 전 자료가 저장본에 남지 않음
-function gen_(key) { return CacheService.getScriptCache().get(key + 'Gen') || ''; }
-function genNew_(key) { var g = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); CacheService.getScriptCache().put(key + 'Gen', g, CACHE_SEC_); return g; }
-function genDrop_(key) { var g = genNew_(key); CacheService.getScriptCache().remove(key); return g; }   // 저장본 버림(시트를 고친 쪽이 부름)
+function gen_(key) { return cacheDo_(function (c) { return c.get(key + 'Gen'); }) || ''; }
+function genNew_(key) { var g = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); cacheDo_(function (c) { c.put(key + 'Gen', g, CACHE_SEC_); }); return g; }
+function genDrop_(key) { var g = genNew_(key); cacheDrop_(key); return g; }   // 저장본 버림(시트를 고친 쪽이 부름)
 function genPut_(key, str, tag, gen0) {
   if (gen_(key) !== gen0) return false;
   cachePut_(key, str, tag);
   if (gen_(key) === gen0) return true;
-  CacheService.getScriptCache().remove(key); return false;   // 넣는 사이에 바뀌었으면 되돌림
+  cacheDrop_(key); return false;   // 넣는 사이에 바뀌었으면 되돌림
 }
 
 // ---------- 잠금 ----------

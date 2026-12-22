@@ -14,24 +14,24 @@ const JS = new Set(Object.getOwnPropertyNames(globalThis).concat(vm.runInNewCont
 // Apps Script가 이름으로 부르는 함수(코드에 이름이 한 번만 나와도 됨)
 const ENTRY = new Set(['doGet', 'doPost', 'onOpen', 'onEdit', 'onInstall', 'api_']);
 
-// 글자·주석·정규식을 뺀 낱말 목록 [{t: 낱말|기호, line}]
+// 글자·주석·정규식을 뺀 낱말 목록 [{t: 낱말|기호(글자·정규식은 '""', 수는 '0'), line, at: 코드에서의 자리}]
 function words(src) {
   const out = []; let i = 0, line = 1, prev = '';
-  const push = t => { out.push({ t, line }); prev = t; };
+  const push = (t, at) => { out.push({ t, line, at }); prev = t; };
   while (i < src.length) {
     const c = src[i], d = src[i + 1];
     if (c === '\n') { line++; i++; continue; }
     if (/\s/.test(c)) { i++; continue; }
     if (c === '/' && d === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
     if (c === '/' && d === '*') { const e = src.indexOf('*/', i + 2), s = src.slice(i, e < 0 ? src.length : e + 2); line += s.split('\n').length - 1; i += s.length; continue; }
-    if (c === '"' || c === "'" || c === '`') { let j = i + 1; while (j < src.length && src[j] !== c) { if (src[j] === '\\') j++; if (src[j] === '\n') line++; j++; } i = j + 1; push('""'); continue; }
+    if (c === '"' || c === "'" || c === '`') { let j = i + 1; while (j < src.length && src[j] !== c) { if (src[j] === '\\') j++; if (src[j] === '\n') line++; j++; } push('""', i); i = j + 1; continue; }
     if (c === '/' && (!/^([\w$]+|\)|\]|"")$/.test(prev) || /^(return|typeof|case|in|of)$/.test(prev))) {   // 앞이 값이 아니면 나누기가 아니라 정규식
       let j = i + 1, cls = false; while (j < src.length && (src[j] !== '/' || cls)) { if (src[j] === '\\') j++; else if (src[j] === '[') cls = true; else if (src[j] === ']') cls = false; j++; }
-      j++; while (/[a-z]/.test(src[j] || '')) j++; i = j; push('""'); continue;
+      j++; while (/[a-z]/.test(src[j] || '')) j++; push('""', i); i = j; continue;
     }
-    const m = /^[A-Za-z_$][\w$]*/.exec(src.slice(i, i + 80)); if (m) { push(m[0]); i += m[0].length; continue; }
-    const n = /^(0x[\da-f]+|\d+\.?\d*(e[+-]?\d+)?|\.\d+)/i.exec(src.slice(i, i + 40)); if (n) { push('0'); i += n[0].length; continue; }
-    push(c); i++;
+    const m = /^[A-Za-z_$][\w$]*/.exec(src.slice(i, i + 80)); if (m) { push(m[0], i); i += m[0].length; continue; }
+    const n = /^(0x[\da-f]+|\d+\.?\d*(e[+-]?\d+)?|\.\d+)/i.exec(src.slice(i, i + 40)); if (n) { push('0', i); i += n[0].length; continue; }
+    push(c, i); i++;
   }
   return out;
 }
@@ -97,7 +97,7 @@ function check(dir) {
   return { bad, n: F.length, names: names.size };
 }
 function editorOnly(src, k) { const i = src.search(new RegExp('^function ' + k + '\\b', 'm')), L = src.slice(0, i).split('\n').slice(-4).join('\n'); return i >= 0 && /편집기에서/.test(L); }   // 바로 위 주석에 '편집기에서 …'라고 적은 손으로 돌리는 함수
-module.exports = { check };
+module.exports = { check, words };
 if (require.main === module) {
   const a = process.argv.slice(2), dirs = a.length ? a.map(x => path.resolve(x)) : fs.readdirSync(ROOT).filter(d => /^apps-/.test(d) && d !== COMMON && fs.statSync(path.join(ROOT, d)).isDirectory()).map(d => path.join(ROOT, d));
   let n = 0;

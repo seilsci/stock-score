@@ -9,6 +9,7 @@
 // ①에서 보는 규칙: 코드 오류(없는 이름·빈 값 읽기)가 없음, 잠금이 풀리고 겹쳐 잡지 않음, 일 목록의 after(일 끝·시트에서 고친 뒤마다: 저장본 = 새로 계산한 것 등)·step(걸음마다 돌려준 값이 시트와 같은지)
 //          Sheets API가 안 될 때의 기존 방식도 같은 결과(견주는 쪽을 API 장애로 돌림), 걸음마다 시트 호출 수가 적어 둔 기준(.json 넷째 칸)보다 늘지 않음(2026-12-22 사용자 "요청별 횟수를 시험에 기준값으로")
 //          늘어난 것이 꼭 필요하면 까닭을 코드 그 줄에 적고 --save, 줄었으면 --save로 기준을 낮춤
+//          기존 방식(setValues)은 글자 '12'·'2026-12-31'이 숫자·날짜로 바뀌어 들어감 → ①의 시트 견주기는 그렇게 바뀐 뒤의 값으로(읽는 쪽이 둘 다 알아듣는지는 걸음마다의 답으로 봄)
 // 통과 기준: 마지막 줄 '모두 같음'(종료 코드 0). ②에서 일부러 바꾼 것은 '다름'으로 나옴 → 하나하나 뜻한 변경인지 보고 notes에 적음
 const fs = require('fs'), path = require('path'), R = require('./case_run'), M = require('./mock');
 const args = process.argv.slice(2), flag = f => { const i = args.indexOf(f); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -23,7 +24,7 @@ function check(nm) {
   const a = R.run(K, OLD_FILES, nm, { reverse: SELF, self: SELF, down: SELF && !/midRead/.test(K.cases[nm].run) }), b = R.run(K, NEW_FILES, nm, { isNew: true, self: SELF, from: FROM }), out = b.rule.slice(), fewer = [], log = [], news = SELF ? R.snapOf(b) : null;   // ①의 견주는 쪽: 파일을 거꾸로 읽히고 API 장애(읽는 중에 끼어드는 일은 API로만)
   if (SELF && !SAVE) out.push(...R.snapDiff(SNAPS[nm], b, news, fewer));
   const sa = a.steps, sb = b.steps; for (let i = 0; i < Math.max(sa.length, sb.length); i++) R.diff(noApi((sa[i] || [])[1]), noApi((sb[i] || [])[1]), ['[' + ((sa[i] || sb[i])[0]) + ']'], out);
-  R.diff(a.tabs, b.tabs, ['시트'], out); R.diff(a.P, b.P, ['속성'], out); R.diff(a.T, b.T, ['자동 실행'], out); R.diff(a.mails, b.mails, ['메일'], out); R.diff(a.alerts, b.alerts, ['알림'], out);
+  const seen = t => SELF ? JSON.parse(JSON.stringify(t), (k, x) => M.norm(M.look(x))) : t; R.diff(seen(a.tabs), seen(b.tabs), ['시트'], out); R.diff(a.P, b.P, ['속성'], out); R.diff(a.T, b.T, ['자동 실행'], out); R.diff(a.mails, b.mails, ['메일'], out); R.diff(a.alerts, b.alerts, ['알림'], out);
   const how = K.cases[nm].opt || {}, tag = K.cases[nm].tag ? ' · ' + K.cases[nm].tag : how.noApi || how.apiDown ? ' · API 장애 때' : how.apiLost ? ' · 답을 못 받았을 때' : how.spare < 2 ? ' · 시트 줄 모자랄 때' : '';   // 표에서 보통 때와 나눔
   const bad = !!(out.length || sb.some(s => s[0] === '시험이 멈춤'));
   log.push((bad ? '✖ ' : '✔ ') + nm.padEnd(16) + ' ' + sb.length + '걸음' + (out.length ? ' · 다름 ' + out.length : '') + (CALLS ? ' | ' + keys.map(k => a.C[k] + '→' + b.C[k]).join(' ') : ''));

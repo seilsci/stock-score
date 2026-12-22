@@ -21,6 +21,7 @@ function wEnd_(W, name) { return W.reduce(function (m, w) { return w.rows && w.n
 // 쓰고 W를 비움(두 번 불러도 한 번만 써짐). 넣은 것 수를 돌려줌. API가 안 되면 SpreadsheetApp으로 같은 일
 function wFlush_(W) {
   if (!W || !W.length) return 0;
+  W.forEach(function (w) { (w.rows || []).forEach(function (r) { r.forEach(function (x) { if (typeof x === 'string' && x.length > 50000) throw new Error('글자가 너무 길어요(한 칸에 5만 자까지).'); }); }); });   // 쓰다가 멈추면 기존 방식이 반만 써 놓음
   var n = W.length, done = false;
   if (sheetsApi_()) {
     for (var id = ss_().getId(), k = 0; k < 2 && !done; k++) {

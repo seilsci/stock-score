@@ -1,7 +1,7 @@
 // 서버 시험의 공통 부분: 일 목록(cases/<이름>.js)의 일 하나를 모의 서버로 돌려 걸음마다 답·시트 전체·속성·자동 실행을 모음
 // (가계부·할 일·항공권·주식·디코더·업무일지 서버 공통 — 원본은 household-ledger, 다른 저장소에는 common_sync.py가 복사)
 // 쓰는 곳: same_result.js(저장해 둔 결과와 견주기) · robust.js(이상한 값·없는 탭·끊김) · mutate.js(일부러 틀리게 바꿔 보기)
-// 일 목록 파일 K = { dir: 서버 폴더, sheets(M): 가짜 시트, props, now: 시계 고정, opt: mock 옵션, setup(ctx, o), ignore·viaApi: 견줄 때 빼는 칸, before·step·after: 아래 규칙, tidy(tabs), cases: {이름: {run(x), prep?, sheets?, props?, opt?, tag?}} }
+// 일 목록 파일 K = { dir: 서버 폴더, sheets(M): 가짜 시트, props, now: 시계 고정, opt: mock 옵션, setup(ctx, o), ignore·viaApi: 견줄 때 빼는 칸, before·step·after: 아래 규칙, tidy(tabs), cases: {이름: {run(x), prep?, sheets?, props?, opt?, now?, tag?}} }
 const fs = require('fs'), path = require('path'), M = require('./mock');
 const ROOT = path.join(__dirname, '..', '..'), CASES = path.join(__dirname, 'cases');
 const names = () => fs.readdirSync(CASES).filter(f => /\.js$/.test(f)).map(f => f.replace(/\.js$/, ''));
@@ -15,7 +15,7 @@ const callsOf = (a, b) => { const d = k => b[k] - a[k]; return [d('apiBatchGet')
 
 // 일의 처음 상태: 시트·속성·mock 옵션(아직 서버는 안 만듦). 일마다 따로 → 앞의 일이 고친 값이 남지 않게 줄까지 새로 만듦
 function start(K, name) {
-  const c = K.cases[name], sheets = c.sheets ? c.sheets(M) : K.sheets(M), props = Object.assign({}, K.props, c.props), clock = { t: K.now || Date.now() };
+  const c = K.cases[name], sheets = c.sheets ? c.sheets(M) : K.sheets(M), props = Object.assign({}, K.props, c.props), clock = { t: c.now || K.now || Date.now() };
   Object.keys(sheets).forEach(n => { sheets[n] = sheets[n].map(r => r ? r.slice() : r); });
   if (c.prep) c.prep(sheets, M);
   return { c, sheets, props, clock, o: Object.assign({ seed: 7, triggers: [] }, K.opt, c.opt, { now: () => clock.t }) };
@@ -30,6 +30,7 @@ function run(K, files, name, how) {
   const { c, sheets, props, clock, o } = start(K, name), steps = [], rule = [], { isNew, self } = how; let where = null;
   o.reverse = how.reverse; if (how.down) o.apiDown = true;
   if (how.from) o.trace = (k, stack) => { if (where && TRACE.includes(k)) where.push(k + ' ← ' + stack.split('\n').filter(l => /\.gs:/.test(l)).slice(0, 4).map(l => l.replace(/^\s*at (?:(\S+) \()?(?:.*\/)?([\w-]+\.gs:\d+).*$/, (m, f, p) => (f || '') + '(' + p + ')')).join(' ← ')); };
+  if (how.onPost) o.onCall = null;   // robust.js가 도중에 켬(셀 때마다 알림)
   const ctx = M.mk(files, sheets, props, o); if (K.setup) K.setup(ctx, o);
   M.reset(ctx.__C);
   const drop = v => { if (v && typeof v === 'object') for (const k of K.ignore || []) delete v[k]; return v; };   // 판 번호처럼 늘 다른 칸
@@ -39,7 +40,7 @@ function run(K, files, name, how) {
   const x = {
     ctx, sheets, props, o, M,
     post: (fn, ...a) => rec(fn + JSON.stringify(a).slice(0, 90), () => { if (how.onPost) how.onPost(x, fn, a); return M.post(ctx, fn, ...a); }),   // 화면이 부르는 함수
-    call: (fn, ...a) => rec(fn, () => { if (typeof ctx[fn] !== 'function') throw new Error('함수 없음: ' + fn); return ctx[fn](...a); }),          // 메뉴·자동 실행 함수(이름이 바뀌면 안 되는 것)
+    call: (fn, ...a) => rec(fn, () => { if (typeof ctx[fn] !== 'function') throw new Error('함수 없음: ' + fn); if (how.onPost && /^[a-z].*[^_]$/i.test(fn)) how.onPost(x, fn, a, true); return ctx[fn](...a); }),          // 메뉴·자동 실행 함수(이름이 바뀌면 안 되는 것)
     raw: (fn, ...a) => M.post(ctx, fn, ...a),   // 적지 않고 부르기(after에서 확인용)
     rec,   // 이름, 할 일 → 그 밖의 부르기(주식의 doGet·doPost처럼 꼴이 다른 것)를 한 걸음으로 적음
     edit: (tab, r, c0, rows) => {   // 시트에서 손으로 고칠 때(onEdit): Sheets API 권한이 없음
@@ -49,8 +50,8 @@ function run(K, files, name, how) {
       return v;
     },
     later: ms => { clock.t += ms; },
-    // 다른 사람이 같은 때 쓰는 상황: 시트·속성·저장본을 함께 쓰는 서버를 하나 더(여기서 부른 것은 안 적음)
-    other: () => M.mk(files, sheets, props, Object.assign({}, o, { seed: 11, scache: ctx.CacheService.getScriptCache(), dcache: ctx.CacheService.getDocumentCache() })),
+    // 다른 사람이 같은 때 쓰는 상황: 시트·속성·저장본·잠금을 함께 쓰는 서버를 하나 더(여기서 부른 것은 안 적음)
+    other: () => M.mk(files, sheets, props, Object.assign({}, o, { seed: 11, locks: ctx.__lock, scache: ctx.CacheService.getScriptCache(), dcache: ctx.CacheService.getDocumentCache() })),
     // 다음 시트 읽기(API)가 끝난 바로 뒤에 f를 끼워 넣음
     midRead: f => { const V = ctx.Sheets.Spreadsheets.Values, g = V.batchGet; V.batchGet = function () { const r = g.apply(V, arguments); V.batchGet = g; f(); return r; }; }
   };
@@ -94,20 +95,22 @@ function snapDiff(old, r, now, fewer) {
 }
 
 // ---------- 일을 나눠 동시에 ----------
-// 부르는 파일 자신을 일꾼(worker)으로 띄워 list를 하나씩 맡김: work(항목) = 일꾼이 할 일, done(결과들 — list 차례대로) = 다 끝난 뒤.
-// 일꾼이 항목 하나에 limit(ms)보다 오래 걸리거나 죽으면 결과는 {hang: true}, 일꾼은 새로 띄움(limit를 안 주면 기다림)
+// 부르는 파일 자신을 일꾼(다른 프로세스)으로 띄워 list를 하나씩 맡김: work(항목) = 일꾼이 할 일(항목·결과는 JSON이 되는 것), done(결과들 — list 차례대로) = 다 끝난 뒤. done 안에서 한 번 더 불러도 됨(work는 같은 것)
+// opt = { jobs: 몇 개까지(기본 4), per: 항목 몇 개마다 일꾼 하나, limit: 항목 하나에 이 시간(ms)이 넘거나 일꾼이 죽으면 결과를 {hang: true}로 하고 일꾼을 새로 띄움, fresh: 그만큼 하고 나면 일꾼을 새로 띄움(모의 서버를 수천 번 만들 때) }
+// worker_threads를 안 쓰는 까닭: 끝낸 일꾼이 쓰던 메모리가 안 돌아와 수백 번 바꿔 보면 10GB가 넘었음(2026-12-22)
+const CP = require('child_process');
 function pool(file, list, work, done, opt) {
-  const W = require('worker_threads'); opt = opt || {};
-  if (!W.isMainThread) { W.parentPort.on('message', i => { let r; try { r = work(list[i]); } catch (e) { r = { crash: String(e && e.stack || e) }; } W.parentPort.postMessage([i, r]); }); return; }
+  opt = opt || {};
+  if (process.env.POOL_KID) { process.on('message', m => { let r; try { r = work(m[1]); } catch (e) { r = { crash: String(e && e.stack || e) }; } process.send([m[0], r === undefined ? null : r]); }); process.on('disconnect', () => process.exit()); return; }
   const R = [], n = Math.min(opt.jobs || 4, require('os').cpus().length, Math.ceil(list.length / (opt.per || 1))); let next = 0, left = list.length;
   if (!left) return done([]);
-  if (n < 2 && !opt.limit) return done(list.map(work));
+  if (n < 2 && !opt.limit) return done(list.map(x => work(x)));
   const go = () => {
-    const w = new W.Worker(file, { argv: process.argv.slice(2), resourceLimits: opt.limit ? { maxOldGenerationSizeMb: 1024 } : undefined }); let cur = -1, t = null, dead = false;
-    const end = r => { clearTimeout(t); if (cur >= 0) { R[cur] = r; cur = -1; if (opt.each) opt.each(list.length - left + 1, list.length); if (!--left) { w.terminate(); done(R); return false; } } return true; };
-    const give = () => { if (next >= list.length) { w.terminate(); return; } cur = next++; if (opt.limit) t = setTimeout(() => { dead = true; w.terminate(); if (end({ hang: true })) go(); }, opt.limit); w.postMessage(cur); };
-    w.on('message', m => { if (!dead && m[0] === cur && end(m[1])) give(); });
-    w.on('error', e => { if (dead) return; dead = true; if (!opt.limit) { console.error(e); process.exit(2); } if (end({ hang: true })) go(); });
+    if (next >= list.length) return; const w = CP.fork(file, process.argv.slice(2), { env: Object.assign({}, process.env, { POOL_KID: '1' }), execArgv: ['--max-old-space-size=1024'] }); let cur = -1, t = null, did = 0;
+    const end = r => { clearTimeout(t); R[cur] = r; cur = -1; if (!--left) done(R); };
+    const give = () => { if (next >= list.length || (opt.fresh && did++ >= opt.fresh)) { w.removeAllListeners('exit'); w.kill(); return go(); } cur = next++; if (opt.limit) t = setTimeout(() => w.kill('SIGKILL'), opt.limit); w.send([cur, list[cur]]); };
+    w.on('message', m => { end(m[1]); give(); });
+    w.on('exit', () => { if (cur < 0) return; if (!opt.limit) { console.error('일꾼이 죽음: ' + JSON.stringify(list[cur]).slice(0, 200)); process.exit(2); } end({ hang: true }); go(); });   // 스스로 죽음(메모리 넘침 등)·시간 넘김
     give();
   };
   for (let k = 0; k < Math.max(1, n); k++) go();
