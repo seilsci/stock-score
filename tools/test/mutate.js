@@ -34,7 +34,7 @@ function sites(src, file) {   // → [{file, fn, line, at, len, to, was}]
   }
   return out;
 }
-const ALL = [].concat(...FILES.map(f => sites(f[1], f[0]))).filter(s => (!FN.length || FN.includes(s.fn)) && (!FILE || s.file.includes(FILE)));
+const ALL = [].concat(...FILES.filter(f => !K.data || !K.data.test(f[0])).map(f => sites(f[1], f[0]))).filter(s => (!FN.length || FN.includes(s.fn)) && (!FILE || s.file.includes(FILE)));
 ALL.forEach((s, i) => { s.i = i; });
 const lineOf = s => { const src = FILES.find(f => f[0] === s.file)[1], a = src.lastIndexOf('\n', s.at) + 1, b = src.indexOf('\n', s.at), k = s.at - a, line = src.slice(a, b < 0 ? src.length : b); return (k > 70 ? '…' : '') + line.slice(Math.max(0, k - 70), k) + '⟦' + (s.was.length > 60 ? s.was.slice(0, 60) + '…' : s.was) + ' → ' + (s.to || '없음') + '⟧' + line.slice(k + s.len, k + s.len + 60); };
 
