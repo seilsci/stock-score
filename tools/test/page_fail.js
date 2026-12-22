@@ -1,12 +1,12 @@
 // 서버·자료 파일이 안 될 때의 주식 화면(종목·매매일지·백테스트): ① 연결 끊김 ② 서버는 적었는데 답만 못 받음 ③ 구글 오류 쪽(HTML)이 옴 ④ 자료 파일이 없거나 깨짐 ⑤ 두 기기에서 동시에
 //   화면 오류가 없는지, 지난 자료·까닭·다시 불러오기 단추가 보이는지, 내 일지(?x=1)의 체결이 사라지거나 두 번 들어가거나 지운 것이 되살아나지 않는지 봄
 // 언제 썼나: 2026-12-22 사용자 "두 곳에서 동시에 저장, 중간에 끊김, 구글이나 외부 사이트가 응답하지 않을 때"
-// 쓰는 법: node tools/test/page_fail.js   (저장소 파일을 작은 http 서버로 열고 서버·시세는 모두 가짜 — cases/stock.js. 실제 시트·바깥에는 아무것도 안 감)
+// 쓰는 법: node tools/test/page_fail.js   (저장소 파일을 작은 http 서버로 열고 서버·시세는 모두 가짜 — cases/stock.js. 실제 시트·바깥에는 아무것도 안 감, 글꼴도 안 받음: 늦게 오면 높이가 달라짐)
 // 통과 기준: 마지막 줄 '모두 통과', 종료 코드 0(약 45초). 실제 서버로 여는 점검은 tools/dev/pages.js
 const path = require('path'), M = require('./mock'), K = require('./cases/stock'), { openPage, servers, web, wait, eq, stepOf, runAll } = require('./page'), ROOT = path.join(__dirname, '..', '..');
 // 가짜 시세로 하루 갱신까지 마친 서버. o = {up: 값 곱하기, off: 안 되는 곳}
 function stock(sheets) { const o = { now: () => K.now, net: { up: 1, log: [], rate: 'wave' } }, srv = servers({ st: Object.assign(K.sheets(M), sheets) }, { now: o.now, spare: 990, fetch: K.fake(o) }); srv.net = o.net; srv.st.updateAll(); return srv; }
-const open = (srv, w, page, o) => openPage({ st: srv.st }, Object.assign({ url: w.url + page, now: K.now, flow: true }, o)).then(P => { P.p.setDefaultTimeout(8000); return P; });
+const open = (srv, w, page, o) => openPage({ st: srv.st }, Object.assign({ url: w.url + page, now: K.now, flow: true, block: true }, o)).then(P => { P.p.setDefaultTimeout(8000); return P; });
 const T = (id, side, qty, px, o) => Object.assign({ id, d: '2026-11-0' + (id % 9 + 1), side, name: '가짜 ' + id, code: '000020', qty, px, cur: 'KRW', fx: 1, fee: 0, tax: 0 }, o);
 
 async function index(log) {
