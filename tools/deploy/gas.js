@@ -5,7 +5,7 @@
 //                ② 저장소 파일(apps-common + 서버 폴더)로 통째로 바꿔 올리고 새 버전을 만듦(옛 버전은 그대로 남음)
 //                ③ 새 버전을 확인용 주소(웹 앱 배포를 잠깐 하나 더 만들었다가 지움)에서 먼저 불러 답하는지 보고, 지금 판의 답과 견줌(실제 자료). 다른 칸 이름과 개수만 찍음
 //                   — 뜻한 변경도 나오므로 멈추지는 않음 → 로그의 '앞 판과 답'을 사람이 봄(2026-12-22 사용자 "의도해서 바꾼 것 말고는 화면과 결과가 전과 같아야 해")
-//                ④ 쓰던 주소에 새 버전을 걸고 불러 새 판이 답하는지 봄(바꾼 뒤 20초쯤은 구글이 옛 판·새 판을 번갈아 답함) ⑤ 안 되면 받아 둔 코드·앞 버전으로 되돌리고 실패로 끝냄
+//                ④ 쓰던 주소에 새 버전을 걸고 불러 새 판이 답하는지 봄(바꾼 뒤 4~60초는 구글이 옛 판·새 판을 번갈아 답함 → 그동안은 4분까지 기다림) ⑤ 안 되면 받아 둔 코드·앞 버전으로 되돌리고 실패로 끝냄
 // 판 번호: config.gs의 BUILD_ 값을 올릴 때 코드 내용으로 만든 번호로 바꿔 넣음 → 코드가 바뀌면 서버 저장본(6시간)을 저절로 버림(손으로 번호 올리는 것을 잊을 일이 없음)
 // 쓰는 법: GitHub Actions(.github/workflows/deploy-apps-script.yml)에서만 — node tools/deploy/gas.js <deploy|check|pull|back|diff> [서버 이름…]
 //          check = 지금 배포된 버전 번호·편집기와 저장소가 같은지 보기만 · pull = 편집기에서 고친 것을 저장소 폴더로(커밋은 워크플로가) · 이름을 비우면 전부(BEFORE = 앞 커밋이 있으면 그 뒤로 바뀐 서버만)
@@ -82,7 +82,8 @@ function changes(from, to, W) {
 // 권한이 필요한 구글 서비스 가운데 새로 쓰는 것(있으면 시트에서 한 번 권한 허용이 필요할 수 있음)
 const services = files => new Set(files.filter(f => f.type === 'SERVER_JS').flatMap(f => f.source.replace(/\/\/.*$/gm, '').match(/\b(SpreadsheetApp|UrlFetchApp|MailApp|GmailApp|DriveApp|ScriptApp|CalendarApp|DocumentApp|FormApp|SlidesApp)(?=\.)/g) || []));
 
-// ---------- 웹 앱을 실제로 불러 보기: 두 번(처음 = 저장본 없이 계산, 다음 = 저장본). build를 주면 두 번 다 그 판이 답해야 함 ----------
+// ---------- 웹 앱을 실제로 불러 보기: 두 번(처음 = 저장본 없이 계산, 다음 = 저장본). build를 주면 두 번 다 그 판이 답해야 함.
+// 오류는 tries번까지 다시, 옛 판이 답하는 것은 구글이 아직 바꾸는 중이라 4분까지 기다림(2026-12-22 주식은 53초로도 모자라 멀쩡한 새 판을 되돌렸음) ----------
 async function ask(t, url) {
   const t0 = Date.now(), r = await fetch(url + (t.get || ''), t.call ? { method: 'POST', body: JSON.stringify({ k: E[t.key], fn: t.call, args: [], b: 1 }) } : {}), s = await r.text(), ms = Date.now() - t0;
   let j = {}; try { j = JSON.parse(s); } catch (e) { if (t.call) throw new Error('답을 못 읽음(HTTP ' + r.status + ')'); }
@@ -91,11 +92,12 @@ async function ask(t, url) {
   return { ms, inner: j.ms, kb: Math.round(s.length / 1024), b: j.b, once: j.v && j.v.once };
 }
 async function live(t, url, build, tries) {
-  for (let n = 1; ; n++) {
+  const t0 = Date.now(); let n = 0;
+  for (;;) {
     try {
-      const r = []; while (r.length < 2) { const a = await ask(t, url); if (build && a.b !== build) throw new Error('아직 옛 판이 답함'); r.push(a); }
-      return { text: r.map(x => x.ms + 'ms' + (x.inner === undefined ? '' : '(서버 ' + x.inner + ')')).join(' → ') + ' · ' + r[1].kb + 'KB', once: r[0].once };
-    } catch (e) { if (n >= tries) { e.live = true; throw e; } await sleep(5000); }
+      const r = []; while (r.length < 2) { const a = await ask(t, url); if (build && a.b !== build) throw Object.assign(new Error('아직 옛 판이 답함'), { late: true }); r.push(a); }
+      return { text: r.map(x => x.ms + 'ms' + (x.inner === undefined ? '' : '(서버 ' + x.inner + ')')).join(' → ') + ' · ' + r[1].kb + 'KB', once: r[0].once, sec: Math.round((Date.now() - t0) / 1000) };
+    } catch (e) { if (e.late ? Date.now() - t0 > (G ? 4000 : 240e3) : ++n >= tries) { e.live = true; throw e; } await sleep(5000); }
   }
 }
 
@@ -147,7 +149,7 @@ async function deploy(nm, t) {
     const v = await save('auto ' + stamp);
     if (before) await trial(v, async u => { say('확인용 주소에서 새 판: ' + (await live(t, u, nw.build, 6)).text); if (t.same) say('앞 판과 답(실제 자료): ' + compare(t, await answers(t, url), await answers(t, u))); });
     moved = true; await point(v, 'auto ' + stamp);
-    const r = await live(t, url, nw.build, 8); say('✔ 새 판이 답함(버전 ' + (v0 ? v0 + ' → ' : '') + v + (nw.build ? ', 판 ' + nw.build : '') + '): ' + r.text + (r.once ? ' · 안 끝난 한 번만 정리: ' + (r.once.join(' ') || '없음') : ''));
+    const r = await live(t, url, nw.build, 8); say('✔ 새 판이 답함(버전 ' + (v0 ? v0 + ' → ' : '') + v + (nw.build ? ', 판 ' + nw.build : '') + ', 바뀌는 데 ' + r.sec + '초): ' + r.text + (r.once ? ' · 안 끝난 한 번만 정리: ' + (r.once.join(' ') || '없음') : ''));
   } catch (e) {
     e.said = true; say('✖ 배포 실패: ' + e.message);
     if (!before && e.live) { say('앞 판도 확인이 안 됐던 것이라 되돌리지 않음 — 웹 앱 배포·키(Secrets)를 확인하세요.'); throw e; }
