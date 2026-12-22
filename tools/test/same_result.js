@@ -30,7 +30,7 @@ function run(root, name, reverse, isNew, down) {
   if (c.prep) c.prep(sheets, M);
   const ctx = M.server(path.join(root, K.dir), sheets, props, o); if (K.setup) K.setup(ctx, o);
   M.reset(ctx.__C);
-  const rec = (label, f) => { let r; ctx.__fresh(); const c0 = Object.assign({}, ctx.__C); WHERE = isNew ? [] : null; try { r = plain(f()); } catch (e) { r = { 오류: String(e && e.message || e) }; } if (typeof r === 'string' && /^[[{]/.test(r)) r = JSON.parse(r); if (r && r.ms !== undefined) { delete r.ms; delete r.b; } drop(r); if (r && r.v) { if (typeof r.v === 'string' && /^[[{]/.test(r.v)) r.v = JSON.parse(r.v); drop(r.v); } steps.push([label, r, callsOf(c0, ctx.__C), WHERE]); WHERE = null;
+  const rec = (label, f) => { let r; ctx.__fresh(); const c0 = Object.assign({}, ctx.__C); WHERE = isNew ? [] : null; try { r = plain(f()); } catch (e) { r = { 오류: String(e && e.message || e) }; } if (typeof r === 'string' && /^[[{]/.test(r)) r = JSON.parse(r); if (r && r.ms !== undefined) delete r.ms; drop(r); if (r && r.v) { if (typeof r.v === 'string' && /^[[{]/.test(r.v)) r.v = JSON.parse(r.v); drop(r.v); } steps.push([label, r, callsOf(c0, ctx.__C), WHERE]); WHERE = null;
     if (SELF && K.step && r) try { (K.step(x, r, label) || []).forEach(m => rule.push(label.slice(0, 90) + ' ⇒ ' + m)); } catch (e) { rule.push('step이 멈춤: ' + (e && e.stack || e)); }
     return r; };
   const x = {

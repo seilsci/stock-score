@@ -123,7 +123,7 @@ function trigEnsure_(fn, make) { if (trigHas_(fn)) return false; trigNew_(fn, ma
 // ---------- 웹 앱 응답 ----------
 function json_(o) { return ContentService.createTextOutput(typeof o === 'string' ? o : JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }   // 글자면 이미 JSON으로 보고 그대로
 // 화면·큐가 보낸 {k: 키, fn: 함수 이름, args: [...]} → 스크립트 속성 HH_KEY와 키가 같고 api() 목록에 있는 함수만 부름
-// 응답 {ok:true, v: 값, ms: 서버 안에서 걸린 시간, b: 판 번호(config.gs의 BUILD_, 배포가 새 판이 답하는지 봄)} 또는 {ok:false, err: 글}
+// 응답 {ok:true, v: 값, ms: 서버 안에서 걸린 시간} 또는 {ok:false, err: 글}. 요청에 b:1이 있을 때만(배포 확인) 판 번호 b(config.gs의 BUILD_)도 — 다른 저장소가 받는 답 모양은 안 바꿈
 function apiPost_(e, api) {
   var t0 = Date.now();
   try {
@@ -132,7 +132,7 @@ function apiPost_(e, api) {
     if (!b || b.k !== P.HH_KEY) return json_({ ok: false, err: 'badkey' });
     var A = api(); if (!Object.prototype.hasOwnProperty.call(A, b.fn)) return json_({ ok: false, err: '허용되지 않은 요청' });
     var v = A[b.fn].apply(null, b.args || []);
-    return json_({ ok: true, v: v === undefined ? null : v, ms: Date.now() - t0, b: BUILD_ });
+    return json_({ ok: true, v: v === undefined ? null : v, ms: Date.now() - t0, b: b.b ? BUILD_ : undefined });
   } catch (err) { return json_({ ok: false, err: String(err && err.message || err) }); }
   finally { REQ_P_ = null; }
 }

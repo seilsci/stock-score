@@ -4,6 +4,7 @@
 // 하는 일(deploy): ① 편집기 코드·지금 버전을 받아 두고 지금 웹 앱을 한 번 불러 봄. 편집기에서 손으로 고친 것(= 배포된 버전과 다른 것)이 있으면 덮지 않고 멈춤
 //                ② 저장소 파일(apps-common + 서버 폴더)로 통째로 바꿔 올림 ③ 새 버전을 만들어 같은 웹 앱 주소에 검(옛 버전은 그대로 남음)
 //                ④ 웹 앱을 실제로 불러 새 판이 답하는지 봄 ⑤ 안 되면 받아 둔 코드·앞 버전으로 되돌리고 실패로 끝냄
+//                ⑥ 되면 바꾸기 바로 전에 받아 둔 답과 견줌(실제 자료): 다른 칸 이름과 개수만 찍음. 뜻한 변경도 나오므로 되돌리지는 않음 → 로그의 '앞 판과 답'을 사람이 봄(2026-12-22 사용자 "의도해서 바꾼 것 말고는 화면과 결과가 전과 같아야 해")
 // 판 번호: config.gs의 BUILD_ 값을 올릴 때 코드 내용으로 만든 번호로 바꿔 넣음 → 코드가 바뀌면 서버 저장본(6시간)을 저절로 버림(손으로 번호 올리는 것을 잊을 일이 없음)
 // 쓰는 법: GitHub Actions(.github/workflows/deploy-apps-script.yml)에서만 — node tools/deploy/gas.js <deploy|check|pull|back> [서버 이름…]
 //          check = 지금 배포된 버전 번호·편집기와 저장소가 같은지 보기만 · pull = 편집기에서 고친 것을 저장소 폴더로(커밋은 워크플로가) · 이름을 비우면 전부(BEFORE = 앞 커밋이 있으면 그 뒤로 바뀐 서버만)
@@ -14,14 +15,16 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), { execFileSync } = require('child_process');
 const E = process.env, ROOT = E.GITHUB_WORKSPACE || process.cwd(), G = E.GAS_TEST;   // GAS_TEST = 시험용 가짜 구글 주소
 const API = (G || 'https://script.googleapis.com') + '/v1/projects/', LOGIN = (G || 'https://oauth2.googleapis.com') + '/token', WEB = (G || 'https://script.google.com') + '/macros/s/';
+// same = 앞 판과 답을 견줄 읽기 [함수, 인자…](get 서버는 주소 뒤에 붙이는 말). 시트에 쓰거나 바깥에 묻는 함수는 넣지 않음
 // 저장소 → 서버 이름 → dir 서버 폴더, id·dep·key = Secrets 이름, call = 확인으로 부를 읽기 함수(키로 doPost), get = 키 없는 서버는 이 주소로 GET(want = 기대하는 답, 답이 JSON이면 b = 판 번호), html = 화면 파일을 만드는 명령(끝에 나갈 파일), also = 이 파일들이 바뀌어도 배포
+const YM = n => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)).toISOString().slice(0, 7); };
 const TARGETS = {
   'household-ledger': {
-    가계부: { dir: 'apps-script', id: 'SCRIPT_ID', dep: 'DEPLOYMENT_ID', key: 'HH_KEY', call: 'homeBoot', html: ['Index', 'python3', 'tools/pages/build.py', '--gas'], also: /^tools\/pages\/(common\.js|common-end\.html)$/ },
-    할일: { dir: 'apps-todo', id: 'TD_SCRIPT_ID', dep: 'TD_DEPLOYMENT_ID', key: 'TD_KEY', call: 'tdBoot' }
+    가계부: { dir: 'apps-script', id: 'SCRIPT_ID', dep: 'DEPLOYMENT_ID', key: 'HH_KEY', call: 'homeBoot', same: [['homeBoot'], ['homeLoan'], ['homeFc'], ['todoHh'], ['homeTxns', YM(-13), YM(1), ''], ['txChunks']], html: ['Index', 'python3', 'tools/pages/build.py', '--gas'], also: /^tools\/pages\/(common\.js|common-end\.html)$/ },
+    할일: { dir: 'apps-todo', id: 'TD_SCRIPT_ID', dep: 'TD_DEPLOYMENT_ID', key: 'TD_KEY', call: 'tdBoot', same: [['tdBoot']] }
   },
-  'flight-tracker': { 항공권: { dir: 'apps-flight', id: 'FL_SCRIPT_ID', dep: 'FL_DEPLOYMENT_ID', key: 'FL_KEY', call: 'flightBoot' } },
-  'stock-score': { 주식: { dir: 'apps-script', id: 'SCRIPT_ID', dep: 'DEPLOYMENT_ID', get: '?lite=1', want: t => Array.isArray(JSON.parse(t).rows) } },
+  'flight-tracker': { 항공권: { dir: 'apps-flight', id: 'FL_SCRIPT_ID', dep: 'FL_DEPLOYMENT_ID', key: 'FL_KEY', call: 'flightBoot', same: [['flightBoot']] } },
+  'stock-score': { 주식: { dir: 'apps-script', id: 'SCRIPT_ID', dep: 'DEPLOYMENT_ID', get: '?lite=1', same: ['?lite=1', '?ch=1', '?pre=1', '?all=1', ''], want: t => Array.isArray(JSON.parse(t).rows) } },
   'decoder-helper': { 디코더: { dir: 'apps-script', id: 'SCRIPT_ID', dep: 'DEPLOYMENT_ID', get: '', want: t => t.trim() === 'ok' } }
 };
 const sleep = ms => new Promise(z => setTimeout(z, G ? 5 : ms)), sayOf = nm => s => console.log('[' + nm + '] ' + s), EXT = { SERVER_JS: '.gs', HTML: '.html', JSON: '.json' }, BUILD_RE = /(var BUILD_ = ')[^']*(')/;
@@ -79,7 +82,7 @@ const services = files => new Set(files.filter(f => f.type === 'SERVER_JS').flat
 
 // ---------- 웹 앱을 실제로 불러 보기: 두 번(처음 = 저장본 없이 계산, 다음 = 저장본) ----------
 async function ask(t, url) {
-  const t0 = Date.now(), r = await fetch(url + (t.get || ''), t.call ? { method: 'POST', body: JSON.stringify({ k: E[t.key], fn: t.call, args: [] }) } : {}), s = await r.text(), ms = Date.now() - t0;
+  const t0 = Date.now(), r = await fetch(url + (t.get || ''), t.call ? { method: 'POST', body: JSON.stringify({ k: E[t.key], fn: t.call, args: [], b: 1 }) } : {}), s = await r.text(), ms = Date.now() - t0;
   let j = {}; try { j = JSON.parse(s); } catch (e) { if (t.call) throw new Error('답을 못 읽음(HTTP ' + r.status + ')'); }
   if (t.call) { if (!j.ok) throw new Error(String(j.err || '?').slice(0, 200)); }
   else { let ok = false; try { ok = t.want(s); } catch (e) { } if (!ok) throw new Error('답이 이상함(HTTP ' + r.status + ')'); }
@@ -91,6 +94,24 @@ async function live(t, url, build, tries) {
     catch (e) { if (n >= tries) { e.live = true; throw e; } await sleep(5000); }
   }
 }
+
+// 앞 판과 새 판의 답 견주기: same의 읽기를 한꺼번에 불러 둔 답 → 다른 칸의 길과 개수. 값은 안 찍고, 코드가 정한 영문 이름이 아닌 칸(사람이 지은 이름·날짜)은 *로. 늘 달라지는 판 번호·만든 시각은 뺌
+const answers = (t, url) => Promise.all((t.same || []).map(async c => {
+  try {
+    const r = await fetch(url + (t.call ? '' : c), t.call ? { method: 'POST', body: JSON.stringify({ k: E[t.key], fn: c[0], args: c.slice(1) }) } : {}), j = JSON.parse(await r.text());
+    return !t.call ? j : !j.ok ? null : typeof j.v === 'string' && /^[[{]/.test(j.v) ? JSON.parse(j.v) : j.v;
+  } catch (e) { return null; }
+}));
+function differ(a, b, p, out) {
+  if (JSON.stringify(a) === JSON.stringify(b)) return out;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) { out[p] = (out[p] || 0) + 1; return out; }
+  new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => { if (!/^(build|tdbuild|b|made)$/.test(k)) differ(a[k], b[k], p + (Array.isArray(a) ? '[]' : '.' + (/^[a-z]\w{0,15}$/i.test(k) ? k : '*')), out); });
+  return out;
+}
+const compare = (t, was, now) => t.same.map((c, i) => {
+  const nm = t.call ? c[0] : c || '(기본)', d = was[i] && now[i] ? differ(was[i], now[i], '', {}) : null, L = d && Object.keys(d);
+  return nm + (!d ? ' 못 견줌(' + (was[i] ? '새 판' : '앞 판') + '이 답을 안 줌)' : !L.length ? ' 같음' : ' 다름(' + L.slice(0, 12).map(k => k + (d[k] > 1 ? ' ×' + d[k] : '')).join(', ') + (L.length > 12 ? ' 외 ' + (L.length - 12) + '가지' : '') + ')');
+}).join(' · ');
 
 // 그 서버의 지금 상태: 편집기 코드(files) · 웹 앱이 쓰는 버전(ver, 만든 말 about) · 배포 뒤 편집기에서 손으로 고친 것(hand, 없으면 '')
 async function open(nm, t) {
@@ -110,11 +131,12 @@ async function deploy(nm, t) {
   say('파일 ' + nw.files.length + '개 · ' + (changes(old, nw.files, ['새로', '바뀜', '없앰']) || '편집기와 같음'));
   const s0 = services(old), s1 = [...services(nw.files)].filter(x => !s0.has(x)); if (s1.length) say('⚠ 새로 쓰는 서비스 ' + s1.join('·') + ' — 확인이 안 되면 편집기에서 아무 함수나 한 번 돌려 권한을 허용해야 해요');
   if (!dep) { await put(nw.files); say(t.dep + '가 아직 없어 올리기만 함(첫 웹 앱 배포는 편집기에서)'); return; }
-  let before = ''; try { before = (await live(t, url, '', 2)).text; say('앞 판(버전 ' + v0 + '): ' + before); } catch (e) { say('⚠ 앞 판부터 확인이 안 됨: ' + e.message); }
+  let before = '', was; try { before = (await live(t, url, '', 2)).text; say('앞 판(버전 ' + v0 + '): ' + before); was = await answers(t, url); } catch (e) { say('⚠ 앞 판부터 확인이 안 됨: ' + e.message); }
   try {
     await put(nw.files);
     const v = await save('auto ' + stamp); await point(v, 'auto ' + stamp);
     const r = await live(t, url, nw.build, 8); say('✔ 새 판이 답함(버전 ' + (v0 ? v0 + ' → ' : '') + v + (nw.build ? ', 판 ' + nw.build : '') + '): ' + r.text + (r.once ? ' · 안 끝난 한 번만 정리: ' + (r.once.join(' ') || '없음') : ''));
+    if (was && was.length) say('앞 판과 답(실제 자료): ' + compare(t, was, await answers(t, url)));
   } catch (e) {
     e.said = true; say('✖ 배포 실패: ' + e.message);
     if (!before && e.live) { say('앞 판도 확인이 안 됐던 것이라 되돌리지 않음 — 웹 앱 배포·키(Secrets)를 확인하세요.'); throw e; }
