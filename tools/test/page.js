@@ -6,7 +6,7 @@
 // o.delay = 응답 지연(ms, 또는 {함수 이름: ms}), o.hold = 이 약속(Promise)이 끝날 때까지 답을 붙잡음(받는 동안의 화면을 볼 때 — 시간으로 재면 PC가 느릴 때 놓침, 2026-12-22),
 // o.fail = 처음 n번 연결 실패, o.failFn = {함수 이름: n} 그 함수만 처음 n번 연결 실패,
 // o.cut = {함수 이름 또는 '*'(전부)·save(읽기 말고 저장만): 'cut' 보내기 전에 끊김 | 'lost' 서버는 다 했는데 답만 못 받음 | 'html' 서버는 다 했는데 구글 오류 쪽이 옴 | 'err' 서버가 거절} — 시험 도중에 바꿔도 됨(그때부터),
-// o.url = file:// 대신 이 주소로 엶(새 판 확인처럼 http가 필요한 시험), o.init = 페이지 코드보다 먼저 돌릴 함수(예: fetch 기록), o.now = 화면 시계를 이 때로 고정(서버는 servers(…, {now: () => 때}), o.flow = 고정하지 않고 이 때부터 흐르게 — Date.now()를 번호로 쓰는 화면), o.query = 주소 뒤에 붙일 글, o.block = 바깥 주소(글꼴·통계)는 모두 막음
+// o.url = 만들어 둔 화면(page) 대신 이 주소로 엶. page는 작은 http 서버로 엶(file://로 열면 새로고침 때 기기 저장(localStorage)을 가끔 통째로 잃어 시험이 흔들림, 2026-12-23: 36번 중 9번 → 0번), o.init = 페이지 코드보다 먼저 돌릴 함수(예: fetch 기록), o.now = 화면 시계를 이 때로 고정(서버는 servers(…, {now: () => 때}), o.flow = 고정하지 않고 이 때부터 흐르게 — Date.now()를 번호로 쓰는 화면), o.query = 주소 뒤에 붙일 글, o.block = 바깥 주소(글꼴·통계)는 모두 막음
 // o.quick = 다시 시도 간격(공통 pgTry의 1.5초)을 기다리지 않음(간격이 맞는지는 pages_common.js가 봄),
 // 가계부 화면은 저장마다 '먼저 보이기(show)' 뒤 '되돌리기(undo)'를 한 번 해 보고 화면 자료(D·TXC)가 처음과 같은지 봄 → 다르면 돌려주는 errs에 '되돌리기가 …'로(저장에 실패했을 때 화면에 틀린 값이 남는 것, 2026-12-22)
 // 시험을 걸음으로 적기: runAll([async log => { const step = stepOf(log, P); await step('무엇이 어떻게', async () => { eq(본 값, 이어야 할 값, '무엇'); if (!await wait(p, 조건)) return '틀린 까닭'; }); await P.b.close(); }, …]) → 동시에 돌리고 걸음마다 ✔·✖, 화면 오류가 나면 그 걸음이 실패, 실패가 있으면 종료 코드 1
@@ -33,8 +33,9 @@ function servers(sheets, opt) {
 const answer = (ctx, req) => { const raw = req.postData(); return (raw === null ? ctx.doGet({ parameter: Object.fromEntries(new URL(req.url()).searchParams) }) : ctx.doPost({ postData: { contents: raw } })).getContent(); };
 const nameOf = req => { const raw = req.postData(); if (raw === null) return '?' + (new URL(req.url()).search.slice(1).split('=')[0]); try { const b = JSON.parse(raw); return b.fn || b.op || ''; } catch (e) { return '기록'; } };   // JSON이 아닌 글 = 디코더의 판 기록
 async function openPage(srv, o) {
-  o = o || {};
-  const b = o.browser || await chromium.launch(), c = o.context || await b.newContext({ viewport: { width: o.width || 393, height: o.height || 900 } });
+  const b = o && o.browser || await chromium.launch(), w = o && o.url ? null : await web(STOCK);
+  if (w) { o = Object.assign({ page: 'household' }, o); o.url = w.url + o.page + '/index.html'; b.on('disconnected', w.close); }
+  const c = o.context || await b.newContext({ viewport: { width: o.width || 393, height: o.height || 900 } });
   const p = await c.newPage(), errs = [], calls = [], by = {}, ks = Object.keys(srv); let nf = 0; const nff = {};
   p.on('pageerror', e => errs.push(String(e)));
   // 창이 열리고 0.05초 뒤 커서를 옮기는 화면은 컴퓨터가 바쁠 때 적던 글이 딴 칸으로 감 → 빈 채면 한 번 더 적음(2026-12-23 smoke가 가끔 실패하던 까닭)
@@ -43,7 +44,7 @@ async function openPage(srv, o) {
   if (o.now) await p.clock[o.flow ? 'setSystemTime' : 'setFixedTime'](new Date(o.now)); if (o.init) await p.addInitScript(o.init);
   if (o.quick) await p.addInitScript(() => { const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 1500 ? 20 : ms, ...a); });   // 화면 시계(clock)보다 뒤에 넣어야 먹음
   // 바깥으로는 아무것도 안 보냄(글꼴만 받고, block이면 글꼴도 막음): 시험이 진짜 서버에 기록을 넣거나 방문 수를 올리지 않게(2026-12-22 디코더 시험 23판이 진짜 기록 시트에 들어감)
-  await p.route(u => /^http/.test(u.protocol) && !(o.url || '').startsWith(u.origin) && (o.block || !/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)), r => r.abort());
+  await p.route(u => /^http/.test(u.protocol) && !o.url.startsWith(u.origin) && (o.block || !/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)), r => r.abort());
   for (const k of ks) { by[k] = []; await p.route(APPS[k][0], async r => {
     const say = s => { calls.push(s); by[k].push(s); }, req = r.request(), fn = nameOf(req);
     if (o.fail && nf < o.fail) { nf++; say('(실패)'); return r.abort('failed'); }
@@ -59,7 +60,7 @@ async function openPage(srv, o) {
       window.saveNow = j => { if (j.show && j.undo && !j.add) { const a = snap(); j.show(); j.undo(); const b = snap(); if (a !== b) window.__undoBad('되돌리기가 처음과 다름(' + (j.fn || '') + ' ' + (j.key || '') + '): ' + at(a, b)); } return real(j); }; window.saveNow.w = 1; }).catch(() => { });
     p.on('load', wrap);
   }
-  await p.goto((o.url || 'file://' + path.join(STOCK, o.page || 'household', 'index.html')) + (o.query || ''));
+  await p.goto(o.url + (o.query || ''));
   return { b, c, p, errs, calls, by };
 }
 // ---------- 걸음 ----------

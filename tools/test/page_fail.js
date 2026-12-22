@@ -86,10 +86,12 @@ async function mine(log) {   // 내 일지(?x=1): 두 기기 + 서버
   if (B.errs.length) log('✖ 다른 기기의 화면 오류 — ' + B.errs.join(' | '));
   w.close(); await A.b.close();
 }
-async function test(log) {
-  const w = await web(ROOT), srv = stock(), P = await open(srv, w, 'backtest.html'), { p } = P, step = stepOf(log, P);
+async function test(log) {   // now: 0 = 가짜 시계 안 씀(가짜 시계에서는 '새로 연 것인지'를 못 물어봄)
+  const w = await web(ROOT), srv = stock(), P = await open(srv, w, 'backtest.html', { now: 0 }), { p } = P, step = stepOf(log, P);
   await step('백테스트: 장부 숫자 파일이 없거나 깨져도 적힌 값 그대로', async () => { const get = () => p.$$eval('[data-st]', a => a.map(e => e.textContent)), a = await get(); if (!a.length || a.some(t => !t.trim())) return '빈 값이 있음'; for (const x of [404, 0, '<html>', '{}', '{"text":{},"num":{},"oy":[1]}']) { w.bad = { 'tools/learn/result/site_stats.json': x }; await p.reload(); await p.waitForTimeout(250); const b = await get(); eq([b.length, b.some(t => !t.trim())], [a.length, false], x + ' 때 [칸 수, 빈 값]'); } });
-  await step('백테스트: 첫 그림 뒤로 미룬 자리 잡기는 바로 풀리고 높이는 새로고침 때와 같음', async () => { const h = () => p.evaluate(() => [document.documentElement.classList.contains('cv'), document.documentElement.scrollHeight]), url = p.url(); w.bad = {}; await p.goto('about:blank'); await p.goto(url); await p.waitForTimeout(400); const a = await h(); await p.reload(); await p.waitForTimeout(400); eq(a, await h(), '[남은 표시, 높이]'); if (a[0]) return '표시가 안 풀림'; });
+  await step('백테스트: 첫 그림 뒤로 미룬 자리 잡기는 바로 풀리고 높이도 그대로', async () => { const url = p.url(); w.bad = {}; await p.addInitScript(() => { new MutationObserver(() => { if (document.documentElement.classList.contains('cv')) window.__cv = 1; }).observe(document, { attributes: true, subtree: true }); }); await p.goto('about:blank'); await p.goto(url);
+    if (!await wait(p, () => !document.documentElement.classList.contains('cv'), null, 4000)) return '표시가 안 풀림'; const h = () => p.evaluate(() => [window.__cv || 0, document.documentElement.scrollHeight]), a = await h(); await p.addStyleTag({ content: '*{content-visibility:visible!important}' }); eq(a, [1, (await h())[1]], '[미뤘나, 높이]');
+    await p.reload(); eq((await h())[0], 0, '새로고침 때 미룸(보던 자리를 맞춰야 해서 안 함)'); });
   w.close(); await P.b.close();
 }
 runAll([index, book, mine, test]);
