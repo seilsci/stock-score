@@ -1803,8 +1803,8 @@ function loadPlan(){
   if(PLAN_BUSY||PLAN||PLAN_ERR) return; PLAN_BUSY=true; PLAN_ERR=null;     // 실패(PLAN_ERR)한 뒤에는 다시 안 불러옴 — 예전에는 실패하면 화면을 계속 다시 그리는 반복이 생겼음
   var ps=[
     new Promise(function(res){ loadBars(res); }),
-    fetch('tools/learn/costs.json').then(function(r){ return r.json(); }).then(function(c){ COSTS=c; }),
-    fetch(API).then(function(r){ return r.json(); }),
+    fetchJ('tools/learn/costs.json').then(function(c){ COSTS=c; }),
+    fetchJ(API),                                                           // 실패하면 두 번 더(한 번 놓치면 PLAN_ERR로 끝나므로)
     holdLive()
   ];
   Promise.all(ps).then(function(r){
@@ -2844,6 +2844,11 @@ function myCardsHtml(T,noHead){                  // 카드 보기: 매매일지 
   });
   return h;
 }
+function myReplace(a){                            // 체결 목록을 통째로 a로 바꿈. 없어진 체결은 지운 목록(MYDEL)에 넣음 — 안 넣으면 다른 기기와 합칠 때 되살아남
+  var keep={}; a.forEach(function(t){ keep[t.id]=1; });
+  MYDEL=MYDEL.concat(MY.map(function(t){ return t.id; })).filter(function(d,i,all){ return !keep[d]&&all.indexOf(d)===i; });
+  MY=a; mySave(); renderMy();
+}
 function myMerge(a){                              // 체결 목록 a를 지금 것에 더함(같은 번호거나 날짜·종목·종류·수량·가격·금액이 같은 건 건너뜀). 더한 건수를 돌려줌
   var sig=function(t){ return [t.d,myKey(t),t.side,t.qty,t.px,t.amt||0].join('|'); }, have={}, ids={}; MY.forEach(function(t){ have[sig(t)]=1; ids[t.id]=1; });
   var add=a.filter(function(t){ return t&&t.d&&t.side&&!ids[t.id]&&!have[sig(t)]; });
@@ -2957,7 +2962,7 @@ function wireMy(){
   };
   $('my-exp').onclick=function(){ var tx=JSON.stringify(MY); $('my-bk-t').value=tx; try{ navigator.clipboard.writeText(tx); }catch(e){} $('my-bk-t').select(); };
   $('my-imp2').onclick=function(){ try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)) throw 0; myMerge(a); }catch(e){ alert('불러올 수 없는 글이에요. 체결 목록 형태([...])로 붙여 넣어 주세요.'); } };
-  $('my-imp').onclick=function(){ try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)) throw 0; if(!confirm('지금 저장된 내 체결 '+MY.length+'건을 지우고 '+a.length+'건으로 바꿀까요?')) return; MY=a; MYDEL=MYDEL.filter(function(d){ return !a.some(function(t){ return t.id===d; }); }); mySave(); renderMy(); }catch(e){ alert('불러올 수 없는 글이에요. 내보내기로 만든 글을 그대로 붙여 넣어 주세요.'); } };
+  $('my-imp').onclick=function(){ try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)||a.some(function(t){ return !t||!t.id||!t.d||!t.side; })) throw 0; if(!confirm('지금 저장된 내 체결 '+MY.length+'건을 지우고 '+a.length+'건으로 바꿀까요?')) return; myReplace(a); }catch(e){ alert('불러올 수 없는 글이에요. 내보내기로 만든 글을 그대로 붙여 넣어 주세요.'); } };
 }
 var SUBV='hist';
 function applySub(){
@@ -3002,7 +3007,7 @@ function renderAll(){
 P_W.then(function(w){ W=w; if(DATA&&!START_BUSY) renderAll(); }).catch(function(){});
 P_BEN.then(function(b){ BENCH=b; if(b&&b.ksP){ BN={ks:'코스피 TR',sp:'S&P500 TR',nq:'나스닥100 TR'}; var bnE=document.getElementById('bn-note'); if(bnE) bnE.textContent='배당 포함 TR 지수, 수수료·세금 제외'; } if(DATA&&LED&&!START_BUSY) renderAll(); }).catch(function(){});
 P_GBM.then(function(g){ G=g; SC_CACHE={}; if(DATA&&!START_BUSY) renderAll(); }).catch(function(){});
-P_LED.then(function(l){ LED=l; LED0=l; FIRST_YM=Object.keys(l.months).sort()[0]; START_YM=FIRST_YM; START_Y=FIRST_YM.slice(0,4); calcRets(); PLAN_YM=nextYmOf(Object.keys(l.months).sort().pop()); }).catch(function(){})
+P_LED.then(function(l){ LED=l; LED0=l; FIRST_YM=Object.keys(l.months).sort()[0]; START_YM=FIRST_YM; START_Y=FIRST_YM.slice(0,4); calcRets(); PLAN_YM=nextYmOf(Object.keys(l.months).sort().pop()); })   // 장부를 못 받으면 맨 아래 catch로(예전엔 여기서 삼켜 빈 화면만 남았음)
 .then(function(){ return P_DIV.then(function(d){ DIVS=d||{}; }).catch(function(){}); }).then(function(){ return P_TRD; }).then(function(d){
   DATA=d; SNAP0=d.snapshots;
   var yms=Object.keys(d.snapshots).sort();
@@ -3045,7 +3050,7 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 <script defer src="fab.js?v=1127m"></script>
 <script>/* 새 판 확인 = 공통 pgVer(맨 위 @common, 2026-12-19): 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(PB, tools/pages/page_ver.py가 넣음)과 다르면 한 번만 새로 받아 새로고침.
    열 때·돌아올 때 확인. 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거") */
-(function(){var PB='4d8bf250';var n=location.pathname.split('/').pop(),VF=(!n||n==='index.html')?'version.txt':n.replace(/\.html?$/,'')+'.ver.txt';
+(function(){var PB='c6d21df7';var n=location.pathname.split('/').pop(),VF=(!n||n==='index.html')?'version.txt':n.replace(/\.html?$/,'')+'.ver.txt';
 function busy(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||document.querySelector('#sc-modal.open'));}
 function chk(){pgVer({ver:PB,file:VF,key:'ssBuild'+VF,busy:busy})}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk()});
