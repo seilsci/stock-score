@@ -1,4 +1,4 @@
-// 주문 전 알림 메일(취소 버튼 포함) 보내기 · 취소 여부 확인. Apps Script(Code.gs의 notify/status)를 부름.
+// 주문 전 알림 메일(취소 버튼 포함) 보내기 · 취소 여부 확인. Apps Script(order.gs의 notify·status)를 부름.
 //   node tools/kiwoom/notify.js test             시험 메일 1통 보내기(받는 곳 = Apps Script 소유 구글 계정 메일) → 메일의 '취소' 버튼을 눌러 보세요
 //   node tools/kiwoom/notify.js status 배치이름   그 배치가 취소됐는지 확인
 // 필요: 환경 변수 KIWOOM_NOTIFY_KEY (= Apps Script 스크립트 속성 MY_KEY 와 같은 값). 키는 화면에 안 찍음.

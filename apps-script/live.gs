@@ -1,0 +1,72 @@
+// =====================================================
+// 주식 서버
+// FILE   : live.gs
+// ROLE   : 그때그때 바깥에 물어 답하는 것 — 종목 찾기(q) · 지금 값(live) · 직전 마감 종가(px) · 보유 종목의 신호(hold) · 외국인·기관(flow)
+// RULES  : 시트를 읽지 않는다. 한 종목이 안 되면 그 종목만 뺀다(답 전체가 멈추지 않게)
+//          받는 값은 쉼표로 이은 코드. 한국 6자리는 야후에서 .KS → .KQ 차례로 찾는다
+// =====================================================
+
+function codes_(list, max) { return String(list).split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(String).slice(0, max); }
+// 같은 물음이 겹치면(여러 기기·잦은 새로고침) sec초 동안 같은 답(바깥 부르기 한도 보호) → JSON 글자
+function shortCache_(key, sec, fn) {
+  var cache = CacheService.getScriptCache(), fits = key.length <= 250, hit = fits && cache.get(key); if (hit) return hit;   // 저장본 열쇠는 250자까지
+  var s = JSON.stringify(fn()); if (fits && s.length < CACHE_CHUNK_) cache.put(key, s, sec); return s;
+}
+// 야후에 한꺼번에 물어 코드마다 처음 되는 답: pick(chart.result[0], 야후 이름)이 준 값
+function yahooEach_(codes, query, pick) {
+  var ask = [], out = {}; codes.forEach(function (c) { (/^\d{6}$/.test(c) ? [c + '.KS', c + '.KQ'] : [c]).forEach(function (y) { ask.push([c, y]); }); });
+  fetchAll_(ask.map(function (a) { return yahooUrl_(a[1], query); }), 50).forEach(function (t, i) { var c = ask[i][0], r = jsonOf_(t), v = null; if (out[c] || !r) return; try { v = pick(r.chart.result[0], ask[i][1]); } catch (e) { } if (v) out[c] = v; });
+  return out;
+}
+function curOf_(y, m) { return /\.(KS|KQ)$/.test(y) ? 'KRW' : (m.currency || 'USD'); }
+
+// 이름·코드 일부 → [{code, name, mk}] 10개까지(네이버 자동완성, 매매일지 체결 입력의 '목록에 없는 종목'용). 안 되면 빈 목록
+function searchRows_(q) {
+  q = txt_(q); if (!q) return [];
+  try {
+    var flat = [], out = [], seen = {}; (JSON.parse(fetchAll_(['https://ac.stock.naver.com/ac?q=' + encodeURIComponent(q) + '&target=stock'])[0]).items || []).forEach(function (x) { if (Array.isArray(x) && Array.isArray(x[0])) flat = flat.concat(x); else flat.push(x); });
+    flat.forEach(function (x) {
+      if (Array.isArray(x)) x = { name: x[0], code: x[1], typeCode: x[2], nationCode: x[4] };   // 옛 모양(배열)도 받음
+      var code = String(x && x.code || '').toUpperCase(), name = String(x && x.name || ''); if (!name || !/^[0-9A-Z.\-]{1,12}$/.test(code) || seen[code]) return; seen[code] = 1;
+      out.push({ code: code, name: name, mk: !/^\d{6}$/.test(code) && x.nationCode !== 'KOR' ? 'US' : /KOSDAQ|코스닥/i.test(x.typeCode || '') ? 'KOSDAQ' : 'KOSPI' });
+    });
+    return out.slice(0, 10);
+  } catch (e) { return []; }
+}
+
+// 지금 값 {코드: {px, prev 전일 종가, chg·pct 전일 대비, cur, src, t}}, 3초 기억. 한국은 네이버(거의 실시간), 없거나 미국은 야후(약 15분 늦음)
+function liveRows_(list) { var codes = codes_(list, 25); return shortCache_('lv:' + codes.join(','), 3, function () { return liveFetch_(codes); }); }
+function liveFetch_(codes) {
+  var out = {}, now = Date.now(), kr = codes.filter(function (c) { return /^\d{6}$/.test(c); });
+  var quote = function (px, prev, cur, src) { return { px: px, prev: prev > 0 ? prev : null, chg: prev > 0 ? px - prev : null, pct: prev > 0 ? (px / prev - 1) * 100 : null, cur: cur, src: src, t: now }; };
+  if (kr.length) try {
+    JSON.parse(fetchAll_(['https://polling.finance.naver.com/api/realtime?query=SERVICE_ITEM:' + kr.join(',')])[0]).result.areas.forEach(function (a) { (a.datas || []).forEach(function (d) { if (d.cd && +d.nv > 0) out[d.cd] = quote(+d.nv, +d.pcv, 'KRW', 'naver'); }); });
+  } catch (e) { }   // 안 되면 야후로
+  return Object.assign(out, yahooEach_(codes.filter(function (c) { return !out[c]; }), 'range=1d&interval=5m', function (r, y) { var m = r.meta, px = +m.regularMarketPrice; return px > 0 ? quote(px, +(m.chartPreviousClose || m.previousClose), curOf_(y, m), 'yahoo') : null; }));
+}
+
+// 직전 마감 종가 {코드: {px, date 거래소 날짜, cur, key 야후 이름}}. 오늘 장이 아직 안 끝났으면 오늘 봉은 뺌(체결 평가용)
+function pxRows_(list) {
+  var now = Date.now() / 1000;
+  return yahooEach_(codes_(list, 25), 'range=10d&interval=1d', function (r, y) {
+    var m = r.meta, q = r.indicators.quote[0].close, reg = m.currentTradingPeriod && m.currentTradingPeriod.regular, k = r.timestamp.length - 1;
+    while (k >= 0 && (q[k] == null || (reg && r.timestamp[k] >= reg.start && now < reg.end))) k--;
+    return k < 0 ? null : { px: q[k], date: new Date((r.timestamp[k] + (m.gmtoffset || 0)) * 1000).toISOString().slice(0, 10), cur: curOf_(y, m), key: y };
+  });
+}
+
+// 보유 종목(야후 이름 005930.KS·AAPL, 40개까지)의 이번 달 신호와 월봉: 시총 순위 밖으로 밀린 종목도 볼 수 있게 그때그때 계산
+function holdRows_(list) {
+  var ys = String(list).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return /^[A-Za-z0-9.\-]{1,14}$/.test(x); }).slice(0, 40), rows = [];
+  fetchAll_(ys.map(yahooMonthUrl_)).forEach(function (t, i) {
+    var y = ys[i], mon = parseYahooMonthly_(t), mk = /\.KS$/.test(y) ? 'KOSPI' : /\.KQ$/.test(y) ? 'KOSDAQ' : 'US'; if (!mon || mon.length <= CFG.MONTHS) return;
+    var g = signal_(mk, closes_(mon)); rows.push({ '시장': mk, '코드': mk === 'US' ? y : y.slice(0, -3), '키': y, '최근종가': round_(g.cur), '10이평': round_(g.ma), '전달종가': round_(g.prev), '전달10이평': round_(g.pma), '신호': g.sig, '기준일': mon[mon.length - 1].date, '판매이평': round_(g.xma), '차트': chart_(mon) });
+  });
+  return { rows: rows };
+}
+
+// 이번 달 외국인·기관 순매수 금액(원) {코드: {fv, iv, days}}, 한국 코드 12개까지, 60초 기억. update.gs flowCheck_와 같은 계산(flowSum_)
+function flowRows_(list) {
+  var codes = codes_(list, 1e3).filter(function (c) { return /^\d{6}$/.test(c); }).slice(0, 12); if (!codes.length) return {};
+  return shortCache_('fl:' + codes.join(','), 60, function () { var out = {}, ym = kst_(null, 'yyyyMM'); fetchAll_(codes.map(flowUrl_)).forEach(function (t, i) { var f = flowSum_(t, ym); if (f) out[codes[i]] = { fv: Math.round(f.fv), iv: Math.round(f.iv), days: f.days }; }); return out; });
+}

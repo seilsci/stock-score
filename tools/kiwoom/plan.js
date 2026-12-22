@@ -38,7 +38,7 @@ function lastFx() { try { const L = JSON.parse(fs.readFileSync(path.join(root, '
   const kst = d => new Date(d.getTime() + 9 * 3600e3), unk = d => new Date(d.getTime() - 9 * 3600e3);
   const lastAt = (h, m) => { let t = kst(new Date()); t.setUTCHours(h, m, 0, 0); if (unk(t) > new Date()) t = new Date(t.getTime() - 864e5); while ([0, 6].includes(t.getUTCDay())) t = new Date(t.getTime() - 864e5); return unk(t); };   // 가장 최근 평일의 그 시각(KST) — 공휴일은 고려 안 함
   const expKR = lastAt(15, 40), expUS = lastAt(6, 10);
-  Object.entries(o.updated || {}).forEach(([k, v]) => { const d = new Date(v), ok = !isNaN(d), exp = /US|미국/i.test(k) ? expUS : expKR; console.log(`시트 '${k}' 갱신: ${v}` + (ok ? (d < exp ? '  ⚠ 마지막 장 마감 이후 갱신이 아니에요(오래된 값일 수 있어요)' : '  ✓ 마감 이후 갱신') : '  (시각 형식을 못 읽음)')); });
+  Object.entries(o.updated || {}).forEach(([k, v]) => { const d = new Date(/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(v) ? v.replace(' ', 'T') + ':00+09:00' : v), ok = !isNaN(d), exp = /US|미국/i.test(k) ? expUS : expKR; console.log(`시트 '${k}' 갱신: ${v}` + (ok ? (d < exp ? '  ⚠ 마지막 장 마감 이후 갱신이 아니에요(오래된 값일 수 있어요)' : '  ✓ 마감 이후 갱신') : '  (시각 형식을 못 읽음)')); });
   console.log('※ 시트 값은 실시간이 아니에요. 한국 종목 가격만 키움 현재가로 바꿔 계산해요. 후보 조건(돌파·정배열) 재판정은 사이트의 \'마감 직전 모드\'가 해요.');
   const rows = (o.rows || []).filter(x => x['신호'] === '확인').sort((a, b) => (+b['점수']) - (+a['점수']));
   console.log(`현금 ${won(cash)} (${src}) · 환율 ${fx} · 후보 ${rows.length}개 · 이미 가진 종목 ${nHeld}개 · 시트 갱신 ${Object.entries(o.updated || {}).map(([k, v]) => k + ' ' + v).join(' · ') || '?'}`);

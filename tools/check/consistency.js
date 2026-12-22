@@ -3,7 +3,7 @@
 //   API 주소는 journal.html에 있는 것을 읽어 씀(따로 적지 않음).
 //   점검 1) 한 종목이 서로 모순되는 목록에 같이 있는지(매수 대상 ∩ 매도·유예·익절 구간·판매 이평 아래)
 //   점검 2) 각 신호가 자기 정의와 맞는지(매수=돌파, 매도·유예=판매 이평 아래, 확인=가격 조건)
-//   점검 3) '확인' 후보를 월봉 차트로 규칙(Code.gs confirmInfo2_)대로 다시 계산해 시트 결과와 비교
+//   점검 3) '확인' 후보를 월봉 차트로 규칙(apps-script/signal.gs confirmInfo2_)대로 다시 계산해 시트 결과와 비교
 //   ※ 차트가 있는 종목(신호가 있는 종목)만 다시 계산할 수 있음. 한국 후보는 수급 규칙(네이버 일별 투자자 매매)으로 빠졌을 수 있어 '수급 제외 가능'으로 따로 표시.
 const fs = require('fs'), path = require('path');
 const jh = fs.readFileSync(path.join(__dirname, '..', '..', 'journal.html'), 'utf8');
@@ -16,7 +16,7 @@ let warn = 0, ok = 0;
 const W = (t, list) => { warn += list.length; console.log(`⚠ ${t}: ${list.length}건` + (list.length ? '\n   ' + list.slice(0, 12).join('\n   ') + (list.length > 12 ? `\n   … 외 ${list.length - 12}건` : '') : '')); };
 const OK = t => { ok++; console.log('✔ ' + t); };
 
-// 확인 후보 다시 계산(Code.gs confirmInfo2_와 같은 규칙, 점수·거래대금 순위는 빼고 조건만) → 후보면 true
+// 확인 후보 다시 계산(signal.gs confirmInfo2_와 같은 규칙, 점수는 빼고 조건만) → 후보면 true
 function confirmRecalc(mon, kr, rateBack) {
   const n = mon.length, M = 10, c = mon.map(x => x[4]);
   const ma = (k, L) => k >= L - 1 ? avg(c.slice(k - L + 1, k + 1)) : null;

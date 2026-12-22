@@ -36,8 +36,8 @@
 - 평가는 월 100만원 적립 시뮬레이션(연도별 수익률·누적, 비용·세금 반영). 건별 평균 수익은 안 씀.
 
 ## Apps Script
-- apps-script/**를 main에 push → Actions(deploy-apps-script.yml, clasp)가 같은 웹 앱 주소로 새 버전 배포. 붙여넣기·배포 안내 안 함. `gh api repos/seilsci/stock-score/actions/runs?per_page=1`로 확인, 실패 때만 원인 + Code.gs 첨부.
-- 수동: mode=check(편집기와 비교)·pull(편집기 → 저장소). 사용자가 편집기에서 고쳤으면 먼저 pull. Secrets는 CLASPRC_JSON·SCRIPT_ID·DEPLOYMENT_ID. 웹 앱 액세스는 "모든 사용자".
+- 서버 = 역할별 파일 apps-script/(main 들어오는 곳 · config 종목 범위·칸 이름 · us_etf 미국 ETF 목록 · market 시세 받기 · signal 신호 · score 점수 · update 하루 한 번 갱신 · site 사이트 답 · live 지금 값 · journal 내 일지 · order 주문 알림) + apps-common/(공통 5개, 원본은 household-ledger → 여기서 고치지 않음). 파일마다 맨 위 ROLE·RULES부터, 새 함수는 역할이 맞는 파일에. 시험 `node tools/test/same_result.js - stock`·`node tools/test/gs_check.js`(push 전 훅이 저절로).
+- main push → Actions(deploy-apps-script.yml → tools/deploy/gas.js, 서버 5곳 공통)가 같은 웹 앱 주소로 새 버전을 올리고 불러 확인, 안 되면 앞 판으로 되돌림. 붙여넣기·배포 안내 안 함. `gh api repos/seilsci/stock-score/actions/runs?per_page=1`로 확인. 수동: mode=check(지금 버전 번호·편집기와 비교)·pull(편집기 → 저장소)·back(주식=버전 → 그 버전으로 되돌림). 편집기에서 고친 것이 있으면 배포가 멈춤 → 먼저 pull. Secrets는 CLASPRC_JSON·SCRIPT_ID·DEPLOYMENT_ID. 웹 앱 액세스는 "모든 사용자".
 
 ## 학습·시험은 PC에서만
 - tools/learn/run.sh 전체 실행(학습·시뮬레이션)은 클라우드에서 절대 안 돌림(예외 없음). Claude는 코드 수정·결과 분석, 가벼운 한 줄 확인만.
