@@ -29,21 +29,26 @@ const TARGETS = {
   'stock-score': { 주식: { dir: 'apps-script', id: 'SCRIPT_ID', dep: 'DEPLOYMENT_ID', get: '?lite=1', same: ['?lite=1', '?ch=1', '?pre=1', '?all=1', ''], want: t => Array.isArray(JSON.parse(t).rows) } },
   'decoder-helper': { 디코더: { dir: 'apps-script', id: 'SCRIPT_ID', dep: 'DEPLOYMENT_ID', get: '', want: t => t.trim() === 'ok' } }
 };
+const WAIT = 5000, LATE = 240e3;   // 다시 부르기 사이 · 옛 판이 답하는 동안 기다리는 끝(4분)
 const sleep = ms => new Promise(z => setTimeout(z, G ? 5 : ms)), sayOf = nm => s => console.log('[' + nm + '] ' + s), EXT = { SERVER_JS: '.gs', HTML: '.html', JSON: '.json' }, BUILD_RE = /(var BUILD_ = ')[^']*(')/;
 
 // ---------- 구글 API ----------
+// 요청 하나. 통신이 잠깐 끊기면 두 번 더(2026-12-22, 전엔 한 번만 끊겨도 배포가 실패로 끝나 되돌아갔음). once = 되풀이하면 두 개가 생기는 요청이라 한 번만
+async function call(url, o, once) {
+  for (let n = 1; ; n++) try { return await fetch(url, o); } catch (e) { if (once || n > 2) throw new Error('연결이 끊김(' + ((e.cause && e.cause.code) || e.message) + ')'); await sleep(3000 * n); }
+}
 let TOKEN = '';
 async function login() {
   if (!E.CLASPRC_JSON) throw new Error('Secrets에 CLASPRC_JSON이 없어요.');
   const c = JSON.parse(E.CLASPRC_JSON), t = c.token || (c.tokens && c.tokens.default) || c, o = c.oauth2ClientSettings || {};
-  const r = await fetch(LOGIN, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: o.clientId || t.client_id, client_secret: o.clientSecret || t.client_secret }) });
+  const r = await call(LOGIN, { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: o.clientId || t.client_id, client_secret: o.clientSecret || t.client_secret }) });
   const j = await r.json().catch(() => ({})); if (!j.access_token) throw new Error('구글 로그인 실패(' + (typeof j.error === 'string' ? j.error : 'HTTP ' + r.status) + ') — CLASPRC_JSON을 새로 받아야 해요(household-ledger notes/00 요청 카드).');
   TOKEN = j.access_token;
 }
-async function api(method, url, body) {   // 구글이 잠깐 바쁘면(429·5xx) 두 번 더
+async function api(method, url, body) {   // 구글이 잠깐 바쁘면(429·5xx) 두 번 더. POST = 버전·확인용 배포 만들기(끊겨도 만들어졌을 수 있어 다시 안 함)
   for (let n = 1; ; n++) {
-    const r = await fetch(API + url, { method, headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }), j = await r.json().catch(() => ({}));
-    if (r.ok) return j;
+    const r = await call(API + url, { method, headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: body && JSON.stringify(body) }, method === 'POST'), j = await r.json().catch(() => ({}));
+    if (r.ok || (method === 'DELETE' && r.status === 404)) return j;   // 지울 것이 이미 없으면 된 것(끊긴 앞 요청이 지웠음)
     if (n < 3 && (r.status === 429 || r.status >= 500)) { await sleep(3000 * n); continue; }
     const m = String((j.error && j.error.message) || 'HTTP ' + r.status), d = ((j.error && j.error.details) || []).map(x => (x.errorMessage || x.description || '') + ((x.scriptStackTraceElements || [])[0] ? ' ' + JSON.stringify(x.scriptStackTraceElements[0]) : '')).filter(Boolean).join(' ');
     throw new Error(m + (d ? ' ' + d : '') + (/200 versions/.test(m) ? ' — 편집기 → 배포 → 배포 관리 옆 버전 기록에서 옛 버전을 지워 주세요(notes/08).' : ''));
@@ -83,7 +88,8 @@ function changes(from, to, W) {
 const services = files => new Set(files.filter(f => f.type === 'SERVER_JS').flatMap(f => f.source.replace(/\/\/.*$/gm, '').match(/\b(SpreadsheetApp|UrlFetchApp|MailApp|GmailApp|DriveApp|ScriptApp|CalendarApp|DocumentApp|FormApp|SlidesApp)(?=\.)/g) || []));
 
 // ---------- 웹 앱을 실제로 불러 보기: 두 번(처음 = 저장본 없이 계산, 다음 = 저장본). build를 주면 두 번 다 그 판이 답해야 함.
-// 오류는 tries번까지 다시, 옛 판이 답하는 것은 구글이 아직 바꾸는 중이라 4분까지 기다림(2026-12-22 주식은 53초로도 모자라 멀쩡한 새 판을 되돌렸음) ----------
+// 오류는 tries번까지 다시, 옛 판이 답하는 것은 구글이 아직 바꾸는 중이라 4분까지 기다림(2026-12-22 주식은 53초로도 모자라 멀쩡한 새 판을 되돌렸음).
+// 시험(G)에서는 시계 대신 기다린 횟수로 셈 → 컴퓨터가 느려도 결과가 같음(2026-12-22 시험만 4초로 재다가 느린 점검 서버에서 한 번 실패) ----------
 async function ask(t, url) {
   const t0 = Date.now(), r = await fetch(url + (t.get || ''), t.call ? { method: 'POST', body: JSON.stringify({ k: E[t.key], fn: t.call, args: [], b: 1 }) } : {}), s = await r.text(), ms = Date.now() - t0;
   let j = {}; try { j = JSON.parse(s); } catch (e) { if (t.call) throw new Error('답을 못 읽음(HTTP ' + r.status + ')'); }
@@ -92,19 +98,19 @@ async function ask(t, url) {
   return { ms, inner: j.ms, kb: Math.round(s.length / 1024), b: j.b, once: j.v && j.v.once };
 }
 async function live(t, url, build, tries) {
-  const t0 = Date.now(); let n = 0;
+  const t0 = Date.now(); let n = 0, late = 0;
   for (;;) {
     try {
       const r = []; while (r.length < 2) { const a = await ask(t, url); if (build && a.b !== build) throw Object.assign(new Error('아직 옛 판이 답함'), { late: true }); r.push(a); }
       return { text: r.map(x => x.ms + 'ms' + (x.inner === undefined ? '' : '(서버 ' + x.inner + ')')).join(' → ') + ' · ' + r[1].kb + 'KB', once: r[0].once, sec: Math.round((Date.now() - t0) / 1000) };
-    } catch (e) { if (e.late ? Date.now() - t0 > (G ? 4000 : 240e3) : ++n >= tries) { e.live = true; throw e; } await sleep(5000); }
+    } catch (e) { if (e.late ? (G ? ++late * WAIT : Date.now() - t0) > LATE : ++n >= tries) { e.live = true; throw e; } await sleep(WAIT); }
   }
 }
 
 // 앞 판과 새 판의 답 견주기: same의 읽기를 한꺼번에 불러 둔 답 → 다른 칸의 길과 개수. 값은 안 찍고, 코드가 정한 영문 이름이 아닌 칸(사람이 지은 이름·날짜)은 *로. 늘 달라지는 판 번호·만든 시각은 뺌
 const answers = (t, url) => Promise.all((t.same || []).map(async c => {
   try {
-    const r = await fetch(url + (t.call ? '' : c), t.call ? { method: 'POST', body: JSON.stringify({ k: E[t.key], fn: c[0], args: c.slice(1) }) } : {}), j = JSON.parse(await r.text());
+    const r = await call(url + (t.call ? '' : c), t.call ? { method: 'POST', body: JSON.stringify({ k: E[t.key], fn: c[0], args: c.slice(1) }) } : {}), j = JSON.parse(await r.text());
     return !t.call ? j : !j.ok ? null : typeof j.v === 'string' && /^[[{]/.test(j.v) ? JSON.parse(j.v) : j.v;
   } catch (e) { return null; }
 }));
