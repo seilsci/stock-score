@@ -37,6 +37,10 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
     if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
 
+//@fit 글자 줄여 맞추기: e가 넘치면 지금 크기에서 step씩 줄여 min까지(기기 글꼴마다 폭이 달라 실제로 재어 봄). 정한 크기를 돌려줌
+// over() = 넘치는지(기본: 제 칸보다 넓음), each(f) = 줄일 때마다 같이 할 일(간격 좁히기 등). 처음 크기로 되돌리는 것(style.fontSize='')은 부르는 쪽이
+function pgFit(e,step,min,over,each){var f=parseFloat(getComputedStyle(e).fontSize);while(f>min&&(over?over():e.scrollWidth>e.clientWidth)){f-=step;e.style.fontSize=f+'px';if(each)each(f);}return f;}
+
 //@num 숫자 글자: 천 단위 쉼표 = toLocaleString()과 같은 글자. toLocaleString은 처음 부를 때 언어 자료를 읽어 느림(2026-12-23 폰 속도로 잼: 첫 번 44 → 1ms, 2만 번 980 → 31ms). 빼기 기호·단위는 쪽마다 붙임
 function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
 
