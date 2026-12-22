@@ -2,7 +2,7 @@
 // Apps Script(.gs) 점검 — 파일을 역할별로 나누고 공통 파일(apps-common/)을 같이 쓸 때 생기는 실수를 올리기 전에 잡음
 // 언제 썼나: 2026-12-22 사용자 "업무일지의 utils.gs와 precheck.gs parser.gs같은 공통 함수로 묶는 작업을 다른 저장소에 … 전체적으로 적용". Apps Script는 파일이 모두 한 이름 공간이라
 //           같은 이름이 두 파일에 있으면 조용히 하나가 사라지고, 없는 이름을 불러도 그 함수를 쓸 때까지 모름 → 배포 전에 여기서 막음
-// 쓰는 법: node tools/test/gs_check.js [폴더 …]   (안 주면 이 저장소의 apps-* 폴더 전부. 공통 폴더 apps-common/은 서버마다 같이 넣어 봄)
+// 쓰는 법: node tools/test/gs_check.js [폴더 …]   (안 주면 이 저장소의 apps-* 폴더 전부, 없으면 맨 위 폴더(업무일지). 공통 폴더 apps-common/은 서버마다 같이 넣어 봄)
 // 보는 것: ① 문법 ② 같은 이름이 두 번 ③ 맨 위 변수가 다른 파일 이름을 씀(파일이 읽히는 순서에 따라 깨짐) ④ 어디에도 없는 함수·변수 ⑤ api_() 목록 ⑥ 안 쓰는 함수·변수 ⑦ 머리말 FILE 이름 ⑧ 문서 잠금
 // 통과 기준: '문제 0', 종료 코드 0. 고치면 push 전 훅(.claude/hooks/precheck.js)이 저절로 돌림
 // 이 파일은 공통(원본 household-ledger, 나머지는 tools/dev/common_sync.py --apply가 복사) — 다른 저장소에서는 고치지 않음
@@ -73,7 +73,7 @@ function check(dir) {
     f.top = Object.getOwnPropertyNames(box).filter(k => !had.has(k)); f.top.forEach(k => { names.add(k); (where[k] = where[k] || []).push(f.n); });
     if (err) P(f, '맨 위 변수가 다른 파일 이름을 씀(읽히는 순서에 따라 깨짐): ' + err.message);
     const cnt = {}; (f.src.match(/^function\s+[\w$]+/gm) || []).forEach(x => { const k = x.split(/\s+/)[1]; cnt[k] = (cnt[k] || 0) + 1; }); for (const k in cnt) if (cnt[k] > 1) P(f, '같은 함수가 한 파일에 ' + cnt[k] + '번: ' + k);
-    const h = f.src.match(/^\/\/ FILE\s*:\s*(\S+)/m); if (own.length > 1 && (!h || h[1] !== path.basename(f.p))) P(f, '머리말 FILE이 파일 이름과 다름: ' + (h ? h[1] : '없음'));
+    const h = f.src.match(/^\/\/ FILE\s*:\s*(\S+)/m) || f.src.match(/^\/\*\*?\s*\*?\s*([\w-]+\.gs)\b/); if (own.length > 1 && (!h || h[1] !== path.basename(f.p))) P(f, '머리말 FILE이 파일 이름과 다름: ' + (h ? h[1] : '없음'));
   });
   for (const k in where) if (where[k].length > 1) bad.push('같은 이름이 여러 파일에(나중 것이 조용히 덮음): ' + k + ' — ' + where[k].join(', '));
   F.filter(f => !f.skip).forEach(f => {
@@ -100,6 +100,7 @@ function editorOnly(src, k) { const i = src.search(new RegExp('^function ' + k +
 module.exports = { check, words };
 if (require.main === module) {
   const a = process.argv.slice(2), dirs = a.length ? a.map(x => path.resolve(x)) : fs.readdirSync(ROOT).filter(d => /^apps-/.test(d) && d !== COMMON && fs.statSync(path.join(ROOT, d)).isDirectory()).map(d => path.join(ROOT, d));
+  if (!dirs.length) dirs.push(ROOT);
   let n = 0;
   dirs.forEach(d => { const r = check(d); n += r.bad.length; console.log((r.bad.length ? '✖ ' : '✔ ') + path.relative(ROOT, d) + ': 파일 ' + r.n + '개(공통 포함), 이름 ' + r.names + '개, 문제 ' + r.bad.length); r.bad.forEach(x => console.log('   ' + x)); });
   process.exit(n ? 1 : 0);

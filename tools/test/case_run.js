@@ -1,7 +1,7 @@
 // 서버 시험의 공통 부분: 일 목록(cases/<이름>.js)의 일 하나를 모의 서버로 돌려 걸음마다 답·시트 전체·속성·자동 실행을 모음
 // (가계부·할 일·항공권·주식·디코더·업무일지 서버 공통 — 원본은 household-ledger, 다른 저장소에는 common_sync.py가 복사)
 // 쓰는 곳: same_result.js(저장해 둔 결과와 견주기) · robust.js(이상한 값·없는 탭·끊김) · mutate.js(일부러 틀리게 바꿔 보기)
-// 일 목록 파일 K = { dir: 서버 폴더, sheets(M): 가짜 시트, props, now: 시계 고정, opt: mock 옵션, setup(ctx, o), ask: 부르는 꼴이 다를 때, ignore·viaApi: 견줄 때 빼는 칸, before·step·after: 아래 규칙, tidy(tabs), cases: {이름: {run(x), prep?, sheets?, props?, opt?, now?, tag?}} }
+// 일 목록 파일 K = { dir: 서버 폴더, sheets(M): 가짜 시트, props, now: 시계 고정, opt: mock 옵션, setup(ctx, o), ask: 부르는 꼴이 다를 때, ignore·viaApi: 견줄 때 빼는 칸, downOpt: 견주는 쪽을 어떻게 장애로 돌리나(기본 { apiDown: true }, 읽기에 API가 꼭 필요한 업무일지는 값 쓰기만 안 되게), before·step·after: 아래 규칙, tidy(tabs), cases: {이름: {run(x), prep?, sheets?, props?, opt?, now?, tag?}} }
 const fs = require('fs'), path = require('path'), M = require('./mock');
 const ROOT = path.join(__dirname, '..', '..'), CASES = path.join(__dirname, 'cases');
 const names = () => fs.readdirSync(CASES).filter(f => /\.js$/.test(f)).map(f => f.replace(/\.js$/, ''));
@@ -28,7 +28,7 @@ function tabsOf(K, sheets) {
 // 일 하나를 돌림. files = [[파일 이름, 코드], …](M.gsFiles). how = { reverse: 파일을 거꾸로 읽힘, down: API 장애, isNew: 규칙을 봄(새 서버 쪽), self: 저장해 둔 결과와 견주는 방식(규칙 before·step·after를 걸음마다), from: 시트를 부른 코드 줄도 적음 }
 function run(K, files, name, how) {
   const { c, sheets, props, clock, o } = start(K, name), steps = [], rule = [], { isNew, self } = how; let where = null;
-  o.reverse = how.reverse; if (how.down) o.apiDown = true;
+  o.reverse = how.reverse; if (how.down) Object.assign(o, K.downOpt || { apiDown: true });
   if (how.from) o.trace = (k, stack) => { if (where && TRACE.includes(k)) where.push(k + ' ← ' + stack.split('\n').filter(l => /\.gs:/.test(l)).slice(0, 4).map(l => l.replace(/^\s*at (?:(\S+) \()?(?:.*\/)?([\w-]+\.gs:\d+).*$/, (m, f, p) => (f || '') + '(' + p + ')')).join(' ← ')); };
   if (how.onPost) o.onCall = null;   // robust.js가 도중에 켬(셀 때마다 알림)
   const ctx = M.mk(files, sheets, props, o); if (K.setup) K.setup(ctx, o);
