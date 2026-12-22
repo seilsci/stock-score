@@ -35,9 +35,12 @@ function tz_() { return KST_; }
 function kst_(ms, fmt) { return Utilities.formatDate(new Date(ms === undefined || ms === null ? Date.now() : ms), KST_, fmt || 'yyyy-MM-dd HH:mm'); }   // ms를 비우면 지금
 function today_(k) { return kst_(Date.now() + (k || 0) * 864e5, 'yyyy-MM-dd'); }   // 오늘에서 k일 뒤
 // 화면 맨 위에 보여 줄 시간대: 시트·스크립트 모두 한국이면 'KST', 아니면 실제 이름(⚠)
-function tzLabel_() {
-  var a = '', b = ''; try { a = ss_().getSpreadsheetTimeZone(); } catch (e) {} try { b = Session.getScriptTimeZone(); } catch (e) {}
-  return a === KST_ && b === KST_ ? 'KST' : '⚠ 시간대 시트 ' + (a || '?') + ' · 스크립트 ' + (b || '?');
+// 시트에 물으면 90~190ms라 물은 답을 속성에 적어 두고 씀. 4시간마다 미리 계산할 때(ask) 다시 물음
+function tzLabel_(ask) {
+  var P = props_(), a = '', b = '', v; if (!ask && P.TZ_LABEL) return P.TZ_LABEL;
+  try { a = ss_().getSpreadsheetTimeZone(); } catch (e) {} try { b = Session.getScriptTimeZone(); } catch (e) {}
+  v = a === KST_ && b === KST_ ? 'KST' : '⚠ 시간대 시트 ' + (a || '?') + ' · 스크립트 ' + (b || '?');
+  try { if (P.TZ_LABEL !== v) propsPut_({ TZ_LABEL: v }); } catch (e) { console.log('시간대 적기 실패(다음에 다시): ' + e); } return v;
 }
 
 // ---------- 스크립트 속성 ----------
