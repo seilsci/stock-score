@@ -56,7 +56,8 @@ async function openPage(srv, o) {
   }); }
   if ((o.page || (srv.hh ? 'household' : '')) === 'household') {
     await p.exposeFunction('__undoBad', s => errs.push(s));
-    const wrap = () => p.evaluate(() => { const real = window.saveNow; if (!real || real.w) return; const snap = () => JSON.stringify([typeof D === 'undefined' ? 0 : D, typeof TXC === 'undefined' ? 0 : TXC]), at = (a, b) => { let i = 0; while (a[i] === b[i]) i++; return a.slice(Math.max(0, i - 60), i + 40) + ' → ' + b.slice(Math.max(0, i - 60), i + 40); };
+    // 저장마다 보이기 → 되돌리기를 미리 해 봐서 화면 자료가 처음과 같은지 봄(월말 자산 줄의 차례는 화면이 안 쓰므로 빼고)
+    const wrap = () => p.evaluate(() => { const real = window.saveNow; if (!real || real.w) return; const snap = () => JSON.stringify([typeof D === 'undefined' ? 0 : Object.assign({}, D, { ma: (D.ma || []).slice().sort() }), typeof TXC === 'undefined' ? 0 : TXC]), at = (a, b) => { let i = 0; while (a[i] === b[i]) i++; return a.slice(Math.max(0, i - 60), i + 40) + ' → ' + b.slice(Math.max(0, i - 60), i + 40); };
       window.saveNow = j => { if (j.show && j.undo && !j.add) { const a = snap(); j.show(); j.undo(); const b = snap(); if (a !== b) window.__undoBad('되돌리기가 처음과 다름(' + (j.fn || '') + ' ' + (j.key || '') + '): ' + at(a, b)); } return real(j); }; window.saveNow.w = 1; }).catch(() => { });
     p.on('load', wrap);
   }

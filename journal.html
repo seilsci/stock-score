@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,num,score,cut,txt — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,score,cut,txt — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgSoon(busy,go){if(pgSoon.w)return;var t=function(){if(busy&&busy())return;clearInterval(pgSoon.w);go();};pgSoon.w=setInterval(t,1500);t();}
@@ -13,6 +13,7 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
     if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
 function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
+function pgEsc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 function avg_(a) { var t = 0; a.forEach(function (x) { t += x; }); return t / a.length; }
 function featsOf(d, r) {
   var mon = d.map(function (x) { var e = function (v) { return v === '' || v == null ? null : +v; };
@@ -185,7 +186,7 @@ function cutMap(t, i, end) {
 }
 function cutGet(o, k) { var v = o[k]; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } o[k] = v; } return v || null; }
 function usd2(v) { var a = Math.abs(v), r = Math.round(+(a + 'e2')) / 100; return (v < 0 ? '-' : '') + (r === r ? r : a).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ','); }
-function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function esc(s) { return pgEsc(s); }
 function bigNum(v, us) {
   if (!(v > 0)) return '-';
   if (us) return '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : Math.round(v));
@@ -3068,7 +3069,7 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 <script defer src="fab.js?v=1127m"></script>
 <script>/* 새 판 확인 = 공통 pgVer(맨 위 @common, 2026-12-19): 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(PB, tools/pages/page_ver.py가 넣음)과 다르면 한 번만 새로 받아 새로고침.
    열 때·돌아올 때 확인. 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거") */
-(function(){var PB='0ecd55da';var n=location.pathname.split('/').pop(),VF=(!n||n==='index.html')?'version.txt':n.replace(/\.html?$/,'')+'.ver.txt';
+(function(){var PB='20831825';var n=location.pathname.split('/').pop(),VF=(!n||n==='index.html')?'version.txt':n.replace(/\.html?$/,'')+'.ver.txt';
 function busy(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||document.querySelector('#sc-modal.open'));}
 function chk(){pgVer({ver:PB,file:VF,key:'ssBuild'+VF,busy:busy})}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk()});

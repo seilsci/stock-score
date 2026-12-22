@@ -192,7 +192,7 @@ function cutGet(o, k) { var v = o[k]; if (typeof v === 'string') { try { v = JSO
 //@txt 글자: 화면에 넣을 때 태그 막기 · 달러 · 거래대금 줄여 쓰기(한국 조·억·만원, 미국 B·M·K)
 // 달러: 소수 둘째 자리까지 = toLocaleString('en-US', {소수 2자리})와 같은 글자(120만 값으로 견줌). 그것은 부를 때마다 숫자 틀을 새로 만들어 느림. 'e2'로 자리를 옮겨 반올림해야 1.005 같은 값도 같음
 function usd2(v) { var a = Math.abs(v), r = Math.round(+(a + 'e2')) / 100; return (v < 0 ? '-' : '') + (r === r ? r : a).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ','); }
-function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function esc(s) { return pgEsc(s); }
 function bigNum(v, us) {
   if (!(v > 0)) return '-';
   if (us) return '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : Math.round(v));
