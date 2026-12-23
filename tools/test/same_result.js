@@ -8,6 +8,7 @@
 //          옵션 -v = 다른 곳을 모두 찍음, --calls = 일마다 호출 수도 찍음, --show = 걸음마다 새 서버의 답을 짧게 찍음(시험이 뜻한 길을 지나는지)
 // ①에서 보는 규칙: 코드 오류(없는 이름·빈 값 읽기)가 없음, 잠금이 풀리고 겹쳐 잡지 않음, 일 목록의 after(일 끝·시트에서 고친 뒤마다: 저장본 = 새로 계산한 것 등)·step(걸음마다 돌려준 값이 시트와 같은지)
 //          Sheets API가 안 될 때의 기존 방식도 같은 결과(견주는 쪽을 API 장애로 돌림), 걸음마다 시트·저장본·속성을 부른 수가 적어 둔 기준(.json 넷째 칸)보다 늘지 않음(2026-12-22 사용자 "요청별 횟수를 시험에 기준값으로")
+//          화면이 부르는 함수(main.gs api_ 목록)마다 일이 하나는 있음(시험 없이 새 함수를 올리지 않게)
 //          늘어난 것이 꼭 필요하면 까닭을 코드 그 줄에 적고 --save, 줄었으면 --save로 기준을 낮춤
 //          기존 방식(setValues)은 글자 '12'·'2026-12-31'이 숫자·날짜로 바뀌어 들어감 → ①의 시트 견주기는 그렇게 바뀐 뒤의 값으로(읽는 쪽이 둘 다 알아듣는지는 걸음마다의 답으로 봄)
 // 통과 기준: 마지막 줄 '모두 같음'(종료 코드 0). ②에서 일부러 바꾼 것은 '다름'으로 나옴 → 하나하나 뜻한 변경인지 보고 notes에 적음
@@ -44,6 +45,9 @@ function report(all) {
     keys.forEach(k => sum.forEach((s, j) => { s[k] = (s[k] || 0) + r.C[j][k]; }));
     r.req.forEach(q => { const g = REQS[q[0]] || (REQS[q[0]] = [[], []]); if (q[1]) g[0].push(q[1]); g[1].push(q[2]); });
   });
+  const API = SELF && !ONLY.length && /function api_\(\) *\{([^]*?)\n\}/.exec(NEW_FILES.map(f => f[1]).join('\n'));
+  const none = API ? [...new Set(API[1].replace(/\/\/.*/g, '').match(/\b\w+(?=\s*:)/g))].filter(k => !Object.keys(REQS).some(q => q.split(' ')[0] === k)) : [];
+  if (none.length) { console.log('✖ 시험 일이 없는 함수: ' + none.join(' ') + ' → tools/test/cases/' + NAME + '.js에 일을 하나씩'); bad++; }
   if (REQ) {   // 요청별 표: 그 함수를 부른 걸음 가운데 가장 많을 때(보통 = 가운데 값)
     const mid = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)], cell = (g, i) => { const f = z => z.length ? mid(z.map(x => x[i])) + '/' + Math.max(...z.map(x => x[i])) : '-'; return (SELF ? '' : f(g[0]) + ' → ') + f(g[1]); };
     console.log('| 요청 | 걸음 | ' + R.CNT.join(' | ') + ' |  (보통/가장 많을 때' + (SELF ? '' : ', 옛 → 새') + ')\n|---|---' + R.CNT.map(() => '|---').join('') + '|');

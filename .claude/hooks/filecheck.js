@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 파일 하나하나 점검: 문법 · 없는 이름 · 같은 이름 두 번 · 줄 끝이 뒤집힘 · 합치다 남은 표시 · 비어 버린 파일 · 넣으면 안 되는 파일과 비밀값 · 화면을 혼자 여는 시험
+// 파일 하나하나 점검: 문법 · 없는 이름 · 같은 이름 두 번 · 이번에 안 쓰게 된 이름 · 줄 끝이 뒤집힘 · 합치다 남은 표시 · 비어 버린 파일 · 넣으면 안 되는 파일과 비밀값 · 화면을 혼자 여는 시험
 // 언제: 올리기 전 훅(precheck.js)이 바뀐 파일만 넘겨 저절로 돌림(PR 점검도). 10곳 같은 파일(원본 household-ledger, common_sync.py가 복사)
 //   만든 까닭(2026-12-23): 한 화면에서 두 기능이 같은 이름을 써 창에 'undefined'가 찍힌 것, 지운 변수를 한 곳이 아직 쓰던 것, 파이썬으로 고치다 .gs 줄 끝이 통째로 바뀐 것을 시험이 못 잡음
 // 쓰는 법: node .claude/hooks/filecheck.js [--base=<견줄 커밋, 없으면 HEAD>] [파일 …]   파일을 안 주면 저장소 전체, '-'면 표준 입력에서 한 줄에 하나
-//          node .claude/hooks/filecheck.js --unused [파일 …]          안 쓰는 함수·변수 후보도(지우기 전에 문맥을 봄). 다른 파일이 부를 수 있는 것(서버 .gs·화면이 없는 .js의 맨 위 이름, 공통 코드 자리)은 빼고
+//          node .claude/hooks/filecheck.js --unused [파일 …]          전부터 안 쓰던 함수·변수 후보까지(지우기 전에 문맥을 봄). 다른 파일이 부를 수 있는 것(서버 .gs·화면이 없는 .js의 맨 위 이름, 공통 코드 자리)은 빼고
 // 통과 기준: '문제 0', 종료 코드 0. 틀리게 막을 때 — 브라우저에 원래 있는 이름: names.js의 WEB에 더함 / 시험 도구가 화면에 넘기는 함수: 그 파일에 /* global 이름, … */ / 일부러 바꾼 줄 끝: 커밋 제목에 '줄 끝'
 // 차례: 읽기(파일과 견줄 커밋의 내용을 한 번에) → 점검(종류마다) → 말하기. 이름 보기는 names.js, 파이썬·yml은 filecheck.py, .sh는 bash -n. 서버(.gs)의 없는 이름은 tools/test/gs_check.js가 봄(여기서는 문법과 같은 폴더에 같은 이름만)
 const { spawnSync, execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), vm = require('vm');
@@ -54,7 +54,7 @@ const pageOf = f => {   // 화면이 부르는 순서대로 [{name, code, line, 
   return out;
 };
 function scripts(files, unused) {
-  const want = new Set(files), done = new Set(), saw = new Set();
+  const done = new Set(), saw = new Set();
   const unit = (parts, part) => {   // part: 다른 조각과 합쳐야 이름이 다 있는 것(없는 이름은 안 봄)
     const N = new Names(); let ok = !!parse;
     parts.forEach(p => {
@@ -75,11 +75,17 @@ function scripts(files, unused) {
   if (fs.existsSync('tools/test/gs_check.js') && !unused) return;   // 서버 파일의 문법·이름은 그 시험이 공통 파일까지 합쳐 봄
   [...new Set(files.filter(f => /\.gs$/.test(f)).map(f => path.dirname(f)))].forEach(d => unit(fs.readdirSync(d).filter(x => x.endsWith('.gs')).map(x => path.posix.join(d, x)).map(f => ({ name: f.replace(/^\.\//, ''), code: read(f), line: 1 })), true));
 }
+// 이번에 안 쓰게 된 이름(규칙 "안 쓰게 된 것은 그때 지우고"): 지금 안 쓰이는 것 가운데 견줄 커밋에서는 쓰였거나 없던 것만 → 전부터 있던 것 때문에 막지 않음
+function fresh(files, base) {
+  const had = bad.splice(0), key = l => l.replace(/:\d+ /, ' '), look = () => { scripts(files, true); return bad.splice(0).filter(l => l.includes('  안 씀? ')); }, now = look();
+  if (now.length) { const old = before(base, files); files.forEach(f => text.set(f, old.has(f) ? old.get(f) : null)); const was = new Set(look().map(key)); had.push(...now.filter(l => !was.has(key(l))).map(l => l + ' — 이번 변경으로 쓰는 곳이 없음(지움)')); }
+  bad.push(...had);
+}
 
 function main() {
   const a = process.argv.slice(2), base = (a.find(x => x.startsWith('--base=')) || '--base=HEAD').slice(7), named = a.filter(x => !x.startsWith('--')); process.chdir(String(git(['rev-parse', '--show-toplevel'])).trim());
   const files = (named[0] === '-' ? lines(fs.readFileSync(0)) : named.length ? named : lines(git(['ls-files']))).filter(f => !SKIP.test(f) && fs.existsSync(f) && fs.statSync(f).isFile() && fs.statSync(f).size < 3e6);
-  plain(files, base); scripts(files, a.includes('--unused'));
+  plain(files, base); scripts(files, a.includes('--unused')); if (!a.includes('--unused') && a.some(x => x.startsWith('--base='))) fresh(files, base);
   const py = files.filter(f => /\.(py|ya?ml)$/.test(f)); if (py.length) { const z = spawnSync('python3', [path.join(__dirname, 'filecheck.py')], { input: py.join('\n'), encoding: 'utf8' }); if (z.error) console.error('(파이썬이 없어 .py·.yml은 못 봄)'); else lines(z.stdout).concat(z.status > 1 ? ['filecheck.py  ' + z.stderr.trim().split('\n').pop()] : []).forEach(l => bad.push(l)); }
   if (!parse) console.error('(이 노드에는 파서가 없어 이름은 못 보고 문법만 봄)');
   bad.forEach(l => console.log(l)); console.log('파일 ' + files.length + '개 · 문제 ' + bad.length); process.exitCode = bad.length ? 1 : 0;

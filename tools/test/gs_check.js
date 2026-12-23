@@ -3,7 +3,7 @@
 // 언제 썼나: 2026-12-22 사용자 "업무일지의 utils.gs와 precheck.gs parser.gs같은 공통 함수로 묶는 작업을 다른 저장소에 … 전체적으로 적용". Apps Script는 파일이 모두 한 이름 공간이라
 //           같은 이름이 두 파일에 있으면 조용히 하나가 사라지고, 없는 이름을 불러도 그 함수를 쓸 때까지 모름 → 배포 전에 여기서 막음
 // 쓰는 법: node tools/test/gs_check.js [폴더 …]   (안 주면 이 저장소의 apps-* 폴더 전부, 없으면 맨 위 폴더(업무일지). 공통 폴더 apps-common/은 서버마다 같이 넣어 봄)
-// 보는 것: ① 문법 ② 같은 이름이 두 번 ③ 맨 위 변수가 다른 파일 이름을 씀(파일이 읽히는 순서에 따라 깨짐) ④ 어디에도 없는 함수·변수 ⑤ api_() 목록 ⑥ 안 쓰는 함수·변수 ⑦ 머리말 FILE 이름 ⑧ 문서 잠금
+// 보는 것: ① 문법 ② 같은 이름이 두 번 ③ 맨 위 변수가 다른 파일 이름을 씀(파일이 읽히는 순서에 따라 깨짐) ④ 어디에도 없는 함수·변수 ⑤ api_() 목록 ⑥ 안 쓰는 함수·변수 ⑦ 머리말 FILE 이름 ⑧ 문서 잠금 ⑨ 시트를 두 번 읽는데 까닭이 안 적힌 함수
 // 통과 기준: '문제 0', 종료 코드 0. 고치면 push 전 훅(.claude/hooks/precheck.js)이 저절로 돌림
 // 이 파일은 공통(원본 household-ledger, 나머지는 tools/dev/common_sync.py --apply가 복사) — 다른 저장소에서는 고치지 않음
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -85,6 +85,12 @@ function check(dir) {
       const a = w[i - 1] ? w[i - 1].t : '', b = w[i + 1] ? w[i + 1].t : ''; if (a === '.' || (b === ':' && (a === '{' || a === ','))) return;
       if (i > 1 && a === 'typeof') { seen.add(t); return; }   // 있는지 물어보고 쓰는 선택 함수(wGrown_ 등)
       seen.add(t); P(f, { line: x.line, t: '어디에도 없는 이름: ' + t });
+    });
+    // 요청 하나에 읽기 1번이 바탕 → 더 읽는 함수(snapMore_를 부르거나, return이 아닌 모아 읽기가 두 번)에는 '까닭'을 적음(함수 안이나 바로 위 주석)
+    const part = f.src.split(/^(?=function\s)/m), tail = /(?:(?:^|\n)\/\/.*)+\n?$/;
+    part.forEach((s, i) => {
+      const k = /^function\s+(\w+)/.exec(s), own = s.replace(tail, ''), code = own.replace(/\/\/.*/g, ''), n = (code.match(/\bsnapMore_\(/g) || []).length * 2 + (code.match(/(?<!return )\b(?:snapRead_|tabRead_)\(/g) || []).length;
+      if (k && n > 1 && !/까닭/.test(own + (tail.exec(part[i - 1] || '') || ''))) P(f, { line: part.slice(0, i).join('').split('\n').length, t: '시트를 두 번 읽는데 까닭이 없음: ' + k[1] + ' — 한 번에 읽게(snapRead_에 열쇠를 모아) 고치거나, 꼭 필요하면 그 자리에 "두 번 읽는 까닭: …"' });
     });
   });
   // 안 쓰는 이름: 서버 전체에서 낱말로 한 번(정의한 곳)만 나옴. 글자 속 이름(메뉴·트리거)도 쓰는 것으로 봄. 공통 파일은 다른 서버가 쓸 수 있어 뺌
