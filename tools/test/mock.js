@@ -290,10 +290,9 @@ function mk(code, sheets, PROPS, opt) {
   if (first) {
     const had = new Set(Object.getOwnPropertyNames(ctx)); codes.forEach(c => c.full.runInContext(ctx));   // 파일마다 따로(실제와 같게) → 맨 위에서 다른 파일 이름을 쓰면 여기서 오류
     const own = Object.getOwnPropertyNames(ctx).filter(k => !had.has(k)); sp.vars = own.filter(k => typeof ctx[k] !== 'function'); sp.fns = own.filter(k => typeof ctx[k] === 'function').map(k => [k, ctx[k]]); sp.keep = new Set(Object.getOwnPropertyNames(ctx));
-    codes.forEach(c => { if (!c.vars) c.vars = varsOf(c, sp.fns); });
   }
   // 새 실행: 진짜 서버는 부를 때마다 파일을 다시 읽어 전역 변수가 모두 처음 값('var X;'·'var X = this.X || {}'도), 함수는 시험이 바꿔 둔 것까지 원래대로. 앞 실행이 SpreadsheetApp으로 쓴 것은 그 실행이 끝날 때 다 반영됨
-  const fresh = () => { done = wrote(); sp.vars.forEach(k => { ctx[k] = undefined; }); sp.fns.forEach(z => { ctx[z[0]] = z[1]; }); codes.forEach(c => c.vars.runInContext(ctx)); };
+  const fresh = () => { codes.forEach(c => { if (!c.vars) c.vars = varsOf(c, sp.fns); }); done = wrote(); sp.vars.forEach(k => { ctx[k] = undefined; }); sp.fns.forEach(z => { ctx[z[0]] = z[1]; }); codes.forEach(c => c.vars.runInContext(ctx)); };
   if (!first) fresh();
   ctx.__fresh = fresh; ctx.__free = () => { sp.busy = false; };   // 다 쓴 서버를 돌려줌(그 뒤로는 이 ctx를 쓰면 안 됨)
   ctx.__C = C; ctx.__grid = grid; ctx.__S = SCACHE; ctx.__D = DCACHE; ctx.__P = PROPS; ctx.__sheets = sheets; ctx.__lock = LK; ctx.__ui = ui; ctx.__hold = hold; ctx.__view = view;

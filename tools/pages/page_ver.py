@@ -13,7 +13,7 @@
   --check: 고치지 않고 ①②가 맞는지만(틀리면 종료 코드 1). 저장소의 화면 시험(pages.js·screen_check.js·check.sh)과 올리기 전 훅이 이 검사를 함.
 통과 기준: 두 번 돌려도 판 번호가 같고, 판 파일 = 페이지 PB, --check가 모두 ok.
 """
-import hashlib, os, re, sys
+import hashlib, json, os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BLOCK = re.compile(r'<script>/\*@common ([a-z,]+)[^\n]*\n[\s\S]*?/\*@common-end\*/</script>')
@@ -22,8 +22,13 @@ PAT = re.compile(r"var PB='[0-9a-f]{8}';")
 ASSET = re.compile(r'''(?:src|href)=["']([^"':?#]+\.(?:js|css))(?:\?[^"']*)?["']''')   # 같은 폴더(주소에 : 없는) js·css
 
 
+def code_of(text):
+    """쪽에 넣을 코드: 줄 전체가 주석인 줄·빈 줄을 뺀 것(여러 줄에 걸친 글이 없는 공통 파일에만)."""
+    return ''.join(l + '\n' for l in text.split('\n') if l.strip() and not l.lstrip().startswith('//'))
+
+
 def parts(f='common.js'):
-    """공통 파일을 구역(//@이름)별 코드로. 줄 전체가 주석인 줄·빈 줄은 뺌. 없는 파일(local.js)은 빈 것."""
+    """공통 파일을 구역(//@이름)별 코드로. 없는 파일(local.js)은 빈 것."""
     out, name, p = {}, None, os.path.join(HERE, f)
     for l in open(p, encoding='utf-8').read().split('\n') if os.path.isfile(p) else []:
         m = re.match(r'//@([a-z]+) ', l)
@@ -31,9 +36,9 @@ def parts(f='common.js'):
             name = m.group(1)
             assert name not in out, f + ': 같은 구역 두 번 ' + name
             out[name] = []
-        elif name and l.strip() and not l.lstrip().startswith('//'):
+        elif name:
             out[name].append(l)
-    return {k: '\n'.join(v) + '\n' for k, v in out.items()}
+    return {k: code_of('\n'.join(v)) for k, v in out.items()}
 
 
 def put(html, name=''):
@@ -93,16 +98,12 @@ def stamp(html, ph):
 
 def js_ok(*codes):
     """화면 코드 문법 점검(node가 있을 때): 틀리면 파일을 쓰지 않고 멈춤(2026-12-13 괄호 하나로 화면이 안 열린 일)."""
-    import shutil, subprocess, tempfile
     if not shutil.which('node'):
         return
-    for js in codes:
-        with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as t:
-            t.write(js)
-        r = subprocess.run(['node', '--check', t.name], capture_output=True, text=True)
-        os.unlink(t.name)
-        if r.returncode:
-            sys.exit('화면 코드 문법 오류 — 파일을 쓰지 않음\n' + r.stderr)
+    look = "const vm=require('vm');JSON.parse(require('fs').readFileSync(0,'utf8')).forEach((c,i)=>new vm.Script(c,{filename:'화면 코드 '+(i+1)}))"
+    r = subprocess.run(['node', '-e', look], input=json.dumps(codes), capture_output=True, text=True)
+    if r.returncode:
+        sys.exit('화면 코드 문법 오류 — 파일을 쓰지 않음\n' + r.stderr[:1500])
 
 
 def main():

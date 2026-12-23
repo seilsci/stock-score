@@ -3,7 +3,7 @@
 //
 // const { openPage, servers, web, wait, eq, stepOf, runAll } = require('./page');
 // const srv = servers(), P = await openPage(srv, { page: 'household' }), { p, errs, calls } = P; await P.idle(); … await P.close();
-//   page: 'household' | 'todo' | 'flight' = build.py로 만들어 둔 화면(STOCK_DIR, 기본 옆 저장소 seilsci.github.io). 그 밖의 쪽은 url: (await web(폴더)).url + '쪽.html'
+//   page: 'household' | 'todo' | 'flight' = build.py가 만드는 화면. 시험할 때마다 지금 원본으로 임시 폴더에 새로 만들어 씀(옛 화면을 시험하고 통과로 보는 일이 없게, 0.3초). STOCK_DIR=<폴더>면 거기 만들어 둔 것. 그 밖의 쪽은 url: (await web(폴더)).url + '쪽.html'
 //   요청은 실제처럼 그 서버(.gs)의 doPost·doGet으로 감(키 확인·api_() 목록·오류 글까지 그대로). 바깥으로는 아무것도 안 나감(2026-12-22 디코더 시험 23판이 진짜 기록 시트에 들어간 뒤로)
 //
 // web(폴더, 바꿀 것, {cache: 초, gzip: true, port}) → {url, n, bad, close}: 그 폴더를 여는 http 서버. n = {주소: 받은 횟수}(0으로 되돌려도 됨)
@@ -22,11 +22,19 @@
 // 걸음: runAll([async log => { …; const step = stepOf(log, P); await step('무엇이 어떻게', async () => { eq(본 값, 이어야 할 값, '무엇'); if (!await wait(p, 조건)) return '틀린 까닭'; }); await P.close(); }, …])
 //   묶음끼리 동시에 돌리고 걸음마다 ✔·✖(V=1이면 걸린 시간도). 화면 오류가 나면 그 걸음이 실패. 끝 줄 '모두 통과 (걸음 수, 초)' 또는 '실패 n개'(종료 코드 1), 걸음이 하나도 없어도 실패. 'node 시험.js 0,2' = 그 차례의 묶음만
 // look(w, 쪽, 옵션) = 쪽 하나를 열어 탈을 셈([] = 멀쩡): 화면·콘솔 오류, 저장소 안에서 못 받은 파일, 오류 상자, 빈 화면, must = 있어야 할 요소들. skip = 못 받아도 되는 주소(정규식), shot = 그림 파일
+// made(저장소 = 이 저장소) = 위의 '만드는 화면'이 있는 폴더
 // poke(쪽, r, q, 뺄 것) = 아무거나 하나 누르기 → 누른 것의 이름. dice(씨앗) = 늘 같은 차례의 난수(0~1)
 // 명령으로: node page.js <폴더> [포트=8771] = 그 폴더를 GitHub Pages처럼(압축, 캐시 10분) 띄워 둠(손으로 열어 볼 때)
 //           node page.js <안.html> <그림.png> [폭=800] = 미리보기 그림(내용 높이에 맞춰 2배로): 고를 게 있는 화면은 안을 나란히 그린 HTML을 저장소 밖에 만들어 찍어 먼저 물음(CLAUDE.md 방식). 색·여백은 그 화면의 :root 값 그대로
-const fs = require('fs'), http = require('http'), path = require('path'), zlib = require('zlib');   // playwright·모의 서버(mock.js)는 쓸 때만 부름(서버가 없는 저장소·명령줄)
-const STOCK = process.env.STOCK_DIR || path.join(__dirname, '..', '..', '..', 'seilsci.github.io');
+const fs = require('fs'), http = require('http'), os = require('os'), path = require('path'), zlib = require('zlib');   // playwright·모의 서버(mock.js)는 쓸 때만 부름(서버가 없는 저장소·명령줄)
+let TMP; const BUILT = {};
+function made(root = path.join(__dirname, '..', '..')) {
+  if (process.env.STOCK_DIR) return process.env.STOCK_DIR;
+  if (!TMP) { TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-')); process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true })); }
+  const r = BUILT[root] = BUILT[root] || require('child_process').spawnSync('python3', [path.join(root, 'tools/pages/build.py'), '--out=' + TMP], { encoding: 'utf8' });
+  if (r.status !== 0) { console.log('✖ 화면을 못 만듦(' + root + ') — ' + (r.stderr || r.stdout || String(r.error)).trim().slice(-600)); process.exit(1); }
+  return TMP;
+}
 const APPS = { hh: ['https://example.test/exec', 'apps-script/home.gs'], td: ['https://td.test/exec', 'apps-todo/todos.gs'], fl: ['https://fl.test/exec', 'apps-flight/trips.gs'], st: [/^https:\/\/script\.google\.com\/macros\//, 'apps-script/signal.gs'], dc: [/^https:\/\/script\.google\.com\/macros\//, 'apps-script/Code.gs'] };   // 화면이 기억하는 이름(hh_u·hh_k …, 주식·디코더는 화면에 적힌 주소) → [시험 주소, 그 서버에만 있는 파일]
 const READ = /^(homeBoot|homeTxns|homeClassify|homeFc|homeLoan|homeStock|tdBoot|todoHh|txChunks|txSearch|flightBoot|load|\?.*)$/;   // 읽기만 하는 것(주식의 GET은 '?lite'처럼 물음표 + 첫 이름)
 const TYPE = { '.html': 'text/html', '.htm': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.ico': 'image/x-icon', '.pdf': 'application/pdf', '.xml': 'application/xml', '.txt': 'text/plain' };
@@ -53,7 +61,7 @@ function web(root, bad, o) {
 // 브라우저와 만들어 둔 화면의 서버는 한 번만 띄워 같이 씀(창마다 저장·캐시는 따로). 서버 주소가 하나라 같은 기기로 다시 여는 시험(context)에서 기기 저장이 이어짐(2026-12-23, 열 때마다 주소가 달라 기기 저장 시험이 헛돌았음)
 // 브라우저는 바깥 길을 아예 막아 띄움(없는 프록시): 쪽을 닫는 순간에 나가는 요청(keepalive)은 아래 route가 못 잡아 진짜 서버로 갈 수 있었음(2026-12-23). 바깥이 필요한 것(fonts·pass)만 막지 않은 브라우저로
 const CHROME = {}; let SITE;
-const chrome = (out, opt) => { const o = Object.assign(out ? {} : { proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' } }, opt), k = JSON.stringify(o); return CHROME[k] = CHROME[k] || require('playwright').chromium.launch(o); }, site = () => SITE = SITE || web(STOCK).then(w => (w.srv.unref(), w));
+const chrome = (out, opt) => { const o = Object.assign(out ? {} : { proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' } }, opt), k = JSON.stringify(o); return CHROME[k] = CHROME[k] || require('playwright').chromium.launch(o); }, site = () => SITE = SITE || web(made()).then(w => (w.srv.unref(), w));
 const end = async code => { for (const k in CHROME) await CHROME[k].then(b => b.close()).catch(() => { }); if (code !== undefined) process.exit(code); };
 
 // ---------- 가짜 웹 앱 ----------
@@ -169,7 +177,7 @@ function runAll(jobs) {
   const L = jobs.map(() => []), one = async (f, i) => { try { await f(s => L[i].push(s)); } catch (e) { FAILS.push('묶음'); L[i].push('✖ 걸음 밖에서 멈춤(화면을 못 열었거나 시험 코드 오류) — ' + String(e && e.stack || e).split('\n').filter(s => s.trim()).slice(0, 4).join(' | ')); } };   // 한 묶음이 멈춰도 나머지 결과는 보임
   return Promise.all(jobs.map(one)).then(() => { L.forEach(a => a.forEach(s => console.log(s))); if (!DONE) FAILS.push('돌린 걸음이 없음'); console.log(FAILS.length ? '실패 ' + FAILS.length + '개' : '모두 통과 (' + DONE + '걸음, ' + ((Date.now() - t) / 1000).toFixed(1) + '초)'); return end(FAILS.length ? 1 : 0); });
 }
-module.exports = { openPage, servers, web, STOCK, wait, eq, stepOf, runAll, look, poke, dice, nap, end };
+module.exports = { openPage, servers, web, made, wait, eq, stepOf, runAll, look, poke, dice, nap, end };
 if (require.main === module) {
   const [a, b, w] = process.argv.slice(2), is = a && fs.statSync(a, { throwIfNoEntry: false });
   if (is && is.isDirectory()) web(a, null, { cache: 600, gzip: true, port: +b || 8771 }).then(x => console.log(path.resolve(a) + ' → http://localhost:' + x.srv.address().port + '/'));

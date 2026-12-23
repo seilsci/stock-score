@@ -13,15 +13,14 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 // 저장소 → [바뀐 파일 정규식, 점검 명령(bash), 이름, 필요한 것(playwright · php · 파이썬 꾸러미 '불러올 이름[:설치 이름]')]. 통과 기준은 그 시험 파일 머리에.
 // 새 시험을 만들면 여기에 넣음 — 안 넣으면 훅도 PR 점검도 그 시험을 안 돌리고 통과함(2026-12-23)
 const GS = /^(apps-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run|same_result|gs_check|make_sample)\.js))/;   // 서버 코드와 그 시험 도구
-const PAGE = /^(apps-script\/Index\.html|apps-common\/|tools\/pages\/(todo\.html|common-end\.html|common\.js|build\.py|page_ver\.py)|tools\/test\/(mock|page|make_sample|smoke|page_fail)\.js)/;
-// 화면을 임시 폴더에 만들어 시험(옆 seilsci.github.io가 없어도 되고 그 저장소 파일을 안 바꿈)
-const built = (dirs, args, test) => 'T=$(mktemp -d) && mkdir -p ' + dirs.map(d => '$T/' + d).join(' ') + ' && ' + args.map(a => 'python3 tools/pages/build.py ' + a + ' >/dev/null').join(' && ') + ' && STOCK_DIR=$T node tools/test/' + test + '; r=$?; rm -rf $T; exit $r';
-const HH = t => built(['household', 'todo'], ['$T/household/index.html', '--todo $T/todo/index.html'], t), FL = t => built(['flight'], ['$T/flight/index.html'], t);
+const PAGE = /^(apps-script\/Index\.html|apps-common\/|tools\/pages\/(?!ship)|tools\/test\/(mock|page|make_sample|smoke|page_fail)\.js)/;
+const MAKE = [/^tools\/(pages\/(?!todo\.html|flight\.html)|test\/build_test)/, 'node tools/test/build_test.js', '화면 만들기·올리기 도구 시험(build_test)'];
 const PW = 'playwright', PYC = 'PYTHONPYCACHEPREFIX=/tmp/pyc python3 -m py_compile ';
 const RULES = {
   'household-ledger': [
-    [PAGE, HH('smoke.js'), '실제 화면 파일로 smoke(화면 오류 0)', PW],
-    [PAGE, HH('page_fail.js'), '서버가 안 될 때의 화면(page_fail)', PW],
+    [PAGE, 'node tools/test/smoke.js', '실제 화면 파일로 smoke(화면 오류 0)', PW],
+    [PAGE, 'node tools/test/page_fail.js', '서버가 안 될 때의 화면(page_fail)', PW],
+    MAKE,
     [GS, 'node tools/test/gs_check.js', '서버 파일끼리 이름 겹침(gs_check)'],
     [GS, 'node tools/test/same_result.js - household', '가계부 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [GS, 'node tools/test/same_result.js - todo', '할 일 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
@@ -30,8 +29,9 @@ const RULES = {
     [/^\.claude\/hooks\/|hook_test/, 'node tools/test/hook_test.js', '훅 시험(hook_test)'],
   ],
   'flight-tracker': [
-    [/^(apps-(flight|common)\/|tools\/(pages|test)\/)/, FL('flight_page.js'), '항공권 화면 시험(flight_page)', PW],
-    [/^tools\/(pages\/|test\/(flight_shot|page)\.js)/, FL('flight_shot.js'), '항공권 화면 폭마다 글자 넘침(flight_shot)', PW],
+    [/^(apps-(flight|common)\/|tools\/(pages|test)\/)/, 'node tools/test/flight_page.js', '항공권 화면 시험(flight_page)', PW],
+    [/^tools\/(pages\/|test\/(flight_shot|page)\.js)/, 'node tools/test/flight_shot.js', '항공권 화면 폭마다 글자 넘침(flight_shot)', PW],
+    MAKE,
     [GS, 'node tools/test/gs_check.js && node tools/test/flight_test.js', '항공권 서버 시험(gs_check·flight_test)'],
     [GS, 'node tools/test/same_result.js - flight', '항공권 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [/^tools\/(queue\/|test\/queue_test)/, 'node tools/test/queue_test.js', '큐 시험(queue_test)'],
@@ -55,8 +55,8 @@ const RULES = {
     [/^(index\.html$|tools\/pages\/)/, 'python3 -B tools/pages/page_ver.py --check index.html', '공통 화면 코드(page_ver --check)'],
     [GS, 'node tools/test/gs_check.js && node tools/test/same_result.js - decoder', '기록 서버 이름 겹침·저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [/^tools\/table\/fetch/, 'node tools/table/fetch_test.js', '기록 받기 시험(fetch_test)'],
-    [/^(index\.html|style\.css|js\/|tools\/(pages\/|page\/page_fail|test\/page))/, 'node tools/page/page_fail.js', '기록 서버·파일이 안 될 때의 화면(page_fail)', PW],
-    [/^(index\.html|style\.css|js\/|tools\/(table\/verify\/(ui_plain|simx)|test\/page)\.js)/, 'node tools/table/verify/ui_plain.js 25', '일반 화면 25판(matchSim 25/25)', PW],
+    [/^(index\.html|style\.css|js\/|tools\/(pages\/|page\/|test\/page))/, 'node tools/page/page_fail.js', '기록 서버·파일이 안 될 때의 화면(page_fail)', PW],
+    [/^(index\.html|style\.css|js\/|tools\/(table\/verify\/(ui_plain|simx)|test\/page|page\/play)\.js)/, 'node tools/table/verify/ui_plain.js 25', '일반 화면 25판(matchSim 25/25)', PW],
   ],
   'seilsci-homepage': [
     [/^(?!notes\/|\.github\/|\.claude\/)[^]*\.(html?|css|js)$/, 'node notes/tools/screen_check.js --changed', '화면 점검(screen_check, 오류 0)', PW],
@@ -92,8 +92,8 @@ function repoOf(dir) {
 // 명령에서 push를 찾음: 글 속의 말(파일에 써넣는 글·따옴표 안·주석)은 빼고. dir = 어느 폴더에서(앞의 'cd 경로'나 'git -C 경로', 없으면 지금 폴더), main = main에 올리는지
 function pushOf(cmd, cwd) {
   const bare = cmd.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[^]*?\n\s*\2(?=\n|$)/g, '$3').replace(/(^|\s)#[^\n]*/g, '$1');
-  const code = bare.replace(/(-c\s+)?("(?:[^"\\]|\\.)*"|'[^']*')/g, (q, c) => c || !/\s/.test(q) ? q : q.replace(/\b(git|ship|cd)\b/g, '_'));   // 빈칸이 있는 따옴표 글 속의 push는 말일 뿐(bash -c "…"만 명령)
-  const m = /\bgit\s+(?:-C\s+(\S+)\s+)?push\b([^;&|\n]*)|ship\.sh\b/.exec(code); if (!m) return null;
+  const code = bare.replace(/(-c\s+)?("(?:[^"\\]|\\.)*"|'[^']*')/g, (q, c) => c || !/[\s;&|()]/.test(q) ? q : q.replace(/\b(git|ship|cd)\b/g, '_'));   // 빈칸이 있는 따옴표 글 속의 push는 말일 뿐(bash -c "…"만 명령)
+  const m = /\bgit\s+(?:-C\s+(\S+)\s+)?push\b([^;&|\n]*)|(?:^|[;&|(\n]|\b(?:bash|sh|do|then|else|time)\s)\s*(?:\w+=\S*\s+|-\w+\s+)*(?:[^\s;&|()]*\/)?ship\.sh\b/.exec(code); if (!m) return null;
   const cds = [...code.slice(0, m.index).matchAll(/(?:^|[;&|(\n"']|\bdo|\bthen)\s*cd\s+("[^"]+"|'[^']+'|[^\s;&|)]+)/g)], d = (m[1] || (cds.length ? cds[cds.length - 1][1] : '')).replace(/^(["'])(.*)\1$/, '$2').replace(/^~(?=\/|$)/, process.env.HOME || '~');
   return { dir: d.includes('$') ? null : path.resolve(cwd, d), main: !m[2] && /ship\.sh/.test(m[0]) || /[\s:]main\b/.test(m[2] || ''), dry: /--dry-run|\s-n\b/.test(m[2] || '') };
 }
