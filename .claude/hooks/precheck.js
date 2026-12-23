@@ -30,7 +30,7 @@ const RULES = {
     [GS, 'node tools/test/same_result.js - todo', '할 일 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [/^(tools\/deploy\/|\.github\/workflows\/deploy|apps-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run)\.js))/, 'node tools/deploy/gas_test.js', '배포 도구 시험(gas_test, 진짜 서버 코드를 고쳐 보며 시험)'],
     [/^tools\/(queue\/|test\/queue_test)/, 'node tools/test/queue_test.js', '큐 시험(queue_test)'],
-    [/^\.claude\/hooks\/precheck|hook_test/, 'node tools/test/hook_test.js', '훅 시험(hook_test)'],
+    [/^\.claude\/hooks\/(precheck|notecheck)|hook_test/, 'node tools/test/hook_test.js', '훅 시험(hook_test)'],
     [/^\.claude\/hooks\/(filecheck|names)|filecheck_test/, 'node tools/test/filecheck_test.js', '파일 점검 시험(filecheck_test)'],
     [/^tools\/(dev\/common_sync|test\/sync_test)\.py$/, 'python3 tools/test/sync_test.py', '공통 맞추기 도구 시험(sync_test)'],
   ],
@@ -182,7 +182,7 @@ function hook() {
   const not = new Set(loose(root)), jobs = pick(rules, files, base); jobs[0][4] = files.filter(f => !not.has(f)).join('\n');   // git에 안 넣은 파일은 올라가지 않으니 하나하나 볼 때는 뺌
   together(jobs, async r => {
     const miss = missing(r); if (miss.length) { console.error('[올리기 전 점검] ' + r[2] + ': ' + miss.join('·') + ' 없음 → 건너뜀(직접 돌려 확인)'); return true; }
-    const z = await run(r, root, 280000); if (z.ok) return true;
+    const z = await run(r, root, Math.max(1000, 280000 - performance.now())); if (z.ok) return true;   // 모두 합쳐 280초(설정의 300초를 넘기면 훅이 말없이 꺼져 그대로 올라감)
     const L = z.out.split('\n'), tail = pickLines(L).join('\n');
     console.error('[올리기 전 점검] ' + r[2] + ' 실패(' + z.sec + '초) → push를 막았어요. 고친 뒤 다시 올리세요.\n명령: ' + r[1] + '\n' + tail); return false;
   }).then(a => {
