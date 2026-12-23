@@ -10,7 +10,7 @@
    판 파일 = index.html은 옆 version.txt, 그 밖의 페이지는 옆 '이름.ver.txt'(예: journal.ver.txt) — 한 폴더에 여러 쪽이어도 따로.
    페이지는 열 때·돌아올 때 판 파일을 캐시 없이 읽어 자기 판과 다르면(폰이 복원한 옛 탭·브라우저 캐시) 새로 받아 새로고침(common.js pgVer).
 쓰는 법: python3 tools/pages/page_ver.py index.html [journal.html …]
-  --check: 고치지 않고 ①②가 맞는지만(틀리면 종료 코드 1). 저장소의 화면 시험(pages.js·screen_check.js·check.sh)과 올리기 전 훅이 이 검사를 함.
+  --check: 고치지 않고 ①②가 맞는지만(틀리면 종료 코드 1). 저장소의 화면 시험(pages.js·screen_check.js)과 올리기 전 훅이 이 검사를 함.
 통과 기준: 두 번 돌려도 판 번호가 같고, 판 파일 = 페이지 PB, --check가 모두 ok.
 """
 import hashlib, json, os, re, shutil, subprocess, sys

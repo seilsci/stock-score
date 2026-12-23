@@ -38,11 +38,8 @@ const dup=keys.filter((k,i)=>keys.indexOf(k)!==i);if(dup.length)warn.push('data-
 // 5 문구
 if(/묶음\s*\d/.test(s))warn.push('본문에 "묶음 번호" 문구가 남아 있음');
 if(/PC\s*묶음/.test(s))err.push('팝업에 "PC 묶음" 번호가 남아 있음');
-if(/\(채택\)/.test(s)&&0)warn.push('');
 // 6 그룹 안 번호 순서
 for(const g of ['ok','no','info'])sec[g].split('<div class="bt-grp">').slice(1).forEach(blk=>{const ns=cards(blk).map(x=>+(x.n.match(/\d+/)||[0])[0]);for(let i=1;i<ns.length;i++)if(ns[i]<ns[i-1]){warn.push(`${g} 그룹 안 번호 순서 어긋남: ${ns[i-1]} 다음 ${ns[i]}`);break}});
-// 7 스크립트 문법
-dat.forEach(x=>{try{new Function(x.replace(/<\/?script>/g,''))}catch(e){err.push('스크립트 오류: '+e.message)}});
 console.log(`채택 ${C.ok.length} · 탈락 ${C.no.length} · 기록 ${C.info.length} · 상세 연결 ${[...new Set(keys)].length}`);
 warn.forEach(w=>console.log('주의: '+w));err.forEach(e=>console.log('오류: '+e));
 console.log(err.length?`오류 ${err.length}건`:'오류 없음');

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // 올리기 전 점검: Claude Code 훅(PreToolUse·Bash) + GitHub PR 점검(--ci). 10곳 같은 파일 — household-ledger에서 고치고 `python3 tools/dev/common_sync.py --apply`로 복사.
 // 언제: 2026-12-17 사용자 "화면 고치면 자동으로 점검 도는 훅도 만들어줘"(git push·ship.sh 직전), 2026-12-20 "걸어줘", "전체가 다 필요한데"(PR마다, .github/workflows/precheck.yml).
-// 차례: ① 어느 저장소의 push인지 → ② 올릴 변경의 파일 목록 → ③ 공통 파일 복사본이 원본과 다르거나 문서가 없는 파일을 가리키면 막음 → ④ RULES에서 그 파일에 걸리는 점검만 동시에 → ⑤ 하나라도 실패하면 push를 막음(종료 2 → Claude가 보고 고침).
+// 차례: ① 어느 저장소의 push인지 → ② 올릴 변경의 파일 목록 → ③ 공통 파일 복사본이 원본과 다르거나 문서가 없는 파일을 가리키면 막음 → ④ 바뀐 파일 하나하나(filecheck.js: 문법·이름·줄 끝 …, 모든 저장소)와
+//   RULES에서 그 파일에 걸리는 점검만 동시에 → ⑤ 하나라도 실패하면 push를 막음(종료 2 → Claude가 보고 고침).
 //   main에 올릴 때는 main과 다른 파일 전부, 작업 브랜치에 올릴 때는 지난번 통과한 커밋 뒤에 바뀐 파일만(2026-12-23 사용자 "단계가 끝날 때마다 작업 브랜치에 올려 줘").
-//   통과한 변경은 git 폴더의 precheck_ok에 적어 두 번 돌리지 않음(RULES가 바뀌면 처음부터). 필요한 프로그램이 이 컴퓨터에 없으면 경고만 하고 막지 않음(PR 점검에서는 실패).
-// 쓰는 법: node .claude/hooks/precheck.js --list   → 이 저장소의 점검과, 지금 main에 올리면 걸리는 것
-//          node .claude/hooks/precheck.js --ci     → PR에서 바뀐 파일(HEAD^1과 다른 것)에 걸리는 점검을 돌림. --ci --all = 전부
+//   통과한 변경은 git 폴더의 precheck_ok에 적어 두 번 돌리지 않음(점검이 바뀌면 처음부터). 필요한 프로그램이 이 컴퓨터에 없으면 경고만 하고 막지 않음(PR 점검에서는 실패).
+// 쓰는 법: node .claude/hooks/precheck.js --all    → 이 저장소의 점검을 모두 돌림(올리기 전에 손으로 볼 때)
+//          node .claude/hooks/precheck.js --list   → 이 저장소의 점검과, 지금 main에 올리면 걸리는 것
+//          node .claude/hooks/precheck.js --ci     → PR에서 바뀐 파일(HEAD^1과 다른 것)에 걸리는 점검을 돌림
 //   훅 흉내: echo '{"tool_input":{"command":"git push origin HEAD:main"},"cwd":"'$PWD'"}' | node .claude/hooks/precheck.js; echo $?   (0 = 통과·해당 없음, 2 = 막음)
 const { execSync, spawnSync, spawn } = require('child_process');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -13,20 +15,23 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 // 저장소 → [바뀐 파일 정규식, 점검 명령(bash), 이름, 필요한 것(playwright · php · 파이썬 꾸러미 '불러올 이름[:설치 이름]')]. 통과 기준은 그 시험 파일 머리에.
 // 새 시험을 만들면 여기에 넣음 — 안 넣으면 훅도 PR 점검도 그 시험을 안 돌리고 통과함(2026-12-23)
 const GS = /^(apps-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run|same_result|gs_check|make_sample)\.js))/;   // 서버 코드와 그 시험 도구
-const PAGE = /^(apps-script\/Index\.html|apps-common\/|tools\/pages\/(?!ship)|tools\/test\/(mock|page|make_sample|smoke|page_fail)\.js)/;
-const MAKE = [/^tools\/(pages\/(?!todo\.html|flight\.html)|test\/build_test)/, 'node tools/test/build_test.js', '화면 만들기·올리기 도구 시험(build_test)'];
-const PW = 'playwright', PYC = 'PYTHONPYCACHEPREFIX=/tmp/pyc python3 -m py_compile ';
+const PAGE = /^(apps-script\/Index\.html|apps-common\/|tools\/pages\/(?!ship)|tools\/test\/(mock|page|make_sample|smoke|page_fail|page_open)\.js)/;
+const MAKE = [/^(apps-script\/Index\.html$|tools\/(pages\/|test\/build_test))/, 'node tools/test/build_test.js', '화면 만들기·올리기 도구와 만든 화면의 이름(build_test)'];
+const PW = 'playwright';
 const RULES = {
   'household-ledger': [
     [PAGE, 'node tools/test/smoke.js', '실제 화면 파일로 smoke(화면 오류 0)', PW],
     [PAGE, 'node tools/test/page_fail.js', '서버가 안 될 때의 화면(page_fail)', PW],
+    [PAGE, 'node tools/test/page_open.js', '열기·다시 열기·돌아오기(page_open)', PW],
+    [/^tools\/(pages\/common|test\/(page|pages_common)\.js$)/, 'if [ -d ../stock-score ]; then node tools/test/pages_common.js; else echo "옆에 다른 저장소가 없어 건너뜀"; fi', '여덟 쪽의 공통 화면 규칙(pages_common)', PW],
     MAKE,
     [GS, 'node tools/test/gs_check.js', '서버 파일끼리 이름 겹침(gs_check)'],
     [GS, 'node tools/test/same_result.js - household', '가계부 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [GS, 'node tools/test/same_result.js - todo', '할 일 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [/^(tools\/deploy\/|\.github\/workflows\/deploy|apps-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run)\.js))/, 'node tools/deploy/gas_test.js', '배포 도구 시험(gas_test, 진짜 서버 코드를 고쳐 보며 시험)'],
     [/^tools\/(queue\/|test\/queue_test)/, 'node tools/test/queue_test.js', '큐 시험(queue_test)'],
-    [/^\.claude\/hooks\/|hook_test/, 'node tools/test/hook_test.js', '훅 시험(hook_test)'],
+    [/^\.claude\/hooks\/precheck|hook_test/, 'node tools/test/hook_test.js', '훅 시험(hook_test)'],
+    [/^\.claude\/hooks\/(filecheck|names)|filecheck_test/, 'node tools/test/filecheck_test.js', '파일 점검 시험(filecheck_test)'],
     [/^tools\/(dev\/common_sync|test\/sync_test)\.py$/, 'python3 tools/test/sync_test.py', '공통 맞추기 도구 시험(sync_test)'],
   ],
   'flight-tracker': [
@@ -45,7 +50,11 @@ const RULES = {
     [GS, 'node tools/test/gs_check.js && node tools/test/same_result.js - stock', '서버 이름 겹침·저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
   ],
   'galaxy-ko': [
-    [/^(?!notes\/|\.claude\/|\.github\/|CLAUDE\.md$)[^]+$/, 'set -o pipefail; h="$(md5sum docs/index.html docs/version.txt)"; bash tools/check.sh 2>&1 | tail -6 && { [ "$h" = "$(md5sum docs/index.html docs/version.txt)" ] || { echo "공통 코드·판 번호가 바뀜(page_ver) → 커밋하고 다시 올리세요"; exit 1; }; }', 'tools/check.sh(문법·crawl 시험·화면·편집·장애 시험)', PW],
+    [/^(docs\/(index\.html|version\.txt)$|tools\/pages\/)/, 'python3 -B tools/pages/page_ver.py --check docs/index.html', '공통 화면 코드·판 번호(page_ver --check)'],
+    [/^[^/]+\.(py|json)$|^tools\/(crawl_test|mock_crawl)/, 'python3 -B tools/crawl_test.py', '순위 받기 시험(crawl_test, 출처는 가짜)'],
+    [/^[^/]+\.(py|json)$|^tools\/(crawl_test|mock_crawl|make_feed)/, 'python3 -B tools/mock_crawl.py', '지금 자료로 모의 실행(mock_crawl)'],
+    [/^(docs\/|tools\/(pages\/|screen_test|test\/))/, 'node tools/screen_test.js', '순위 컷 화면(screen_test)', PW],
+    [/^(docs\/|tools\/(pages\/|page_fail|test\/))/, 'node tools/page_fail.js', '자료가 안 될 때의 화면·편집 모드(page_fail)', PW],
   ],
   'seilsci.github.io': [
     [/^(index\.html|data\.json|tools\/(pages\/|screen_check|test\/))/, 'node tools/screen_check.js', '첫 화면 오류 점검(screen_check)', PW],
@@ -70,11 +79,9 @@ const RULES = {
   'seil-bizautomation-vba': [
     [/\.bas$|^tools\/vba_tool/, 'python3 -B tools/vba_tool.py check | grep -v "^✓"; a=${PIPESTATUS[0]}; python3 -B tools/vba_tool.py lint | grep -v "^✓"; [ "$a${PIPESTATUS[0]}" = 00 ]', '.bas CP949·CRLF·컴파일 오류(vba_tool)'],
     [/^tools\/vba_tool/, 'python3 tools/vba_tool_test.py', '.bas 점검 도구 시험(vba_tool_test)'],
-    [/\.py$/, PYC + 'py/*.py tools/*.py', '파이썬 문법'],
     [/^(py\/.*\.py|modules\/modVoucherCost\.bas|tools\/py_test\.py)$/, 'python3 tools/py_test.py', 'PC 스크립트 시험(py_test)', 'numpy PIL:pillow openpyxl'],
   ],
   'galaxy25-update': [
-    [/\.py$/, PYC + '*.py tools/*.py', '파이썬 문법'],
     [/\.(py|json)$|^\.github\/workflows\/watch/, 'python3 tools/check_test.py', '새 빌드 알림 시험(check_test, 실제로는 안 보냄)'],
   ],
   'seil-ledger-appscript': [
@@ -100,13 +107,18 @@ function pushOf(cmd, cwd) {
   const cds = [...code.slice(0, m.index).matchAll(/(?:^|[;&|(\n"']|\bdo|\bthen)\s*cd\s+("[^"]+"|'[^']+'|[^\s;&|)]+)/g)], d = (m[1] || (cds.length ? cds[cds.length - 1][1] : '')).replace(/^(["'])(.*)\1$/, '$2').replace(/^~(?=\/|$)/, process.env.HOME || '~');
   return { dir: d.includes('$') ? null : path.resolve(cwd, d), main: !m[2] && /ship\.sh/.test(m[0]) || /[\s:]main\b/.test(m[2] || ''), dry: /--dry-run|\s-n\b/.test(m[2] || '') };
 }
-// 명령 하나를 돌려 {status, out}. 시간을 넘기면 그 명령이 띄운 것까지 멈춤
-function run(c, cwd, ms) {
+// 이 변경에 걸리는 점검 [, 명령, 이름, 필요한 것, 명령에 넣어 줄 글]. files가 null이면 전부. 바뀐 파일 하나하나는 어느 저장소나 봄(base = 줄 끝을 견줄 커밋)
+function pick(rules, files, base) {
+  return [[null, 'node .claude/hooks/filecheck.js --base=' + base + (files ? ' -' : ''), '파일마다 문법·이름·줄 끝(filecheck)', '', (files || []).join('\n')], ...rules.filter(([re]) => !files || files.some(f => re.test(f)))];
+}
+// 명령 하나를 돌려 {ok, out, sec}. 시간을 넘기면 그 명령이 띄운 것까지 멈춤
+function run([, c, , , inp = ''], cwd, ms, env = {}) {
+  c = c.replace('.claude/hooks/filecheck.js', JSON.stringify(path.join(__dirname, 'filecheck.js').replace(/\\/g, '/')));   // 올리는 저장소 것이 아니라 이 훅 옆의 것(같은 판)
   return new Promise(z => {
-    const p = spawn('bash', ['-c', c], { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'] }); let out = '';
-    p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; });
+    const t0 = Date.now(), p = spawn('bash', ['-c', c], { cwd, detached: true, env: Object.assign({}, process.env, env) }); let out = '';
+    p.stdin.on('error', () => { }); p.stdin.end(inp); p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; });
     const t = setTimeout(() => { out += '\n시간 초과(' + ms / 1000 + '초)'; try { process.kill(-p.pid, 'SIGKILL'); } catch (e) { } }, ms);
-    p.on('close', s => { clearTimeout(t); z({ status: s === null ? 1 : s, out }); });
+    p.on('close', s => { clearTimeout(t); z({ ok: s === 0, out: out.trim(), sec: ((Date.now() - t0) / 1000).toFixed(1) }); });
   });
 }
 // 이 컴퓨터에 없는 것들
@@ -117,25 +129,27 @@ function missing([, c, , need = '']) {
   });
   return out;
 }
+const git = (root, a) => lines(sh('git -c core.quotePath=false ' + a, root));   // 한글 파일 이름 그대로
+const loose = root => git(root, 'ls-files --others --exclude-standard');   // 아직 git에 안 넣은 파일
+// 견줄 커밋(from)과 다른 파일 + 아직 커밋 안 한 파일
+function changed(root, from) { return [...new Set([...git(root, 'diff --name-only ' + (from === 'origin/main' ? from + '...HEAD' : from + ' HEAD')), ...git(root, 'diff --name-only HEAD'), ...loose(root)])]; }
 
-// PR 점검. 필요한 것이 없으면 건너뛰지 않고 실패(그 시험이 실패로 끝남). --need = 깔 것만 알려 줌(워크플로가 먼저 부름)
-function ci() {
+// PR 점검(--ci)과 전부 보기(--all). 필요한 것이 없으면 건너뛰지 않고 실패(그 시험이 실패로 끝남). --need = 깔 것만 알려 줌(워크플로가 먼저 부름)
+function ci(all) {
   const { root, name, rules } = repoOf(process.cwd());
-  if (!rules) { console.log('[PR 점검] ✖ ' + name + ': RULES에 이 저장소가 없어요(이름이 바뀌었으면 RULES도) → 아무것도 안 보고 통과하지 않게 실패'); process.exit(1); }
-  const files = process.argv.includes('--all') ? null : tried(() => lines(sh('git diff --name-only HEAD^1 HEAD', root)), null);   // 받은 기록이 얕아 못 견주면 전부
-  const hit = rules.filter(([re]) => !files || files.some(f => re.test(f))), need = [...new Set(hit.flatMap(r => (r[3] || '').split(' ')).filter(Boolean))];
+  if (!rules) { console.log('[점검] ✖ ' + name + ': RULES에 이 저장소가 없어요(이름이 바뀌었으면 RULES도) → 아무것도 안 보고 통과하지 않게 실패'); process.exit(1); }
+  const files = all ? null : tried(() => git(root, 'diff --name-only HEAD^1 HEAD'), null), hit = pick(rules, files, files ? 'HEAD^1' : 'HEAD');   // 받은 기록이 얕아 못 견주면 전부
+  const need = [...new Set(hit.flatMap(r => (r[3] || '').split(' ')).filter(Boolean))];
   if (process.argv.includes('--need')) { console.log('browser=' + (need.includes(PW) ? 1 : 0) + '\npip=' + need.filter(n => n !== PW && n !== 'php').map(n => n.split(':').pop()).join(' ')); return; }
-  console.log('[PR 점검] ' + name + ': ' + (files ? '바뀐 파일 ' + files.length + '개' : '전부') + ' → 점검 ' + hit.length + '/' + rules.length + '가지' + (hit.length ? '' : '(걸리는 점검 없음: 문서·기록만 바뀜)'));
-  const env = files ? 'export CHECK_BASE=HEAD^1; ' : '';   // screen_check --changed가 견줄 곳
-  Promise.all(hit.map(([, c, nm]) => run(env + (files ? c : c.replace(' --changed', '')), root, 900000).then(r => { console.log('\n[PR 점검] ' + nm + '\n$ ' + c + '\n' + r.out.trim() + '\n' + (r.status === 0 ? '✔ ' : '✖ 실패(종료 ' + r.status + ') ') + nm); return r.status === 0; })))
-    .then(a => process.exit(a.every(Boolean) ? 0 : 1));
+  console.log('[점검] ' + name + ': ' + (files ? '바뀐 파일 ' + files.length + '개' : '전부') + ' → 점검 ' + hit.length + '/' + (rules.length + 1) + '가지');
+  Promise.all(hit.map(r => run(files ? r : [r[0], r[1].replace(' --changed', ''), ...r.slice(2)], root, 900000, files ? { CHECK_BASE: 'HEAD^1' } : {}).then(z => {   // CHECK_BASE = 홈페이지 screen_check --changed가 견줄 곳
+    console.log('\n[점검] ' + r[2] + '\n$ ' + r[1] + '\n' + z.out + '\n' + (z.ok ? '✔ ' : '✖ 실패 ') + r[2] + ' (' + z.sec + '초)'); return z.ok;
+  }))).then(a => { console.log('\n' + (a.every(Boolean) ? '모두 통과' : '✖ 실패 ' + a.filter(x => !x).length + '가지')); process.exit(a.every(Boolean) ? 0 : 1); });
 }
 function list() {
-  const { root, name, rules } = repoOf(process.cwd()), files = changed(root, 'origin/main');
-  console.log(name + ': main과 다른 파일 ' + files.length + '개'); (rules || []).forEach(r => console.log((files.some(f => r[0].test(f)) ? '● ' : '○ ') + r[2] + (missing(r).length ? ' (없음: ' + missing(r).join('·') + ')' : '') + '\n    ' + r[1].slice(0, 160)));
+  const { root, name, rules } = repoOf(process.cwd()), files = changed(root, 'origin/main'), hit = pick(rules || [], files, 'HEAD');
+  console.log(name + ': main과 다른 파일 ' + files.length + '개'); pick(rules || [], null, 'HEAD').forEach((r, i) => console.log((!i || hit.includes(r) ? '● ' : '○ ') + r[2] + (missing(r).length ? ' (없음: ' + missing(r).join('·') + ')' : '') + '\n    ' + r[1].slice(0, 160)));
 }
-// 견줄 커밋(from)과 다른 파일 + 아직 커밋 안 한 파일
-function changed(root, from) { return [...new Set(lines(sh('git diff --name-only ' + (from === 'origin/main' ? from + '...HEAD' : from + ' HEAD') + '; git diff --name-only HEAD; git ls-files --others --exclude-standard', root)))]; }
 
 function hook() {
   const inp = tried(() => JSON.parse(fs.readFileSync(0, 'utf8') || '{}'), {}), cmd = String((inp.tool_input || {}).command || ''), push = pushOf(cmd, inp.cwd || process.cwd());
@@ -154,15 +168,16 @@ function hook() {
   }
   // 지난번 통과 기록 {rules, main, branch: 통과한 변경, head: 통과한 커밋}
   const okf = path.resolve(root, sh('git rev-parse --git-dir', root), 'precheck_ok'), old = tried(() => JSON.parse(fs.readFileSync(okf, 'utf8')), {});
-  const rh = crypto.createHash('md5').update(rules.map(String).join('\n')).digest('hex').slice(0, 8), ok = old.rules === rh ? old : { rules: rh };
+  const rh = crypto.createHash('md5').update(rules.map(String).join('\n') + ['filecheck.js', 'names.js', 'filecheck.py'].map(f => tried(() => fs.readFileSync(path.join(__dirname, f), 'utf8'), '')).join('')).digest('hex').slice(0, 8), ok = old.rules === rh ? old : { rules: rh };
   const head = sh('git rev-parse HEAD', root), key = head + ':' + sh('git diff HEAD | git hash-object --stdin', root), toMain = push.main || tried(() => sh('git rev-parse --abbrev-ref HEAD', root), '') === 'main';
   if (ok.main === key || (!toMain && ok.branch === key)) process.exit(0);
-  const part = !toMain && ok.head && tried(() => sh('git cat-file -t ' + ok.head, root), '') === 'commit', files = part ? changed(root, ok.head) : all;
-  Promise.all(rules.filter(([re]) => files.some(f => re.test(f))).map(async r => {
-    const [, c, nm] = r, miss = missing(r); if (miss.length) { console.error('[올리기 전 점검] ' + nm + ': ' + miss.join('·') + ' 없음 → 건너뜀(직접 돌려 확인)'); return true; }
-    const z = await run(c, root, 280000); if (z.status === 0) return true;
-    const L = z.out.trim().split('\n'), tail = (L.length > 14 ? L.slice(0, 4).concat(['…'], L.slice(-9)) : L).join('\n');   // 첫 오류 줄 + 끝 결과
-    console.error('[올리기 전 점검] ' + nm + ' 실패 → push를 막았어요. 고친 뒤 다시 올리세요.\n명령: ' + c + '\n' + tail); return false;
+  const part = !toMain && ok.head && tried(() => sh('git cat-file -t ' + ok.head, root), '') === 'commit', files = part ? changed(root, ok.head) : all, base = tried(() => sh('git merge-base origin/main HEAD', root), 'HEAD');
+  const not = new Set(loose(root)), jobs = pick(rules, files, base); jobs[0][4] = files.filter(f => !not.has(f)).join('\n');   // git에 안 넣은 파일은 올라가지 않으니 하나하나 볼 때는 뺌
+  Promise.all(jobs.map(async r => {
+    const miss = missing(r); if (miss.length) { console.error('[올리기 전 점검] ' + r[2] + ': ' + miss.join('·') + ' 없음 → 건너뜀(직접 돌려 확인)'); return true; }
+    const z = await run(r, root, 280000); if (z.ok) return true;
+    const L = z.out.split('\n'), tail = (L.length > 14 ? L.slice(0, 4).concat(['…'], L.slice(-9)) : L).join('\n');   // 첫 오류 줄 + 끝 결과
+    console.error('[올리기 전 점검] ' + r[2] + ' 실패(' + z.sec + '초) → push를 막았어요. 고친 뒤 다시 올리세요.\n명령: ' + r[1] + '\n' + tail); return false;
   })).then(a => {
     if (!a.every(Boolean)) process.exit(2);
     ok.branch = key; if (!part) ok.main = key; if (!sh('git status --porcelain --untracked-files=no', root)) ok.head = head;
@@ -171,4 +186,4 @@ function hook() {
 }
 
 if (require.main !== module) module.exports = { RULES, pushOf };   // 시험(household-ledger tools/test/hook_test.js)이 불러 씀
-else if (process.argv.includes('--ci')) ci(); else if (process.argv.includes('--list')) list(); else hook();
+else if (process.argv.includes('--list')) list(); else if (process.argv.includes('--all')) ci(true); else if (process.argv.includes('--ci')) ci(); else hook();
