@@ -40,9 +40,9 @@ const lineOf = s => { const src = FILES.find(f => f[0] === s.file)[1], a = src.l
 
 // ---------- 일꾼이 하는 일 ----------
 let SES = null;
-function cover(name) {   // 일 하나가 지나는 자리들(V8이 세어 줌)
+function cover(name) {   // 일 하나가 지나는 자리들(V8이 세어 줌). FILES.slice() = 새 서버로 돌게(다시 쓰는 서버는 맨 위 코드를 처음 한 번만 지나감)
   if (!SES) { SES = new (require('inspector').Session)(); SES.connect(); SES.post('Profiler.enable'); SES.post('Profiler.startPreciseCoverage', { callCount: true, detailed: true }); }
-  SES.post('Profiler.takePreciseCoverage', () => { }); const t0 = Date.now(), r = R.run(K, FILES, name, { isNew: true, self: true }), ms = Date.now() - t0, bad = r.rule.concat(R.snapDiff(SNAPS[name], r, R.snapOf(r), [])); let got = [];
+  SES.post('Profiler.takePreciseCoverage', () => { }); const t0 = Date.now(), r = R.run(K, FILES.slice(), name, { isNew: true, self: true }), ms = Date.now() - t0, bad = r.rule.concat(R.snapDiff(SNAPS[name], r, R.snapOf(r), [])); let got = [];
   SES.post('Profiler.takePreciseCoverage', (e, v) => { got = v.result.filter(s => /\.gs$/.test(s.url)); });
   const hit = new Set(); got.forEach(s => { const mine = ALL.filter(x => x.file === s.url), on = new Int32Array(mine.length); s.functions.forEach(f => f.ranges.forEach(g => mine.forEach((x, i) => { if (x.at >= g.startOffset && x.at < g.endOffset) on[i] = g.count; }))); mine.forEach((x, i) => { if (on[i]) hit.add(x.i); }); });
   return { hit: [...hit], ms, bad };

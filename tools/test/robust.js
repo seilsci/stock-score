@@ -46,7 +46,7 @@ function probe(x, fn, a, what, how) {   // how.auto: 화면이 아니라 메뉴�
   return { bad, r, wrote, put };
 }
 // 쓰기는 잠금을 쥔 채, 잠금을 쥔 뒤에 읽은 것으로(두 곳에서 동시에 저장해도 서로 안 덮게, appendRow는 읽지 않고 맨 아래에 붙이기만 해 뺌)
-function lockRule(x, fn, a) {
+function lockRule(x, fn) {
   const LK = x.ctx.__lock, bad = new Set(); let early = false, inside = false;
   x.o.onCall = k => { if (READS.includes(k)) { if (LK.on) inside = true; else early = true; } if (WRITES.includes(k) && !x.o.append) { if (!LK.on) bad.add(fn + ' ⇒ 잠금 없이 시트에 씀(' + k + ')'); else if (early && !inside) bad.add(fn + ' ⇒ 잠그기 전에 읽은 것으로 씀'); } };
   return () => { x.o.onCall = null; return [...bad]; };
@@ -62,7 +62,7 @@ function work(job) {
     }
     if (!job.picks.includes(at)) return;
     const go = (what, b, h) => { const p = probe(x, fn, b, what, Object.assign({}, how, h)); n.calls++; if (p.r.ok) n.ok++; out.push(...p.bad); return p; };
-    const end = lockRule(x, fn, a), base = go('그대로', a, {}), asks = C.fetch > C0.fetch; out.push(...end());
+    const end = lockRule(x, fn), base = go('그대로', a, {}), asks = C.fetch > C0.fetch; out.push(...end());
     bends(a).forEach(b => go(b[0], b[1], {}));
     const back = x.ctx.__hold(), clear = () => ['getScriptCache', 'getDocumentCache'].forEach(k => x.ctx.CacheService[k]()._m.clear());   // 탭은 저장본이 없을 때 없앰(있으면 옛 저장본과 다른 것이 당연함)
     Object.keys(x.sheets).forEach(t => { clear(); delete x.sheets[t]; go("'" + t + "' 탭이 없을 때", a, { was: R.tabsOf(K, x.sheets), cache: [[], []] }); back(); clear(); x.sheets[t].length = 0; go("'" + t + "' 탭이 비었을 때", a, { was: R.tabsOf(K, x.sheets), cache: [[], []] }); back(); });

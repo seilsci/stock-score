@@ -1,7 +1,7 @@
 // 서버 시험의 공통 부분: 일 목록(cases/<이름>.js)의 일 하나를 모의 서버로 돌려 걸음마다 답·시트 전체·속성·자동 실행을 모음
 // (가계부·할 일·항공권·주식·디코더·업무일지 서버 공통 — 원본은 household-ledger, 다른 저장소에는 common_sync.py가 복사)
 // 쓰는 곳: same_result.js(저장해 둔 결과와 견주기) · robust.js(이상한 값·없는 탭·끊김) · mutate.js(일부러 틀리게 바꿔 보기)
-// 일 목록 파일 K = { dir: 서버 폴더, sheets(M): 가짜 시트, props, now: 시계 고정, opt: mock 옵션, setup(ctx, o), ask: 부르는 꼴이 다를 때, ignore·viaApi: 견줄 때 빼는 칸, downOpt: 견주는 쪽을 어떻게 장애로 돌리나(기본 { apiDown: true }, 읽기에 API가 꼭 필요한 업무일지는 값 쓰기만 안 되게), before·step·after: 아래 규칙, tidy(tabs), cases: {이름: {run(x), prep?, sheets?, props?, opt?, now?, tag?}} }
+// 일 목록 파일 K = { dir: 서버 폴더, sheets(M): 가짜 시트, props, now: 시계 고정, opt: mock 옵션, setup(ctx, o), ask: 부르는 꼴이 다를 때, ignore: 견줄 때 빼는 칸, downOpt: 견주는 쪽을 어떻게 장애로 돌리나(기본 { apiDown: true }, 읽기에 API가 꼭 필요한 업무일지는 값 쓰기만 안 되게), before·step·after: 아래 규칙, tidy(tabs), cases: {이름: {run(x), prep?, sheets?, props?, opt?, now?, tag?}} }
 const fs = require('fs'), path = require('path'), M = require('./mock');
 const ROOT = path.join(__dirname, '..', '..'), CASES = path.join(__dirname, 'cases');
 const names = () => fs.readdirSync(CASES).filter(f => /\.js$/.test(f)).map(f => f.replace(/\.js$/, ''));
@@ -31,7 +31,7 @@ function run(K, files, name, how) {
   o.reverse = how.reverse; if (how.down) Object.assign(o, K.downOpt || { apiDown: true });
   if (how.from) o.trace = (k, stack) => { if (where && TRACE.includes(k)) where.push(k + ' ← ' + stack.split('\n').filter(l => /\.gs:/.test(l)).slice(0, 4).map(l => l.replace(/^\s*at (?:(\S+) \()?(?:.*\/)?([\w-]+\.gs:\d+).*$/, (m, f, p) => (f || '') + '(' + p + ')')).join(' ← ')); };
   if (how.onPost) o.onCall = null;   // robust.js가 도중에 켬(셀 때마다 알림)
-  const ctx = M.mk(files, sheets, props, o); if (K.setup) K.setup(ctx, o);
+  const made = [], mk = opt => { const c = M.mk(files, sheets, props, opt); made.push(c); return c; }, ctx = mk(o); if (K.setup) K.setup(ctx, o);
   M.reset(ctx.__C);
   const drop = v => { if (v && typeof v === 'object') for (const k of K.ignore || []) delete v[k]; return v; };   // 판 번호처럼 늘 다른 칸
   const rec = (label, f) => { let r; ctx.__fresh(); const c0 = Object.assign({}, ctx.__C); where = isNew ? [] : null; try { r = plain(f()); } catch (e) { r = { 오류: String(e && e.message || e) }; } if (typeof r === 'string' && /^[[{]/.test(r)) r = JSON.parse(r); if (r && r.ms !== undefined) delete r.ms; drop(r); if (r && r.v) { if (typeof r.v === 'string' && /^[[{]/.test(r.v)) r.v = JSON.parse(r.v); drop(r.v); } steps.push([label, r, callsOf(c0, ctx.__C), where]); where = null;
@@ -52,7 +52,7 @@ function run(K, files, name, how) {
     },
     later: ms => { clock.t += ms; },
     // 다른 사람이 같은 때 쓰는 상황: 시트·속성·저장본·잠금을 함께 쓰는 서버를 하나 더(여기서 부른 것은 안 적음)
-    other: () => M.mk(files, sheets, props, Object.assign({}, o, { seed: 11, locks: ctx.__lock, scache: ctx.CacheService.getScriptCache(), dcache: ctx.CacheService.getDocumentCache() })),
+    other: () => mk(Object.assign({}, o, { seed: 11, locks: ctx.__lock, scache: ctx.CacheService.getScriptCache(), dcache: ctx.CacheService.getDocumentCache() })),
     // 다음 시트 읽기(API)가 끝난 바로 뒤에 f를 끼워 넣음
     midRead: f => { const V = ctx.Sheets.Spreadsheets.Values, g = V.batchGet; V.batchGet = function () { const r = g.apply(V, arguments); V.batchGet = g; f(); return r; }; }
   };
@@ -69,7 +69,8 @@ function run(K, files, name, how) {
     steps.forEach(s => { const e = s[1] && (s[1].오류 || s[1].err); if (e && BUG.test(e)) rule.push('코드 오류: ' + s[0] + ' ⇒ ' + e); });
     if (K.after) try { rule.push(...(K.after(x, name) || [])); } catch (e) { rule.push('after가 멈춤: ' + (e && e.stack || e)); }
   }
-  return { C, rule, steps, tabs, P, T: o.triggers.map(z => JSON.stringify(z.spec)).sort(), mails: o.mails || [], alerts: ctx.__ui.alerts };
+  const alerts = ctx.__ui.alerts; made.forEach(c => c.__free());   // 다음 일이 이 서버를 다시 씀
+  return { C, rule, steps, tabs, P, T: o.triggers.map(z => JSON.stringify(z.spec)).sort(), mails: o.mails || [], alerts };
 }
 // 처음 다른 곳까지의 길과 두 값
 function diff(a, b, p, out) {

@@ -16,15 +16,15 @@ const args = process.argv.slice(2), flag = f => { const i = args.indexOf(f); if 
 const VERB = flag('-v'), CALLS = flag('--calls'), SHOW = flag('--show'), SAVE = flag('--save'), REQ = flag('--req'), FROM = flag('--from'), [OLD0, NAME, ...ONLY] = args, SELF = OLD0 === '-', OLD = SELF ? R.ROOT : OLD0, L = R.load(NAME);
 if (!OLD || !L || !fs.existsSync(OLD)) { console.error('사용법: node tools/test/same_result.js <- 또는 옛 저장소 폴더> <' + R.names().join('|') + '> [일 이름…]'); process.exit(2); }
 const K = L.K, SNAPS = SELF ? R.readSnaps(L.snapFile) : {}, OLD_FILES = M.gsFiles(path.join(OLD, K.dir)), NEW_FILES = M.gsFiles(path.join(R.ROOT, K.dir));
-const noApi = r => { const z = SELF ? R.plain(r) : r; if (SELF && z && z.v && typeof z.v === 'object') for (const k of K.viaApi || []) delete z.v[k]; return z; };   // 읽기 방식(API인지)을 알려 주는 칸은 API 장애 쪽과 견줄 때 뺌
 const kindOf = l => /^시트에서 고침/.test(l) ? '시트에서 손으로 고침(onEdit)' : (/^[A-Za-z_]\w*/.exec(l) || [l])[0];   // 걸음 이름 → 부른 함수
 const keys = ['apiBatchGet', 'apiGet', 'apiWrite', 'ssRead', 'ssWrite', 'ssFmt', 'ssRow', 'flush', 'cacheGet', 'cachePut', 'prop', 'fetch'];
 // 일 하나를 옛·새로 돌려 견줌 → {log: 찍을 줄, bad, C: [옛, 새] 호출 수, req: 걸음마다 [요청, 옛 횟수, 새 횟수], news: 저장할 결과, fewer: 기준보다 줄어든 걸음}
 function check(nm) {
   const a = R.run(K, OLD_FILES, nm, { reverse: SELF, self: SELF, down: SELF && !/midRead/.test(K.cases[nm].run) }), b = R.run(K, NEW_FILES, nm, { isNew: true, self: SELF, from: FROM }), out = b.rule.slice(), fewer = [], log = [], news = SELF ? R.snapOf(b) : null;   // ①의 견주는 쪽: 파일을 거꾸로 읽히고 API 장애(읽는 중에 끼어드는 일은 API로만)
   if (SELF && !SAVE) out.push(...R.snapDiff(SNAPS[nm], b, news, fewer));
-  const sa = a.steps, sb = b.steps; for (let i = 0; i < Math.max(sa.length, sb.length); i++) R.diff(noApi((sa[i] || [])[1]), noApi((sb[i] || [])[1]), ['[' + ((sa[i] || sb[i])[0]) + ']'], out);
-  const seen = t => SELF ? JSON.parse(JSON.stringify(t), (k, x) => M.norm(M.look(x))) : t; R.diff(seen(a.tabs), seen(b.tabs), ['시트'], out); R.diff(a.P, b.P, ['속성'], out); R.diff(a.T, b.T, ['자동 실행'], out); R.diff(a.mails, b.mails, ['메일'], out); R.diff(a.alerts, b.alerts, ['알림'], out);
+  const sa = a.steps, sb = b.steps; for (let i = 0; i < Math.max(sa.length, sb.length); i++) R.diff((sa[i] || [])[1], (sb[i] || [])[1], ['[' + ((sa[i] || sb[i])[0]) + ']'], out);
+  const seen = (t, u) => { const o = {}; for (const n in t) if (JSON.stringify(t[n]) !== JSON.stringify(u[n])) o[n] = SELF ? t[n].map(r => Array.from(r, x => M.norm(M.look(x)))) : t[n]; return o; };   // 다른 탭만
+  R.diff(seen(a.tabs, b.tabs), seen(b.tabs, a.tabs), ['시트'], out); R.diff(a.P, b.P, ['속성'], out); R.diff(a.T, b.T, ['자동 실행'], out); R.diff(a.mails, b.mails, ['메일'], out); R.diff(a.alerts, b.alerts, ['알림'], out);
   const how = K.cases[nm].opt || {}, tag = K.cases[nm].tag ? ' · ' + K.cases[nm].tag : how.noApi || how.apiDown ? ' · API 장애 때' : how.apiLost ? ' · 답을 못 받았을 때' : how.spare < 2 ? ' · 시트 줄 모자랄 때' : '';   // 표에서 보통 때와 나눔
   const bad = !!(out.length || sb.some(s => s[0] === '시험이 멈춤'));
   log.push((bad ? '✖ ' : '✔ ') + nm.padEnd(16) + ' ' + sb.length + '걸음' + (out.length ? ' · 다름 ' + out.length : '') + (CALLS ? ' | ' + keys.map(k => a.C[k] + '→' + b.C[k]).join(' ') : ''));

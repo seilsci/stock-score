@@ -10,7 +10,12 @@
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const FMT = {}, fmtOf = tz => FMT[tz] || (FMT[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }));
 const fmtParts = (tz, ms) => { const p = {}; fmtOf(tz).formatToParts(new Date(ms)).forEach(x => p[x.type] = x.value); return p; };
-const off = (tz, ms) => { if (tz === 'Asia/Seoul' && ms > 6e11) return 324e5; const p = fmtParts(tz, ms); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000; };
+const OFF = new Map(), off = (tz, ms) => {   // 시간대 차이(ms). 바뀌는 때는 늘 15분 단위라 그 칸마다 한 번만 셈(Intl이 느림)
+  if (tz === 'Asia/Seoul' && ms > 6e11) return 324e5; const k = tz + Math.floor(ms / 9e5); let v = OFF.get(k);
+  if (v === undefined) { const p = fmtParts(tz, ms); OFF.set(k, v = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000); }
+  return v;
+};
+const DAYS = {};   // formatDate가 만든 글(시간대·서식마다): 같은 날짜 칸을 수만 번 읽으므로 기억해 둠
 const wallToUtc = (tz, w) => { let g = w - off(tz, w); return w - off(tz, g); };
 class SC { constructor(s) { this.s = s; } }   // 시트 칸 날짜(일련번호, 시트 시간대 벽시계)
 class FC { constructor(f, v) { this.f = f; this.v = v; } }   // 수식 칸(수식 글, 계산된 값)
@@ -51,6 +56,23 @@ function look(x) {
   if (m) { const u = Date.UTC(+m[1], m[2] - 1, +(m[3] || 1)); return new Date(u).getUTCMonth() === m[2] - 1 ? new SC(u / 864e5 + 25569) : x; }
   return t ? (+t[1] * 60 + +t[2]) / 1440 : /^[tf]/i.test(x) ? /^t/i.test(x) : /%$/.test(x) ? parseFloat(x) / 100 : Number(x.replace(/,/g, ''));
 }
+// 빠르게: 서버 하나를 새로 만들 때마다(시험 한 번에 수백 번) 코드를 다시 번역하고 처음 도는 것처럼 느리게 돌던 것을 다시 씀(2026-12-23 가계부 시험 17초 → 6초)
+//  · 번역한 코드(codeOf): full = 파일 그대로, vars = 함수 선언을 뺀 나머지 — 새 실행마다 맨 위 변수만 처음 값으로 되돌릴 때
+//  · 전역 공간(space): ctx.__free()로 돌려준 것을 다음 mk가 씀. 같은 코드 묶음(배열)·같은 읽는 차례끼리만, 남은 이름은 모두 지우고 함수·날짜·서비스는 처음 것으로
+const CODE = new WeakMap(), SPACE = new WeakMap();
+const codeOf = f => { let c = CODE.get(f); if (!c) CODE.set(f, c = { name: f[0], src: f[1], full: new vm.Script(f[1], { filename: f[0] }), vars: null }); return c; };
+function varsOf(c, fns) {
+  let s = c.src; fns.forEach(z => { const t = String(z[1]), i = /^function\s+[\w$]/.test(t) ? s.indexOf(t) : -1; if (i >= 0) s = s.slice(0, i) + ';' + s.slice(i + t.length); });
+  return /^\s*(async\s+)?function\b/m.test(s) ? c.full : new vm.Script(s, { filename: c.name + '의 변수' });   // 못 뺀 함수가 남으면(같은 이름이 두 번 등) 파일 그대로. 이름을 달리해 mutate.js가 지나간 자리로 잘못 세지 않게
+}
+function space(code, reverse) {
+  if (!Array.isArray(code)) return { ctx: newGlobal() };
+  const all = SPACE.get(code) || SPACE.set(code, []).get(code), z = all.find(x => !x.busy && x.reverse === reverse); if (!z) { const n = { ctx: newGlobal(), reverse, busy: true }; all.push(n); return n; }
+  z.busy = true; Object.getOwnPropertyNames(z.ctx).forEach(k => { if (!z.keep.has(k)) delete z.ctx[k]; }); z.ctx.Date = z.Date; return z;
+}
+// 보통 전역(가로채기 없음)이라야 서버 코드가 진짜만큼 빠름. 옛 노드(22.8 전)면 예전 방식
+const newGlobal = () => vm.createContext(vm.constants && vm.constants.DONT_CONTEXTIFY || {});
+
 function mk(code, sheets, PROPS, opt) {
   opt = opt || {}; PROPS = PROPS || {}; let SHEET_TZ = opt.tz || 'Asia/Seoul';
   const toSC = d => { const u = d.getTime(); return new SC((u + off(SHEET_TZ, u)) / 864e5 + 25569); };
@@ -85,7 +107,7 @@ function mk(code, sheets, PROPS, opt) {
       if (!(nr >= 1)) throw new Error('The number of rows in the range must be at least 1.');
       if (!(nc >= 1)) throw new Error('The number of columns in the range must be at least 1.');
       if (!(r >= 1) || !(c >= 1) || r + nr - 1 > grid[n] || c + nc - 1 > cols[n]) throw new Error('The coordinates of the range are outside the dimensions of the sheet. (' + n + ' ' + r + '행 ' + nr + '줄 ' + c + '열 ' + nc + '칸, 시트 ' + grid[n] + '줄 ' + cols[n] + '열)');
-      const each = f => { const o = []; for (let i = 0; i < nr; i++) o.push(Array.from({ length: nc }, (_, j) => f(cell(n, r + i, c + j), i, j))); return o; };
+      const each = f => { const S = sheets[n], o = []; for (let i = 0; i < nr; i++) { const a = S[r - 1 + i] || [], z = []; for (let j = 0; j < nc; j++) { const x = a[c - 1 + j]; z.push(f(x instanceof FC ? cell(n, r + i, c + j) : x)); } o.push(z); } return o; };
       const put = f => { wr('ssWrite'); for (let i = 0; i < nr; i++) { const w = row(d, r + i); for (let j = 0; j < nc; j++) { while (w.length < c - 1 + j) w.push(''); const x = f(i, j); const v = typeof x === 'string' && x[0] !== "'" ? typed(n, w, c - 1 + j, cellStr(inn(x))) : cellStr(inn(x)); w[c - 1 + j] = typeof v === 'number' && dateCol(n, c + j) ? new SC(v) : keep(w[c - 1 + j], v); } } };
       const size = v => { if (v.length !== nr || v.some(x => x.length !== nc)) throw new Error('The number of rows/columns in the data does not match the range. (' + n + ' ' + v.length + '×' + (v[0] || []).length + ' vs ' + nr + '×' + nc + ')'); };
       const fmt = () => { C.ssFmt++; };
@@ -122,17 +144,21 @@ function mk(code, sheets, PROPS, opt) {
   };
   const pad = (x, n) => String(x).padStart(n || 2, '0');
   const ser = x => { x = raw(x); return x instanceof SC ? x.s : x; };
-  const ragged = rows => { const o = rows.map(r => { const a = r.slice(); while (a.length && empty(a[a.length - 1])) a.pop(); return a; }); while (o.length && !o[o.length - 1].length) o.pop(); return o; };
-  const vals = (rg, formula) => {
-    const p = at(rg), d = sheets[p.n];
+  const vals = (rg, formula) => {   // 실제처럼 줄 끝 빈칸과 끝의 빈 줄을 뺌. 빈 범위는 values가 아예 없음
+    const p = at(rg), d = sheets[p.n], o = []; let last = 0;
     if (p.r0 > grid[p.n]) throw new Error('Range (' + rg + ') exceeds grid limits. Max rows: ' + grid[p.n]);
-    const r1 = p.r1 === null ? d.length : p.r1, o = [];
-    for (let r = p.r0; r <= r1; r++) { o.push(Array.from({ length: p.c1 - p.c0 + 1 }, (_, j) => { const v = cell(p.n, r, p.c0 + j); return v === undefined ? '' : formula && v instanceof FC ? v.f : ser(v); })); }
-    const rr = ragged(o); C.apiCells += rr.reduce((s, r) => s + r.length, 0); return rr.length ? rr : undefined;   // 빈 범위는 values가 아예 없음
+    for (let r = p.r0, r1 = p.r1 === null ? d.length : p.r1; r <= r1; r++) {
+      const a = d[r - 1] || [], w = [];
+      for (let c = p.c0, c1 = Math.min(p.c1, a.length); c <= c1; c++) { const x = a[c - 1]; w.push(x === undefined ? '' : typeof x !== 'object' ? x : x instanceof FC ? (cell(p.n, r, c), formula ? x.f : ser(x)) : ser(x)); }
+      while (w.length && empty(w[w.length - 1])) w.pop();
+      o.push(w); if (w.length) { last = o.length; C.apiCells += w.length; }
+    }
+    o.length = last; return last ? o : undefined;
   };
   const byCol = rows => {   // majorDimension COLUMNS: 열마다 한 줄, 실제처럼 열 끝 빈칸을 뺌(가운데 빈 열은 [])
-    if (!rows) return rows; const w = Math.max(...rows.map(r => r.length));
-    return Array.from({ length: w }, (_, j) => { const c = rows.map(r => r[j] === undefined ? '' : r[j]); while (c.length && empty(c[c.length - 1])) c.pop(); return c; });
+    if (!rows) return rows; const o = [], w = rows.reduce((m, r) => Math.max(m, r.length), 0);
+    for (let j = 0; j < w; j++) { let n = rows.length; while (n && empty(rows[n - 1][j])) n--; const c = []; for (let i = 0; i < n; i++) { const x = rows[i][j]; c.push(x === undefined ? '' : x); } o.push(c); }
+    return o;
   };
   const dateCol = (n, c) => ((opt.dateCols || {})[n] || DATE_COLS[n] || []).includes(c);
   const write = (rg, values, user) => {   // user = USER_ENTERED: 손으로 친 것처럼(수식·앞의 '·날짜 꼴 글자를 알아봄)
@@ -160,8 +186,8 @@ function mk(code, sheets, PROPS, opt) {
       for (let r = r0; r < r1; r++) { const w = sheets[n][r]; if (w) for (let c = c0; c < c1; c++) if (day && typeof w[c] === 'number') w[c] = new SC(w[c]); else if (f.type === 'NUMBER' && w[c] instanceof SC) w[c] = w[c].s; }
     },
     copyPaste: (o, q) => {
-      only(o, ['source', 'destination', 'pasteType', 'pasteOrientation'], q); if (!['PASTE_NORMAL', 'PASTE_VALUES'].includes(o.pasteType) || (o.pasteOrientation || 'NORMAL') !== 'NORMAL') throw new Error('Invalid requests[' + q + ']: pasteType'); const bare = o.pasteType === 'PASTE_VALUES'; const [n, r0, r1, c0, c1] = boxOf(o.source, q), [m, r2, , c2] = boxOf(o.destination, q);
-      for (let i = 0; i < r1 - r0; i++) for (let j = 0; j < c1 - c0; j++) { const w = row(sheets[m], r2 + 1 + i); while (w.length < c2 + j) w.push(''); const x = cell(n, r0 + i + 1, c0 + j + 1); w[c2 + j] = bare ? keep(w[c2 + j], ser(x)) : x; }
+      only(o, ['source', 'destination', 'pasteType', 'pasteOrientation'], q); if (!['PASTE_NORMAL', 'PASTE_VALUES'].includes(o.pasteType) || (o.pasteOrientation || 'NORMAL') !== 'NORMAL') throw new Error('Invalid requests[' + q + ']: pasteType'); const bare = o.pasteType === 'PASTE_VALUES'; const [n, r0, r1, c0, c1] = boxOf(o.source, q), [m, r2, r3, c2, c3] = boxOf(o.destination, q), h = r1 - r0, b = c1 - c0, fit = (a, k) => a % k ? k : a;   // 붙일 곳이 원본의 몇 배면 그만큼 되풀이해 채움
+      for (let i = 0; i < fit(r3 - r2, h); i++) for (let j = 0; j < fit(c3 - c2, b); j++) { const w = row(sheets[m], r2 + 1 + i); while (w.length < c2 + j) w.push(''); const x = cell(n, r0 + i % h + 1, c0 + j % b + 1); w[c2 + j] = bare ? keep(w[c2 + j], ser(x)) : x; }
     },
     updateDimensionProperties: (o, q) => {   // 줄 높이·열 폭(값은 안 바뀜)
       only(o, ['range', 'properties', 'fields'], q); only(o.properties, ['pixelSize'], q); const g = only(o.range, ['sheetId', 'dimension', 'startIndex', 'endIndex'], q), n = byId(g.sheetId, q), max = g.dimension === 'COLUMNS' ? cols[n] : grid[n]; if (o.fields !== 'pixelSize' || !(g.startIndex >= 0) || !(g.endIndex > g.startIndex) || g.endIndex > max) throw new Error('Invalid requests[' + q + '].updateDimensionProperties: ' + JSON.stringify(g));
@@ -187,7 +213,7 @@ function mk(code, sheets, PROPS, opt) {
     catch (e) { back(); throw e; }   // 하나라도 틀리면 처음대로
     if (opt.apiLost && ++sent === opt.apiLost) { opt.apiLost = sent = 0; throw new Error('Empty response'); } return { replies: body.requests.map(() => ({})) };
   };
-  const utf = v => String(v).replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '?');   // 반쪽 그림 글자는 저장하면 깨짐
+  const utf = v => (v = String(v)).isWellFormed && v.isWellFormed() ? v : v.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '?');   // 반쪽 그림 글자는 저장하면 깨짐
   const cellStr = v => { if (typeof v !== 'string') return v; if (v.length > 50000) throw new Error('Your input contains more than the maximum of 50000 characters in a single cell.'); return utf(v); };
   const down = f => function () { if (opt.apiDown) throw new Error('The service is currently unavailable.'); return f.apply(this, arguments); };
   const clock = () => opt.now ? opt.now() : Date.now();
@@ -214,7 +240,7 @@ function mk(code, sheets, PROPS, opt) {
   const SS = { getId: () => 'x', getName: () => '시험', getSheetByName: sheet, getSpreadsheetTimeZone: () => { C.tzAsk++; return SHEET_TZ; }, setSpreadsheetTimeZone: z => { SHEET_TZ = z; }, getSheets: () => Object.keys(sheets).map(sheet), getActiveSheet: () => sheet((opt.active || [])[0]) || sheet(Object.keys(sheets)[0]),
     getRange: a => { const p = at(a); return sheet(p.n).getRange(a); },
     insertSheet: n => { if (tabOf(n)) throw new Error('A sheet with the name "' + n + '" already exists.'); grew(() => wr('ssRow')); sheets[n] = []; grid[n] = 1000; cols[n] = 26; return sheet(n); }, deleteSheet: s => { C.ssRow++; delete sheets[s.getName()]; } };
-  const ctx = {
+  const box = {
     console: { log: opt.log ? (...a) => console.log('  [log]', ...a.map(x => String(x).slice(0, 300))) : () => { } }, JSON,
     Math: opt.seed === undefined ? Math : (() => { let s = opt.seed; return Object.create(Math, { random: { value: () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296 } }); })(),
     UrlFetchApp: { fetch: (url, o) => typeof url === 'object' ? net(url.url, url) : net(url, o), fetchAll: a => a.map(x => typeof x === 'string' ? net(x) : net(x.url, x)) },
@@ -232,8 +258,9 @@ function mk(code, sheets, PROPS, opt) {
       flush() { seen('flush'); }, CopyPasteType: { PASTE_DATA_VALIDATION: 1 }, newDataValidation: () => { const b = {}; ['requireCheckbox', 'requireValueInList', 'setAllowInvalid', 'setHelpText'].forEach(k => b[k] = () => b); b.build = () => 1; return b; } },
     Utilities: {
       formatDate: (d, tz, f) => {   // 실제(자바 날짜 서식)처럼: '글자'는 그대로, 모르는 서식 글자는 오류
-        const u = d.getTime(); if (!isFinite(u)) throw new Error('Invalid argument: date'); const w = new Date(u + off(tz, u)), y = w.getUTCFullYear(), n = { M: w.getUTCMonth() + 1, d: w.getUTCDate(), H: w.getUTCHours(), m: w.getUTCMinutes(), s: w.getUTCSeconds(), u: w.getUTCDay() || 7 };
-        return f.replace(/'([^']*)'|([A-Za-z])\2*/g, (t, q, c) => { if (q !== undefined) return q || "'"; if (t === 'yyyy') return y; if (t === 'yy') return pad(y % 100); if (n[c] === undefined || t.length > 2) throw new Error('Illegal pattern character: ' + t); return t.length === 2 ? pad(n[c]) : n[c]; });
+        const u = d.getTime(), was = DAYS[tz + ' ' + f] || (DAYS[tz + ' ' + f] = new Map()); if (was.has(u)) return was.get(u);
+        if (!isFinite(u)) throw new Error('Invalid argument: date'); const w = new Date(u + off(tz, u)), y = w.getUTCFullYear(), n = { M: w.getUTCMonth() + 1, d: w.getUTCDate(), H: w.getUTCHours(), m: w.getUTCMinutes(), s: w.getUTCSeconds(), u: w.getUTCDay() || 7 };
+        const s = f.replace(/'([^']*)'|([A-Za-z])\2*/g, (t, q, c) => { if (q !== undefined) return q || "'"; if (t === 'yyyy') return y; if (t === 'yy') return pad(y % 100); if (n[c] === undefined || t.length > 2) throw new Error('Illegal pattern character: ' + t); return t.length === 2 ? pad(n[c]) : n[c]; }); was.set(u, s); return s;
       },
       parseDate: (s, tz, f) => { if (f !== 'yyyy-M-d') throw new Error('fmt ' + f); const p = s.split('-').map(Number); return new CD(wallToUtc(tz, Date.UTC(p[0], p[1] - 1, p[2]))); },
       sleep: () => { }, getUuid: () => 'uuid-' + (++C.lock), newBlob: s => ({ getBytes: () => [...Buffer.from(String(s))], getDataAsString: () => String(s) }), base64Encode: s => Buffer.from(s).toString('base64'), DigestAlgorithm: { MD5: 'md5', SHA_1: 'sha1', SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, computeDigest: (a, s) => [...require('crypto').createHash(a).update(String(s), 'utf8').digest()].map(b => b > 127 ? b - 256 : b), base64Decode: s => [...Buffer.from(s, 'base64')]
@@ -254,16 +281,21 @@ function mk(code, sheets, PROPS, opt) {
     HtmlService: { createTemplateFromFile: () => ({ evaluate() { const o = { data: this.data, setTitle: () => o, addMetaTag: () => o }; return o; } }), createHtmlOutput: h => { const o = { html: h, setTitle: () => o, addMetaTag: () => o }; return o; } },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: s => ({ setMimeType() { return this; }, getContent: () => s }) }, Logger: null
   };
-  ctx.Logger = { log: ctx.console.log };
-  vm.createContext(ctx);
+  box.Logger = { log: box.console.log };
+  const sp = space(code, !!opt.reverse), ctx = sp.ctx, first = !sp.fns; if (first) sp.Date = vm.runInContext('Date', ctx); Object.assign(ctx, box);
   if (opt.now) ctx.Date = vm.runInContext('(function (now) { var B = Date; return class Date extends B { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } }; })', ctx)(opt.now);
   CD = vm.runInContext('Date', ctx);
   const files = Array.isArray(code) ? code.slice() : [['code.gs', code]]; if (opt.reverse) files.reverse();
-  const codes = files.map(f => new vm.Script(f[1], { filename: f[0] }));
-  const had = new Set(Object.getOwnPropertyNames(ctx)); let mine = [];
-  ctx.__fresh = () => { done = wrote(); mine.forEach(k => { ctx[k] = undefined; }); codes.forEach(c => c.runInContext(ctx)); };   // 새 실행: 진짜 서버는 부를 때마다 파일을 다시 읽어 전역 변수가 모두 처음 값('var X;'·'var X = this.X || {}'도). 앞 실행이 SpreadsheetApp으로 쓴 것은 그 실행이 끝날 때 다 반영됨
-  ctx.__fresh();   // 파일마다 따로(실제와 같게) → 맨 위에서 다른 파일 이름을 쓰면 여기서 오류
-  mine = Object.getOwnPropertyNames(ctx).filter(k => !had.has(k) && typeof ctx[k] !== 'function');
+  const codes = files.map(codeOf);
+  if (first) {
+    const had = new Set(Object.getOwnPropertyNames(ctx)); codes.forEach(c => c.full.runInContext(ctx));   // 파일마다 따로(실제와 같게) → 맨 위에서 다른 파일 이름을 쓰면 여기서 오류
+    const own = Object.getOwnPropertyNames(ctx).filter(k => !had.has(k)); sp.vars = own.filter(k => typeof ctx[k] !== 'function'); sp.fns = own.filter(k => typeof ctx[k] === 'function').map(k => [k, ctx[k]]); sp.keep = new Set(Object.getOwnPropertyNames(ctx));
+    codes.forEach(c => { if (!c.vars) c.vars = varsOf(c, sp.fns); });
+  }
+  // 새 실행: 진짜 서버는 부를 때마다 파일을 다시 읽어 전역 변수가 모두 처음 값('var X;'·'var X = this.X || {}'도), 함수는 시험이 바꿔 둔 것까지 원래대로. 앞 실행이 SpreadsheetApp으로 쓴 것은 그 실행이 끝날 때 다 반영됨
+  const fresh = () => { done = wrote(); sp.vars.forEach(k => { ctx[k] = undefined; }); sp.fns.forEach(z => { ctx[z[0]] = z[1]; }); codes.forEach(c => c.vars.runInContext(ctx)); };
+  if (!first) fresh();
+  ctx.__fresh = fresh; ctx.__free = () => { sp.busy = false; };   // 다 쓴 서버를 돌려줌(그 뒤로는 이 ctx를 쓰면 안 됨)
   ctx.__C = C; ctx.__grid = grid; ctx.__S = SCACHE; ctx.__D = DCACHE; ctx.__P = PROPS; ctx.__sheets = sheets; ctx.__lock = LK; ctx.__ui = ui; ctx.__hold = hold; ctx.__view = view;
   return ctx;
 }
