@@ -73,6 +73,7 @@ const RULES = {
   'seilsci-homepage': [
     [/^(?!notes\/|\.github\/|\.claude\/)[^]*\.(html?|css|js)$/, 'node notes/tools/screen_check.js --changed', '화면 점검(screen_check, 오류 0)', PW],
     [/^(?!notes\/|\.github\/|\.claude\/)[^]*\.(html?|css|js|json|xml|php)$|link_check/, 'python3 notes/tools/link_check.py', '사이트 안 링크·검색 목록·sitemap(link_check)'],
+    [/^(?!notes\/)[^]*\.html?$|pdf_links/, 'python3 notes/tools/pdf_links.py', 'PDF 단추가 모두 열리는지(pdf_links, 없음 0)'],
     [/\.php$|php_test/, 'python3 notes/tools/php_test.py', '게시판 중계·견적 접수 시험(php_test, 메일·게시판은 가짜)', 'php'],
     [/^(search\.(js|json)|pdfview\.html|(index|Data|sonics|VilberLourmat)\.htm|m\/(index|sonics)\.html|m\/c\/data\.html)$|^\.github\/stamp_versions|(page_fail|\/page)\.js$/, 'node notes/tools/page_fail.js', '검색·게시판·PDF·판 번호(page_fail)', PW],
   ],
