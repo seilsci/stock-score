@@ -237,6 +237,8 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   const snapshots = opt.log ? new Map() : null;           // ym → 보유 종목 스냅샷
   const led = opt.log ? new Map() : null;                 // ym → 그달 입금·매도·세금·매수·못 산 종목·월말 현금(매매일지 장부)
   let cur = null;                                         // 지금 처리 중인 달의 장부
+  // opt.live(손실 줄이기 시험 111~119, exp_loss.js): 그달 월말 값으로 본 계좌 — stNow().L = { k, items[{ h, p, v }], hv 보유 평가액, cash, asset, r 이번 달 수익률(입금 전), eq 시간가중 지수, dd 최고점 대비, sold·soldLoss 판 돈·손실로 판 돈, sells 판 수익률들, holds 살 때의 보유, bought·nb 산 돈·새로 산 종목 수, left 구매 뒤 남은 현금 }, stNow().H = 월 → 같은 것(지난달들까지)
+  const LV = opt.live ? { cur: null, hist: new Map() } : null;
   const usFee = C.us.commission + C.us.fx_spread, val = (h, k) => (h.deadK && k >= h.deadK) ? 0 : h.sh * h.last * (h.us ? fxf(k) : 1);
   const sellCash = (h, k, reason) => {                   // 한 종목을 팔아 현금으로: 수수료·거래세·(미국) 손익 기록
     const v = val(h, k);
@@ -250,6 +252,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
     if (trades && h.buyYm) trades.push({ y: h.y, buyYm: h.buyYm, sellYm: ymOf(k), buyPx: h.buyPx, sellPx: h.last,
       ret: got / h.basis - 1, score: h.buyScore, feats: h.buyFeats, reason: reason || 'ma10' });
     if (opt.splitN > 1) soldAt.set(k, (soldAt.get(k) || 0) + got);           // 나눠 넣기 시험: 그달 판 돈 기록
+    if (LV && LV.cur) { LV.cur.sold += got; if (got < h.basis) LV.cur.soldLoss += got; LV.cur.sells.push(got / h.basis - 1); }
     return got;
   };
   const soldAt = new Map(); let injected = 0;
@@ -286,13 +289,18 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   };
   // 구매 금액 나누기(2026-12-04 사용자 지시 "3주 3주 4주지, 남은 돈을 다시 비율에 따라 배분"): 예전에는 순위대로 사면서 '남은 현금÷남은 후보 수'로 나눠, 앞 종목이 1주 값 때문에 적게 사면 뒤 종목(점수 낮음)이 큰 몫을 가져갔음(13%·40%·45%).
   // 지금: ① 몫(현금÷n)으로 1주 이상 살 수 있는 후보(같은 회사는 하나)를 점수 순으로 n개(최대 slots) 모을 수 있는 가장 큰 n을 고름 ② 같은 몫으로 정수 주 ③ 남은 돈은 몫에 가장 못 미친 종목부터 1주씩 더(살 수 있는 한). journal.html eqAlloc과 같은 규칙.
+  // 시험용: e.cap = 그 종목만의 한도(원, opt.capFn — 넘는 몫은 한도가 남은 종목으로, 그래도 남으면 현금) · e.mul = 몫의 배수(opt.mulFn, 0.5면 절반만 사고 나머지는 현금). e.amt = 그 종목에 쓸 돈, e.top = 남은 돈으로 1주씩 더 살 때의 한도, held = 배수로 줄여 현금으로 남길 돈
   const eqSelect = (E, cash, slots, lim) => {               // lim: 한 종목 한도(opt.buyCap, 없으면 무한대)
     for (let n = Math.min(slots, E.length); n >= 1; n--) {
       const per = Math.min(cash / n, lim), S = [], used = new Set();
-      for (const e of E) { if (S.length >= n) break; if (Math.floor(per * (1 - e.fee) / e.pk) < 1) continue; if (e.co !== undefined && used.has(e.co)) continue; if (e.co !== undefined) used.add(e.co); S.push(e); }
-      if (S.length >= n) return { set: new Set(S.map(e => e.y)), per };
+      for (const e of E) { if (S.length >= n) break; e.amt = Math.min(e.mul === undefined ? per : per * e.mul, e.cap === undefined ? Infinity : e.cap); if (Math.floor(e.amt * (1 - e.fee) / e.pk) < 1) continue; if (e.co !== undefined && used.has(e.co)) continue; if (e.co !== undefined) used.add(e.co); S.push(e); }
+      if (S.length < n) continue;
+      let held = 0;
+      for (const e of S) { e.top = Math.min(lim, e.cap === undefined ? Infinity : e.cap, e.mul === undefined ? Infinity : e.amt); if (e.mul !== undefined) held += per * (1 - e.mul); }
+      if (S.some(e => e.cap !== undefined)) { let rest = cash - held, m = n; for (const e of [...S].sort((a, b) => a.top - b.top)) { e.amt = Math.min(rest / m, e.top); rest -= e.amt; m--; } }
+      return { set: new Map(S.map(e => [e.y, e])), per, held };
     }
-    return { set: new Set(), per: 0 };
+    return { set: new Map(), per: 0, held: 0 };
   };
   const doBuys0 = (sigK, k, priceAt) => {      // sigK: 신호가 난 달, k: 체결하는 달, priceAt: 체결가(월말 종가 또는 다음 달 첫날 종가)
     // 보유 종목에 추가 매수(opt.addFrac: 현금의 몇 %를 보유 종목에, opt.addGroup: all 전체 · win 수익 중인 것만 · lose 손실 중인 것만). 대상에게 같은 금액씩, 정수 주만. 대상이 없거나 못 사는 돈은 아래 신규 매수로 감
@@ -326,7 +334,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       let eqSel = null, lim = Infinity;
       if (opt.buyCap) { let hv = 0; for (const h of holds) hv += val(h, k); lim = opt.buyCap * (cash + hv); }      // 시험 110: 한 종목을 새로 살 때 금액 한도 = 그때 자산(현금 + 보유 주식)의 buyCap. 넘는 돈은 현금으로 남겨 다음 달에 씀. 아래 eqSelect로 나눌 때만
       if (fill && opt.lotSize && opt.lotAll && !opt.wRank && !opt.wFn && !opt.minDiv && !opt.perFixed && !opt.firstFrac) {      // 구매 금액 나누기 새 규칙(위 eqSelect 설명)
-        const E = [];
+        const E = [], stE = opt.capFn || opt.mulFn || opt.candOk ? stNow() : null;
         for (let li = 0; li < list.length; li++) {
           const { r } = list[li];
           if (holds.some(h => h.y === r.y)) continue;
@@ -334,7 +342,9 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
           if (opt.oneCo !== false && holds.some(h => ckf(h.y) === ck)) continue;
           const o = px(r.y), p = priceAt(o, r); if (p === undefined || !(p > 0)) continue;
           if (opt.firstDay) { const hi = o.hi.get(k), lo = o.lo.get(k); if (hi > 0 && lo > 0 && (p > hi * 1.03 || p < lo * 0.97)) continue; }
-          const us = r.x[US] === 1; E.push({ y: r.y, pk: p * (us ? fxf(k) : 1), fee: us ? usFee : C.kr.commission, co: opt.oneCo !== false ? ck : undefined });
+          if (opt.candOk && !opt.candOk(r, o, p, k, holds, stE, E)) continue;       // 시험용: 이번 달 살 목록에서 뺌(돈은 다음 순위로)
+          const us = r.x[US] === 1; E.push({ y: r.y, pk: p * (us ? fxf(k) : 1), fee: us ? usFee : C.kr.commission, co: opt.oneCo !== false ? ck : undefined,
+            cap: opt.capFn ? opt.capFn(r, o, p, k, stE, holds) : undefined, mul: opt.mulFn ? opt.mulFn(r, k, stE) : undefined });
         }
         eqSel = eqSelect(E, cash, slots, lim);
       }
@@ -351,7 +361,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         if (opt.perFixed) { per = opt.perFixed; if (cash < per) { injected += per - cash; cash = per; } }      // 시험용: 후보마다 고정 금액(모자라면 바깥에서 넣은 것으로 침)
         if (fill && opt.wRank) { const nn = Math.min(slots, list.length - li); if (nn > 1) per = opt.wRank > 0 ? cash * 2 / (nn + 1) : cash * 2 / (nn * (nn + 1)); }   // wRank: 순위 비례 비중(+1: 앞순위에 더, −1: 뒷순위에 더(대조)). 남은 nn자리에 nn, nn−1, … 1 (또는 반대) 몫
         if (fill && opt.wFn) { const nn = Math.min(slots, list.length - li); if (nn > 1) { let sw = 0, w0 = 0; for (let q = li, c = 0; q < list.length && c < nn; q++, c++) { const ww = opt.wFn(list[q].r, k) || 1; sw += ww; if (q === li) w0 = ww; } per = cash * w0 / sw; } }      // wFn: 종목별 비중 가중치(남은 후보 몫에서 나눔)
-        if (eqSel) per = eqSel.per;
+        if (eqSel) per = eqSel.set.get(r.y).amt;
         if (opt.firstFrac) per *= opt.firstFrac;                // 분할 매수: 첫 몫만 먼저
         const o = px(r.y), p = priceAt(o, r); if (p === undefined || !(p > 0)) { if (opt.firstDay) fdMiss++; continue; }
         if (opt.firstDay) { const hi = o.hi.get(k), lo = o.lo.get(k); if (hi > 0 && lo > 0 && (p > hi * 1.03 || p < lo * 0.97)) { fdMiss++; continue; } }      // 첫날 종가가 그달 월봉 저가~고가를 벗어나면(액면·감자 조정이 안 맞는 일봉 자료) 그 종목은 건너뛰고 다음 순위를 삼
@@ -391,7 +401,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         const mine = holds.filter(h => h.buyK === k && eqSel.set.has(h.y));
         for (let g = 0; g < 500; g++) {
           let best = null, bg = -Infinity;
-          for (const h of mine) { const fee = h.us ? usFee : C.kr.commission, a1 = h.buyPx * (h.us ? fxf(k) : 1) / (1 - fee); if (cash >= a1 && h.basis + a1 <= lim && eqSel.per - h.basis > bg) { bg = eqSel.per - h.basis; best = { h, a1, fee }; } }
+          for (const h of mine) { const fee = h.us ? usFee : C.kr.commission, a1 = h.buyPx * (h.us ? fxf(k) : 1) / (1 - fee), e = eqSel.set.get(h.y); if (cash - eqSel.held >= a1 && h.basis + a1 <= e.top && e.amt - h.basis > bg) { bg = e.amt - h.basis; best = { h, a1, fee }; } }
           if (!best) break;
           best.h.sh += 1; best.h.basis += best.a1; cash -= best.a1;
           if (cur) { const b = cur.buys.find(x => x.y === best.h.y); if (b) { b.sh += 1; b.amt += best.a1; b.gross += best.a1 * (1 - best.fee); b.fee += best.a1 * best.fee; } }
@@ -422,16 +432,22 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       }
     }
   };
-  const doBuys = (sigK, k, priceAt) => {                   // 시험용 바깥 틀: 그달 쉬기(buyBlock) · 늦게 사기(buyDelay) · 현금 일부 남기기(cashKeep)
+  const buyMore = (h, k, krw) => {                         // 이미 가진 종목을 krw원까지 더 삼(정수 주, 월말 종가). 쓴 돈을 돌려줌
+    const fee = h.us ? usFee : C.kr.commission, pk = h.last * (h.us ? fxf(k) : 1), n = pk > 0 ? Math.floor(Math.min(krw, cash) * (1 - fee) / pk) : 0; if (n < 1) return 0;
+    const a = Math.min(n * pk / (1 - fee), cash); h.sh += n; h.basis += a; cash -= a; return a;
+  };
+  const doBuys = (sigK, k, priceAt) => {                   // 시험용 바깥 틀: 그달 쉬기(buyBlock) · 늦게 사기(buyDelay) · 현금 일부 남기기(cashKeep) · 새 종목을 사고 남은 돈 쓰기(afterBuy)
+    if (LV) { let hv = 0; for (const h of holds) hv += val(h, k); Object.assign(LV.cur, { cash, hv, asset: cash + hv, holds }); }      // 판매·입금·세금까지 끝난 값
     if (opt.buyBlock && opt.buyBlock(k, ymOf(sigK), stNow())) return;
     if (opt.buyDelay) sigK -= opt.buyDelay;
     const kc = cash * (opt.cashKeepFn ? Math.max(0, Math.min(1, opt.cashKeepFn(k, stNow()) || 0)) : (opt.cashKeep || 0)); cash -= kc;
     const kl = opt.splitN > 1 ? Math.min(Math.max(0, cash), lockedAt(k)) : 0; cash -= kl;      // 나눠 넣기: 아직 차례가 안 된 매도 대금은 이번 구매에 안 씀
-    try { doBuys0(sigK, k, priceAt); } finally { cash += kc + kl; }
+    const c0 = cash;
+    try { doBuys0(sigK, k, priceAt); if (opt.afterBuy) opt.afterBuy(k, { holds, cash: () => cash, more: (h, krw) => buyMore(h, k, krw), st: stNow() }); } finally { if (LV) { LV.cur.bought = c0 - cash; LV.cur.nb = holds.filter(h => h.buyK === k).length; } cash += kc + kl; }
   };
   let pend = null, fdMiss = 0, tlhN = 0, taxTotal = 0, finTaxTotal = 0, coSkipN = 0, divTotal = 0, taxShortN = 0, taxShortAmt = 0, presellN = 0, presellAmt = 0; const finInc = {};
   let eqIdx = 1, eqPeak = 1; const eqHist = [], cfs = [];               // 시험용 상태: 전략 수익곡선(시간가중)·최고점·현금흐름
-  const stNow = () => { const n = rets.length; let r12 = 1; for (let i = Math.max(0, n - 12); i < n; i++) r12 *= 1 + rets[i].r; const L = opt.eqMaN || 10, a = eqHist.slice(-L), ma = a.length >= L ? a.reduce((s, x) => s + x, 0) / L : null; const rr12 = rets.slice(-12).map(x => x.r), mu12 = rr12.length ? rr12.reduce((s, x) => s + x, 0) / rr12.length : 0, vol12 = rr12.length >= 6 ? Math.sqrt(rr12.reduce((s, x) => s + (x - mu12) ** 2, 0) / rr12.length) * Math.sqrt(12) : null; return { dd: eqIdx / eqPeak - 1, ret12: r12 - 1, nM: n, vol12, eqBelow: ma != null && eqIdx < ma, eqIdx, eqHist }; };
+  const stNow = () => { const n = rets.length; let r12 = 1; for (let i = Math.max(0, n - 12); i < n; i++) r12 *= 1 + rets[i].r; const L = opt.eqMaN || 10, a = eqHist.slice(-L), ma = a.length >= L ? a.reduce((s, x) => s + x, 0) / L : null; const rr12 = rets.slice(-12).map(x => x.r), mu12 = rr12.length ? rr12.reduce((s, x) => s + x, 0) / rr12.length : 0, vol12 = rr12.length >= 6 ? Math.sqrt(rr12.reduce((s, x) => s + (x - mu12) ** 2, 0) / rr12.length) * Math.sqrt(12) : null; const st = { dd: eqIdx / eqPeak - 1, ret12: r12 - 1, nM: n, vol12, eqBelow: ma != null && eqIdx < ma, eqIdx, eqHist }; if (LV) { st.L = LV.cur; st.H = LV.hist; } return st; };
   for (let k = START; k <= END; k++) {
     cur = led ? { k, dep, sells: [], buys: [], skipped: [], order: [], tax: 0, divs: [] } : null;
     if (opt.cashRateFn && k > START) cash += cash * Math.max(0, opt.cashRateFn(k) || 0) / 12;
@@ -444,6 +460,11 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       // 12월 첫날 구매: 그해 11월까지 실현한 미국 주식 이익에 나올 양도세를 미리 떼어 두고 남은 돈으로 산다(12월 말에 세금이 모자라 보유 종목을 억지로 팔지 않게). opt.taxReserve=false면 예전 방식
       const TXM = opt.taxMay ? 4 : 11, rsv = (opt.taxReserve !== false && (k - 1) % 12 === TXM) ? Math.min(Math.max(0, cash), dueTax(opt.taxMay ? yOfK(k) - 1 : yOfK(k))) : 0;      // opt.taxMay: 실제 납부 시기(다음 해 5월)에 맞춤 — 5월 첫날 구매 때 전년도 양도세 몫을 떼어 둠
       cash -= rsv; doBuys(k - 1, k, (o, r) => (opt.fdPxFn ? (opt.fdPxFn(r.y, k) || fdPx(r.y, k)) : opt.fdOpen ? fdOpen(r.y, k) : fdPx(r.y, k))); cash += rsv;
+    }
+    if (LV) {
+      const items = holds.map(h => { const q = h.px.m.get(k), p = q !== undefined ? q : h.last; return { h, p, v: h.deadK && k >= h.deadK ? 0 : h.sh * p * (h.us ? fxf(k) : 1) }; });
+      const hv = items.reduce((t, x) => t + x.v, 0), asset = cash + hv, r = prevAfter > 0 ? asset / prevAfter - 1 : 0, eq = eqIdx * (1 + r);
+      LV.cur = { k, items, hv, cash, asset, r, eq, dd: eq / Math.max(eqPeak, eq) - 1, sold: 0, soldLoss: 0, sells: [], bought: 0, nb: 0, left: 0 }; LV.hist.set(k, LV.cur);
     }
     const keep = [], stM = stNow();
     const ctxM = { st: stM, nHold: holds.length, get nBelow() { if (this._nb == null) { this._nb = 0; for (const x of holds) { const m = ma10(x.px, k); if (m && x.last < m) this._nb++; } } return this._nb; } };
@@ -580,6 +601,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
     }
     else pend = k;
     let after = cash; for (const h of holds) after += val(h, k);
+    if (LV) LV.cur.left = cash;
     if (prevAfter > 0) { const rr = (after - depK) / prevAfter - 1; rets.push({ k, r: rr }); eqIdx *= 1 + rr; eqPeak = Math.max(eqPeak, eqIdx); eqHist.push(eqIdx); }
     prevAfter = after;
     if (led) led.set(ymOf(k), Object.assign(cur, { cash, holdVal: after - cash, fx: fxf(k), finYtd: finInc[yOfK(k)] || 0 }));
@@ -602,7 +624,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   }
   liq -= Object.keys(usGain).reduce((t, y) => t + (+y === curY ? 0 : usTax(+y)), 0) + Object.keys(finInc).reduce((t, y) => t + (+y === curY ? 0 : finExtra(+y)), 0) + C.us.cg_tax_rate * Math.max(0, gl - C.us.cg_exemption_krw);
   rets.push({ k: kNow, r: nowV / prevAfter - 1, partial: true });
-  return { rets, cfs, deposits, depAmt: dep, val: nowV, liq, trades, snapshots, ledger: led, fdMiss, tlhN, taxTotal, coSkipN, divTotal, injected, taxShortN, taxShortAmt, presellN, presellAmt, finInc, finTaxTotal };
+  return { rets, cfs, deposits, depAmt: dep, val: nowV, liq, trades, snapshots, ledger: led, fdMiss, tlhN, taxTotal, coSkipN, divTotal, injected, taxShortN, taxShortAmt, presellN, presellAmt, finInc, finTaxTotal, live: LV && LV.hist };
 }
 function irr(deposits, val, dep = DEP) {                       // 월 입금 기준 연환산 내부수익률
   const f = r => { let t = 0; for (let j = 0; j < deposits; j++) t += dep * Math.pow(1 + r, deposits - j); return t - val; };
