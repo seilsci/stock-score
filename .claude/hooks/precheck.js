@@ -121,6 +121,11 @@ function run([, c, , , inp = ''], cwd, ms, env = {}) {
     p.on('close', s => { clearTimeout(t); z({ ok: s === 0, out: out.trim(), sec: ((Date.now() - t0) / 1000).toFixed(1) }); });
   });
 }
+// 여럿 돌리기: 화면 시험은 하나씩(저마다 창을 여럿 열어, 겹치면 느려져 멀쩡한 것이 틀렸다고 나옴 — 2026-12-23 14가지를 한꺼번에 돌리다 겪음), 그 옆에서 나머지를 둘씩
+const together = (jobs, go) => {
+  const web = r => (r[3] || '').split(' ').includes(PW), lane = L => (async () => { const a = []; for (let r; r = L.shift();) a.push(await go(r)); return a; })(), W = jobs.filter(web), E = jobs.filter(r => !web(r));
+  return Promise.all([lane(W), lane(E), lane(E)]).then(a => a.flat());
+};
 // 이 컴퓨터에 없는 것들
 function missing([, c, , need = '']) {
   const has = (p, a) => !spawnSync(p, a, { stdio: 'ignore' }).error, out = (c.match(/\b(python3|node)\b/g) || []).filter((p, i, a) => a.indexOf(p) === i && !has(p, ['--version']));
@@ -129,6 +134,8 @@ function missing([, c, , need = '']) {
   });
   return out;
 }
+// 보여 줄 줄: ✖가 있으면 그 줄들과 끝 줄, 없으면 첫 오류 줄들과 끝 결과
+const pickLines = L => { const x = L.filter(l => /^\s*(✖|FAIL|틀림)/.test(l)); return L.length <= 14 ? L : x.length ? x.slice(0, 12).concat(L.slice(-1)) : L.slice(0, 4).concat(['…'], L.slice(-9)); };
 const git = (root, a) => lines(sh('git -c core.quotePath=false ' + a, root));   // 한글 파일 이름 그대로
 const loose = root => git(root, 'ls-files --others --exclude-standard');   // 아직 git에 안 넣은 파일
 // 견줄 커밋(from)과 다른 파일 + 아직 커밋 안 한 파일
@@ -142,9 +149,9 @@ function ci(all) {
   const need = [...new Set(hit.flatMap(r => (r[3] || '').split(' ')).filter(Boolean))];
   if (process.argv.includes('--need')) { console.log('browser=' + (need.includes(PW) ? 1 : 0) + '\npip=' + need.filter(n => n !== PW && n !== 'php').map(n => n.split(':').pop()).join(' ')); return; }
   console.log('[점검] ' + name + ': ' + (files ? '바뀐 파일 ' + files.length + '개' : '전부') + ' → 점검 ' + hit.length + '/' + (rules.length + 1) + '가지');
-  Promise.all(hit.map(r => run(files ? r : [r[0], r[1].replace(' --changed', ''), ...r.slice(2)], root, 900000, files ? { CHECK_BASE: 'HEAD^1' } : {}).then(z => {   // CHECK_BASE = 홈페이지 screen_check --changed가 견줄 곳
+  together(hit, r => run(files ? r : [r[0], r[1].replace(' --changed', ''), ...r.slice(2)], root, 900000, files ? { CHECK_BASE: 'HEAD^1' } : {}).then(z => {   // CHECK_BASE = 홈페이지 screen_check --changed가 견줄 곳
     console.log('\n[점검] ' + r[2] + '\n$ ' + r[1] + '\n' + z.out + '\n' + (z.ok ? '✔ ' : '✖ 실패 ') + r[2] + ' (' + z.sec + '초)'); return z.ok;
-  }))).then(a => { console.log('\n' + (a.every(Boolean) ? '모두 통과' : '✖ 실패 ' + a.filter(x => !x).length + '가지')); process.exit(a.every(Boolean) ? 0 : 1); });
+  })).then(a => { console.log('\n' + (a.every(Boolean) ? '모두 통과' : '✖ 실패 ' + a.filter(x => !x).length + '가지')); process.exit(a.every(Boolean) ? 0 : 1); });
 }
 function list() {
   const { root, name, rules } = repoOf(process.cwd()), files = changed(root, 'origin/main'), hit = pick(rules || [], files, 'HEAD');
@@ -173,17 +180,17 @@ function hook() {
   if (ok.main === key || (!toMain && ok.branch === key)) process.exit(0);
   const part = !toMain && ok.head && tried(() => sh('git cat-file -t ' + ok.head, root), '') === 'commit', files = part ? changed(root, ok.head) : all, base = tried(() => sh('git merge-base origin/main HEAD', root), 'HEAD');
   const not = new Set(loose(root)), jobs = pick(rules, files, base); jobs[0][4] = files.filter(f => !not.has(f)).join('\n');   // git에 안 넣은 파일은 올라가지 않으니 하나하나 볼 때는 뺌
-  Promise.all(jobs.map(async r => {
+  together(jobs, async r => {
     const miss = missing(r); if (miss.length) { console.error('[올리기 전 점검] ' + r[2] + ': ' + miss.join('·') + ' 없음 → 건너뜀(직접 돌려 확인)'); return true; }
     const z = await run(r, root, 280000); if (z.ok) return true;
-    const L = z.out.split('\n'), tail = (L.length > 14 ? L.slice(0, 4).concat(['…'], L.slice(-9)) : L).join('\n');   // 첫 오류 줄 + 끝 결과
+    const L = z.out.split('\n'), tail = pickLines(L).join('\n');
     console.error('[올리기 전 점검] ' + r[2] + ' 실패(' + z.sec + '초) → push를 막았어요. 고친 뒤 다시 올리세요.\n명령: ' + r[1] + '\n' + tail); return false;
-  })).then(a => {
+  }).then(a => {
     if (!a.every(Boolean)) process.exit(2);
     ok.branch = key; if (!part) ok.main = key; if (!sh('git status --porcelain --untracked-files=no', root)) ok.head = head;
     tried(() => fs.writeFileSync(okf, JSON.stringify(ok))); process.exit(0);
   });
 }
 
-if (require.main !== module) module.exports = { RULES, pushOf };   // 시험(household-ledger tools/test/hook_test.js)이 불러 씀
+if (require.main !== module) module.exports = { RULES, pushOf, together };   // 시험(household-ledger tools/test/hook_test.js)이 불러 씀
 else if (process.argv.includes('--list')) list(); else if (process.argv.includes('--all')) ci(true); else if (process.argv.includes('--ci')) ci(); else hook();
