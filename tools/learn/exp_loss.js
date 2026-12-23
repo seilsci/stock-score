@@ -332,9 +332,9 @@ function loss(T, code, safe) {
     313: () => {
       const pick = (n, f, dir = 1) => ({ cand: (l, k) => { const a = l.slice(0, n).map(e => [e, f(e.r.y, k)]); a.sort((x, y) => (x[1] == null ? 1e9 : dir * x[1]) - (y[1] == null ? 1e9 : dir * y[1])); return [...a.map(x => x[0]), ...l.slice(n)]; } });
       const drop = (f, x) => ({ cand: (l, k) => l.filter(e => { const v = f(e.r.y, k); return v == null || v <= x; }) }), secOf = (hs, k, g) => hs.reduce((t, h) => t + (sicG(h.y) === g ? valK(h, k) : 0), 0);
-      const DEF = new Set(['20', '21', '28', '49', '54', '80']), M = [['dist', '판매선까지 거리', dist], ['dbeta', '하락장 민감도(하방 베타)', dbeta], ['worst', '지난 3년 가장 나쁜 달', worst], ['dd24', '지난 2년 최대 낙폭', dd24]], hasSic = () => S.cand(ymOf(K0)).concat(S.cand(ymOf(K0 + 1)), S.cand(ymOf(K0 + 2))).some(e => sicG(e.r.y));
+      const DEF = new Set(['20', '21', '28', '49', '54', '80']), M = [['dist', '판매선까지 거리가', dist], ['dbeta', '하락장 민감도(하방 베타)가', dbeta], ['worst', '지난 3년 가장 나쁜 달의 손실이', worst], ['dd24', '지난 2년 최대 낙폭이', dd24]], hasSic = () => BASE.rets.some(a => a.k >= K0 && S.cand(ymOf(a.k)).some(e => sicG(e.r.y)));
       return [
-        ...[6, 8].flatMap(n => M.map(([id, t, f]) => ({ id: `K${n}-${id}`, nm: `점수 상위 ${n}개 안에서 ${t}가 작은 4개`, ...pick(n, f) }))),
+        ...[6, 8].flatMap(n => M.map(([id, t, f]) => ({ id: `K${n}-${id}`, nm: `점수 상위 ${n}개 안에서 ${t} 작은 4개`, ...pick(n, f) }))),
         ...[[worst, 'worst', '지난 3년에 한 달 −', 0.2], [worst, 'worst', '지난 3년에 한 달 −', 0.3], [dd24, 'dd24', '지난 2년에 −', 0.3], [dd24, 'dd24', '지난 2년에 −', 0.4]].map(([f, id, t, x]) => ({ id: `D-${id}${x * 100}`, nm: `${t}${x * 100}%보다 크게 빠진 적 있는 종목 제외`, ...drop(f, x) })),
         ...[1.5, 2].map(x => ({ id: 'D-dbeta' + x, nm: `하락장 민감도(하방 베타)가 ${x}를 넘는 종목 제외`, ...drop(dbeta, x) })),
         ...[20, 30].map(x => ({ id: 'SC' + x, nm: `한 업종(미국)이 이미 자산의 ${x}%를 넘으면 그 업종은 더 안 삼`, need: hasSic, ok: (r, k, hs, st) => { const g = sicG(r.y); return !g || secOf(hs, k, g) <= x / 100 * st.L.asset; } })),
@@ -342,7 +342,7 @@ function loss(T, code, safe) {
         { id: 'DF', nm: 'S&P500이 10이평 아래면 방어 업종(식품·제약·전기가스·유통·의료)과 한국 종목 먼저', need: hasSic, cand: (l, k) => (ixUnder('sp', k, 10) ? [...l.filter(e => isKR(e.r.y) || DEF.has(sicG(e.r.y))), ...l.filter(e => !isKR(e.r.y) && !DEF.has(sicG(e.r.y)))] : l) },
         { id: 'NQ', nm: '코스피가 10이평 아래면 코스닥 종목은 안 삼', need: () => hasKR, cand: (l, k) => (ixUnder('ks', k, 10) ? l.filter(e => !/\.KQ$/.test(e.r.y)) : l) },
         { id: 'HB', nm: '보유 전체의 하방 베타가 1을 넘으면 하방 베타 1 넘는 종목은 안 삼', ok: (r, k, hs) => { const b = dbeta(r.y, k); if (b == null || b <= 1) return true; let s = 0, w = 0; hs.forEach(h => { const q = dbeta(h.y, k), v = valK(h, k); if (q != null) { s += q * v; w += v; } }); return !(w > 0 && s / w > 1); } },
-        ...[M[0], M[2]].map(([id, t, f]) => ({ id: 'XK8-' + id, nm: `거꾸로 — 상위 8개 안에서 ${t}가 큰 4개`, ctl: true, ...pick(8, f, -1) })),
+        ...[M[0], M[2]].map(([id, t, f]) => ({ id: 'XK8-' + id, nm: `거꾸로 — 상위 8개 안에서 ${t} 큰 4개`, ctl: true, ...pick(8, f, -1) })),
         { id: 'XR', nm: '점수 상위 8개 안에서 아무 4개', ctl: true, seeds: 5, mk: sd => pick(8, (y, k) => hash01(`p|${sd}|${y}|${k}`)) },
       ];
     },
