@@ -1523,7 +1523,7 @@ function build(c, which) {
     }); });
   }
 
-  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(300) || on(301) || on(302) || on(303) || on(304) || on(305) || on(75) || on(76) || on(77) || on(78) || on(80)) {
+  if (on(35) || on(36) || on(37) || on(39) || on(40) || on(41) || on(42) || on(43) || on(44) || on(45) || on(46) || on(47) || on(49) || on(62) || on(63) || on(64) || on(65) || on(66) || on(67) || on(68) || on(70) || on(72) || on(90) || on(91) || on(92) || on(93) || on(94) || on(95) || on(96) || on(99) || on(202) || on(203) || on(204) || on(211) || on(300) || on(301) || on(302) || on(303) || on(304) || on(305) || on(306) || on(75) || on(76) || on(77) || on(78) || on(80)) {
     let PFX = '35'; const S = n => `${PFX}-${n}`;
     const FL = new Map();
     const flMonth = k => {                                                       // 그 달(k) 파일 → {f:Map, i:Map, pf:정렬된 외국인 비율, pfi:정렬된 합 비율}
@@ -2601,6 +2601,45 @@ function build(c, which) {
       K('F 대조(반대)', '외국인 20일 중 8일 이하만 순매수한 한국 종목만(대조)', only((y, k) => { const f = feat(y, k); return f ? f.nf <= 8 : null; }));
       K('F 대조(반대)', '5일 수급 강도가 상위 절반이면 제외(대조)', drop((y, k) => { const f = feat(y, k); return f && f.inten != null ? f.inten >= med : null; }));
       posts.push(() => { post12('시험109-', '시험 109 일 단위 수급'); });
+    }
+    if (on(306)) {                                                             // ═════ 시험 110(코드 306): 한 종목을 새로 살 때 금액을 그때 자산(현금 + 보유 주식)의 30·25·20·15%까지로 막기(simulate의 buyCap) — 넘는 돈은 현금으로 남겨 다음 달에 씀, 한 달 4종목까지는 그대로
+      // 까닭(2026-12-24 사용자): 2008-12에 현금이 70%인데 후보가 2개뿐이라 한 종목에 36%씩 들어갔고, 그 뒤 최대 낙폭이 −32% → −46%. 목적은 수익이 아니라 크게 잃는 것을 줄이는 것
+      // '지금 방식' = 사이트 장부(7_backtest.js 매매일지)와 같은 규칙·같은 시작(exp.sh run306이 BT_START_YM=200502) → 결과에 장부와 같은지도 찍음
+      const FLOW = require('./flow').load(DATA), CAPS = [0, 0.3, 0.25, 0.2, 0.15], nm = c => (c ? `자산의 ${Math.round(c * 100)}%까지` : '지금 방식(한도 없음)');
+      const cJ = wrap(mBase, (a, ym) => a.filter(e => {                        // 장부와 같은 거르기: 확인 달 종가가 이미 10이평의 2배 이상 · 한국은 6이평 아래 · 한국은 외국인·기관이 같은 방향
+        const o = px(e.r.y), p = o.m.get(e.cj), m10 = ma10(o, e.cj);
+        return !(m10 && p >= 2 * m10) && !(isKR(e.r.y) && (p < maAtN(o, e.cj, 6) || FLOW.same(e.r.y.slice(0, 6), ym) === true));
+      }));
+      const run = (cap, keep, more) => { const cd = keep ? ym => cJ(ym).filter(keep) : cJ; return simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...simOpt(rule10, { exitMaFn: KR6, firstDay: false }), ...(cap ? { buyCap: cap } : {}), cand: cd, ...more }, DEP); };
+      const ddOf = (sm, a, b, from = 0) => {                                    // a~b달 가운데 최고점보다 가장 많이 내려간 값과 그 달(from: 최고점을 그 달부터 다시 셈). 자료가 없는 기간이면 null
+        let idx = 1, pk = 1, out = null;
+        for (const { k, r } of sm.rets) { const ym = ymOf(k); if (ym < from) continue; idx *= 1 + r; pk = Math.max(pk, idx); const v = idx / pk - 1; if (ym >= a && ym <= b && (!out || v < out.v)) out = { v, ym }; }
+        return out;
+      };
+      const pad = (t, n) => t + ' '.repeat(Math.max(1, n - [...t].reduce((q, ch) => q + (ch >= '가' && ch <= '힣' ? 2 : 1), 0))), dash = ym => `${Math.floor(ym / 100)}-${String(ym % 100).padStart(2, '0')}`;
+      const dd = x => (x ? pc(x.v) : '-'), ddYm = x => (x ? `${pc(x.v)}(${dash(x.ym)})` : '-'), med = a => pctl(a, 0.5), pp = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%p';
+      const R = [];
+      posts.push(() => safe('시험 110 계산', () => CAPS.forEach(c => { const sm = run(c, null, { log: true }), L = [...sm.ledger]; R.push({ c, sm, s: summ(sm), L, n: L.reduce((t, [, m]) => t + m.buys.length, 0) }); })));
+      posts.push(() => safe('시험 110 자세히', () => {
+        const A = R[0], N = +process.env.R110 || 20, ys = YEARS_ALL.filter(y => y <= 2025), asset = m => m.cash + m.holdVal + m.buys.reduce((t, b) => t + b.fee, 0);
+        log(''); log(`## 시험 110 자세히 — 차이가 2008년 12월 한 번에서만 나오는지`);
+        CAPS.slice(1).forEach(c => { const h = A.L.map(([ym, m]) => [ym, m.buys.filter(b => b.amt > c * asset(m)).length]).filter(x => x[1]); log(`지금 방식에서 ${Math.round(c * 100)}%를 넘는 구매: ${A.n}번 중 ${h.reduce((t, x) => t + x[1], 0)}번${h.length ? ' — ' + h.slice(0, 12).map(([ym, q]) => `${dash(ym)} ${q}번`).join(' · ') + (h.length > 12 ? ' …' : '') : ''}`); });
+        log(pad('방식', 24) + pad('2008-12에 산 몫(남은 현금)', 32) + pad('2010년부터 최대 낙폭', 24) + pad('연평균 ~2011', 14) + pad('2012~19', 10) + pad('2020~', 10) + '지금보다 높은 해·낮은 해');
+        R.forEach(x => { const m = x.sm.ledger.get(200812), seg = (a, b) => { const q = YEARS_ALL.filter(y => y >= a && y <= b); return q.length ? pc(cagrOver(x.s.yearly, q)) : '-'; }, df = ys.map(y => (x.s.yearly[y] ?? 0) - (A.s.yearly[y] ?? 0));
+          log(pad(nm(x.c), 24) + pad(m ? (m.buys.map(b => Math.round(b.amt / asset(m) * 100) + '%').join('·') || '안 삼') + `(${Math.round(m.cash / asset(m) * 100)}%)` : '-', 32) + pad(ddYm(ddOf(x.sm, 201001, 999912, 201001)), 24) + pad(seg(0, 2011), 14) + pad(seg(2012, 2019), 10) + pad(seg(2020, 9999), 10) + (x.c ? `${df.filter(v => v > 0.001).length}·${df.filter(v => v < -0.001).length}` : '-')); });
+        const H = CAPS.map(() => []); for (let b = 1; b <= N; b++) CAPS.forEach((c, i) => H[i].push(summ(run(c, e => hash01(e.r.y + '|' + b) < 0.5))));
+        log(`종목을 무작위로 절반만 남기고 ${N}번 다시(지금 방식과 같은 절반끼리 견줌, 가운데 값)`);
+        CAPS.forEach((c, i) => { if (!c) return; const a = H[i].map((s, j) => s.cagr - H[0][j].cagr), d = H[i].map((s, j) => s.mdd - H[0][j].mdd); log(pad(nm(c), 24) + `연평균 ${pp(med(a))} · 최대 낙폭 ${pp(med(d))} · 최대 낙폭이 1%p 넘게 줄어든 것 ${d.filter(v => v > 0.01).length}번, 커진 것 ${d.filter(v => v < -0.01).length}번`); });
+      }));
+      posts.push(() => safe('시험 110 결과', () => {
+        const A = R[0], last = A.L[A.L.length - 1][0], J = JSON.parse(fs.readFileSync(path.join(__dirname, 'result', 'ledger.json'), 'utf8')).months, pin = Math.min(...Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, 'pins.json'), 'utf8'))).map(Number));      // 고정 구매(실제로 산 종목)를 쓰는 달부터는 장부가 규칙과 달라 견주지 않음
+        const both = A.L.filter(([ym]) => J[ym] && ym < pin), bad = both.find(([ym, m]) => Math.round(m.cash) !== J[ym].cash || Math.round(m.holdVal) !== J[ym].holdVal), end = both[both.length - 1], tot = m => m.cash + m.holdVal;
+        log(''); log(`## 시험 110 결과 — 한 종목을 새로 살 때 금액 한도 (${dash(A.L[0][0])}~${dash(last)}, 월 100만원, 비용·세금·배당 반영)`);
+        log(pad('방식', 24) + pad('연평균 수익률', 16) + pad('최대 낙폭(달)', 20) + pad('2008년 낙폭', 14) + pad('2009년까지', 14) + '산 횟수');
+        R.forEach(x => log(pad(nm(x.c), 24) + pad(pc(x.s.cagr), 16) + pad(ddYm(ddOf(x.sm, 0, 999912)), 20) + pad(dd(ddOf(x.sm, 200801, 200812)), 14) + pad(dd(ddOf(x.sm, 200801, 200912)), 14) + x.n));
+        log('낙폭 = 그때까지의 최고점보다 가장 많이 내려간 값. 2008년 12월에 산 것의 손실은 2009년 2월에 났으므로 2009년까지 본 값도 같이 적음. 한도는 금액만 줄여서 산 횟수는 거의 같은 것이 정상');
+        log('지금 방식이 사이트 장부와 같은지: ' + (!both.length ? '견줄 달이 없음' : !bad ? `${both.length}달 모두 같음` : `${dash(bad[0])}부터 다름(${dash(end[0])} 자산 차이 ${pc(tot(end[1]) / tot(J[end[0]]) - 1)})`));
+      }));
     }
     if (on(99)) {                                                              // ═════ 묶음 99: 무작위 순위 대조 — 같은 후보에서 순위만 무작위로 섞은 N번(기본 60)과 점수 순을 견줌(묶음 95의 3씨앗은 ±5%p 흔들려 판정 못 함) · 규칙은 지금 그대로(한국6·미국10 + 수급)
       PFX = '99';

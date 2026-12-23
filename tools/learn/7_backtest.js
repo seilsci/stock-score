@@ -286,9 +286,9 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   };
   // 구매 금액 나누기(2026-12-04 사용자 지시 "3주 3주 4주지, 남은 돈을 다시 비율에 따라 배분"): 예전에는 순위대로 사면서 '남은 현금÷남은 후보 수'로 나눠, 앞 종목이 1주 값 때문에 적게 사면 뒤 종목(점수 낮음)이 큰 몫을 가져갔음(13%·40%·45%).
   // 지금: ① 몫(현금÷n)으로 1주 이상 살 수 있는 후보(같은 회사는 하나)를 점수 순으로 n개(최대 slots) 모을 수 있는 가장 큰 n을 고름 ② 같은 몫으로 정수 주 ③ 남은 돈은 몫에 가장 못 미친 종목부터 1주씩 더(살 수 있는 한). journal.html eqAlloc과 같은 규칙.
-  const eqSelect = (E, cash, slots) => {
+  const eqSelect = (E, cash, slots, lim) => {               // lim: 한 종목 한도(opt.buyCap, 없으면 무한대)
     for (let n = Math.min(slots, E.length); n >= 1; n--) {
-      const per = cash / n, S = [], used = new Set();
+      const per = Math.min(cash / n, lim), S = [], used = new Set();
       for (const e of E) { if (S.length >= n) break; if (Math.floor(per * (1 - e.fee) / e.pk) < 1) continue; if (e.co !== undefined && used.has(e.co)) continue; if (e.co !== undefined) used.add(e.co); S.push(e); }
       if (S.length >= n) return { set: new Set(S.map(e => e.y)), per };
     }
@@ -323,7 +323,8 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       const per0 = cash / NN;
       let slots = NN;
       const pickedCo = new Set();                           // 이번 구매에서 이미 고른 회사(opt.oneCo)
-      let eqSel = null;
+      let eqSel = null, lim = Infinity;
+      if (opt.buyCap) { let hv = 0; for (const h of holds) hv += val(h, k); lim = opt.buyCap * (cash + hv); }      // 시험 110: 한 종목을 새로 살 때 금액 한도 = 그때 자산(현금 + 보유 주식)의 buyCap. 넘는 돈은 현금으로 남겨 다음 달에 씀. 아래 eqSelect로 나눌 때만
       if (fill && opt.lotSize && opt.lotAll && !opt.wRank && !opt.wFn && !opt.minDiv && !opt.perFixed && !opt.firstFrac) {      // 구매 금액 나누기 새 규칙(위 eqSelect 설명)
         const E = [];
         for (let li = 0; li < list.length; li++) {
@@ -335,7 +336,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
           if (opt.firstDay) { const hi = o.hi.get(k), lo = o.lo.get(k); if (hi > 0 && lo > 0 && (p > hi * 1.03 || p < lo * 0.97)) continue; }
           const us = r.x[US] === 1; E.push({ y: r.y, pk: p * (us ? fxf(k) : 1), fee: us ? usFee : C.kr.commission, co: opt.oneCo !== false ? ck : undefined });
         }
-        eqSel = eqSelect(E, cash, slots);
+        eqSel = eqSelect(E, cash, slots, lim);
       }
       if (opt.maxHold) slots = Math.max(0, Math.min(slots, opt.maxHold - holds.length));      // 총 보유 종목 상한: 상한을 넘기지 않는 만큼만 새로 삼(현금은 남겨 둠)
       for (let li = 0; li < list.length; li++) {
@@ -390,7 +391,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         const mine = holds.filter(h => h.buyK === k && eqSel.set.has(h.y));
         for (let g = 0; g < 500; g++) {
           let best = null, bg = -Infinity;
-          for (const h of mine) { const fee = h.us ? usFee : C.kr.commission, a1 = h.buyPx * (h.us ? fxf(k) : 1) / (1 - fee); if (cash >= a1 && eqSel.per - h.basis > bg) { bg = eqSel.per - h.basis; best = { h, a1, fee }; } }
+          for (const h of mine) { const fee = h.us ? usFee : C.kr.commission, a1 = h.buyPx * (h.us ? fxf(k) : 1) / (1 - fee); if (cash >= a1 && h.basis + a1 <= lim && eqSel.per - h.basis > bg) { bg = eqSel.per - h.basis; best = { h, a1, fee }; } }
           if (!best) break;
           best.h.sh += 1; best.h.basis += best.a1; cash -= best.a1;
           if (cur) { const b = cur.buys.find(x => x.y === best.h.y); if (b) { b.sh += 1; b.amt += best.a1; b.gross += best.a1 * (1 - best.fee); b.fee += best.a1 * best.fee; } }
