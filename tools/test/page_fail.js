@@ -50,6 +50,16 @@ async function book(log) {   // 매매일지(모두 보는 화면)
     cards.forEach((c, i) => { c.classList.add('tight'); const b = c.querySelector('.lr-a .lr-b').getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(c.querySelector('.lr-d')); const hit = [...g.getClientRects()].some(r => r.width > 0 && r.right > b.left - 4 && r.left < b.right && r.bottom > b.top && r.top < b.bottom); if (hit === was[i]) bad.push(i + '번째 카드 ' + (hit ? '겹침' : '벌어짐')); c.classList.toggle('tight', !hit); });
     const t = was.filter(x => x).length; if (!t || t === was.length) bad.push('붙은 카드 ' + t + '/' + was.length + ' — 두 가지가 다 있어야 시험이 됨');
     if (cards.length < 3) bad.push('카드가 적음 ' + cards.length); return bad; }), [], '다른 것'));
+  // 2026-12-23 사용자 "꺾은선 3개다 마우스 올리면 회색 음영처리 안됨 수치만 나옴": 월별(rc)·누적(cc)·연도별(yc)이 공통 pgChart를 맞게 부르는지. 고른 칸의 글에 적힌 달·해로 가야 함
+  await step('매매일지: 수익률 그래프 셋에 올리면 회색 띠와 값, 누르면 그 달·해로', async () => {
+    await p.click('.ntab[data-p="ret"]');
+    for (const id of ['rc', 'cc', 'yc']) {
+      await P.idle(); const el = await p.$('#' + id); await el.scrollIntoViewIfNeeded(); const b = await el.boundingBox(), got = [];
+      for (const f of [.75, .5, .25]) { await p.mouse.move(b.x + b.width * f, b.y + 60); got.push(await p.evaluate(id => { const c = document.getElementById(id), k = c.nextElementSibling, q = k.getBoundingClientRect(), z = c.getBoundingClientRect(), x = c._pgc.box; return [k.className === 'pgband' && k.style.display !== 'none' && q.width > 4 && q.left > z.left - 1 && q.right < z.right + 1 ? Math.round(q.left) : '', x.style.display === 'none' ? '' : x.innerText.split('\n')[0]]; }, id)); }
+      if (got.some(g => !g[0] || !g[1]) || new Set(got.map(g => g[0])).size < 3 || new Set(got.map(g => g[1])).size < 3) return id + ' [띠 자리, 값]: ' + got.join(' / ');
+      const want = got[2][1].match(/^(\d{4})년(?: (\d+)월)?/); await p.mouse.down(); await p.mouse.up(); await P.idle(); const ym = await p.evaluate(() => String(SEL_YM)); if (!ym.startsWith(want[1] + (want[2] || '').padStart(want[2] ? 2 : 0, '0'))) return id + '에서 ' + got[2][1] + '을 눌렀는데 ' + ym;
+    }
+  });
   w.close(); await P.close();
 }
 async function plan(log) {   // 매매일지의 다음 달 예정
