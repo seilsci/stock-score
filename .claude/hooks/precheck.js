@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 올리기 전 점검: Claude Code 훅(PreToolUse·Bash) + GitHub PR 점검(--ci). 10곳 같은 파일 — household-ledger에서 고치고 `python3 tools/dev/common_sync.py --apply`로 복사.
 // 언제: 2026-12-17 사용자 "화면 고치면 자동으로 점검 도는 훅도 만들어줘"(git push·ship.sh 직전), 2026-12-20 "걸어줘", "전체가 다 필요한데"(PR마다, .github/workflows/precheck.yml).
-// 차례: ① 어느 저장소의 push인지 → ② 올릴 변경의 파일 목록 → ③ 공통 파일 복사본이 원본과 다르면 막음 → ④ RULES에서 그 파일에 걸리는 점검만 동시에 → ⑤ 하나라도 실패하면 push를 막음(종료 2 → Claude가 보고 고침).
+// 차례: ① 어느 저장소의 push인지 → ② 올릴 변경의 파일 목록 → ③ 공통 파일 복사본이 원본과 다르거나 문서가 없는 파일을 가리키면 막음 → ④ RULES에서 그 파일에 걸리는 점검만 동시에 → ⑤ 하나라도 실패하면 push를 막음(종료 2 → Claude가 보고 고침).
 //   main에 올릴 때는 main과 다른 파일 전부, 작업 브랜치에 올릴 때는 지난번 통과한 커밋 뒤에 바뀐 파일만(2026-12-23 사용자 "단계가 끝날 때마다 작업 브랜치에 올려 줘").
 //   통과한 변경은 git 폴더의 precheck_ok에 적어 두 번 돌리지 않음(RULES가 바뀌면 처음부터). 필요한 프로그램이 이 컴퓨터에 없으면 경고만 하고 막지 않음(PR 점검에서는 실패).
 // 쓰는 법: node .claude/hooks/precheck.js --list   → 이 저장소의 점검과, 지금 main에 올리면 걸리는 것
@@ -27,6 +27,7 @@ const RULES = {
     [/^(tools\/deploy\/|\.github\/workflows\/deploy|apps-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run)\.js))/, 'node tools/deploy/gas_test.js', '배포 도구 시험(gas_test, 진짜 서버 코드를 고쳐 보며 시험)'],
     [/^tools\/(queue\/|test\/queue_test)/, 'node tools/test/queue_test.js', '큐 시험(queue_test)'],
     [/^\.claude\/hooks\/|hook_test/, 'node tools/test/hook_test.js', '훅 시험(hook_test)'],
+    [/^tools\/(dev\/common_sync|test\/sync_test)\.py$/, 'python3 tools/test/sync_test.py', '공통 맞추기 도구 시험(sync_test)'],
   ],
   'flight-tracker': [
     [/^(apps-(flight|common)\/|tools\/(pages|test)\/)/, 'node tools/test/flight_page.js', '항공권 화면 시험(flight_page)', PW],
@@ -55,6 +56,8 @@ const RULES = {
     [/^(index\.html$|tools\/pages\/)/, 'python3 -B tools/pages/page_ver.py --check index.html', '공통 화면 코드(page_ver --check)'],
     [GS, 'node tools/test/gs_check.js && node tools/test/same_result.js - decoder', '기록 서버 이름 겹침·저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [/^tools\/table\/fetch/, 'node tools/table/fetch_test.js', '기록 받기 시험(fetch_test)'],
+    [/^(js\/(rollout|algorithm|prior)|tools\/table\/(app|eng|eng_same))\.js$/, 'node tools/table/eng_same.js', '추천 계산기 = 기준 계산기(eng_same)'],
+    [/^(js\/(tables|algorithm|prior)|tools\/table\/(app|chktab))\.js$/, 'node tools/table/chktab.js', '시작 표를 화면이 제대로 읽는지(chktab)'],
     [/^(index\.html|style\.css|js\/|tools\/(pages\/|page\/|test\/page))/, 'node tools/page/page_fail.js', '기록 서버·파일이 안 될 때의 화면(page_fail)', PW],
     [/^(index\.html|style\.css|js\/|tools\/(table\/verify\/(ui_plain|simx)|test\/page|page\/play)\.js)/, 'node tools/table/verify/ui_plain.js 25', '일반 화면 25판(matchSim 25/25)', PW],
   ],
@@ -141,11 +144,13 @@ function hook() {
   if (!push.dir) stop('어느 저장소인지 알 수 없는 push(반복문·변수 경로)라 점검을 못 해 막았어요. 저장소마다 `cd 경로 && git push …`로 따로 올리세요.');
   const R = tried(() => repoOf(push.dir), null); if (!R || !R.rules) process.exit(0);
   const { root, name, rules } = R, all = tried(() => changed(root, 'origin/main'), null); if (!all) process.exit(0);
-  // 공통 파일: 원본(옆 household-ledger)과 다른 복사본. 복사본을 여기서 고쳤거나, 원본을 고치고 아직 복사하지 않았으면 막음(옆에 household-ledger가 없으면 못 봄)
+  // 이번에 바뀐 것 가운데: 원본(옆 household-ledger)과 다른 공통 파일 복사본, 지운 파일을 가리키는 문서, 색인에 없는 notes, 60줄 넘는 CLAUDE.md(옆에 household-ledger가 없으면 못 봄)
   const sync = path.join(root, '..', 'household-ledger', 'tools', 'dev', 'common_sync.py');
   if (fs.existsSync(sync)) {
-    const bad = lines(spawnSync('python3', [sync, '--copies', name], { encoding: 'utf8' }).stdout || '').filter(l => all.includes(l.split(' ').pop()));
-    if (bad.length) stop('공통 파일이 원본(household-ledger)과 달라요 → household-ledger에서 고치고 `python3 tools/dev/common_sync.py --apply`로 복사한 뒤 다시 올리세요(household-ledger가 옛것이면 먼저 git pull).\n' + bad.join('\n'));
+    const z = spawnSync('python3', [sync, '--hook', name], { encoding: 'utf8' }), bad = lines(z.stdout || '').filter(l => l.split(' ').some(w => all.includes(w)));
+    if (z.status !== 0) console.error('[올리기 전 점검] common_sync.py --hook이 안 돌아 공통 파일·문서는 못 봄: ' + ((z.stderr || '').trim().split('\n')[0] || z.error || '종료 ' + z.status));
+    if (bad.length) stop('공통 파일이나 문서가 안 맞아요.\n' + bad.join('\n')
+      + '\n· 복사본·그쪽에서 고침 → 원본(household-ledger)에서 고치고 `python3 tools/dev/common_sync.py --apply`(원본이 옛것이면 먼저 git pull)\n· 없는 경로·색인·너무 김 → 그 문서를 고침(지운 파일을 일부러 적은 줄이면 그 줄에 "지움"이라고 적기)');
   }
   // 지난번 통과 기록 {rules, main, branch: 통과한 변경, head: 통과한 커밋}
   const okf = path.resolve(root, sh('git rev-parse --git-dir', root), 'precheck_ok'), old = tried(() => JSON.parse(fs.readFileSync(okf, 'utf8')), {});
