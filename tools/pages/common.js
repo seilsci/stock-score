@@ -2,7 +2,7 @@
 // 같은 역할 코드는 여기에만 두고 페이지에 따로 베끼지 않음(2026-12-20 사용자 "가능한걸 묶어서 build.py에 올리는 작업을 해줘", 2026-12-22 "공통 함수로 묶는 작업을 다른 저장소에 있는 코드들에 전체적으로 적용").
 // 구역(//@이름)으로 나뉨. 페이지는 <head> 맨 앞에 쓰는 구역만 적음: <script>/*@common err,try,ver … */ … /*@common-end*/</script>
 //  → 그 안을 page_ver.py(손으로 고치는 쪽: 주식 세 쪽·순위컷·커밋 기록·디코더)나 build.py(가계부·할 일·항공권)가 이 파일 내용으로 채움(줄 전체가 주석인 줄은 뺌). 안 쓰는 구역·빠진 구역은 그때 알려 줌.
-// 페이지마다 다른 것(무엇이 '쓰는 중'인지, 창 닫기, 저장 줄, 알림, 자료 주소·캐시)은 페이지가 넘겨줌. 고친 뒤 시험: pages_common.js(손으로 고치는 다섯 쪽)·pages_speed.js(가계부·할 일)·flight_page.js(항공권)
+// 페이지마다 다른 것(무엇이 '쓰는 중'인지, 창 닫기, 저장 줄, 알림, 자료 주소·캐시)은 페이지가 넘겨줌. 고친 뒤 시험: tools/test/pages_common.js(여덟 쪽)
 
 //@err 화면 오류 상자: 화면 코드가 고장 났거나 이 사이트의 js 파일을 못 받았을 때만 맨 위에 원인을 보여 줌(새 페이지엔 꼭, CLAUDE.md). 스스로 처리하는 파일(onerror가 있는 script)과 바깥 파일(통계)은 뺌
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);

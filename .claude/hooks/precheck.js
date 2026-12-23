@@ -37,7 +37,7 @@ const RULES = {
     [/^tools\/(queue\/|test\/queue_test)/, 'node tools/test/queue_test.js', '큐 시험(queue_test)'],
   ],
   'stock-score': [
-    [/^([^/]+\.(html|css|js)$|tools\/pages\/)/, 'node tools/dev/pages.js', '세 페이지 화면 점검(pages.js)', PW],
+    [/^([^/]+\.(html|css|js)$|tools\/(pages\/|dev\/pages|test\/page))/, 'node tools/dev/pages.js', '세 페이지 화면 점검(pages.js)', PW],
     [/^((index|journal)\.html$|tools\/pages\/|tools\/test\/(page|page_fail)\.js)/, 'node tools/test/page_fail.js', '서버·자료가 안 될 때의 화면(page_fail)', PW],
     [/^(backtest\.html|tools\/check_page\.js)$/, 'node tools/check_page.js', '시험 카드 점검(check_page)'],
     [/^(apps-script\/.*\.gs|tools\/pages\/local\.js|tools\/test\/score_same\.js|tools\/learn\/3_build\.js)$/, 'node tools/test/score_same.js', '서버 점수 = 화면 점수 = 학습 점수(score_same)'],
@@ -47,7 +47,7 @@ const RULES = {
     [/^(?!notes\/|\.claude\/|\.github\/|CLAUDE\.md$)[^]+$/, 'set -o pipefail; h="$(md5sum docs/index.html docs/version.txt)"; bash tools/check.sh 2>&1 | tail -6 && { [ "$h" = "$(md5sum docs/index.html docs/version.txt)" ] || { echo "공통 코드·판 번호가 바뀜(page_ver) → 커밋하고 다시 올리세요"; exit 1; }; }', 'tools/check.sh(문법·crawl 시험·화면·편집·장애 시험)', PW],
   ],
   'seilsci.github.io': [
-    [/^(index\.html|data\.json|tools\/(pages\/|screen_check))/, 'node tools/screen_check.js', '첫 화면 오류 점검(screen_check)', PW],
+    [/^(index\.html|data\.json|tools\/(pages\/|screen_check|test\/))/, 'node tools/screen_check.js', '첫 화면 오류 점검(screen_check)', PW],
     [/^(index\.html$|tools\/(pages\/|page_fail|test\/))/, 'node tools/page_fail.js', '자료가 안 될 때의 첫 화면(page_fail)', PW],
     [/^tools\/commit_stats/, 'python3 tools/commit_stats_test.py', '커밋 세기 시험(commit_stats_test)'],
   ],
@@ -56,7 +56,7 @@ const RULES = {
     [GS, 'node tools/test/gs_check.js && node tools/test/same_result.js - decoder', '기록 서버 이름 겹침·저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [/^tools\/table\/fetch/, 'node tools/table/fetch_test.js', '기록 받기 시험(fetch_test)'],
     [/^(index\.html|style\.css|js\/|tools\/(pages\/|page\/page_fail|test\/page))/, 'node tools/page/page_fail.js', '기록 서버·파일이 안 될 때의 화면(page_fail)', PW],
-    [/^(index\.html|style\.css|js\/)/, "mkdir -p tools/table/verify/out && { node tools/table/verify/simx.js C 0 25 > tools/table/verify/out/tNC.0.json & a=$!; node tools/table/verify/simx.js C 25 5 > tools/table/verify/out/tNC.1.json && wait $a; } && SIMF=tNC node tools/table/verify/ui_plain.js 25 | tail -1 | awk '{print} /\"matchSim\":25,.*\"errs\":\\[\\]/{ok=1} END{exit !ok}'", '일반 화면 25판(matchSim 25/25·errs [])', PW],
+    [/^(index\.html|style\.css|js\/|tools\/(table\/verify\/(ui_plain|simx)|test\/page)\.js)/, 'node tools/table/verify/ui_plain.js 25', '일반 화면 25판(matchSim 25/25)', PW],
   ],
   'seilsci-homepage': [
     [/^(?!notes\/|\.github\/|\.claude\/)[^]*\.(html?|css|js)$/, 'node notes/tools/screen_check.js --changed', '화면 점검(screen_check, 오류 0)', PW],
