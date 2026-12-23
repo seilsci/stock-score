@@ -129,7 +129,7 @@ const answers = (t, url) => Promise.all((t.same || []).map(async c => {
 function differ(a, b, p, out) {
   if (JSON.stringify(a) === JSON.stringify(b)) return out;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) { out[p] = (out[p] || 0) + 1; return out; }
-  new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => { if (!/^(build|tdbuild|b|made)$/.test(k)) differ(a[k], b[k], p + (Array.isArray(a) ? '[]' : '.' + (/^[a-z]\w{0,15}$/i.test(k) ? k : '*')), out); });
+  new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => { if (!/^(build|tdbuild|b|made|sg|fresh)$/.test(k)) differ(a[k], b[k], p + (Array.isArray(a) ? '[]' : '.' + (/^[a-z]\w{0,15}$/i.test(k) ? k : '*')), out); });
   return out;
 }
 const compare = (t, was, now) => (t.same || []).map((c, i) => {

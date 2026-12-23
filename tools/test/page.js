@@ -37,7 +37,7 @@ function made(root = path.join(__dirname, '..', '..')) {
   return TMP;
 }
 const APPS = { hh: ['https://example.test/exec', 'apps-script/home.gs'], td: ['https://td.test/exec', 'apps-todo/todos.gs'], fl: ['https://fl.test/exec', 'apps-flight/trips.gs'], st: [/^https:\/\/script\.google\.com\/macros\//, 'apps-script/signal.gs'], dc: [/^https:\/\/script\.google\.com\/macros\//, 'apps-script/Code.gs'] };   // 화면이 기억하는 이름(hh_u·hh_k …, 주식·디코더는 화면에 적힌 주소) → [시험 주소, 그 서버에만 있는 파일]
-const READ = /^(homeBoot|homeTxns|homeClassify|homeFc|homeLoan|homeStock|tdBoot|todoHh|txChunks|txSearch|flightBoot|load|\?.*)$/;   // 읽기만 하는 것(주식의 GET은 '?lite'처럼 물음표 + 첫 이름)
+const READ = /^(homeBoot|homeTxns|homeClassify|homeFc|homeLoan|homeStock|tdBoot|nvList|todoHh|txChunks|txSearch|flightBoot|load|\?.*)$/;   // 읽기만 하는 것(주식의 GET은 '?lite'처럼 물음표 + 첫 이름)
 const TYPE = { '.html': 'text/html', '.htm': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.avif': 'image/avif', '.ico': 'image/x-icon', '.pdf': 'application/pdf', '.xml': 'application/xml', '.txt': 'text/plain' };
 const nap = ms => new Promise(z => setTimeout(z, ms));
 

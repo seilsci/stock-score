@@ -1,7 +1,7 @@
 // =====================================================
 // 공통 서버 파일 — 가계부·할 일(household-ledger)·항공권(flight-tracker)·주식(stock-score) 서버가 똑같이 씀
 // FILE   : utils.gs
-// ROLE   : 탭·지금 시각·속성·저장본(캐시)·잠금·자동 실행·웹 앱 응답 도우미
+// ROLE   : 탭·지금 시각·지문·속성·저장본(캐시)·잠금·자동 실행·웹 앱 응답 도우미
 // RULES  : 서버마다 다른 규칙(분류·점수·여정 등)은 넣지 않는다
 //          맨 위 변수는 다른 파일 이름을 쓰지 않는다(파일마다 따로 읽혀 아직 없을 수 있음)
 // NOTE   : 원본은 household-ledger/apps-common/ — 다른 저장소에서는 고치지 않는다(tools/dev/common_sync.py --apply가 복사)
@@ -42,6 +42,11 @@ function tzLabel_(ask) {
   v = a === KST_ && b === KST_ ? 'KST' : '⚠ 시간대 시트 ' + (a || '?') + ' · 스크립트 ' + (b || '?');
   try { if (P.TZ_LABEL !== v) propsPut_({ TZ_LABEL: v }); } catch (e) { console.log('시간대 적기 실패(다음에 다시): ' + e); } return v;
 }
+
+// ---------- 지문(자료가 그대로인지 견줄 때, 암호용 아님) ----------
+// FNV-1a 32비트. 이어서 셈할 때는 앞에서 받은 h를 넘김
+function hash_(s, h) { if (h === undefined) h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h; }
+function sig_(s) { return s.length.toString(36) + '.' + (hash_(s) >>> 0).toString(36); }   // 글자 수.지문
 
 // ---------- 스크립트 속성 ----------
 var REQ_P_ = null;   // 이번 실행 동안 쓸 속성 전부. 웹 앱 요청·자동 실행 맨 처음에 propsRun_이 한 번 읽어 둠 → 같은 실행에서 다시 안 읽음
