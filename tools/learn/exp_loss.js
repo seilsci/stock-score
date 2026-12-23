@@ -55,7 +55,7 @@ function site(T) {
 
 // ═════ 시험 111~119
 function loss(T, code, safe) {
-  const { C1, DEP, mi, ymOf, px, fx, maAtN, isKR, KR6, hash01, MACRO, BENCH, atrK, sicG, pc, log, fs, path, DATA } = T;
+  const { DEP, mi, ymOf, px, fx, maAtN, isKR, hash01, MACRO, BENCH, atrK, sicG, pc, log, fs, path, DATA } = T;
   const [no, title] = TEST[code], S = site(T), { pad, dash, pp } = S, R = +process.env.RLOSS || 20, OLD = code === 315;
   const DIR = process.env.LOSS_DIR || (OLD ? path.join(__dirname, 'data') : DATA), fileOf = c => path.join(DIR, `loss_${c}.json`);      // 119는 자료 폴더가 data_1990이라 앞 시험의 결과는 data에서 읽음
   const REV = crypto.createHash('md5').update(fs.readFileSync(__filename, 'utf8').replace(/\r/g, '')).digest('hex').slice(0, 8);          // 이 파일이 바뀐 뒤의 옛 결과를 섞지 않게
