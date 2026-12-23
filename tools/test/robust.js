@@ -79,6 +79,7 @@ const T0 = Date.now(), CASES = Object.keys(K.cases).filter(c => !/apiLost|midRea
 R.pool(__filename, CASES.map(c => ({ case: c })), work, seen => {
   // 같은 꼴의 요청은 한 번만, 함수마다 4가지까지(꼴이 많은 저장은 앞의 것부터)
   const had = new Set(), per = {}, jobs = []; seen.forEach((g, i) => { if (!Array.isArray(g)) { console.error(CASES[i] + ': ' + JSON.stringify(g).slice(0, 300)); process.exit(2); } const picks = []; g.forEach((q, k) => { if (had.has(q[1]) || (ONLY.length && !ONLY.includes(q[0])) || (per[q[0]] || 0) >= 4) return; had.add(q[1]); per[q[0]] = (per[q[0]] || 0) + 1; picks.push(k); }); picks.forEach(k => jobs.push({ case: CASES[i], picks: [k] })); });
+  if (!jobs.length) { console.error('부를 요청이 없음 — 함수 이름이 틀렸거나, 요청을 받지 않고 메뉴만 있는 서버'); process.exit(2); }   // 아무것도 안 보고 '문제 0'으로 끝나지 않게
   R.pool(__filename, jobs, work, res => {
     const bad = [], sum = { calls: 0, ok: 0 }, okBad = K.okBad || []; res.forEach((r, i) => { if (r.hang || r.crash) bad.push('멈춤: ' + jobs[i].case + ' ' + jobs[i].picks + ' ' + (r.crash || '')); else { bad.push(...r.out); sum.calls += r.n.calls; sum.ok += r.n.ok; } });
     const g = {}, left = [...new Set(bad)].filter(b => !okBad.some(o => { const [f, t] = o[0].split(' ⇒ '); return b.startsWith(f) && b.includes(t); })); left.forEach(b => { const [w, m] = b.split(' ⇒ '), k = w.split(' ')[0] + ' ⇒ ' + m.slice(0, 90); (g[k] = g[k] || []).push(w.split(' ').slice(1).join(' ')); });

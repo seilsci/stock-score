@@ -15,7 +15,7 @@ on:
         options: [check, pull, deploy, back, diff, bench]
         default: check
       server:
-        description: 서버 이름(비우면 전부). back·diff이면 서버=버전, 예) 가계부=255 할일=10. bench이면 시트=<시험용 시트 ID> 가계부=255 가계부 (버전은 배포 로그·notes/작업기록.md)
+        description: 서버 이름(비우면 전부). back·diff이면 서버=버전, 예) 가계부=255 할일=10. bench(가계부·할일·항공권만)이면 시트=<시험용 시트 ID> 가계부=255 가계부 — 앞은 그 버전, 뒤는 저장소 코드 (버전은 배포 로그·notes/작업기록.md)
         default: ''
 permissions:
   contents: write   # pull이 커밋할 때만 씀
