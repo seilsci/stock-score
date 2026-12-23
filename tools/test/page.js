@@ -14,9 +14,10 @@
 //   store = {이름: 값} 기기 저장에 미리 넣기(그 이름이 없을 때만), init = 페이지 코드보다 먼저 돌릴 함수, pass = 진짜로 보낼 바깥 주소(정규식, 읽기만)
 //   now = 화면 시계를 이 때로 고정(서버는 servers(…, {now: () => 때})), flow = 고정하지 않고 이 때부터 흐르게, quick = 1.5초 간격(공통 pgTry의 다시 시도·pgSoon의 다시 보기)을 0.02초로({1500: 20, 3000: 800}처럼 간격마다 적어도 됨, 간격이 맞는지는 pages_common.js가 봄)
 //   delay = 답이 늦음(ms 또는 {함수: ms}), hold = 이 약속(Promise)이 끝날 때까지 답을 붙잡음({함수: 약속}도) — 늦는 동안 읽기는 물은 때의 자료를 들고 있고(옛 자료가 늦게 옴), 쓰기는 아직 안 적힘, fail = 처음 n번 끊김, failFn = {함수: n} 그 함수만(n은 끊을 때마다 줄어듦 → 도중에 다시 적으면 또 끊김),
+//     LATE=400 node 시험.js = 가짜 웹 앱의 모든 답과 web()의 자료(json·txt)를 0.4초 늦춤 → 답이 오기도 전에 보고 지나가는 걸음(느린 컴퓨터에서만 가끔 실패)이 늘 ✖로 나옴. 화면 시험을 새로 만들거나 고치면 한 번(2026-12-23 항공권 PR 점검이 한 번 실패한 까닭을 이렇게 찾음)
 //   cut = {함수·'*'(전부)·save(저장만): 'cut' 보내기 전에 끊김 | 'lost' 서버는 다 했는데 답만 못 받음 | 'html' 서버는 다 했는데 구글 오류 쪽이 옴 | 'err' 서버가 거절 | 503 그 상태 번호 | 그 밖의 글('{}' 등)이면 그것을 답으로} — 도중에 바꿔도 됨
 // 돌려주는 것 = {c 창, p 쪽, errs 화면 오류, calls 부른 함수 차례대로('(실패)이름' = 끊은 것), by = {hh: […], td: […]} 서버마다, miss 저장소 안에서 못 받은 주소, said 콘솔 오류, idle, close}
-//   idle(길어야 ms) = 화면이 할 일을 다 하고 멎을 때까지(받는 중·1.6초 아래 기다림이 없고 0.1초 동안 그린 것도 없음) → true. 정한 시간을 기다리면 느린 컴퓨터에서 흔들리고 빠른 컴퓨터에선 놂(2026-12-23)
+//   idle(길어야 ms) = 화면이 할 일을 다 하고 멎을 때까지(받는 중·1.6초 아래 기다림·가짜 서버가 아직 안 끝낸 요청(보내고 새로고침한 것도)이 없고 0.1초 동안 그린 것도 없음) → true. 정한 시간을 기다리면 느린 컴퓨터에서 흔들리고 빠른 컴퓨터에선 놂(2026-12-23)
 //   가계부 화면은 저장마다 '먼저 보이기(show)' 뒤 '되돌리기(undo)'를 한 번 해 보고 화면 자료가 처음과 같은지 봄 → 다르면 errs에 '되돌리기가 …'(저장에 실패했을 때 틀린 값이 남는 것, 2026-12-22)
 //
 // 걸음: runAll([async log => { …; const step = stepOf(log, P); await step('무엇이 어떻게', async () => { eq(본 값, 이어야 할 값, '무엇'); if (!await wait(p, 조건)) return '틀린 까닭'; }); await P.close(); }, …])
@@ -52,6 +53,7 @@ function web(root, bad, o) {
       if (o.gzip && /^\.(html?|js|css|svg|json|txt)$/.test(ext) && /gzip/.test(q.headers['accept-encoding'] || '')) { b = zlib.gzipSync(b); h['content-encoding'] = 'gzip'; }
       r.writeHead(code, h); r.end(b);
     };
+    if (+process.env.LATE && /^\.(json|txt)$/.test(ext)) await nap(+process.env.LATE);
     let x = st.bad[u]; if (typeof x === 'function') x = await x(n, q.url);
     if (x === 0) r.destroy(); else if (typeof x === 'number') send(x, 'text/plain', 'x'); else if (x !== undefined) send(200, TYPE[ext] || 'text/html', x);
     else if (!f.startsWith(root + path.sep) || !isFile(f)) send(404, 'text/plain', ''); else send(200, TYPE[ext] || 'application/octet-stream', fs.readFileSync(f));
@@ -86,7 +88,7 @@ function serve(ctx, o, say) {
     if (cut === 'err') { say('(거절)' + fn); return r.fulfill(body('application/json', JSON.stringify({ ok: false, err: '시험 거절' }))); }
     if (cut && cut !== 'lost' && cut !== 'html') { say('(엉뚱한 답)' + fn); return r.fulfill(body('application/json', cut)); }
     if (cut) { say('(답 못 받음)' + fn); answer(ctx, req); return cut === 'lost' ? r.abort('failed') : r.fulfill(body('text/html', '<html><body>Sorry, unable to open the file at this time.</body></html>')); }
-    say(fn); const read = READ.test(fn) && answer(ctx, req), late = typeof o.delay === 'object' ? o.delay[fn] : o.delay; if (late) await nap(late); const hold = o.hold && (o.hold.then ? o.hold : o.hold[fn]); if (hold) await hold;
+    say(fn); const read = READ.test(fn) && answer(ctx, req), late = (typeof o.delay === 'object' ? o.delay[fn] : o.delay) || +process.env.LATE; if (late) await nap(late); const hold = o.hold && (o.hold.then ? o.hold : o.hold[fn]); if (hold) await hold;
     return r.fulfill(body('application/json', read || answer(ctx, req))).catch(() => { });   // 그사이 쪽을 닫았으면 무시
   };
 }
@@ -105,9 +107,9 @@ const WATCH = short => {
   new MutationObserver(() => { drawn++; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   window.__still = () => document.readyState !== 'complete' || T.size || net ? -1 : drawn;
 };
-async function idleOf(p, max) {
+async function idleOf(p, max, busy) {
   const t = Date.now(); let last = -1, since = 0;
-  for (;;) { const n = await p.evaluate(() => window.__still()).catch(() => -1), now = Date.now(); if (n < 0 || n !== last) { last = n; since = now; } else if (now - since >= 100) return true; if (now - t > (max || 10000)) return false; await nap(25); }
+  for (;;) { const n = busy.n ? -1 : await p.evaluate(() => window.__still()).catch(() => -1), now = Date.now(); if (n < 0 || n !== last) { last = n; since = now; } else if (now - since >= 100) return true; if (now - t > (max || 10000)) return false; await nap(25); }
 }
 // 가계부: 저장마다 보이기 → 되돌리기를 미리 해 봐서 화면 자료가 처음과 같은지 봄(월말 자산 줄의 차례는 화면이 안 쓰므로 빼고)
 const UNDO = () => { const real = window.saveNow; if (!real || real.w) return; const snap = () => JSON.stringify([typeof D === 'undefined' ? 0 : Object.assign({}, D, { ma: (D.ma || []).slice().sort() }), typeof TXC === 'undefined' ? 0 : TXC]), at = (a, b) => { let i = 0; while (a[i] === b[i]) i++; return a.slice(Math.max(0, i - 60), i + 40) + ' → ' + b.slice(Math.max(0, i - 60), i + 40); };
@@ -115,7 +117,7 @@ const UNDO = () => { const real = window.saveNow; if (!real || real.w) return; c
 async function openPage(srv, o) {
   o = Object.assign({ page: srv.hh ? 'household' : '' }, o); const url = o.url || (await site()).url + o.page + '/index.html', own = url.slice(0, url.indexOf('/', 8) + 1);
   const c = o.context || await (await chrome(!!(o.fonts || o.pass), o.launch)).newContext(Object.assign({ viewport: { width: o.width || 393, height: o.height || 900 } }, o.ctx));
-  const p = await c.newPage(), errs = [], calls = [], by = {}, miss = [], said = [], ks = Object.keys(srv); p.setDefaultTimeout(15000);   // 기본 30초면 틀린 화면에서 걸음마다 오래 멈춤
+  const p = await c.newPage(), errs = [], calls = [], by = {}, miss = [], said = [], busy = { n: 0 }, ks = Object.keys(srv); p.setDefaultTimeout(15000);   // 기본 30초면 틀린 화면에서 걸음마다 오래 멈춤
   p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') said.push(m.text()); });
   p.on('response', r => { if (r.status() >= 400 && r.url().startsWith(own)) miss.push(r.status() + ' ' + decodeURIComponent(r.url().slice(own.length))); });
   // 창이 열리고 0.05초 뒤 커서를 옮기는 화면은 컴퓨터가 바쁠 때 적던 글이 딴 칸으로 감 → 빈 채면 한 번 더 적음(2026-12-23 smoke가 가끔 실패하던 까닭)
@@ -126,10 +128,10 @@ async function openPage(srv, o) {
   await p.addInitScript(WATCH, o.quick === true ? { 1500: 20 } : o.quick || {});   // 화면 시계(clock)보다 뒤에 넣어야 먹음
   const free = u => u.href.startsWith(own) || !/^http/.test(u.protocol) || o.fonts && /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
   await p.route(u => !free(u), r => o.pass && o.pass.test(r.request().url()) && r.request().method() === 'GET' ? r.continue() : r.abort());
-  for (const k of ks) { by[k] = []; await p.route(APPS[k][0], serve(srv[k], o, s => { calls.push(s); by[k].push(s); })); }
+  for (const k of ks) { by[k] = []; const go = serve(srv[k], o, s => { calls.push(s); by[k].push(s); }); await p.route(APPS[k][0], r => { busy.n++; return go(r).finally(() => { busy.n--; }); }); }
   if (o.page === 'household') { await p.exposeFunction('__undoBad', s => errs.push(s)); p.on('load', () => p.evaluate(UNDO).catch(() => { })); }
   await p.goto(url + (o.query || ''));
-  return { c, p, errs, calls, by, miss, said, idle: max => idleOf(p, max), close: () => o.context ? p.close() : c.close() };
+  return { c, p, errs, calls, by, miss, said, idle: max => idleOf(p, max, busy), close: () => o.context ? p.close() : c.close() };
 }
 async function look(w, u, o) {
   o = o || {}; const bad = []; let P;
