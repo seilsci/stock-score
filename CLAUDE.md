@@ -37,17 +37,17 @@
 
 ## Apps Script
 - 서버 = 역할별 파일 apps-script/(main 들어오는 곳 · config 종목 범위·칸 이름 · us_etf 미국 ETF 목록 · market 시세 받기 · signal 신호 · score 점수 · update 하루 한 번 갱신 · site 사이트 답 · live 지금 값 · journal 내 일지 · order 주문 알림) + apps-common/(공통 5개, 원본은 household-ledger → 여기서 고치지 않음). 파일마다 맨 위 ROLE·RULES부터, 새 함수는 역할이 맞는 파일에. 시험 `node tools/test/same_result.js - stock`·`node tools/test/gs_check.js`(push 전 훅이 저절로).
-- main push → Actions(deploy-apps-script.yml → tools/deploy/gas.js, 서버 5곳 공통)가 같은 웹 앱 주소로 새 버전을 올리고 불러 확인, 안 되면 앞 판으로 되돌림. 붙여넣기·배포 안내 안 함. `gh api repos/seilsci/stock-score/actions/runs?per_page=1`로 확인. 수동: mode=check(지금 버전 번호·편집기와 비교)·pull(편집기 → 저장소)·back(주식=버전 → 그 버전으로 되돌림). 편집기에서 고친 것이 있으면 배포가 멈춤 → 먼저 pull. Secrets는 CLASPRC_JSON·SCRIPT_ID·DEPLOYMENT_ID. 웹 앱 액세스는 "모든 사용자".
+- main push → Actions(deploy-apps-script.yml → tools/deploy/gas.js, 업무일지까지 여섯 서버 공통)가 같은 웹 앱 주소로 새 버전을 올리고 불러 확인, 안 되면 앞 판으로 되돌림. 붙여넣기·배포 안내 안 함. `gh api repos/seilsci/stock-score/actions/runs?per_page=1`로 확인. 수동: mode=check(지금 버전 번호·편집기와 비교)·pull(편집기 → 저장소)·back(주식=버전 → 그 버전으로 되돌림). 편집기에서 고친 것이 있으면 배포가 멈춤 → 먼저 pull. Secrets는 CLASPRC_JSON·SCRIPT_ID·DEPLOYMENT_ID. 웹 앱 액세스는 "모든 사용자".
 
 ## 학습·시험은 PC에서만
 - tools/learn/run.sh 전체 실행(학습·시뮬레이션)은 클라우드에서 절대 안 돌림(예외 없음). Claude는 코드 수정·결과 분석, 가벼운 한 줄 확인만.
-- PC는 main을 git pull하므로 코드를 main에 올린 뒤 "stock_exp.bat(시험)/stock_learn.bat(학습)을 켜 주세요"라고만 안내(git pull·명령어 안내 안 함). 돌릴 묶음은 tools/learn/exp_batches.txt(공백 구분, 비우면 전부)에 적어 main에.
+- PC는 main을 git pull하므로 코드를 main에 올린 뒤 "stock_exp.bat(시험)/stock_learn.bat(학습)을 켜 주세요"라고만 안내(git pull·명령어 안내 안 함). 돌릴 묶음은 tools/learn/exp_batches.txt(공백 구분, 꼭 적음 — 비우면 옛 코드 1~28번만 돎)에 적어 main에.
 - stock_learn.bat = tools/learn/run_learn.bat(git pull && run.sh, 끝나면 result/ 자동 커밋·push, `--no-push`로 끔). PC 저장소 ~/stock-score. 진행 표시·실행 시간 기록(data/runtimes.txt, eta.js·plan.js) 규칙은 notes/08. 새 단계를 넣으면 plan.js names·run.sh mark도.
 - apix 키는 ~/apix-key.txt(저장소 밖)에만, 로그·커밋에 안 찍히게. PC의 Claude Code는 크레딧 한정(/model Sonnet, 필요한 부분만 읽기).
 
 ## 화면
-- 새 페이지: 글꼴 줄(preconnect·preload, journal.html 머리 그대로 — theme.css는 12/14부터 글꼴을 안 부름)·맨 앞 공통 코드 자리(`/*@common err,ver */`, index.html 4째 줄 꼴 — 오류 상자·다시 시도·새 판 확인, 원본 household-ledger tools/pages/common.js라 여기서 안 고침). 두 쪽 이상이 같이 쓰는 이 저장소 코드(점수 풀이·설명 나무)는 tools/pages/local.js에만(서버 score.gs와 같은지 `node tools/test/score_same.js`).
-- 페이지·공용 js·css를 고치면 커밋 전 `python3 tools/pages/page_ver.py index.html journal.html backtest.html`(공통 코드·판 번호 → 열린 화면이 새 판으로, pages.js가 검사). 새 페이지엔 맨 끝 새 판 확인 줄(index.html 것 그대로)도.
+- 새 페이지: 글꼴 줄(preconnect·preload, journal.html 머리 그대로 — theme.css는 12/14부터 글꼴을 안 부름)·맨 앞 공통 코드 자리(`/*@common err,ver,num,esc,txt,chk */`, backtest.html 4째 줄 꼴 — 구역 이름만 고르면 page_ver.py가 채움. 오류 상자·다시 시도·새 판·쉼표·그래프 고르기 원본은 household-ledger tools/pages/common.js라 여기서 안 고침). 두 쪽 이상이 같이 쓰는 이 저장소 코드(점수 풀이·설명 나무 score, 큰 자료 잘라 쓰기 cut, 글자 txt, 색 css, 새 판 확인 켜기 chk)는 tools/pages/local.js에만(서버 score.gs와 같은지 `node tools/test/score_same.js`).
+- 페이지·공용 js·css를 고치면 커밋 전 `python3 tools/pages/page_ver.py index.html journal.html backtest.html`(공통 코드·판 번호 → 열린 화면이 새 판으로, pages.js가 검사). 새 페이지엔 맨 끝 새 판 확인 줄(`verOn(PB)`, index.html 것 그대로)도.
 - 자료 받기는 실패 때 1.5초 뒤 2번 더 + 원인·다시 불러오기 단추, 돌아오면 5분 지난 것만 새로(index getT·journal fetchJ, notes/09).
 
 ## 지금 (2026-12-22)

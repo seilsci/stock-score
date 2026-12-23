@@ -27,7 +27,7 @@ description: 주식 점수 사이트(stock-score)에서 매수·매도·점수 �
 
 2. 새 자료가 필요하면 `tools/learn/preflight.js` 항목·`prep.sh` 목록에도 → `PREP_DRY=1 bash tools/learn/prep.sh "<코드>"`(받지 않고 찍기만). run.sh에 새 단계면 plan.js names·run.sh mark(notes/08).
 3. 끝까지 도는지: `bash tools/dev/smoke.sh <코드>` → `<코드> 0`(수치는 가짜라 의미 없음).
-4. `tools/learn/exp_batches.txt`를 새 시험번호만으로 바꿈(비우면 전부 돎) → main.
+4. `tools/learn/exp_batches.txt`를 새 시험번호만으로 바꿈(비워 두지 않음 — 옛 코드 1~28번이 돎) → main.
 5. 사용자에게 "stock_exp.bat을 켜 주세요"만 + 무엇을 시험하는지 불릿 2~3줄·예상 시간.
 
 ## 끝난 뒤 검사
