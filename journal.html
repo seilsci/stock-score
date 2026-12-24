@@ -539,7 +539,7 @@ canvas{display:block;width:100%;height:230px}
 .amt-card input:focus{outline:2px solid var(--acc);border-color:transparent}
 .amt-kor{font-style:normal;font-size:12.5px;font-weight:700;color:var(--acc);text-align:right;min-height:1.2em}
 .amt-note{grid-column:1/-1;margin:0;font-size:11px;color:var(--mut);line-height:1.5}
-.nw{white-space:nowrap}#my-sync-t{white-space:pre-line}
+.nw{white-space:nowrap}#my-sync-t{white-space:pre-line}.my-stop{margin:4px 16px 8px;padding:8px 12px;border:1px solid var(--buy);border-radius:10px;color:var(--buy);font-size:12.5px;line-height:1.55;word-break:keep-all}
 #topbar{position:sticky;top:0;z-index:40;background:var(--bg);margin:-16px -16px 12px}#topbar .navtabs{position:static !important;margin:0 !important}#topbar ~ h1{margin-top:-2px !important;padding-bottom:13px !important}#topbar .x-exit{margin:8px auto 2px}
 .x-exit{display:flex;width:fit-content;align-items:center;gap:6px;margin:6px auto 4px;padding:5px 11px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--mut);font-size:12px;text-decoration:none}.x-exit b{color:var(--acc);font-weight:700}.x-exit[hidden]{display:none}
 #amt-note{text-align:left}.amt-tb{border:none;border-collapse:collapse;margin:0 auto}.amt-tb td{border:none;padding:0;text-align:left;font-size:11.5px;line-height:1.7;color:var(--mut)}
@@ -555,6 +555,7 @@ canvas{display:block;width:100%;height:230px}
   <div id="topbar">
   <a id="x-exit" class="x-exit" href="journal.html?x=0" hidden>👤 내 일지 보는 중 <b>나가기 ✕</b></a>
   <div class="navtabs"><a class="ntab" href="index.html">📈 종목</a><a class="ntab on" href="#" data-p="log">📒 매매일지</a><a class="ntab" href="#" data-p="ret">📊 수익률</a><a class="ntab" href="backtest.html">🧪 백테스트</a></div>
+  <div id="my-stop" class="my-stop" role="alert" hidden></div>
   </div>
   <h1 id="pg-title">매매일지</h1>
   <div class="sub"><div><span id="dep-label">첫달 100만원 · 월 100만원</span> · <span id="sell-label">매수 10이평 돌파 · 매도 한국 6이평·미국 10이평 이탈 · tp2x트레일 · 국채10년 금리 유예2달</span> ·</div><div><span id="strat-label">이평 돌파 후 +10%·정배열 매수(말일 종가에 판매·구매)</span> · 비용·세금 반영</div></div>
@@ -2245,7 +2246,10 @@ var SYNC={key:'',rev:0,applying:false,timer:null,busy:false,again:false,msg:''},
 try{ MYCASH=+localStorage.getItem('jmycash')||0; }catch(e){}
 try{ SYNC.key=localStorage.getItem('jkey')||''; SYNC.rev=+localStorage.getItem('jrev')||0; SSTS=+localStorage.getItem('jsts')||0; }catch(e){}
 function stampSettings(){ SSTS=Date.now(); try{ localStorage.setItem('jsts',String(SSTS)); }catch(e){} }
-function syncMsg(t){ SYNC.msg=t; var el=document.getElementById('my-sync-t'); if(el) el.textContent=t; }
+function syncMsg(t,stop){                     // 동기화 줄의 글. stop=멈춘 까닭: 어느 탭에서든 보이게 맨 위 알림에도(다음 결과가 나올 때까지)
+  SYNC.msg=t; var el=document.getElementById('my-sync-t'), top=document.getElementById('my-stop'); if(el) el.textContent=t;
+  if(top&&t!=='동기화 중…'){ top.textContent=stop||''; top.hidden=!stop; setNavH(); }
+}
 function getState(){ return {v:1,trades:MY,del:MYDEL,init:AMT.init,dep:AMT.dep,cash:MYCASH,start:START_YM||null,sts:SSTS}; }
 function mergeState(a,b){                     // a=이 기기, b=서버: 체결은 합치고(지운 것은 계속 지움), 금액·시작 시점은 더 늦게 바꾼 쪽을 따름
   var del={}; (a.del||[]).concat(b.del||[]).forEach(function(i){ del[i]=1; });
@@ -2271,6 +2275,10 @@ function syncPost(op,extra){
   var body=Object.assign({k:SYNC.key,op:op},extra||{});
   return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).then(function(r){ return r.json(); });
 }
+function syncBad(r){                          // 거절된 답. 시트의 글이 깨졌거나 비었으면(badjson) 서버가 읽기도 저장도 안 함 → 이 기기 것은 그대로 두고 멈춤을 알림
+  if(r&&r.err==='badjson') return syncMsg('동기화 멈춤: 시트의 글이 깨졌거나 비어 있음',"⚠️ 시트 '내일지' 탭의 글이 깨졌거나 비어 있어 동기화를 멈췄어요. 시트에는 아무것도 덮어쓰지 않았고, 지금 보이는 것은 이 기기에 있던 체결이에요. 구글 시트의 파일 → 버전 기록에서 되돌린 뒤 이 화면을 다시 열어 주세요.");
+  syncMsg(syncErr(r));
+}
 function syncErr(r){ return r&&r.err==='badkey'?'동기화 키가 달라요. 키를 다시 설정해 주세요.':r&&r.err==='nokey'?'서버에 키(MY_KEY)가 아직 없어요. Apps Script 설정을 확인해 주세요.':'동기화 실패: '+(r&&r.err||'연결 안 됨'); }
 function syncRevSave(){ try{ localStorage.setItem('jrev',String(SYNC.rev)); }catch(e){} }
 function syncPull(){
@@ -2278,7 +2286,7 @@ function syncPull(){
   if(!SYNC.key){ syncMsg('이 기기에만 저장 중 · 동기화 키를 설정하면\n폰·PC가 같아져요'); return Promise.resolve(); }
   syncMsg('동기화 중…');
   return syncPost('load').then(function(r){
-    if(!r.ok){ syncMsg(syncErr(r)); return; }
+    if(!r.ok) return syncBad(r);
     var local=getState(), srv=r.data;
     SYNC.rev=r.rev||0; syncRevSave();
     if(!srv){ if(local.trades.length||local.sts) return syncPush(); syncMsg('동기화 켜짐 (저장된 내용 없음)'); return; }
@@ -2294,7 +2302,7 @@ function syncPush(tries){
   return syncPost('save',{base:SYNC.rev,data:getState()}).then(function(r){
     if(r.ok){ SYNC.rev=r.rev; syncRevSave(); syncMsg('동기화됨 '+new Date().toTimeString().slice(0,5)); return; }
     if(r.err==='conflict'&&tries<2){ SYNC.rev=r.rev; syncRevSave(); var merged=mergeState(getState(),r.data||{trades:[],del:[],sts:0}); applyState(merged); return syncPush(tries+1); }
-    syncMsg(syncErr(r));
+    syncBad(r);
   }).catch(function(){ syncMsg('동기화 실패: 연결 안 됨 (나중에 다시 시도해요)'); });
 }
 function syncSoon(){ if(!XMODE||!SYNC.key||SYNC.applying) return; clearTimeout(SYNC.timer); SYNC.timer=setTimeout(function(){ syncPush(); },700); }
@@ -3006,6 +3014,6 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 </script>
 <script defer src="tk.js?v=4"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='47960a1d';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='1f2f4025';verOn(PB)})();</script>
 </body>
 </html>
