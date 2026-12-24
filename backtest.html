@@ -146,7 +146,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
 <main>
   <div class="navtabs"><a class="ntab" href="index.html">📈 종목</a><a class="ntab" href="journal.html#log">📒 매매일지</a><a class="ntab" href="journal.html#ret">📊 수익률</a><a class="ntab on" href="backtest.html">🧪 백테스트</a></div>
   <h1>백테스트 일지</h1>
-  <div class="bt-sub">2026년 12월 15일까지 · 시험 109번(변형까지 약 300가지) · <b style="color:var(--ok)">채택 14</b> · <b style="color:var(--no)">탈락 53</b> · 기록·점검 41 · <br>카드를 누르면 자세한 기록 · 월 100만원 적립 시뮬레이션(비용·세금 반영)</div>
+  <div class="bt-sub">2026년 12월 24일까지 · 시험 119번(변형까지 약 540가지) · <b style="color:var(--ok)">채택 14</b> · <b style="color:var(--no)">탈락 56</b> · 기록·점검 48 · <br>카드를 누르면 자세한 기록 · 월 100만원 적립 시뮬레이션(비용·세금 반영)</div>
 
   <div class="bt-h"><span class="dot" style="background:var(--fg)"></span>한눈에 보기</div>
   <div class="bt-kpi">
@@ -243,6 +243,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     <div class="bt-x" data-k="x16"><strong><i class="bt-n">57</i>점수 강화(수급 지표·손실 피하기 정답)</strong><span>11-27 · 점수 모델 · 기준을 못 넘음</span><b>±1%p</b></div>
     <div class="bt-x"><strong><i class="bt-n">74</i>이미 많이 오른 종목 제외</strong><span>12-01 · 이미 오른 종목 · 10이평의 2배 이상 제외는 성적 변화 없음, 더 낮은 문턱은 나쁨</span><b>±0</b></div>
     <div class="bt-x"><strong><i class="bt-n">83</i>강한 시장에서 지수보다 센 종목 고르기</strong><span>12-07 · 강한 시장 · 순위 변형 약 50가지가 앞·뒤 모두 낫지 않음</span><b>채택 기준 미달</b></div>
+    <div class="bt-x"><strong><i class="bt-n">117</i>위험이 낮은 종목 고르기</strong><span>12-24 · 판매선 거리·하방 베타·지난 최악의 달·최대 낙폭·업종 쏠림 20가지 · 2010년 뒤 낙폭이 커지거나 그대로</span><b>채택 안 함</b></div>
   </div></div>
   <div class="bt-grp"><h2>판매 쪽</h2><div class="bt-grid">
     <div class="bt-x" data-k="x10"><strong><i class="bt-n">3</i>익절 1.5·3·4배·없음</strong><span>11-25 · 2배가 가장 안정, 차이는 소수 거래 탓</span><b>−1~7%p</b></div>
@@ -256,6 +257,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     <div class="bt-x" data-k="x8"><strong><i class="bt-n">46</i>역배열이면 바로 팔기</strong><span>11-26 · 역배열 즉시 판매 · 거의 일어나지 않거나 나빠짐</span><b>−0.1~2.3%p</b></div>
     <div class="bt-x" data-k="x19"><strong><i class="bt-n">53</i>매도 대금 2~12달 나눠 넣기</strong><span>11-27 · 대금 나눠 넣기 · 현금이 놀아서 꾸준히 낮아짐</span><b>−5~11%p</b></div>
     <div class="bt-x same" data-k="x42"><strong><i class="bt-n">60</i>처음 보는 기간에서 규칙 요소 재확인</strong><span>11-28 · 금리·유예·익절·한국 이평 모두 지금 규칙이 가장 무난</span><b>±1~3%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">113</i>위험할 때만 판매 조이기</strong><span>12-24 · 커진 종목·약한 장에 산 종목·초기 손실·이익 반납 28가지 · 기준을 모두 넘은 것 없음</span><b>채택 안 함</b></div>
   </div></div>
   <div class="bt-grp"><h2>구성·운용</h2><div class="bt-grid">
     <div class="bt-x" data-k="x4"><strong><i class="bt-n">5</i>후보 묶기: 돌파만 한 종목도</strong><span>11-25 · 후보 묶기 · 점수순으로 섞으면 오히려 나빠짐</span><b>−5%p</b></div>
@@ -274,6 +276,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     <div class="bt-x" data-k="a11"><strong><i class="bt-n">65</i>현금이 자산의 10%를 넘으면 그 위를 채권·금에</strong><span>11-28 · 위기 구간에만 효과 · 운용 방식이라 사이트 규칙으로 안 넣음</span><b>채택 안 함</b></div>
     <div class="bt-x same" data-k="x41"><strong><i class="bt-n">66</i>금융소득종합과세 · 연봉 가정</strong><span>11-28 · 수익 영향 미미</span><b>−0.1%p</b></div>
     <div class="bt-x same" data-k="x61"><strong><i class="bt-n">86</i>종목 범위 넓히기(+10~+100%)</strong><span>12-07 · 수익 방향 없음, +60% 이상은 낙폭이 커지는 편(+90% 이상 확실) · 330·220·550 유지</span><b>±2%p</b></div>
+    <div class="bt-x"><strong><i class="bt-n">110</i>한 종목을 새로 살 때 자산의 15~30%까지</strong><span>12-24 · 최대 낙폭 −46.2% → 30% 한도 −48.9 · 25% −50.3 · 20% −46.6 · 15% −42.6%(연 −0.7%p) · 2008년 12월 한 번만 달라짐</span><b>채택 안 함</b></div>
   </div></div>
   <div class="bt-grp"><h2>자료 시험</h2><div class="bt-grid">
     <div class="bt-x" data-k="x15"><strong><i class="bt-n">28</i>미국 공매도(FINRA)</strong><span>11-26 · 미국 공매도 · 규칙마다 방향이 갈림</span><b>−5~+4%p</b></div>
@@ -332,6 +335,13 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     <div class="bt-x info"><strong><i class="bt-n">107</i>무작위 대조 숫자 하나로 (600번)</strong><span>12-14 · 시험 100·104 씨앗 다시 + 새 씨앗 = 무작위 600번 · 연평균 점수 +26.6 vs 무작위 중앙 +26.2%(10~90% +21.6~+29.9), 무작위 45%가 이상 → 구분 안 됨 · 낙폭 −20.4 vs −28.1%(무작위 2%만 이만큼) → 낙폭은 줄임 · 60번씩 묶음 중앙은 +25.9~+27.6%로 흔들려 카드마다 숫자가 달랐던 것</span><b>기록</b></div>
     <div class="bt-x info"><strong><i class="bt-n">108</i>미국 판매를 월말 1~3거래일 앞당기기</strong><span>12-15 · 1일 앞당김 +29.7%(기준 +29.2%) · 2일 +28.2 · 3일 +26.6 · 하루는 차이 없음, 2~3일은 2017~21에서 손해</span><b>기록</b></div>
     <div class="bt-x info"><strong><i class="bt-n">109</i>일 단위 수급(20일 중 N일·5일 연속·수급 강도)</strong><span>12-15 · 기준 +29.2% · 어느 것도 못 넘음(기관 8일 +29.2 · 5일 강도 하위 30% 제외 +27.8 · 외국인 N일 +16~21) · 월 수급 규칙 유지</span><b>채택 안 함</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">111</i>큰돈이 한꺼번에 들어가는 달 줄이기</strong><span>12-24 · 37가지 · 한 달에 쓰는 돈 합 20·25·35%까지가 낙폭 −32~−42%(지금 −45.7%) · 아무 달이나 쉰 대조도 5번 중 2번 통과해 우연일 수 있음</span><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">112</i>잃을 돈을 먼저 정해 살 금액 맞추기</strong><span>12-24 · 25가지 · 변동폭·최악의 달·잃는 돈 합 기준 5가지 통과(낙폭 −31~−39%, 연 +1.1~−1.3%p)</span><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">114</i>계좌가 잃고 있을 때 줄이기</strong><span>12-24 · 26가지 · 바닥 지키기는 낙폭을 반으로 줄이지만 연 −3.5~−6.2%p · 올해 손실 한도는 낙폭도 커짐</span><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">115</i>시장 경보가 켜지면 쉼·절반·정리</strong><span>12-24 · 42가지 · 실업률·최고점 대비 절반이 통과했지만 닷컴 붕괴 때는 오히려 커짐 · 무작위 대조도 10번 중 3번 통과</span><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">116</i>인버스·채권·금·통장 나누기</strong><span>12-24 · 29가지 · <b style="font-size:inherit;color:inherit">통장 셋을 석 달에 한 번씩 번갈아</b> 사면 낙폭 −45.7 → −34.9%, 연 +0.6%p · 채권·금 20~30%는 낙폭 −23~−31%·연 −1.6~−4.1%p</span><b>결정 대기</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">118</i>통과한 것 모아 앞뒤 확인·합치기</strong><span>12-24 · 앞(~2015)에서 낙폭을 줄인 121개가 뒤(2016~)에서는 줄어든 것 40 · 커진 것 76 · 효과가 거의 2008~09년 한 번에서 나옴</span><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">119</i>미국 1995년부터의 옛 자료로 다시</strong><span>12-24 · 통과 24개 중 18개가 낙폭을 줄임 · 통장 셋 −74.9 → −45.9%, 대신 2012년 뒤 연 −3.5%p</span><b>기록</b></div>
   </div></div>
 
   <div class="bt-h"><span class="dot" style="background:var(--sell)"></span>처음 보는 기간 시험<em>규칙을 고를 때 쓴 적 없는 2005~2011</em></div>
@@ -677,6 +687,6 @@ fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){
 }).catch(function(){});
 </script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='535efe8a';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='1e2d7074';verOn(PB)})();</script>
 </body>
 </html>

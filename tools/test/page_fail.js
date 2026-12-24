@@ -2,7 +2,7 @@
 //   화면 오류가 없는지, 지난 자료·까닭·다시 불러오기 단추가 보이는지, 내 일지(?x=1)의 체결이 사라지거나 두 번 들어가거나 지운 것이 되살아나지 않는지 봄
 // 언제 썼나: 2026-12-22 사용자 "두 곳에서 동시에 저장, 중간에 끊김, 구글이나 외부 사이트가 응답하지 않을 때"
 // 쓰는 법: node tools/test/page_fail.js   (저장소 파일을 작은 http 서버로 열고 서버·시세는 모두 가짜 — cases/stock.js. 실제 시트·바깥에는 아무것도 안 감, 글꼴도 안 받음: 늦게 오면 높이가 달라짐)
-// 통과 기준: 마지막 줄 '모두 통과', 종료 코드 0(약 10초, 묶음 여섯을 동시에). 실제 서버로 여는 점검은 tools/dev/pages.js
+// 통과 기준: 마지막 줄 '모두 통과', 종료 코드 0(약 20초, 묶음 여섯을 동시에). 실제 서버로 여는 점검은 tools/dev/pages.js
 /* global SYNC */   // 화면 안에서 도는 함수가 쓰는 화면의 이름(파일 점검 filecheck용)
 const path = require('path'), M = require('./mock'), K = require('./cases/stock'), { openPage, servers, web, wait, eq, stepOf, runAll } = require('./page'), ROOT = path.join(__dirname, '..', '..');
 // 가짜 시세로 하루 갱신까지 마친 서버. o = {up: 값 곱하기, off: 안 되는 곳}
