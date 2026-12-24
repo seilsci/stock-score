@@ -4,6 +4,7 @@ const { fs, path, DATA, sleep, progress } = require('./common');
 const S = ['CPIAUCSL', 'UNRATE', 'FEDFUNDS', 'DGS10', 'T10Y2Y', 'DEXKOUS', 'DTWEXBGS', 'VIXCLS', 'BAMLH0A0HYM2', 'IR3TIB01KRM156N'];   // 마지막: 한국 은행간 3개월 금리(기준금리와 거의 같이 움직임) — 판매 규칙 변형 시험용
 const dir = path.join(DATA, 'macro'); fs.mkdirSync(dir, { recursive: true });
 
+// FRED 자료 하나를 CSV로(20시간 안에 받은 것은 그대로, 실패하면 네 번까지)
 async function csv(id) {
   const f = path.join(dir, id + '.csv');
   if (fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < 20 * 3600e3) return fs.readFileSync(f, 'utf8');

@@ -1,11 +1,12 @@
 // 한국 유상증자·전환사채(CB)·신주인수권부사채(BW)·교환사채(EB) 발행 결정 공시 받기(DART 오픈API, 백테스트 전용) → data/dart_iss/<종목6자리>.json
+// 언제: PC에서 시험 자료가 필요할 때(prep.sh가 부름) · 쓰는 법: node 2q_dart_issue.js · 통과 기준: 종목마다 파일이 생김(한도에 걸리면 다음 날 이어서)
 //   {c: 기업코드, at: 받은 날(YYYYMMDD), e:[{k:'R'유상증자|'C'CB|'B'BW|'X'EB, filed:공시일(접수번호 앞 8자리), m:증자방식(유상증자만), n:신주 수(유상증자만), a:사채 권면총액(사채만)}]}
 //   ★ API 키 필요(무료): PC 환경 변수 DART_KEY(2n_dart.js와 같은 키). 키는 주소에만 쓰고 어디에도 찍지 않음.
 //   ★ 종목마다 4번 요청(2015-01-01~오늘, 주요사항보고서 결정 공시 전체). 하루 한도(약 2만 건)에 걸리면(status 020) 멈춤 → 다음 날 다시 실행하면 이어받음.
 //   ★ 이미 받은 종목은 DISS_REFRESH(기본 25)일이 지나기 전에는 건너뜀. 기업코드 목록은 2n_dart.js가 만든 data/dart/_corp.json을 씀(없으면 직접 받음).
 //   실행: node 2q_dart_issue.js   (DISS_FROM=20150101, DISS_MAX=한 번에 몇 종목, DISS_WAIT=120 요청 사이 ms, DISS_CONC=3 동시 요청)
 const { fs, path, DATA, sleep } = require('./common');
-const { unzipFirst, parseCorp, num } = require('./2n_dart');
+const { unzipFirst, parseCorp, num, dartCall } = require('./2n_dart');
 const KEY = process.env.DART_KEY;
 const DIR = path.join(DATA, 'dart_iss'); fs.mkdirSync(DIR, { recursive: true });
 const API = 'https://opendart.fss.or.kr/api/';
@@ -13,19 +14,9 @@ const KINDS = [['R', 'piicDecsn'], ['C', 'cvbdIsDecsn'], ['B', 'bdwtIsDecsn'], [
 const ST = {}; const bump = k => { ST[k] = (ST[k] || 0) + 1; };
 let ABORT = '';
 const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
-async function callJ(url) {
-  let wait = 1500;
-  for (let t = 0; t < 6; t++) {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(40000) });
-      if (r.status === 429 || r.status >= 500) { await sleep(wait); wait *= 2; continue; }
-      if (!r.ok) return { status: 'HTTP' + r.status };
-      return await r.json();
-    } catch (e) { bump('오류 ' + String((e && e.cause && (e.cause.code || e.cause.message)) || (e && e.name) || e).slice(0, 40)); await sleep(wait); wait = Math.min(wait * 2, 30000); }
-  }
-  return { status: 'NETERR' };
-}
+const callJ = dartCall(bump, 40000);
 const pickN = (r, ...ns) => { for (const n of ns) { const v = num(r[n]); if (v != null) return v; } return null; };
+// DART 답 한 줄 → 증자 등 사건 하나(접수일 기준, 날짜가 없으면 버림)
 function toEvent(k, r) {
   const rc = String(r.rcept_no || ''), filed = +rc.slice(0, 8) || null; if (!filed) return null;
   if (k === 'R') return { k, filed, m: String(r.ic_mthn || '').replace(/\s/g, '').slice(0, 12), n: pickN(r, 'nstk_ostk_cnt', 'nstk_estk_cnt') };

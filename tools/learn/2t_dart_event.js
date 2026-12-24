@@ -1,4 +1,5 @@
 // 한국 지분 변동·자사주·무상증자·감자 공시 받기(DART 오픈API, 백테스트 전용, 묶음 96) → data/dart_ev/<종목6자리>.json
+// 언제: PC에서 시험 자료가 필요할 때(prep.sh가 부름) · 쓰는 법: node 2t_dart_event.js · 통과 기준: 종목마다 파일이 생김(한도에 걸리면 다음 날 이어서)
 //   {c: 기업코드, at: 받은 날(YYYYMMDD), e:[{k, f: 공시일(YYYYMMDD), d: 증감 주식 수(E·M), a: 금액(원), n: 주식 수, p: 목적·방법(16자)}]}
 //   k: 'E' 임원·주요주주 소유보고(elestock) · 'M' 5% 이상 대량보유 보고(majorstock)
 //      'A' 자기주식 취득 결정 · 'T' 자기주식취득 신탁계약 체결 결정 · 'D' 자기주식 처분 결정 · 'F' 무상증자 결정 · 'C' 감자 결정
@@ -7,7 +8,7 @@
 //   ★ 이미 받은 종목은 DEV_REFRESH(기본 25)일이 지나기 전에는 건너뜀. 기업코드 목록은 data/dart/_corp.json(2n_dart.js·2q_dart_issue.js가 만듦, 없으면 직접 받음).
 //   실행: node 2t_dart_event.js   (DEV_FROM=20150101, DEV_MAX=한 번에 몇 종목, DEV_WAIT=120 요청 사이 ms, DEV_CONC=3 동시 요청)
 const { fs, path, DATA, sleep } = require('./common');
-const { unzipFirst, parseCorp, num } = require('./2n_dart');
+const { unzipFirst, parseCorp, num, dartCall } = require('./2n_dart');
 const KEY = process.env.DART_KEY;
 const DIR = path.join(DATA, 'dart_ev');
 const API = 'https://opendart.fss.or.kr/api/';
@@ -16,18 +17,7 @@ const DEC = [['A', 'tsstkAqDecsn'], ['T', 'tsstkAqTrctrCnsDecsn'], ['D', 'tsstkD
 const ST = {}; const bump = k => { ST[k] = (ST[k] || 0) + 1; };
 let ABORT = '';
 const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, '');
-async function callJ(url) {
-  let wait = 1500;
-  for (let t = 0; t < 6; t++) {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
-      if (r.status === 429 || r.status >= 500) { await sleep(wait); wait *= 2; continue; }
-      if (!r.ok) return { status: 'HTTP' + r.status };
-      return await r.json();
-    } catch (e) { bump('오류 ' + String((e && e.cause && (e.cause.code || e.cause.message)) || (e && e.name) || e).slice(0, 40)); await sleep(wait); wait = Math.min(wait * 2, 30000); }
-  }
-  return { status: 'NETERR' };
-}
+const callJ = dartCall(bump, 60000);
 const pickN = (r, ...ns) => { for (const n of ns) { const v = num(r[n]); if (v != null) return v; } return null; };
 const txt = (r, ...ns) => { for (const n of ns) { const v = String(r[n] == null ? '' : r[n]).replace(/\s/g, ''); if (v && v !== '-') return v.slice(0, 16); } return ''; };
 function toEvent(k, r) {                                                                 // API 한 행 → 이벤트(공시일 없으면 버림)

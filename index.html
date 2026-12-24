@@ -470,6 +470,7 @@ function provisional(d) {
   var last = new Date(+m[1], +m[2], 0).getDate();
   return +m[3] < last;
 }
+// 시총을 짧은 글로
 function cap(r) {
   var c = +r['시총'];
   if (r['시총단위'] === '억원') return c >= 10000 ? (c / 10000).toFixed(1) + '조' : pgNum(c) + '억';
@@ -681,6 +682,7 @@ document.addEventListener('click', function (e) {
   foldApply(); if (!IFOLD && typeof drawChart === 'function') drawChart();       // 펼칠 때 폭에 맞게 다시 그림
 }, true);
 foldApply();
+// 차트에서 손가락·마우스가 가리키는 달의 값을 보여 줌
 function bindChart(cv) {
   if (cv._bound) return; cv._bound = true; cv.style.touchAction = 'pan-y';
   var move = function (ev) {
@@ -795,6 +797,7 @@ loadLite(LITE_P);
 // 돌아오면 새로(2026-12-14, 순위컷·항공권과 같음): 탭으로 돌아오거나 창을 다시 볼 때 마지막 받기가 5분 넘었으면 목록을 다시 받음(같으면 안 그림).
 // 점수 창이 열려 있으면 닫자마자(2026-12-19 사용자 "가계부에 했던거", 예전엔 다음에 다시 볼 때까지 건너뜀), 뒤로 가기로 복원된 화면은 바로
 var staleW = 0;
+// 돌아왔을 때 5분이 지났으면 새로 받음(설명 창이 열려 있으면 닫힌 뒤에)
 function refreshIfStale() {
   if (document.visibilityState === 'hidden' || LITE_LOADING || Date.now() - loadedAt < 5 * 60 * 1000) return;
   if (document.getElementById('sc-modal').classList.contains('open')) {
@@ -816,6 +819,6 @@ fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){
 </script>
 <script defer src="tidy.js"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='0eccad73';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='82c1bc9b';verOn(PB)})();</script>
 </body>
 </html>

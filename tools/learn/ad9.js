@@ -3120,6 +3120,7 @@ function build(c, which) {
 
 // 그 시점 시총 상위 범위(3_build.js UNIVERSE=cap과 같은 방식: 그 달 종가 × 오늘 주식 수 근사, 코스피 330·코스닥 220·미국 550) — 10번 묶음의 단순 전략용
 let UNI = null;
+// 그달 시총 상위 종목 범위(코스피 330·코스닥 220·미국 550)
 function universe() {
   if (UNI) return UNI;
   const ctxRaw = module.exports._ctx;

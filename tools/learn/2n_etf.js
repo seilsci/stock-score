@@ -1,4 +1,5 @@
 // 채권·금 ETF 월봉(야후 수정종가=배당 포함) → $DATA/etf/<심볼>.json  [월, 시가, 고가, 저가, 수정종가, 거래량]. 묶음 47용.
+// 언제: PC에서 시험 자료가 필요할 때(prep.sh가 부름) · 쓰는 법: node 2n_etf.js · 통과 기준: data/etf에 심볼마다 파일
 const fs = require('fs'), path = require('path');
 const DATA = process.env.DATA || path.join(__dirname, 'data');
 const out = path.join(DATA, 'etf'); fs.mkdirSync(out, { recursive: true });

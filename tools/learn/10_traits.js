@@ -30,6 +30,7 @@ function auc(x, g) {                                   // g=1 그룹의 x가 g=0
 }
 const med = a => { const b = a.filter(Number.isFinite).sort((p, q) => p - q); return b.length ? b[Math.floor(b.length / 2)] : NaN; };
 const f3 = v => Number.isFinite(v) ? v.toFixed(3) : '  -  ';
+// 이긴 거래와 진 거래가 지표마다 얼마나 다른지 표로
 function compare(title, rows, win, lose) {
   const sel = rows.map((r, i) => ({ r, i })).filter(o => win[o.i] || lose[o.i]);
   const R = sel.map(o => o.r), G = sel.map(o => win[o.i] ? 1 : 0);

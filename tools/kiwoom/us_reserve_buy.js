@@ -1,4 +1,5 @@
 // 미국 예약 매수 1주(ust21200). 취소는 하지 않음 → 폰 앱의 예약주문 화면에서 보이는지 확인용.
+// 언제: 예약 주문이 폰 앱에 보이는지 볼 때(실제 계좌 — 사용자 확인 뒤만) · 쓰는 법: 아래 · 통과 기준: 앱의 예약 화면에 보임
 // 지정가 = 현재가(오늘 밤 장이 열리면 체결될 수 있음). 금액 상한 $25. 실행: node tools/kiwoom/us_reserve_buy.js [티커 기본 F] [--yes]
 // 나중에 취소: node tools/kiwoom/us_reserve.js --cancel F
 const readline = require('readline');

@@ -9,6 +9,7 @@ let ok = 0, skip = 0, none = 0, fail = 0, gap = 0, refreshed = 0;
 // 이미 받은 파일도 '마지막 달이 아직 덜 끝난 값'일 수 있다(예: 11/27에 받은 11월 봉은 11/30 종가가 빠져 있음).
 // 마지막 봉이 지난달 이후이고 파일이 20시간보다 오래됐으면 다시 받는다. 받기에 실패하면 옛 파일을 그대로 둔다.
 const now = new Date(), prevYM = (now.getUTCMonth() === 0 ? now.getUTCFullYear() - 1 : now.getUTCFullYear()) * 100 + (now.getUTCMonth() === 0 ? 12 : now.getUTCMonth());
+// 받아 둔 월봉을 다시 받아야 하는지(20시간이 지났고 지난달 것이 없으면)
 function stale(f) {
   try {
     if (Date.now() - fs.statSync(f).mtimeMs < 20 * 3600e3) return false;

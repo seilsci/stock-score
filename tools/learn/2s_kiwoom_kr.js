@@ -1,4 +1,5 @@
 // 키움으로 한국 종목의 대차잔고(ka20068)·신용잔고율(ka10013)·프로그램매매(ka90013, /api/dostk/mrkcond) 받기 — 백테스트 전용(읽기만, 주문 없음). 키움 키·허용 IP 필요(PC).
+// 언제: PC에서 시험 자료가 필요할 때(prep.sh가 부름) · 쓰는 법: node 2s_kiwoom_kr.js [test] · 통과 기준: test에서 삼성전자 값이 나옴
 //   받는 범위: 백테스트에서 실제로 후보였던 (종목, 확인 달)만 — ad9.js가 실행될 때마다 data/kr_cand_pairs.txt('종목6자리|YYYYMM')를 만들어 두므로, 시험 묶음(예: 64)을 한 번 돌린 뒤에 실행해야 함.
 //   각 쌍마다: 대차 = 확인 달 3개월 전 1일 ~ 확인 달 말까지 한 번(약 84거래일 < 한 쪽 100줄), 신용 = 확인 달 말일 기준 한 번(뒤로 100거래일). 확인 달과 3개월 전 달의 '그달 마지막 거래일' 값을 저장.
 //   → data/kiwoom_kr/<종목>.json  {s:{YYYYMM:[대차잔고 수량, 대차잔고 금액]}, c:{YYYYMM:[신용잔고 수량, 신용잔고율%, 신용공여율%]}}   (이어받기: 이미 있는 쌍은 건너뜀)
@@ -13,6 +14,7 @@ const prevYm = (ym, n) => { let y = Math.floor(ym / 100), m = ym % 100 - n; whil
 const lastDay = ym => new Date(Math.floor(ym / 100), ym % 100, 0).getDate();
 const ymd = (ym, d) => String(ym * 100 + d);
 const listOf = j => { for (const k of Object.keys(j || {})) if (Array.isArray(j[k])) return j[k]; return []; };
+// 키움에 묻기. 횟수 제한에 걸리면 쉬었다 네 번까지
 async function req(p, id, body) {
   for (let t = 0; t < 4; t++) {
     try { const r = await call(p, id, body); if (r.j.return_code === 0) return r.j; if (/요청|제한|초과/.test(r.j.return_msg || '')) { await sleep(2500 * (t + 1)); continue; } return r.j; }
@@ -28,6 +30,7 @@ async function fetchProg(code, ym) {                      // ka90013: 날짜 기
   [ym, m0].forEach(k => { let net = 0, val = 0, n = 0; for (const r of L) { if (String(r.dt || '').slice(0, 6) !== String(k)) continue; net += num(r.prm_netprps_amt) * 1e6; val += Math.abs(num(r.cur_prc)) * num(r.trde_qty); n++; } if (n) p[k] = [Math.round(net), Math.round(val), n]; });
   return { p, n: L.length, msg: j && j.return_msg };
 }
+// 한 종목·한 달의 대차와 신용 자료를 같이 받음
 async function fetchPair(code, ym) {
   const m0 = prevYm(ym, 3), out = { s: {}, c: {} }, notes = [];
   const a = await req('/api/dostk/slb', 'ka20068', { stk_cd: code, strt_dt: ymd(m0, 1), end_dt: ymd(ym, lastDay(ym)), all_tp: '0' });

@@ -1,4 +1,5 @@
 // 미국주식 일반 주문 취소(ust20003). 원주문번호와 티커를 지정. 그 주문 1건만 취소함.
+// 언제: 낸 미국 주문을 취소할 때 · 통과 기준: 취소됐다는 답
 //   node tools/kiwoom/us_cancel.js 000000062 FAST
 const { call, usQuote } = require('./kw');
 const [on, tk] = process.argv.slice(2);

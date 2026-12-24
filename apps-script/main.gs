@@ -8,7 +8,9 @@
 // NOTE   : 처음 한 번 setup 실행 → 탭 만들기 + 매일 자동 갱신 예약
 // =====================================================
 
+// 처음 한 번: 탭 만들기 + 매일 자동 갱신 걸기. 탭마다 하나씩·칸을 직접 부르는 까닭: 편집기에서 손으로 한 번만 돌리는 일(탭 셋)이라 모아 쓸 것이 없음
 function setup() {
+  // 탭마다 하나씩 부르는 까닭: 위와 같음(처음 한 번, 탭 둘)
   ['한국', '미국'].forEach(function (n) { tabNew_({ sheet: n, cols: HEAD }); }); tabGet_('로그');
   var s1 = ss_().getSheetByName('시트1'); if (s1 && s1.getLastRow() === 0) ss_().deleteSheet(s1);
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });

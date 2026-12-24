@@ -1,4 +1,5 @@
 // 묶음 80(가능한 나라 전부) 자료 폴더 준비 — 위키백과 지수 문서의 표(종목 코드 열)에서 대표 지수 구성 종목을 받아 data/em2/lists.json·idx.json 만들고 금리·거시 자료 복사
+// 언제: PC에서 시험 자료가 필요할 때(prep.sh가 부름) · 쓰는 법: node 2x_more.js · 통과 기준: 나라마다 종목 수(12개 미만이면 '받지 못함')
 //   나라마다 문서 이름 후보와 야후 거래소 꼬리(.TO .AX .TW …)를 아래 표에 적어 둠. 문서에서 종목 코드 열(제목에 Ticker·Symbol·Code·Stock 등)을 찾아 읽음.
 //   ★ 클라우드에서는 위키백과가 막혀 실제 접속은 못 해 봄 → 처음 실행에서 어느 나라가 "받지 못함"(코드 12개 미만)으로 나오면 그 나라만 빠지고 나머지는 계속.
 //   EM2_MK=CA,AU 처럼 나라 일부만 고를 수 있음. 한국·미국·일본·유럽(묶음 97)·인도·브라질·홍콩·중국(묶음 81)은 이미 해서 뺌.
@@ -89,6 +90,7 @@ if (require.main === module) (async () => {
     if (only.length && !only.includes(mk)) continue;
     const m = new Map(), diag = []; let names = [];
     const take = (list, suf) => list.forEach(x => { const y = x.v.replace(/[ .]/g, '-') + suf; if (!m.has(y)) m.set(y, x.name); });
+    // 위키 쪽 하나에서 종목 코드를 뽑음. 표에서 열 개도 안 나오면 원문으로 한 번 더
     const tryPage = async p => {
       let h = await wikiHtml(p); if (!h) { await new Promise(r => setTimeout(r, 3000)); h = await wikiHtml(p); } const Ts = htmlTables(h); let r = codesFromT(Ts, re); const nm = namesFrom(Ts); if (nm.length > names.length) names = nm;
       if (r.list.length < 10) { const w = await wiki(p), l2 = codesFromT(tablesOf(w).map(parseTable), re); if (l2.list.length > r.list.length) r = l2; }

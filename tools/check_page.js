@@ -1,4 +1,5 @@
 // backtest.html 일관성 점검: node tools/check_page.js  (오류 있으면 종료 코드 1)
+// 언제: backtest.html의 시험 카드를 넣거나 옮긴 뒤 · 쓰는 법: node tools/check_page.js [파일] · 통과 기준: 오류 없음, 종료 코드 0
 const fs=require('fs');
 const f=process.argv[2]||'backtest.html';
 const s=fs.readFileSync(f,'utf8');

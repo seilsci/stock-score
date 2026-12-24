@@ -11,6 +11,7 @@ function highOf_(L) { return Math.max.apply(null, L.map(function (x) { return x.
 
 // 트리 모델(gbm.json)이 올라와 있으면 그것, 없으면 선형 모델(weights.json). 잠깐 안 받아지면 세 번까지, 그래도 안 되면 이 실행의 점수는 빈칸(null)
 var MODEL_;
+// 점수 모델(저장소의 결과 파일). 한 번 실행하는 동안 한 번만 받음
 function model_() {
   if (MODEL_ !== undefined) return MODEL_;
   var get = function (f) { return jsonOf_(fetchAll_(['https://raw.githubusercontent.com/seilsci/stock-score/main/tools/learn/result/' + f + '.json'])[0]); }; MODEL_ = null;

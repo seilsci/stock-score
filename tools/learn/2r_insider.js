@@ -47,6 +47,7 @@ function aggregate(files) {                       // → {YYYYMM: {m, mk}}
   for (const [ym, o] of Object.entries(out)) { let nb = 0, ns = 0; for (const [tk, a] of Object.entries(o.m)) { a[4] = buyers[ym] && buyers[ym][tk] ? buyers[ym][tk].size : 0; if (a[0] > 0) nb++; if (a[2] > 0) ns++; for (let k = 1; k <= 3; k += 2) a[k] = Math.round(a[k]); } o.mk[4] = nb; o.mk[5] = ns; o.mk[1] = Math.round(o.mk[1]); o.mk[3] = Math.round(o.mk[3]); }
   return out;
 }
+// SEC 자료 받기(없으면 null, 실패하면 네 번까지)
 async function get(url) {
   for (let t = 0; t < 4; t++) {
     try { const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(120000) }); if (r.status === 404) return null; if (!r.ok) throw new Error('HTTP ' + r.status); return Buffer.from(await r.arrayBuffer()); }

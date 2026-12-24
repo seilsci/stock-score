@@ -1,4 +1,5 @@
 // 한국 주식 주문(kt10000 매수 · kt10001 매도 · kt10003 취소). 기본은 시험 모드(안 보냄), 실제 전송은 --send.
+// 언제: 한국 주식을 손으로 주문할 때(자동 주문은 멈춤, notes/06) · 쓰는 법: 아래 · 통과 기준: 주문번호가 나옴(시험 모드는 보낼 내용만)
 //   node tools/kiwoom/kr_order.js buy  005930 1 --type close          매수 1주, 시간외 종가(장마감후시간외, 그날 종가로 체결)
 //   node tools/kiwoom/kr_order.js sell 005930 1 --type limit --price 70000 --send
 //   node tools/kiwoom/kr_order.js cancel 005930 0000123               주문번호로 취소(잔량 전부)
@@ -18,12 +19,14 @@ const tickOf = p => p < 2000 ? 1 : p < 5000 ? 5 : p < 20000 ? 10 : p < 50000 ? 5
 const down = p => Math.floor(p / tickOf(p)) * tickOf(p);
 const kst = () => new Date(Date.now() + 9 * 3600e3), hm = () => { const d = kst(); return d.getUTCHours() * 100 + d.getUTCMinutes(); }, wk = () => ![0, 6].includes(kst().getUTCDay());
 async function quote(code) { const q = await call('/api/dostk/stkinfo', 'ka10001', { stk_cd: code }); if (q.j.return_code !== 0) throw new Error('시세 실패: ' + (q.j.return_msg || q.http)); return { px: Math.abs(num(q.j.cur_prc)), nm: q.j.stk_nm }; }
+// 한국 주식 주문 하나(side = buy·sell, type = 지정가·시장가)
 async function order(side, code, qty, type, price) {
   const api = side === 'buy' ? 'kt10000' : 'kt10001';
   const body = { dmst_stex_tp: 'KRX', stk_cd: code, ord_qty: String(qty), ord_uv: type === 'limit' ? String(price) : '', trde_tp: TYPES[type], cond_uv: '' };
   const r = await call('/api/dostk/ordr', api, body);
   return r;
 }
+// 주문 하나를 남은 수량 모두 취소
 async function cancel(code, no) {
   return call('/api/dostk/ordr', 'kt10003', { dmst_stex_tp: 'KRX', orig_ord_no: String(no).padStart(7, '0'), stk_cd: code, cncl_qty: '0' });
 }

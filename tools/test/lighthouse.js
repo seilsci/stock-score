@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // PageSpeed(Lighthouse 모바일, PageSpeed와 같은 설정)를 여기서 직접 재기. PageSpeed 사이트·API는 하루 한도(429)가 자주 차서 만듦(2026-12-15). 원본은 household-ledger → common_sync.py가 복사
+// 통과 기준: 고치기 전보다 점수가 떨어지지 않음(±3은 흔들림)
 // 언제: 사용자가 "PageSpeed에서 고칠 수 있는 것 고쳐줘" 할 때, 화면 속도·접근성(글자 대비·크기)을 고치기 전·후
 // 쓰는 법: node tools/test/lighthouse.js [--n=3] [--old=<커밋>] <쪽 …>
 //   쪽 = 이 저장소의 파일(index.html, docs/index.html …: 올리기 전 것을 GitHub Pages처럼 압축·캐시해 띄워 잼) 또는 전체 주소(https://seilsci.github.io/household/ …)
@@ -12,11 +13,13 @@ const ROOT = path.join(__dirname, '..', '..'), DIR = process.env.LH_DIR || path.
 if (!A.length || A.some(a => a.startsWith('-') || !/^https?:/.test(a) && !fs.existsSync(path.join(ROOT, a)))) { console.log('쓰는 법: node tools/test/lighthouse.js [--n=3] [--old=<커밋>] <쪽 파일이나 전체 주소 …>'); process.exit(2); }
 // i번째로 재기 → 결과(못 재면 null)
 const chrome = () => process.env.CHROME_PATH || (fs.existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : require('playwright').chromium.executablePath());
+// Lighthouse를 한 번 돌려 결과를 읽음
 const once = (url, name, i) => new Promise(z => {
   const out = path.join(DIR, name.replace(/[^A-Za-z0-9가-힣]+/g, '_') + '-' + i + '.json'); fs.rmSync(out, { force: true });
   execFile(BIN, [url, '--quiet', '--output=json', '--output-path=' + out, '--chrome-flags=--headless=new --no-sandbox'], { env: Object.assign({}, process.env, { CHROME_PATH: chrome() }), timeout: 180000 }, e => { try { z(JSON.parse(fs.readFileSync(out, 'utf8'))); } catch (x) { console.log(name + ': 못 잼 — ' + String(e || x).split('\n')[0]); z(null); } });
 });
 const mean = (R, f) => R.reduce((s, r) => s + f(r), 0) / R.length, score = (r, k) => Math.round((r.categories[k] || { score: 0 }).score * 100);
+// 여러 번 잰 것의 평균을 한 화면으로
 function report(name, R) {
   const cat = k => Math.round(mean(R, r => score(r, k))), num = k => mean(R, r => (r.audits[k] || {}).numericValue || 0), sec = k => (num(k) / 1000).toFixed(2) + '초', low = {}, big = [];
   console.log('\n## ' + name + '  성능 ' + R.map(r => score(r, 'performance')).join('/') + ' · 접근성 ' + cat('accessibility') + ' · 권장 ' + cat('best-practices') + ' · 검색 ' + cat('seo'));

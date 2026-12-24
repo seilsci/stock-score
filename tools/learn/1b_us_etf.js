@@ -1,4 +1,5 @@
 // 미국 상장 ETF 목록 만들기 → tools/learn/us_etf.json (심볼·로이터 코드·이름·순자산(천 달러)). 네이버 미국 종목 목록에는 ETF가 없어서 후보 티커를 직접 두고 네이버 종목 정보로 확인
+// 언제: 미국 ETF 목록을 새로 할 때 · 쓰는 법: 아래 · 통과 기준: us_etf.json이 새로 써짐
 // 제외: 채권형·머니마켓·레버리지/인버스(음의 복리)·변동성(VIX) 상품 — 한국 ETF와 같은 기준. 원자재(금·원유·구리 등)·암호화폐·커버드콜·주식형은 포함
 // 사용: node 1b_us_etf.js  (순자산은 매번 바뀌므로 가끔 다시 돌려 갱신. 서버 목록 apps-script/us_etf.gs도 같이: node 1b_us_etf.js --gs 가 그 줄을 새로 씀 → 커밋해 main에 올리면 배포)
 const fs = require('fs'), path = require('path');

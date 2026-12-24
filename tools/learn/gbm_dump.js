@@ -1,4 +1,5 @@
 // events.csv의 각 신호에 실제 규칙(첫날 진입) 정답을 붙여 CSV로 저장 (파이썬 모델 실험용)
+// 언제: 파이썬 모델을 따로 실험할 때 · 쓰는 법: 아래 · 통과 기준: CSV가 생김
 //   사용: node gbm_dump.js data/ev_all.csv   →   python3 gbm_export.py data   →   data/ext_scores.csv (7_backtest.js가 '9 외부 모델'로 비교)
 const { load } = require('./data');
 const SL = require('./strat');

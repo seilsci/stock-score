@@ -10,6 +10,7 @@ const { fs, path, DATA } = require('./common');
 const NAMES = ['oi_pos', 'oi_margin', 'oi_growth', 'ni_pos', 'cash_ratio', 'debt_ratio', 'payout', 'pays_div', 'fund_age'];
 const CACHE = new Map();
 const key = y => y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json';
+// 한 회사의 재무 자료(한 번 읽은 것은 다시 씀)
 function loadCo(y, dir) {
   const k = (dir || DATA) + '|' + y; if (CACHE.has(k)) return CACHE.get(k);
   let o = null; try { const j = JSON.parse(fs.readFileSync(path.join(dir || path.join(DATA, 'sec'), key(y)))); o = j && j.f ? j.f : null; } catch (e) {}
@@ -33,6 +34,7 @@ function asKnown(item, cutoff, annualOnly) {
   }
   return [];
 }
+// 그달 말까지 공시된 것만으로 셈한 재무 지표(미래 공시를 안 봄)
 function featuresAt(y, ym, dir) {
   const co = loadCo(y, dir); if (!co) return null;
   const cutoff = lastDay(ym);

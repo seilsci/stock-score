@@ -8,11 +8,13 @@ const MK = [3, 6, 9, 12, 18, 24, 36, 48, 60, 72, 96, 120];
 const mi = ym => Math.floor(ym / 100) * 12 + ym % 100, ymOf = k => Math.floor((k - 1) / 12) * 100 + (k - 1) % 12 + 1;
 const key = y => y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json';
 const PX = new Map(), FDM = new Map();
+// 종목의 월말 종가(한 번 읽은 것은 다시 씀)
 function monthly(y) {
   let m = PX.get(y); if (m) return m;
   m = new Map(); try { JSON.parse(fs.readFileSync(path.join(RAW, key(y)))).forEach(b => { if (b[4] > 0) m.set(mi(b[0]), b[4]); }); } catch (e) {}
   PX.set(y, m); return m;
 }
+// 종목의 그달 첫 거래일 종가
 function firstDay(y, k) {
   let m = FDM.get(y);
   if (!m) { m = new Map(); try { JSON.parse(fs.readFileSync(path.join(DATA, 'first', key(y)))).forEach(b => { if (b[2] > 0) m.set(mi(b[0]), b[2]); }); } catch (e) {} FDM.set(y, m); }

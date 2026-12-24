@@ -23,6 +23,7 @@ function tabNew_(K) {
   withLock_(function () {   // 둘이 한꺼번에 만들지 않게
     if (ss_().getSheetByName(K.sheet)) return;
     var sh = tabGet_(K.sheet), nc = K.cols.length, seed = K.seed ? K.seed() : [];
+    // 칸을 하나씩 부르는 까닭: 탭을 처음 만들 때 한 번뿐이고, 서식을 넣을 열이 한두 개
     for (var c in K.text) sh.getRange(1, Number(c), sh.getMaxRows(), 1).setNumberFormat(K.text[c]);
     sh.getRange(1, 1, 1, nc).setValues([K.cols]).setFontWeight('bold');
     if (seed.length) sh.getRange(2, 1, seed.length, nc).setValues(seed);
@@ -117,6 +118,7 @@ function tryLock_(fn, ms) { return lockRun_(fn, ms, false); }   // 못 잡으면
 // 저장 함수 한 벌: 잠금 → fn(시트에 씀) → 저장본 key 버림 → 풂. 저장본은 꼭 '쓴 뒤에' 버림
 // (먼저 버리면 그 사이 연 화면이 옛 시트를 읽어 저장본에 다시 넣음). fn이 오류로 멈춰도 저장본은 버림
 function lockSave_(key, fn, ms) { return lockRun_(fn, ms, true, key); }
+// 잠그고 fn을 돌림. 이미 이 실행이 잠갔으면 그대로 돌림. must면 못 잠갔을 때 오류, 아니면 undefined. key = 사용자마다가 아니라 일마다 따로 잠글 때의 이름
 function lockRun_(fn, ms, must, key) {
   var lock = null, err = null, v;
   if (LOCKED_ && !key) return fn();

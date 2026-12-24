@@ -1,5 +1,6 @@
 #!/bin/bash
 # 가짜 자료로 새 시험 코드가 끝까지 도는지만 점검 (수치는 의미 없음, 클라우드용)
+# 언제: 새 시험 코드를 넣은 뒤 PC에 넘기기 전 · 쓰는 법: 아래 · 통과 기준: '<코드> 0'
 # 사용: bash tools/dev/smoke.sh <ad9 코드번호>   예) bash tools/dev/smoke.sh 305
 # 결과: $TMPDIR/smoke_res.txt 에 "코드 종료코드 첫 오류줄", 전체 로그는 $TMPDIR/sm<코드>.log
 n=$1; R=$(cd "$(dirname "$0")/../.." && pwd); T=${TMPDIR:-/tmp}/smoke; mkdir -p $T

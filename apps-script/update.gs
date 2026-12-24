@@ -76,6 +76,7 @@ function writeTab_(tab, rows) {
 }
 
 // ---------- 로그 탭 ----------
+// 여기서 시트를 만지는 까닭: 로그 탭 맨 아래 한 줄이고, 시트 쓰기가 다 끝난 뒤에야 걸린 시간을 적을 수 있음
 function log_(what, msg) { var sh = ss_().getSheetByName('로그'); if (sh) { sh.appendRow([kst_(null, 'yyyy-MM-dd HH:mm:ss'), what, msg]); SpreadsheetApp.flush(); } }   // 따로 쓰는 까닭: 시트 쓰기가 끝난 뒤 걸린 시간을 적음
 function timer_() {   // 단계별 걸린 시간: lap(이름) = 앞 단계가 끝난 뒤부터
   var t0 = Date.now(), t = t0, parts = [], sec = function (a) { return ((Date.now() - a) / 1000).toFixed(1); };

@@ -612,6 +612,7 @@ a14:{t:'미리 확보한 세금 몫은 4월 말 구매에 쓰지 않는다',w:'2
 
 (function(){
   var m=document.getElementById('bt-m'), c=document.getElementById('bt-c');
+  // 시험 카드 자세히 창
   function open(k){ var d=DET[k]; if(!d) return;
     c.innerHTML='<h2>'+esc(d.t)+'</h2><div class="w">'+esc(d.w)+'</div><table class="bt-dt"><tr><th>시험한 것</th><th>결과</th><th>메모</th></tr>'
       +d.r.map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td>'+esc(r[2]||'')+'</td></tr>'; }).join('')+'</table><div class="c">'+esc(d.c)+'</div>';
@@ -655,6 +656,7 @@ a14:{t:'미리 확보한 세금 몫은 4월 말 구매에 쓰지 않는다',w:'2
     document.getElementById('oy-title').textContent=mode==='yr'?'2005~2011 해마다 수익률':'2005~2011 누적 수익률';
     if(cur>0) mark(cur);
   }
+  // 그래프에서 고른 칸의 회색 띠
   function mark(i){
     var hl=document.getElementById('oy-hl'); if(!hl) return;
     var slot=(R-L)/N, cx=mode==='yr'?L+slot*(i-.5):L+(R-L)*i/N;
@@ -663,6 +665,7 @@ a14:{t:'미리 확보한 세금 몫은 4월 말 구매에 쓰지 않는다',w:'2
       S.map(function(s2){ var a=s2[2][i-1], c=s2[3][i]; return '<tr><td><i style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:'+s2[1]+'"></i>'+s2[0]+'</td><td><b style="color:'+col(a)+'">'+fmt(a)+'</b></td><td><b style="color:'+col(c)+'">'+fmt(c)+'</b></td></tr>'; }).join('')+'</table>';
     tip.style.display='block';
   }
+  // 손가락·마우스가 가리키는 칸의 값을 보여 줌
   function show(e){
     var r=sv.getBoundingClientRect(), vx=(e.clientX-r.left)/r.width*360, slot=(R-L)/N;
     var i=mode==='yr'?Math.floor((vx-L)/slot)+1:Math.round((vx-L)/slot);
@@ -687,6 +690,6 @@ fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){
 }).catch(function(){});
 </script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='1e2d7074';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='bdbfb535';verOn(PB)})();</script>
 </body>
 </html>

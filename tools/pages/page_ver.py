@@ -66,6 +66,7 @@ def put(html, name=''):
     return html[:m.start()] + HEAD % (','.join(want), ' · 이 저장소 tools/pages/local.js' if set(want) & set(L) else '') + ''.join(P[k] for k in want) + '/*@common-end*/</script>' + html[m.end():]
 
 
+# 판 번호 = 페이지와 페이지가 부르는 js·css의 지문 앞 8자리
 def ver(p, html):
     h = hashlib.md5(PAT.sub("var PB='00000000';", html).encode('utf-8'))
     d = os.path.dirname(os.path.abspath(p))
@@ -76,6 +77,7 @@ def ver(p, html):
     return h.hexdigest()[:8]
 
 
+# 페이지 옆 판 파일 이름(index.html은 version.txt)
 def vfile(p):
     b = os.path.basename(p)
     return os.path.join(os.path.dirname(os.path.abspath(p)), 'version.txt' if b == 'index.html' else os.path.splitext(b)[0] + '.ver.txt')
@@ -106,6 +108,7 @@ def js_ok(*codes):
         sys.exit('화면 코드 문법 오류 — 파일을 쓰지 않음\n' + r.stderr[:1500])
 
 
+# 페이지마다 공통 코드와 판 번호를 채움. --check면 맞는지만 보고 틀리면 종료 코드 1
 def main():
     bad, check, me = 0, '--check' in sys.argv, os.path.relpath(os.path.abspath(__file__))
     for p in [a for a in sys.argv[1:] if not a.startswith('--')]:

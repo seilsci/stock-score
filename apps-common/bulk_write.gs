@@ -24,6 +24,7 @@ function wFlush_(W) {
   W.forEach(function (w) { (w.rows || []).forEach(function (r) { r.forEach(function (x) { if (typeof x === 'string' && x.length > 50000) throw new Error('글자가 너무 길어요(한 칸에 5만 자까지).'); }); }); });   // 쓰다가 멈추면 기존 방식이 반만 써 놓음
   var n = W.length, done = false;
   if (sheetsApi_()) {
+    // 되풀이하는 까닭: 시트 줄이 모자라 실패했을 때만 줄을 늘려 한 번 더(보통 1번에 끝남)
     for (var id = ss_().getId(), k = 0; k < 2 && !done; k++) {
       var size = wSize_(W);
       try { Sheets.Spreadsheets.batchUpdate({ requests: wReqs_(W) }, id); done = true; }
@@ -66,24 +67,29 @@ function wDels_(W) { var D = {}; W.forEach(function (w) { if (w.del) D[w.name] =
 function wSize_(W, id) {
   var names = Object.keys(wDels_(W)), n = null; if (!names.length) return '';
   if (id) try { n = {}; Sheets.Spreadsheets.get(id, { fields: 'sheets.properties(title,gridProperties.rowCount)' }).sheets.forEach(function (s) { n[s.properties.title] = s.properties.gridProperties.rowCount; }); } catch (e) { n = null; SpreadsheetApp.flush(); }
+  // 탭마다 부르는 까닭: 줄을 지우는 탭(한두 개)의 줄 수만 물음
   return names.map(function (nm) { return nm + ' ' + (n ? n[nm] : sheet_(nm).getMaxRows()); }).join();
 }
 // 기존 방식(onEdit은 API 권한이 없음 · API 장애): 서식('@')을 먼저 넣어야 'YYYY-MM' 글자가 날짜로 안 바뀜, 지우기는 끝에
 function wOld_(W) {
   wGrow_(W);
+  // 하나씩 부르는 까닭: API가 안 될 때만 쓰는 옛 방식이라 한 번에 쓰는 길이 없음
   W.forEach(function (w) {
     var sh = sheet_(w.name);
     if (w.clear) sh.clearContents();
     if (w.copy) sh.getRange(w.copy, w.c).copyTo(sh.getRange(w.r, w.c));
     if (!w.rows) return;
+    // 열마다 부르는 까닭: 위와 같음(서식을 넣는 열은 한두 개)
     for (var c in w.fmt) sh.getRange(w.r, Number(c), w.rows.length, 1).setNumberFormat(w.fmt[c]);
     sh.getRange(w.r, w.c, w.rows.length, w.rows[0].length).setValues(w.rows.map(function (row) { return row.map(function (x) { return blank_(x) ? '' : typeof x === 'object' && x.d ? ymdDate_(x.d) : typeof x === 'object' && x.f ? x.f : typeof x === 'string' && /^['=]/.test(x) ? "'" + x : x; }); }));   // 앞에 ' = 글자 그대로(수식으로 안 바뀌고 따옴표도 안 빠짐)
   });
+  // 탭마다 부르는 까닭: 위와 같음(지우는 탭은 한두 개)
   var D = wDels_(W); for (var nm in D) delRows_(sheet_(nm), D[nm]);
   SpreadsheetApp.flush();
 }
 function wGrow_(W) {   // 시트 줄이 모자라면 200줄 여유로 늘림
   var need = {}, grown = false; W.forEach(function (w) { need[w.name] = Math.max(need[w.name] || 0, w.del || w.clear ? 0 : w.r + (w.rows ? w.rows.length : 1) - 1); });
+  // 탭마다 묻는 까닭: 줄 수는 탭에 따로 물어야 함. 줄이 모자라 쓰기가 실패했을 때와 옛 방식에서만 돎
   for (var nm in need) {
     var sh = sheet_(nm), mr = sh.getMaxRows(), more = need[nm] - mr + 200; if (need[nm] <= mr) continue;
     sh.insertRowsAfter(mr, more); grown = true;
@@ -109,4 +115,4 @@ function delRuns_(rows) {
   for (var i = 0, k; i < a.length; i += k) { k = 1; while (a[i + k] === a[i] - k) k++; out.push([a[i] - k + 1, k]); }
   return out;
 }
-function delRows_(sh, rows) { delRuns_(rows).forEach(function (x) { sh.deleteRows(x[0], x[1]); }); }   // SpreadsheetApp으로 지우기(wOld_)
+function delRows_(sh, rows) { delRuns_(rows).forEach(function (x) { sh.deleteRows(x[0], x[1]); }); }   // SpreadsheetApp으로 지우기(wOld_). 묶음마다 부르는 까닭: 옛 방식에는 여러 곳을 한 번에 지우는 부름이 없음

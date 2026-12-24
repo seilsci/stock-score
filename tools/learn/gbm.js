@@ -4,6 +4,7 @@
 //  전처리는 ml.js prep과 같음: 1~99% 자르기, 빈 값은 (자른) 평균 → 트리 분할값은 자른 값 기준
 function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+// 지표마다 구간을 나눌 자리(위아래 1%는 잘라 냄)
 function prepCols(rows, cols) {
   return cols.map(j => {
     const v = rows.map(r => r[j]).filter(Number.isFinite).sort((a, b) => a - b);

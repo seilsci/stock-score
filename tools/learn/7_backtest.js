@@ -32,6 +32,7 @@ const mi = ym => Math.floor(ym / 100) * 12 + ym % 100, ymOf = k => Math.floor((k
 const DIVC = new Map();
 // 일봉(백테스트 전용): data/daily/<종목>.json.gz {d,l,c}(2g_daily.js) → {d,l,c,cs(종가 누적합),month:Map(k→[시작,끝) 인덱스)}. 없으면 null
 const DAYC = new Map();
+// 종목의 일봉과 달마다의 자리(위 설명, 한 번 읽은 것은 다시 씀)
 function dailyOf(y) {
   if (DAYC.has(y)) return DAYC.get(y);
   let D = null;
@@ -47,12 +48,14 @@ function dailyOf(y) {
 }
 // 미국 판매를 월말보다 n거래일 앞당긴 가정(백테스트 전용, opt.usEarly=n): 월별 종가를 '월말 n거래일 전 종가'로 바꾼 사본 — 월말 종가 × (일봉 n거래일 전 종가 ÷ 일봉 월말 종가)로 만들어 일봉과 월봉의 조정 방식 차이는 비율로 없앰. 판단(10이평 등)과 판매 가격이 모두 그날 값이라 미래 정보를 쓰지 않음
 const EARLYC = new Map();
+// 월말 대신 n거래일 앞의 종가로 바꾼 월봉(위 설명)
 function earlyPx(o, y, n) {
   const key = y + '|' + n; if (EARLYC.has(key)) return EARLYC.get(key);
   const D = dailyOf(y); let r = o;
   if (D) { const m = new Map(o.m); D.month.forEach((rg, kk) => { const a = rg[1] - 1 - n, b = rg[1] - 1; if (a >= rg[0] && o.m.has(kk) && D.c[a] > 0 && D.c[b] > 0) m.set(kk, o.m.get(kk) * D.c[a] / D.c[b]); }); r = { ...o, m }; }
   EARLYC.set(key, r); return r;
 }
+// 그 종목이 그달에 준 배당(주당)
 function divOf(y, k) {
   let m = DIVC.get(y);
   if (!m) {
@@ -74,6 +77,7 @@ const yOfK = k => Math.floor((k - 1) / 12);
 // ── 가격(월말 종가)·환율
 const PXC = new Map();
 const rawFile = y => path.join(RAW, y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json');
+// 종목의 월봉을 달마다 찾기 쉽게(종가·시가·고가·저가·거래량). 한 번 읽은 것은 다시 씀
 function px(y) {
   let o = PXC.get(y); if (o) return o;
   o = { m: new Map(), op: new Map(), hi: new Map(), lo: new Map(), vol: new Map(), lastK: 0, lastC: 0 };
@@ -82,6 +86,7 @@ function px(y) {
 }
 let FX = {}; try { FX = JSON.parse(fs.readFileSync(path.join(DATA, 'fx.json'))); } catch (e) {}
 const hasFx = Object.keys(FX).length > 0, fxC = new Map();
+// 그달 원/달러(없으면 앞 여덟 달 안에서 가장 가까운 것)
 function fx(k) {
   if (!hasFx) return 1; if (fxC.has(k)) return fxC.get(k);
   let v = 1; for (let j = k; j > k - 8; j--) if (FX[ymOf(j)]) { v = FX[ymOf(j)]; break; }
@@ -89,6 +94,7 @@ function fx(k) {
 }
 // 월별 첫 거래일 종가 (2c_firstday.js가 받음): data/first/<종목>.json = [[ym, 시가, 종가], ...]
 const FDC = new Map();
+// 그달 첫 거래일 종가
 function fdPx(y, k) {
   let m = FDC.get(y);
   if (!m) { m = new Map(); try { JSON.parse(fs.readFileSync(path.join(DATA, 'first', y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json'))).forEach(b => { if (b[2] > 0) m.set(mi(b[0]), b[2]); }); } catch (e) {} FDC.set(y, m); }
@@ -96,6 +102,7 @@ function fdPx(y, k) {
 }
 // 첫날 시가(시험용): data/first/<종목>.json = [[ym, 시가, 종가], ...]
 const FDO = new Map();
+// 그달 첫 거래일 시가
 function fdOpen(y, k) {
   let m = FDO.get(y);
   if (!m) { m = new Map(); try { JSON.parse(fs.readFileSync(path.join(DATA, 'first', y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json'))).forEach(b => { if (b[1] > 0) m.set(mi(b[0]), b[1]); }); } catch (e) {} FDO.set(y, m); }
@@ -631,6 +638,7 @@ function irr(deposits, val, dep = DEP) {                       // 월 입금 기
   let lo = -0.5, hi = 1; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (f(m) > 0) hi = m; else lo = m; }
   return Math.pow(1 + lo, 12) - 1;
 }
+// 시뮬레이션 하나의 성적: 해마다 수익률·누적·연평균·최대 낙폭
 function summ(sim) {
   const yearly = {}, months = sim.rets.length - 1 + Math.min(1, now.getDate() / 30);
   let idx = 1, peak = 1, mdd = 0;
@@ -638,6 +646,7 @@ function summ(sim) {
   Object.keys(yearly).forEach(Y => yearly[Y] -= 1);
   return { yearly, cum: idx - 1, cagr: Math.pow(idx, 12 / months) - 1, mdd, val: sim.val, liq: sim.liq, dep: sim.deposits * sim.depAmt, irr: irr(sim.deposits, sim.liq, sim.depAmt) };
 }
+// 성적 여럿의 평균(되풀이 시험용)
 function avgSumm(list) {
   const o = { yearly: {} }; ['cum', 'cagr', 'mdd', 'val', 'liq', 'dep', 'irr'].forEach(k => o[k] = list.reduce((s, x) => s + x[k], 0) / list.length);
   Object.keys(list[0].yearly).forEach(Y => o.yearly[Y] = list.reduce((s, x) => s + x.yearly[Y], 0) / list.length);
@@ -2215,6 +2224,7 @@ if (FLOW) { let tot = 0, nvM = 0; flowOut.forEach(v => { tot += v; }); confirmMa
 // 고정 구매(pins.json, 2026-12-05 사용자 요청: "올해 11월부터 내 구매랑 맞춰줘"): 실제로 산 종목을 그 달 후보 맨 앞에 둠(나머지 달은 그대로). 후보에 없는 종목은 그 종목의 가장 최근 돌파 기록으로 넣음
 const JPINS = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'pins.json'), 'utf8')); } catch (e) { return {}; } })();
 const jCand0 = JOURNAL_STRAT === 'confirm' ? (ym => confirmMap.get(ym) || []) : (ym => scored[kA].get(ym) || []);
+// 그달 살 후보: 실제로 산 종목(pins.json)이 적혀 있으면 그것을, 없으면 점수 순
 const jCand = ym => {
   const pins = JPINS[String(ym)]; const base = jCand0(ym); if (!pins || !pins.length) return base;
   const out = [];

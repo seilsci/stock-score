@@ -1,4 +1,5 @@
 // 구매 계획(plan.js가 저장한 ~/.kiwoom_plan.json)을 미국 '예약 매수'(ust21200)로 넣기.
+// 언제: 이달 구매 계획을 예약 매수로 넣을 때(자동 주문은 멈춤, notes/06) · 쓰는 법: 아래 · 통과 기준: 종목마다 접수 번호
 //   node tools/kiwoom/place.js                 시험 모드: 어떤 주문을 넣을지 보여 주기만 함(아무것도 안 보냄)
 //   node tools/kiwoom/place.js --send          실제로 예약 매수를 넣음(확인 입력 1번)
 //   옵션: --type loc|limit|market (기본 loc = 종가 지정가) · --slip 2 (지정가 = 계획 가격 × (1+2%), 기본 2) · --yes (확인 건너뛰기) · --force (계획이 오래돼도 진행) · --only BRK,FAST (이 티커만)

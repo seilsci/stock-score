@@ -2,6 +2,7 @@
 //   자료: data/krx_flow/<YYYYMM>.json(KRX, 2k_flow.js, 로그인 필요) 먼저, 없는 달은 data/nv_flow/<YYYYMM>.json(네이버, 2m_flow_naver.js, 로그인 불필요)
 //   same(코드6자리, YYYYMM) → true(둘 다 순매수 또는 둘 다 순매도 = 사지 않음) / false / null(자료 없음 = 그대로 삼)
 const fs = require('fs'), path = require('path');
+// 외국인·기관 수급 자료를 달마다 읽는 함수를 돌려줌(거래소 자료 먼저, 없으면 네이버)
 function load(DATA) {
   const C = new Map();
   const month = ym => {

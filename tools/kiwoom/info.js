@@ -1,4 +1,5 @@
 // 키움 읽기 전용 조회(주문 안 나감). 
+// 언제: 예수금·현재가를 볼 때 · 쓰는 법: 아래 · 통과 기준: 오류 글 없이 값이 나옴
 //   node tools/kiwoom/info.js deposit            예수금·주문가능금액
 //   node tools/kiwoom/info.js price 005930 000660   현재가(여러 종목 가능)
 //   node tools/kiwoom/info.js usprice NVDA "BRK B"   미국 현재가·환율(거래소는 자동으로 찾음)
@@ -11,6 +12,7 @@ const abs = n => Math.abs(num(n));
 const fail = (what, r) => console.log(what + ' 실패:', { http: r.http, return_code: r.j.return_code, return_msg: r.j.return_msg });
 const arrOf = j => { for (const k of Object.keys(j)) if (Array.isArray(j[k])) return [k, j[k]]; return [null, []]; };
 
+// 예수금 보기(읽기만)
 async function deposit() {
   const r = await call('/api/dostk/acnt', 'kt00001', { qry_tp: '3' });
   if (r.j.return_code !== 0) return fail('예수금', r);
@@ -19,6 +21,7 @@ async function deposit() {
   console.log('[예수금]', { 예수금: fmt(j.entr), 주문가능금액: fmt(j.ord_alow_amt), 'D+2 추정예수금': fmt(j.d2_entra), 출금가능금액: fmt(j.pymn_alow_amt) });
   if (RAW) console.log('원본(값이 있는 것만):', Object.fromEntries(Object.entries(j).filter(([k, v]) => typeof v === 'string' && /[1-9]/.test(v) && v.length < 30)));
 }
+// 한국 종목 현재가
 async function price(codes) {
   if (!codes.length) { console.log('종목 코드를 넣어 주세요. 예: node tools/kiwoom/info.js price 005930'); return; }
   for (const c of codes) {
@@ -49,6 +52,7 @@ async function usbalance() {                        // 미국 보유 종목(ust2
   console.log('[미국 보유 종목]', rows.length + '개 · 총평가 $' + r.j.tot_evlt_amt + ' · 총매입 $' + r.j.tot_prch_amt + ' · 손익 $' + r.j.tot_pl_amt + ' (' + r.j.tot_pl_rt + '%)');
   rows.forEach(x => console.log(`  ${x.stk_cd} ${x.frgn_stk_nm || ''}  보유 ${fmt(x.poss_qty)}주(매도가능 ${fmt(x.sell_alowq)})  매입단가 $${x.frgn_stk_book_uv}  현재가 $${x.now_pric}  평가 $${x.evlt_amt}  손익 ${x.pl_rt}%`));
 }
+// 미국 종목 현재가
 async function usprice(codes) {
   if (!codes.length) { console.log('티커를 넣어 주세요. 예: node tools/kiwoom/info.js usprice NVDA'); return; }
   for (const c of codes) {
@@ -58,6 +62,7 @@ async function usprice(codes) {
     console.log(c, '→', q.stex, q.code, q.nm || '', '현재가 $' + q.px.toLocaleString(), '전일대비', (q.j.flu_rt || '') + '%', '환율', q.fx);
   }
 }
+// 그날의 주문·체결 목록
 async function fills(date) {
   const d = date || new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const r = await call('/api/dostk/acnt', 'kt00007', { ord_dt: d, qry_tp: '1', stk_bond_tp: '1', sell_tp: '0', stk_cd: '', fr_ord_no: '', dmst_stex_tp: 'KRX' });

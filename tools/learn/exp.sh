@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 시험 실행기: run_exp.bat(바탕화면 stock_exp.bat)이 git pull 뒤 이 파일을 실행. 돌릴 시험은 exp_batches.txt의 번호(번호표 docs/EXP-ORDER.md, 새 시험을 넣는 여섯 곳은 스킬 stock-experiment)
+# 언제: PC에서 시험을 돌릴 때(stock_exp.bat) · 쓰는 법: 아래 · 통과 기준: 시험마다 '## 시험 N' 결과가 exp_result.txt에
 #   결과를 data/exp_result.txt에 이어 붙이고 클립보드에 복사, PC면 result/로 올림
 #   골라 돌리기: tools/learn/exp.sh 108 109   /   절반 되풀이 횟수: AD8_HALVES=4 tools/learn/exp.sh …   (기본 6, 줄이면 빨라짐)
 # (이전 시험 이름: AD8_MIX 한·미 비율, AD8_DIV 배당, AD8_REV 역배열 즉시 판매, AD8_ETF ETF 제외, AD8_TLH2·AD8_TLH 세금 줄이기, AD8_TP 익절 기준, AD8_TUNE 삼성전자·SK하이닉스, AD8_CASH, AD8_RISK, AD8_UNION, AD8_SKIP)

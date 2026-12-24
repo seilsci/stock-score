@@ -5,6 +5,7 @@
 //   월평균값(FEDFUNDS)은 달이 끝나야 확정되지만, 이 자료는 그 달 마지막 날 값이라 한 달 빨리 알 수 있음
 const { fs, path, DATA, sleep } = require('./common');
 const S = ['DFEDTARU', 'DFEDTAR', 'DFF', 'DGS2', 'DGS1', 'DGS10', 'DTB3', 'DTB6'];
+// FRED 금리 자료 하나를 CSV로(실패하면 네 번까지)
 async function csv(id) {
   for (let k = 0; k < 4; k++) {
     try {

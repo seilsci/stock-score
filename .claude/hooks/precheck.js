@@ -154,6 +154,7 @@ function ci(all) {
     console.log('\n[점검] ' + r[2] + '\n$ ' + r[1] + '\n' + z.out + '\n' + (z.ok ? '✔ ' : '✖ 실패 ') + r[2] + ' (' + z.sec + '초)'); return z.ok;
   })).then(a => { console.log('\n' + (a.every(Boolean) ? '모두 통과' : '✖ 실패 ' + a.filter(x => !x).length + '가지')); process.exit(a.every(Boolean) ? 0 : 1); });
 }
+// 이 저장소의 점검 목록을 보여 줌(● = 지금 바뀐 파일에 걸려 돌 것)
 function list() {
   const { root, name, rules } = repoOf(process.cwd()), files = changed(root, 'origin/main'), hit = pick(rules || [], files, 'HEAD');
   console.log(name + ': main과 다른 파일 ' + files.length + '개'); pick(rules || [], null, 'HEAD').forEach((r, i) => console.log((!i || hit.includes(r) ? '● ' : '○ ') + r[2] + (missing(r).length ? ' (없음: ' + missing(r).join('·') + ')' : '') + '\n    ' + r[1].slice(0, 160)));

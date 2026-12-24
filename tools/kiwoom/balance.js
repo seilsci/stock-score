@@ -1,4 +1,5 @@
 // 키움 계좌 잔고 조회(읽기 전용, 주문 안 나감). 실행: node tools/kiwoom/balance.js   (--raw: 응답 필드 이름을 보여 줌)
+// 언제: 키움 잔고를 볼 때 · 쓰는 법: 위 줄 · 통과 기준: 보유 종목 표가 나옴
 const { call, num } = require('./kw');
 const RAW = process.argv.includes('--raw');
 (async () => {

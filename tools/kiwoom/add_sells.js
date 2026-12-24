@@ -1,20 +1,15 @@
 // 토스에서 판 거래(2026-11-30 종가 판매 3건)를 내 일지(시트)에 넣기. 같은 id는 다시 안 들어감.
+// 언제: 키움 밖에서 판 것을 일지에 넣을 때 · 쓰는 법: 아래 · 통과 기준: 시험 모드에서 본 줄이 일지에 그대로 보임
 //   node tools/kiwoom/add_sells.js            시험 모드: 넣을 내용만 보여 줌
 //   node tools/kiwoom/add_sells.js --apply    실제로 저장 → 내 일지(?x=1)를 열면 보임
 // 필요: 환경 변수 KIWOOM_NOTIFY_KEY (= Apps Script MY_KEY). 이미 일지에 있는 종목은 그 종목의 이름·코드를 따라감.
-const fs = require('fs'), path = require('path');
-const API = (/var API='([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '..', '..', 'journal.html'), 'utf8')) || [])[1];
+const { journalPost: post } = require('./kw');
 const APPLY = process.argv.includes('--apply');
 const SELLS = [   // id는 고정(다시 실행해도 중복 안 됨)
   { id: 2611300001, d: '2026-11-30', name: 'KB금융', code: '105560', qty: 11, px: 145400, fee: 239, tax: 3198 },
   { id: 2611300002, d: '2026-11-30', name: '삼성전자', code: '005930', qty: 7, px: 191700, fee: 201, tax: 2682 },
   { id: 2611300003, d: '2026-11-30', name: 'SK하이닉스', code: '000660', qty: 5, px: 1237000, fee: 927, tax: 12369 },
 ];
-async function post(body) {
-  const k = process.env.KIWOOM_NOTIFY_KEY; if (!k) throw new Error('환경 변수 KIWOOM_NOTIFY_KEY 가 없어요(Apps Script MY_KEY 와 같은 값).');
-  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k, ...body }) });
-  const t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error('응답이 JSON이 아니에요: ' + t.slice(0, 120)); }
-}
 (async () => {
   let srv = await post({ op: 'load' }); if (!srv.ok) throw new Error('시트 읽기 실패: ' + srv.err);
   for (let a = 0; a < 3; a++) {

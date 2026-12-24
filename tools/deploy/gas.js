@@ -42,6 +42,7 @@ async function call(url, o, once) {
   for (let n = 1; ; n++) try { return await fetch(url, o); } catch (e) { if (once || n > 2) throw new Error('연결이 끊김(' + ((e.cause && e.cause.code) || e.message) + ')'); await sleep(3000 * n); }
 }
 let TOKEN = '';
+// Secrets의 로그인 정보로 구글 통행증(access token)을 새로 받음
 async function login() {
   if (!E.CLASPRC_JSON) throw new Error('Secrets에 CLASPRC_JSON이 없어요.');
   const c = JSON.parse(E.CLASPRC_JSON), t = c.token || (c.tokens && c.tokens.default) || c, o = c.oauth2ClientSettings || {};
@@ -109,6 +110,7 @@ async function ask(t, url) {
   else { let ok = false; try { ok = t.want(s); } catch (e) { } if (!ok) throw new Error('답이 이상함(HTTP ' + r.status + ')'); }
   return { ms, inner: j.ms, kb: Math.round(s.length / 1024), b: j.b, once: j.v && j.v.once };
 }
+// 올린 웹 앱을 두 번 불러 새 판이 답하는지 봄. 아직 옛 판이면 기다렸다 다시
 async function live(t, url, build, tries) {
   const t0 = Date.now(); let n = 0, late = 0;
   for (;;) {
@@ -126,12 +128,14 @@ const answers = (t, url) => Promise.all((t.same || []).map(async c => {
     return !t.call ? j : !j.ok ? null : typeof j.v === 'string' && /^[[{]/.test(j.v) ? JSON.parse(j.v) : j.v;
   } catch (e) { return null; }
 }));
+// 답 둘에서 다른 칸의 자리마다 몇 번 다른지 셈(판 번호·만든 시각은 뺌)
 function differ(a, b, p, out) {
   if (JSON.stringify(a) === JSON.stringify(b)) return out;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) { out[p] = (out[p] || 0) + 1; return out; }
   new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => { if (!/^(build|tdbuild|b|made|sg|fresh)$/.test(k)) differ(a[k], b[k], p + (Array.isArray(a) ? '[]' : '.' + (/^[a-z]\w{0,15}$/i.test(k) ? k : '*')), out); });
   return out;
 }
+// 앞 판의 답과 새 판의 답을 함수마다 견줘 한 줄씩
 const compare = (t, was, now) => (t.same || []).map((c, i) => {
   const nm = t.call ? c[0] : c || '(기본)', d = was[i] && now[i] ? differ(was[i], now[i], '', {}) : null, L = d && Object.keys(d);
   return nm + (!d ? ' 못 견줌(' + (was[i] ? '새 판' : '앞 판') + '이 답을 안 줌)' : !L.length ? ' 같음' : ' 다름(' + L.slice(0, 12).map(k => k + (d[k] > 1 ? ' ×' + d[k] : '')).join(', ') + (L.length > 12 ? ' 외 ' + (L.length - 12) + '가지' : '') + ')');

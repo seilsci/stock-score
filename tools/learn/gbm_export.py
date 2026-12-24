@@ -1,4 +1,5 @@
 # 파이썬 LightGBM 점수 내보내기 (pip install lightgbm). 해마다 "그 전해 12월 말까지 12개월 지난 신호"로만 학습 → 그해 모든 신호에 점수.
+# 언제: 파이썬 모델을 따로 실험할 때 · 통과 기준: ext_scores.csv가 생김
 # 쓰는 법(PC, data/ 필요, 손으로 — run.sh는 안 부름): node gbm_dump.js data/ev_all.csv → python3 gbm_export.py data → data/ext_scores.csv → 다음 7_backtest.js가 '9 외부 모델'로 비교. 트리 모델은 채택 보류(notes/14)
 import numpy as np, pandas as pd, warnings, lightgbm as lgb, sys
 warnings.filterwarnings('ignore')
@@ -14,6 +15,7 @@ d['arith'] = (np.exp(d.t12_fd.clip(-3, 3)) - 1).clip(-0.95, 4)
 d['mrank'] = d.groupby('ym').y.rank(pct=True) - 0.5
 d['mdm'] = d.y - d.groupby('ym').y.transform('mean')
 
+# 해마다 그 전 자료로 배워 그해 점수를 냄
 def run(name, fit_predict, cols, lab='y', years=range(2012, 2026)):
     out = []
     for Y in years:
@@ -39,6 +41,7 @@ def run(name, fit_predict, cols, lab='y', years=range(2012, 2026)):
     print(f"{name:34s} IC {e.ic:+.3f}/{l.ic:+.3f} | top4초과(산술) {e.top4:+.3f}/{l.top4:+.3f} | top4초과(log) {e.top4log:+.3f}/{l.top4log:+.3f} | 상위10% {e.top10:+.3f}/{l.top10:+.3f} | 하위10% {e.bot10:+.3f}/{l.bot10:+.3f}  (월 {len(R)})", flush=True)
     return r
 
+# LightGBM으로 배우고 맞히는 함수를 만듦
 def f_lgb(params, rounds=300, objective='regression'):
     def f(tr, te, cols, lab):
         p = dict(objective=objective, learning_rate=0.03, num_leaves=8, max_depth=3, min_data_in_leaf=150, feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1, lambda_l2=10, verbose=-1, seed=1)
@@ -50,6 +53,7 @@ d['big'] = (d.t12_fd >= np.log(1.5)).astype(float).where(d.t12_fd.notna())
 d['topq'] = (d.mrank >= 0.3).astype(float).where(d.mrank.notna())
 
 
+# 모든 해의 점수를 그 전 자료로만 배워 채움
 def predict_all(fit_predict, cols, lab):
     out = pd.Series(np.nan, index=d.index)
     for Y in range(2011, 2027):

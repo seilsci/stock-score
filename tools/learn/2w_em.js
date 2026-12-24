@@ -1,4 +1,5 @@
 // 묶음 81(신흥시장: 인도·브라질·홍콩·중국 본토) 자료 폴더 준비 — 지수 구성 종목 목록을 공개 출처에서 받아 data/em/lists.json·idx.json 만들고 금리·거시 자료 복사
+// 언제: PC에서 시험 자료가 필요할 때(prep.sh가 부름) · 쓰는 법: node 2w_em.js · 통과 기준: 나라마다 종목 수가 나옴
 //   인도  Nifty 200(없으면 100) = NSE 공개 CSV(archives.nseindia.com) → 야후 코드 <심볼>.NS
 //   브라질 Ibovespa = B3 공개 조회 주소(sistemaswebb3-listados.b3.com.br) → <코드>.SA
 //   홍콩  항셍지수 = 위키백과 문서 원문(SEHK 코드) → <4자리>.HK        (문서에 나온 과거 편입·제외 종목도 함께 잡힘)
@@ -8,6 +9,7 @@
 const fs = require('fs'), path = require('path');
 const MAIN = process.env.MAIN_DATA || path.join(__dirname, 'data'), D = process.env.EM_DATA || path.join(MAIN, 'em');
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; research)', 'Accept': '*/*', 'Accept-Language': 'en' };
+// 주소 하나를 글로 받음(실패하면 세 번까지)
 async function get(url, extra) {
   for (let t = 0; t < 3; t++) {
     try { const r = await fetch(url, { headers: { ...UA, ...(extra || {}) }, signal: AbortSignal.timeout(60000) }); if (r.ok) return await r.text(); } catch (e) {}

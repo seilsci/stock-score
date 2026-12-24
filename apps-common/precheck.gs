@@ -9,6 +9,7 @@
 
 // 진짜 있는 날짜 'YYYY-MM-DD'만(2026-02-31이면 거절 — 예전엔 모양만 봐서 3월 3일로 저장됐음). lunar면 음력(달마다 30일까지)
 function needYmd_(v, msg, lunar) { var s = String(v); if (!isDay_(s, lunar)) throw new Error(msg || '날짜를 확인해 주세요.'); return s; }
+// 'YYYY-MM' 꼴이고 1~12월인지(아니면 멈춤). 맞으면 글자로 돌려줌
 function needYm_(v, msg) {
   var s = String(v), m = isYm_(s) ? Number(s.slice(5)) : 0;
   if (m < 1 || m > 12) throw new Error(msg || '달을 확인해 주세요.');
@@ -35,6 +36,7 @@ function needEach_(list, fn) {
   return out;
 }
 function precheck_addError_(state, msg) { state.errors.push(String(msg)); }
+// 모아 둔 잘못(state.errors)이 있으면 한꺼번에 알리고 멈춤(다섯 줄까지만 보여 줌)
 function precheck_throwIfAny_(state) {
   var a = state.errors; if (!a.length) return;
   throw new Error(a.slice(0, 5).join(' / ') + (a.length > 5 ? ' / 외 ' + (a.length - 5) + '줄' : ''));

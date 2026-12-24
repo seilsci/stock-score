@@ -1,4 +1,5 @@
 // 한국 공매도(종목별) 키움 REST로 받기 — 백테스트 전용. KRX 로그인 필요 없음(키움 키만).
+// 언제: PC에서 시험 자료가 필요할 때(prep.sh가 부름) · 쓰는 법: node tools/learn/2p_kiwoom_short.js · 통과 기준: 종목마다 _done, 달마다 모은 파일
 //   TR ka10014 공매도추이요청: 종목 하나의 일별 공매도량(shrts_qty)·거래량(trde_qty). 기간을 주면 여러 쪽으로 이어서 옴.
 //   → data/kiwoom_short/<종목6자리>.json {d:{YYYYMMDD:[공매도량,거래량]}, _done}  (종목별 이어받기)
 //   → 끝나면 월별로 합쳐 data/krx_short/<YYYYMM>.json {d:{종목:[공매도량합,거래량합,1]}} (묶음 65가 읽는 형식 그대로)
@@ -46,6 +47,7 @@ async function fetchRange(code, from, to, probe) {                    // → {ro
   }
   return { rows, msg };
 }
+// 종목마다 받은 공매도 자료를 달마다 한 파일로 모음
 function aggregate() {
   fs.mkdirSync(OUT, { recursive: true });
   const M = {}; let n = 0;

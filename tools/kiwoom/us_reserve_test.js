@@ -1,4 +1,5 @@
 // 예약 주문 연결 시험(미국): 예약 매수(ust21200) → 예약 내역에 보이는지(ust21205) → 예약 취소(ust21203).
+// 언제: 예약 주문 연결을 처음 확인할 때(실제 계좌 — 사용자 확인 뒤만) · 쓰는 법: 아래 · 통과 기준: 넣기 → 보임 → 취소까지 됨
 // 체결될 수 없는 가격(현재가의 20%) 1주라 돈은 안 나감. 실행: node tools/kiwoom/us_reserve_test.js [티커 기본 FAST] [--yes]
 const readline = require('readline');
 const { call, usQuote } = require('./kw');

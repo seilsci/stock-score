@@ -1,4 +1,5 @@
 // 미국주식 실시간 주문 확인(F4): 이 계좌에 주문·정정·취소·체결이 생기면 한 줄씩 보여 줌. 읽기만 함(주문 안 냄). 끄려면 Ctrl+C.
+// 언제: 주문을 내면서 체결을 지켜볼 때 · 쓰는 법: 아래 · 통과 기준: 주문이 생기면 한 줄씩 나옴
 // 실행: node tools/kiwoom/watch_orders.js [--raw]   (다른 창에서 주문을 내면 여기에 나타남)
 const { getToken } = require('./kw');
 const RAW = process.argv.includes('--raw');

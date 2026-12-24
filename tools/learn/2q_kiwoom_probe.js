@@ -1,4 +1,5 @@
 // 키움 REST 자료 TR 점검(백테스트용 새 자료 후보): 응답 모양(키 이름·첫 줄·기간)을 한꺼번에 확인. 저장은 data/kiwoom_probe.txt 에만, 주문은 안 나감.
+// 언제: 키움에 새로 받을 자료가 있는지 살필 때 한 번 · 쓰는 법: 아래 · 통과 기준: kiwoom_probe.txt에 자료마다 첫 줄
 //   node tools/learn/2q_kiwoom_probe.js           아래 후보 전부 시험
 //   node tools/learn/2q_kiwoom_probe.js ka20068   그 TR만
 // 요청 본문(경로·필드 이름)은 공개 자료와 기억에 근거한 추측이라 맞지 않을 수 있음 → 실패하면 return_msg에 "어떤 파라미터가 틀렸는지" 나오니 그 줄을 보면 고칠 수 있음.

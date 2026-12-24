@@ -1,25 +1,20 @@
 // 판매 판단(읽기 전용, 주문 안 나감): 보유 종목마다 '팔지/유예/계속 보유'를 사이트(journal.html planCore)와 같은 규칙으로 계산.
+// 언제: 이달 팔 종목을 볼 때 · 쓰는 법: 아래 · 통과 기준: 매매일지의 판단과 같음
 //   node tools/kiwoom/sells.js                      내 일지(시트)의 현재 보유 기준
 //   node tools/kiwoom/sells.js --source kiwoom      키움 계좌의 실제 보유 기준(산 달은 내 일지의 체결에서 찾음)
 //   옵션: --ym 202611(판단할 달, 기본: 월초 7일까지는 지난달, 그 뒤는 이번 달=실시간 가격) · --rate up|down(금리 상승 여부를 직접 지정)
 // 규칙: ① 익절 트레일: 월 종가가 10이평의 2배 이상이 된 적이 있고 지금은 2배 아래 → 판매 ② 월 종가가 판매 이평(한국 6이평 · 미국 10이평) 아래: 금리 상승 중이면 바로 판매, 아니면 2개월 연속 아래일 때 판매(첫 달은 유예)
 // 결과는 ~/.kiwoom_sells.json 에 저장(다음 단계의 판매 주문용). 필요: KIWOOM_NOTIFY_KEY(내 일지 읽기), 키움 키(--source kiwoom).
 const fs = require('fs'), os = require('os'), path = require('path');
-const { call, num } = require('./kw');
+const { call, num, journalPost: postKey, JOURNAL: API } = require('./kw');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i >= 0 ? A[i + 1] : d; };
 const SOURCE = opt('source', 'journal');
-const API = (/var API='([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '..', '..', 'journal.html'), 'utf8')) || [])[1];
 const usUrl = (q) => API + (API.includes('?') ? '&' : '?') + q;
 const kst = new Date(Date.now() + 9 * 3600e3);
 const prevYm = y => y % 100 === 1 ? y - 89 : y - 1, curYm = kst.getUTCFullYear() * 100 + kst.getUTCMonth() + 1;
 const NOW = +opt('ym', kst.getUTCDate() <= 7 ? prevYm(curYm) : curYm), LAST = prevYm(NOW);
 const ma = (cs, i, n) => { if (i < n - 1) return null; let t = 0; for (let k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; };
 const REASON = { tpTrail: '익절 트레일(2배 달성 뒤 하락)', 'ma10-금리인상': '판매 이평 아래 + 금리 상승 중(즉시)', 'ma10-유예만료': '판매 이평 아래가 2개월째(유예 끝)' };
-async function postKey(body) {
-  const k = process.env.KIWOOM_NOTIFY_KEY; if (!k) throw new Error('환경 변수 KIWOOM_NOTIFY_KEY 가 없어요(내 일지를 읽으려면 필요, Apps Script MY_KEY와 같은 값).');
-  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k, ...body }) });
-  return JSON.parse(await r.text());
-}
 const myKey = t => (t.code || t.name || '').toUpperCase().replace(/\s+/g, '');
 function journalPositions(trades) {                                         // journal.html myCalc와 같은 이동평균 계산: 열린 포지션(수량>0)과 처음 산 날
   const T = trades.slice().sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id), P = {};

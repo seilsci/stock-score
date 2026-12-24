@@ -48,6 +48,7 @@ function featsOf(d, r) {
 }
 // 트리 점수 모델(gbm.json): 있으면 이것으로, 없으면 선형 모델(weights.json)로
 function gbmX(fv) { return G.feats.map(function (p) { var v = fv[p.f]; if (v == null || isNaN(v)) return p.m; return Math.min(p.hi, Math.max(p.lo, v)); }); }
+// 점수 모델의 나무들을 따라가 더한 값
 function gbmEval(x) {
   var s = G.init;
   for (var i = 0; i < G.trees.length; i++) { var T = G.trees[i], nd = 0; while (T.f[nd] >= 0) nd = x[T.f[nd]] <= T.t[nd] ? T.l[nd] : T.r[nd]; s += T.v[nd]; }
@@ -69,6 +70,7 @@ function gbmShapley(x0) {
   }
   return { pts: phiS.map(function (v) { return v / P; }), raw: phiR.map(function (v) { return v / P; }) };
 }
+// 종목 하나의 점수와 항목별 몫. light면 점수만
 function gbmExplain(fv, light) {
   var x = gbmX(fv), raw = gbmEval(x), out = { raw: raw, score: Math.round(rawToScore(raw)), base: rawToScore(G.base), b: G.base, items: [] };
   if (light) return out;
@@ -193,6 +195,7 @@ function cutGet(o, k) { var v = o[k]; if (typeof v === 'string') { try { v = JSO
 // 달러: 소수 둘째 자리까지 = toLocaleString('en-US', {소수 2자리})와 같은 글자(120만 값으로 견줌). 그것은 부를 때마다 숫자 틀을 새로 만들어 느림. 'e2'로 자리를 옮겨 반올림해야 1.005 같은 값도 같음
 function usd2(v) { var a = Math.abs(v), r = Math.round(+(a + 'e2')) / 100; return (v < 0 ? '-' : '') + (r === r ? r : a).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ','); }
 function esc(s) { return pgEsc(s); }
+// 큰 돈을 짧게(한국은 조·억, 미국은 B·M·K)
 function bigNum(v, us) {
   if (!(v > 0)) return '-';
   if (us) return '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : Math.round(v));

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 월봉 10이평 매수 신호 학습 — PC Git Bash에서:   tools/learn/run.sh
+# 언제: PC에서 학습할 때(stock_learn.bat) · 쓰는 법: 아래 · 통과 기준: 100%까지 가고 result/가 올라감
 #   시험으로 조금만:  LIMIT=60 tools/learn/run.sh        기본이 묻지 않고 올리기, 안 올리려면: tools/learn/run.sh --no-push
 # 처음부터 0% → 끝나면 100%. 받은 월봉은 data/raw2에 남아서, 끊기면 다시 실행하면 이어서 받음.
 set -eo pipefail

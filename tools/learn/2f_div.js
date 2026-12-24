@@ -11,6 +11,7 @@ const file = y => path.join(DIR, y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json');
   const P2 = Math.floor(Date.now() / 1000) + 86400, max = +process.env.DIV_MAX || Infinity;
   let done = 0, got = 0, fail = 0, skip = 0, idx = 0;
   const todo = syms.filter(y => { if (fs.existsSync(file(y))) { skip++; return false; } return true; }).slice(0, max);
+  // 남은 종목을 하나씩 집어 배당 자료를 받음(여럿이 동시에 돎)
   const worker = async () => {
     while (idx < todo.length) {
       const y = todo[idx++];

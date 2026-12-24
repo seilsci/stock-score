@@ -33,11 +33,13 @@ function notify_(b) {
   var P = props_(), old = {}; for (var k in P) if (k.indexOf('B_') === 0) { var o = jsonOf_(P[k]); if (o && o.at && Date.now() - o.at > 40 * 864e5) old[k] = old['C_' + k.slice(2)] = ''; } propsPut_(old);   // 오래된 배치 정리
   return { ok: true, batch: id, cancelled: st.c === 1, n: st.n };
 }
+// 주문 프로그램이 묻는 것: 이 주문 묶음을 사용자가 취소했는지
 function status_(b) {
   var st = batch_(batchId_(b.batch));
   if (!st) return { ok: true, known: false, cancelled: false };
   return { ok: true, known: true, cancelled: st.c === 1 };
 }
+// 메일의 '취소' 단추를 눌렀을 때 보이는 쪽(열쇠 t가 맞을 때만 취소)
 function cancelPage_(batch, t) {
   var id = batchId_(batch), st = batch_(id);
   var page = function (msg, ok) {

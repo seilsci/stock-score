@@ -23,6 +23,7 @@ function snapRead_(keys) {
   var S = { miss: [], from: {} }, all = keys.map(function (k) { return typeof k === 'string' ? [k].concat(SNAP_[k]) : k; }), nameOf = function (d) { return d[1].replace(/^'(.+)'!.*$/, '$1'); }; if (!all.length) return S;
   var ss = ss_(); all.forEach(function (d) { S.from[d[0]] = d[2]; });
   if (sheetsApi_()) {
+    // 되풀이하는 까닭: 없는 탭이 섞여 실패했을 때만 한 번 더(보통 1번에 끝남)
     for (var use = all, t = 0; t < 2 && use.length; t++) {
       try {
         var vr = Sheets.Spreadsheets.Values.batchGet(ss.getId(), { ranges: use.map(function (d) { return d[1]; }), majorDimension: 'COLUMNS',
@@ -37,6 +38,7 @@ function snapRead_(keys) {
     }
   }
   if (use && use.length) NO_API_ = true;   // API 장애 → 이 실행은 쓰기도 기존 방식으로(여기서 읽은 날짜는 일련번호가 아니라 Date)
+  // 탭마다 하나씩 부르는 까닭: API가 안 될 때만 쓰는 옛 방식이라 한 번에 읽는 길이 없음
   all.forEach(function (d) {   // API가 안 될 때(onEdit·API 장애)의 기존 방식: 탭마다 따로 읽음
     var r0 = d[2], c0 = colN_(d[1].replace(/^'.+'!([A-Z]+).*$/, '$1')), end = d[1].match(/:[A-Z]+(\d+)$/), sh = ss.getSheetByName(nameOf(d)), n = !sh ? 0 : end ? Math.min(Number(end[1]), sh.getMaxRows()) : sh.getLastRow(); if (!sh) S.miss.push(d[0]);
     S[d[0]] = sh && n >= r0 ? sh.getRange(r0, c0, n - r0 + 1, d[3]).getValues() : [];

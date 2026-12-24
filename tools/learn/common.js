@@ -7,6 +7,7 @@ fs.mkdirSync(RAW, { recursive: true });
 const UA = { 'User-Agent': 'Mozilla/5.0' };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// 주소 하나를 JSON으로. 없으면(404) null, 너무 잦다고 하면(429) 쉬었다 다시
 async function getJSON(url, tries = 4) {
   let err;
   for (let k = 0; k < tries; k++) {
@@ -24,6 +25,7 @@ async function getJSON(url, tries = 4) {
 // 전체 진행률: run.sh가 넘겨준 T0(시작 시각), 이 단계의 구간 PFROM~PTO(%)
 const T0 = +process.env.T0 * 1000 || Date.now();
 const hhmm = t => new Date(t).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
+// 진행 줄: 전체에서 몇 %, 지금 시각, 100% 예상 시각
 function progress(label, frac) {
   const from = +process.env.PFROM || 0, to = +process.env.PTO || 100;
   const p = from + (to - from) * Math.min(1, frac), el = Date.now() - T0;

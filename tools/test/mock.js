@@ -28,6 +28,7 @@ function dataPath() {
   const f = path.join(d, 'export_all.json'); return fs.existsSync(f) ? f : '';
 }
 const fake = now => require('./make_sample')(sd, now || Date.now());
+// 시험 시트: 견본 파일이 있으면 그것, 없으면 여기서 만든 가짜
 function loadSheets() {
   if (!dataPath()) return fake();
   const J = JSON.parse(fs.readFileSync(dataPath(), 'utf8')), S = {};
@@ -65,6 +66,7 @@ function varsOf(c, fns) {
   let s = c.src; fns.forEach(z => { const t = String(z[1]), i = /^function\s+[\w$]/.test(t) ? s.indexOf(t) : -1; if (i >= 0) s = s.slice(0, i) + ';' + s.slice(i + t.length); });
   return /^\s*(async\s+)?function\b/m.test(s) ? c.full : new vm.Script(s, { filename: c.name + '의 변수' });   // 못 뺀 함수가 남으면(같은 이름이 두 번 등) 파일 그대로. 이름을 달리해 mutate.js가 지나간 자리로 잘못 세지 않게
 }
+// 서버 코드를 돌릴 빈 방. 전에 쓴 방을 비워 다시 씀(새로 만들면 느림)
 function space(code, reverse) {
   if (!Array.isArray(code)) return { ctx: newGlobal() };
   const all = SPACE.get(code) || SPACE.set(code, []).get(code), z = all.find(x => !x.busy && x.reverse === reverse); if (!z) { const n = { ctx: newGlobal(), reverse, busy: true }; all.push(n); return n; }
@@ -307,6 +309,7 @@ function post(ctx, fn, ...args) {
 const reset = C => { for (const k in C) C[k] = 0; };
 // 시트 비교: 날짜는 일련번호로, 빈칸·undefined·null은 같게
 const norm = v => v instanceof SC ? 'D' + v.s : v instanceof FC ? 'F' + v.f : (v === undefined || v === null ? '' : v);
+// 두 시트 묶음에서 값이 다른 칸들의 자리
 function diffSheets(A, B, names) {
   const out = [];
   (names || [...new Set(Object.keys(A).concat(Object.keys(B)))]).forEach(n => {

@@ -1,4 +1,5 @@
 // 화면 시험 도우미(화면 있는 저장소 7곳 같은 파일, 원본은 household-ledger → common_sync.py가 복사): 파일 서버 · 가짜 웹 앱 · 화면 열기 · 걸음 적기
+// 언제: 화면 시험 파일을 만들 때 불러 씀 · 쓰는 법: 아래 예(혼자 돌리면 폴더 띄우기·미리보기 그림) · 통과 기준: 부른 시험의 끝 줄 '모두 통과'
 // 여기 한 곳에만: http 서버 만들기, 브라우저 띄우기, 바깥 주소 막기, '다 그릴 때까지' 기다리기. 시험 파일은 무엇을 누르고 무엇이어야 하는지만 적음
 //
 // const { openPage, servers, web, wait, eq, stepOf, runAll } = require('./page');
@@ -29,6 +30,7 @@
 //           node page.js <안.html> <그림.png> [폭=800] = 미리보기 그림(내용 높이에 맞춰 2배로): 고를 게 있는 화면은 안을 나란히 그린 HTML을 저장소 밖에 만들어 찍어 먼저 물음(CLAUDE.md 방식). 색·여백은 그 화면의 :root 값 그대로
 const fs = require('fs'), http = require('http'), os = require('os'), path = require('path'), zlib = require('zlib');   // playwright·모의 서버(mock.js)는 쓸 때만 부름(서버가 없는 저장소·명령줄)
 let TMP; const BUILT = {};
+// 시험할 화면이 든 폴더. 지금 원본으로 한 번 만들어 두고 같이 씀
 function made(root = path.join(__dirname, '..', '..')) {
   if (process.env.STOCK_DIR) return process.env.STOCK_DIR;
   if (!TMP) { TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-')); process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true })); }
@@ -107,6 +109,7 @@ const WATCH = short => {
   new MutationObserver(() => { drawn++; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   window.__still = () => document.readyState !== 'complete' || T.size || net ? -1 : drawn;
 };
+// 화면이 할 일을 다 하고 멎을 때까지 기다림
 async function idleOf(p, max, busy) {
   const t = Date.now(); let last = -1, since = 0;
   for (;;) { const n = busy.n ? -1 : await p.evaluate(() => window.__still()).catch(() => -1), now = Date.now(); if (n < 0 || n !== last) { last = n; since = now; } else if (now - since >= 100) return true; if (now - t > (max || 10000)) return false; await nap(25); }
@@ -169,6 +172,7 @@ const dice = s => () => (s = (s * 1664525 + 1013904223) % 4294967296) / 42949672
 // ---------- 걸음 ----------
 const FAILS = [], wait = (p, f, a, ms) => p.waitForFunction(f, a, { timeout: ms || 6000 }).then(() => true, () => false); let DONE = 0;
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(m + ': ' + JSON.stringify(a) + ' (이어야 할 값 ' + JSON.stringify(b) + ')'); };
+// 걸음 하나를 돌려 ✔·✖로 적음(그 사이 화면 오류가 나면 실패)
 const stepOf = (log, P) => async (name, fn) => {
   const n0 = P.errs.length, t = Date.now(); let r; try { r = await fn(); } catch (e) { r = String(e && e.message || e).split('\n')[0]; }
   const e = P.errs.slice(n0); if (e.length) r = '화면 오류: ' + e.join(' | '); const ok = r === undefined || r === true; DONE++; if (!ok) FAILS.push(name);

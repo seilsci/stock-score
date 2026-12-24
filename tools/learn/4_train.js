@@ -10,6 +10,7 @@ const out = [], log = s => { out.push(s); if (process.env.VERBOSE) console.log(s
 const pct = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
 const yrs = [...new Set(L.map(r => Math.floor(r.ym / 100)))].sort();
 
+// 해마다 그 전 자료로만 배워 그해를 맞혀 봄(미래를 미리 보지 않게)
 function walk(cols, lam) {
   const sc = [], tg = [];
   for (const Y of yrs) {

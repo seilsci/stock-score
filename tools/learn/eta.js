@@ -1,4 +1,5 @@
 // 실행 시간 예상(run.sh·exp.sh가 부름): data/runtimes.txt의 같은 곳(pc/cloud) 지난 실측만 써서 예상 시간(초)을 출력
+// 언제: 실행 전에 걸릴 시간을 어림할 때 · 쓰는 법: 아래(run.sh·exp.sh가 부름) · 통과 기준: 초 하나(기록이 없으면 70 또는 빈 값)
 //   node eta.js exp <pc|cloud> <묶음 번호>      → 그 묶음의 예상 초(최근 3번 중앙값, 기록 없으면 70)
 //   node eta.js learn <pc|cloud> <월봉 새로 받을 종목 수>  → 학습 전체 예상 초(받기 제외 시간의 중앙값 + 받아야 할 때만 지난 받기 시간), 기록 없으면 빈 값
 const fs = require('fs'), path = require('path');

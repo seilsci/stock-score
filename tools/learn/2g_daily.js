@@ -14,6 +14,7 @@ const r4 = x => Math.round(x * 10000) / 10000;
   const P2 = Math.floor(Date.now() / 1000) + 86400, max = +process.env.DAILY_MAX || Infinity;
   let done = 0, got = 0, fail = 0, skip = 0, none = 0, idx = 0;
   const todo = syms.filter(y => { const f = file(y); if (fs.existsSync(f) && Date.now() - fs.statSync(f).mtimeMs < 25 * 86400000) { skip++; return false; } return true; }).slice(0, max);
+  // 남은 종목을 하나씩 집어 일봉을 받음(여럿이 동시에 돎)
   const worker = async () => {
     while (idx < todo.length) {
       const y = todo[idx++];

@@ -13,6 +13,7 @@ const EXCLUDE = /채권|국채|국고채|회사채|특수은행채|금융채|국
 
 const EXCLUDE_US = /Muni|Municipal|Bond Trust|(Fund|Fd|Closed).*(High Yield|High Income|Floating Rate|Credit|Loan|Treasury|Mortgage|Duration|Preferred|Income Solutions|Dynamic Income|Corporate & Income|Multi-Sector|Core Bond)|(High Yield|High Income|Floating Rate|Credit|Loan|Treasury|Preferred|Income Solutions|Dynamic Income|Corporate & Income|Multi-Sector|Core Bond).*(Fund|Fd|Closed)/i;      // 미국: 채권·지방채·우선주 중심 폐쇄형 펀드 제외(apps-script/config.gs EXCLUDE_US_RE와 같게 유지)
 
+// 여러 쪽으로 나뉜 종목 목록을 끝까지 받음
 async function pages(base) {
   const first = await getJSON(base + 'page=1&pageSize=100');
   const n = Math.ceil(first.totalCount / 100), out = [first];

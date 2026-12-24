@@ -1,4 +1,5 @@
 // 한국 재무제표 받기(DART 오픈API, 백테스트 전용) → data/dart/<종목코드6자리>.json
+// 언제: PC에서 시험 자료가 필요할 때(prep.sh가 부름) · 쓰는 법: node 2n_dart.js · 통과 기준: 종목마다 파일이 생김
 //   {c: 기업코드, yrs:[받아 본 사업연도], r:[{y 사업연도, filed 공시일(YYYYMMDD), fs:'CFS'|'OFS', rev 매출액, oi 영업이익, ni 당기순이익, assets 자산총계, liab 부채총계, eq 자본총계}]} (원 단위)
 //   ★ API 키 필요(무료): opendart.fss.or.kr 회원가입 → 인증키 신청 → PC 환경 변수 DART_KEY에 넣음(채팅·저장소에 붙이지 말 것, 로그에도 안 찍음).
 //       Git Bash:  export DART_KEY='…'
@@ -37,22 +38,25 @@ function pickAcct(list) {                                   // 계정 목록 →
   out.eq = byId(['ifrs-full_Equity', 'ifrs_Equity'], ['자본총계'], ['BS']);
   return out;
 }
-module.exports = { num, unzipFirst, parseCorp, pickAcct };
+module.exports = { num, unzipFirst, parseCorp, pickAcct, dartCall };
 
 const ST = {}; const bump = k => { ST[k] = (ST[k] || 0) + 1; };
 let ABORT = '';
-async function callJ(url) {                                 // → {status, list?}  (키는 주소에만 있고 어디에도 찍지 않음)
+// DART에 묻는 함수를 만듦 → {status, list?} (키는 주소에만 있고 어디에도 찍지 않음). 너무 잦다고 하면 쉬는 시간을 두 배씩 늘려 여섯 번까지, 오류 수는 bump로.
+// 2q_dart_issue.js·2t_dart_event.js도 같이 씀. 기업코드 받기와 같게 특별한 머리말 없이(ECONNRESET 때문에 뺌). ms = 답을 기다릴 시간
+function dartCall(bump, ms) { return async url => {
   let wait = 1500;
   for (let t = 0; t < 6; t++) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(40000) });       // 기업코드 받기와 같게 특별한 머리말 없이(ECONNRESET 때문에 뺌) bump('HTTP ' + r.status);
+      const r = await fetch(url, { signal: AbortSignal.timeout(ms) });
       if (r.status === 429 || r.status >= 500) { await sleep(wait); wait *= 2; continue; }
       if (!r.ok) return { status: 'HTTP' + r.status };
       return await r.json();
     } catch (e) { bump('오류 ' + String((e && e.cause && (e.cause.code || e.cause.message)) || (e && e.name) || e).slice(0, 40)); await sleep(wait); wait = Math.min(wait * 2, 30000); }
   }
   return { status: 'NETERR' };
-}
+}; }
+const callJ = dartCall(bump, 40000);
 async function fetchYear(corp, y) {                         // 연결(CFS) 먼저, 자료 없으면 별도(OFS). → {fs, filed, ...계정} | null(자료 없음)
   for (const fsd of ['CFS', 'OFS']) {
     const j = await callJ(`${API}fnlttSinglAcntAll.json?crtfc_key=${KEY}&corp_code=${corp}&bsns_year=${y}&reprt_code=11011&fs_div=${fsd}`);

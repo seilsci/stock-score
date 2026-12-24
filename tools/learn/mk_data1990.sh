@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 묶음 98(미국 1995~2004 시험)용 자료 폴더 data_1990 만들기 — 미국 종목만(data/lists.json의 미국), 월봉 1985년부터(DL_P1), 신호 1990년부터(MIN_YM=199001),
+# 언제: 1985년부터의 미국 자료가 필요할 때(prep.sh가 부름) · 쓰는 법: bash tools/learn/mk_data1990.sh · 통과 기준: data_1990 폴더가 생김
 #   매달 그 시점 시총 근사 상위 550(UNIVERSE=cap: 오늘 주식 수 × 그때 종가). 이미 있으면 건너뜀(다시 만들려면 rm -rf data_1990).
 #   첫날 가격(일봉)은 3천 종목 × 36년이라 받지 않고 월봉 시가로 대신함: data_1990/first/<종목>.json = [[ym, 시가, 시가]]. 환율 없음(달러 기준). 금리는 data/rates.json 복사.
 cd "$(dirname "$0")" || exit 1

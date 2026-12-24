@@ -1,4 +1,5 @@
 // 결과 파일에서 시험마다 '기준 A'(A 지금) 전체 연평균을 모아 같은 기준인지 점검: node baseline_check.js [result/exp_result.txt]
+// 언제: 시험 결과가 온 뒤 · 쓰는 법: 위 줄 · 통과 기준: 모든 시험의 '기준 A'가 같음
 const fs=require('fs');const f=process.argv[2]||__dirname+'/result/exp_result.txt';
 const t=fs.readFileSync(f,'utf8').split('\n');
 let cur=null,fp='(지문 없음)';const rows=[];

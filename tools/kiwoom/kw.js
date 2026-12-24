@@ -48,4 +48,11 @@ async function usQuote(ticker) {                                         // → 
   }
   return null;
 }
-module.exports = { call, getToken, num, BASE, usQuote };
+// 매매일지 웹 앱에 요청 하나(주소는 journal.html에서, 키는 환경 변수에서 — 찍지 않음). 일지·알림 도구 다섯이 같이 씀
+const JOURNAL = (/var API='([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '..', '..', 'journal.html'), 'utf8')) || [])[1];
+async function journalPost(body) {
+  const k = process.env.KIWOOM_NOTIFY_KEY; if (!k) throw new Error('환경 변수 KIWOOM_NOTIFY_KEY 가 없어요(Apps Script 스크립트 속성 MY_KEY 와 같은 값).');
+  const r = await fetch(JOURNAL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k, ...body }) });
+  const t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error('Apps Script 응답이 JSON이 아니에요: ' + t.slice(0, 120)); }
+}
+module.exports = { call, getToken, num, BASE, usQuote, journalPost, JOURNAL };

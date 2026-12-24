@@ -1,4 +1,5 @@
 // 사이트(index.html·backtest.html)에 보이는 장부 기반 숫자를 새 장부에서 계산해 data/site_stats.json 으로 만들고,
+// 언제: 장부가 바뀔 때마다(run.sh가 부름) · 쓰는 법: 아래 · 통과 기준: site_check.txt에 ⚠ 없음
 // 장부·설명·비용이 서로 맞는지 점검해 data/site_check.txt 로 남긴다 (run.sh가 매번 실행, result/로 같이 올라감).
 // 페이지는 [data-st] 요소의 글자를 이 파일 값으로 바꿔 보여 줌(이 파일이 없거나 실패하면 HTML에 적힌 값이 그대로 보임).
 // 사용: node 11_site.js [--strict]  (--strict면 ⚠가 있으면 종료코드 1)

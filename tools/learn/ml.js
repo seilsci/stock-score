@@ -41,6 +41,7 @@ function fitLR(X, y, lam = 1) {
   }
   return w;
 }
+// 연립방정식 풀기(가우스 소거)
 function solve(A, b) {
   const n = b.length, M = A.map((r, i) => r.concat([b[i]]));
   for (let c = 0; c < n; c++) {

@@ -124,6 +124,7 @@ add('나무 깊이4 300회', () => runGB(PRICE, { depth: 4, rounds: 300, lr: 0.0
 add('나무 깊이3 + 거시', () => runGB(PRICE.concat(MAC), { depth: 3, rounds: 200 }));
 // 상위 8개 = 하나씩 AUC 기준(가격 중), PRICE 안에서의 위치
 let _top = null;
+// 수익과 순위 관계가 가장 큰 지표 여덟(한 번만 셈)
 function TOP8() {
   if (_top) return _top;
   const u = PRICE.map((j, k) => { const rr = L.filter(r => Number.isFinite(r.x[j])); return { k, d: Math.abs(spearman(rr.map(r => r.x[j]), rr.map(r => r.t))) }; });

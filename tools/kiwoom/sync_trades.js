@@ -1,15 +1,15 @@
 // 키움 체결 내역(미국 ust21150 · 한국 kt00007)을 읽어 '내 일지'(Apps Script 시트 '내일지')에 합쳐 넣기.
+// 언제: 키움에서 체결된 뒤 · 쓰는 법: 아래 · 통과 기준: 시험 모드에서 본 체결이 일지에 보임
 //   node tools/kiwoom/sync_trades.js                  시험 모드: 새로 들어갈 체결만 보여 줌(저장 안 함)
 //   node tools/kiwoom/sync_trades.js --apply          실제로 시트에 저장 → 내 일지 페이지를 열면 자동으로 합쳐져 보임
 //   옵션: --days 3(오늘 포함 며칠 전까지, 기본 3) · --date 20261201(그 날짜만)
 // 같은 체결이 두 번 들어가지 않게 id를 주문번호로 정함. 일지에서 지운 체결(del)은 다시 넣지 않음. 필요: KIWOOM_NOTIFY_KEY(= Apps Script MY_KEY).
 // 날짜: 미국은 조회 기준일(한국 시간, 애프터마켓 종료 후 바뀜) = 미국 거래일, 한국은 주문일.
 const fs = require('fs'), os = require('os'), path = require('path');
-const { call, num } = require('./kw');
+const { call, num, journalPost: post } = require('./kw');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i >= 0 ? A[i + 1] : d; }, has = k => A.includes('--' + k);
 const APPLY = has('apply'), DAYS = +opt('days', 3), ONEDATE = opt('date');
 const root = path.join(__dirname, '..', '..');
-const API = (/var API='([^']+)'/.exec(fs.readFileSync(path.join(root, 'journal.html'), 'utf8')) || [])[1];
 const costs = JSON.parse(fs.readFileSync(path.join(root, 'tools/learn/costs.json'), 'utf8'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const arrOf = j => { for (const k of Object.keys(j)) if (Array.isArray(j[k])) return j[k]; return []; };      // 스펙 예시에 result_lsit 같은 오타가 있어 이름을 가리지 않고 첫 목록을 씀
@@ -17,11 +17,6 @@ const isEtf = n => /ETF|KODEX|TIGER|KBSTAR|ARIRANG|HANARO|SOL |ACE |RISE|PLUS|KO
 const krTaxY = Y => { const t = costs.kr.sell_tax, nm = x => x < 10000 ? x * 100 + 1 : x, yy = Y < 10000 ? Y * 100 + 12 : Y; let v = 0; Object.keys(t).map(Number).sort((a, b) => nm(a) - nm(b)).forEach(y => { if (nm(y) <= yy) v = t[y]; }); return v; };
 const dashed = d => d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6, 8);
 const kstDate = off => new Date(Date.now() + 9 * 3600e3 - off * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
-async function post(body) {
-  const k = process.env.KIWOOM_NOTIFY_KEY; if (!k) throw new Error('환경 변수 KIWOOM_NOTIFY_KEY 가 없어요(Apps Script 스크립트 속성 MY_KEY 와 같은 값).');
-  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ k, ...body }) });
-  const t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error('Apps Script 응답이 JSON이 아니에요: ' + t.slice(0, 120)); }
-}
 let EXMAP = {}; try { const e = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.kiwoom_ex.json'), 'utf8')); Object.keys(e).forEach(site => { EXMAP[String(e[site].code).toUpperCase()] = site; }); } catch (e) {}   // 키움 티커(BRKb) → 사이트 티커(BRK B)
 (async () => {
   const dates = ONEDATE ? [ONEDATE] : Array.from({ length: DAYS }, (_, i) => kstDate(i));

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 시험 준비물 미리 받기(2026-12-08): exp.sh가 돌릴 묶음 앞에서 한 번 실행. 이미 있으면 건너뜀(이어받기), 실패해도 멈추지 않고 어떤 시험이 영향받는지 적음.
+# 언제: 시험을 돌리기 바로 전(exp.sh가 부름) · 쓰는 법: 아래 · 통과 기준: 못 받은 자료가 있으면 어느 시험이 영향받는지 적음
 # 사용: prep.sh "<돌릴 묶음 코드들>"   (exp.sh가 넘김)
 cd "$(dirname "$0")" || exit 1
 CODES=" $1 "; has(){ case "$CODES" in *" $1 "*) return 0;; esac; return 1; }; anyof(){ for c in "$@"; do has "$c" && return 0; done; return 1; }
