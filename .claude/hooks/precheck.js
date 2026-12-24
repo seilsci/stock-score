@@ -31,7 +31,7 @@ const RULES = {
     [/^(tools\/deploy\/|\.github\/workflows\/deploy|apps-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run)\.js))/, 'node tools/deploy/gas_test.js', '배포 도구 시험(gas_test, 진짜 서버 코드를 고쳐 보며 시험)'],
     [/^tools\/(queue\/|test\/queue_test)/, 'node tools/test/queue_test.js', '큐 시험(queue_test)'],
     [/^\.claude\/hooks\/(precheck|notecheck)|hook_test/, 'node tools/test/hook_test.js', '훅 시험(hook_test)'],
-    [/^\.claude\/hooks\/(filecheck|names)|filecheck_test/, 'node tools/test/filecheck_test.js', '파일 점검 시험(filecheck_test)'],
+    [/^\.claude\/hooks\/(filecheck|names|shape)|filecheck_test/, 'node tools/test/filecheck_test.js', '파일 점검 시험(filecheck_test)'],
     [/^tools\/(dev\/common_sync|test\/sync_test)\.py$/, 'python3 tools/test/sync_test.py', '공통 맞추기 도구 시험(sync_test)'],
   ],
   'flight-tracker': [
@@ -176,7 +176,7 @@ function hook() {
   }
   // 지난번 통과 기록 {rules, main, branch: 통과한 변경, head: 통과한 커밋}
   const okf = path.resolve(root, sh('git rev-parse --git-dir', root), 'precheck_ok'), old = tried(() => JSON.parse(fs.readFileSync(okf, 'utf8')), {});
-  const rh = crypto.createHash('md5').update(rules.map(String).join('\n') + ['filecheck.js', 'names.js', 'filecheck.py'].map(f => tried(() => fs.readFileSync(path.join(__dirname, f), 'utf8'), '')).join('')).digest('hex').slice(0, 8), ok = old.rules === rh ? old : { rules: rh };
+  const rh = crypto.createHash('md5').update(rules.map(String).join('\n') + ['filecheck.js', 'names.js', 'shape.js', 'filecheck.py'].map(f => tried(() => fs.readFileSync(path.join(__dirname, f), 'utf8'), '')).join('')).digest('hex').slice(0, 8), ok = old.rules === rh ? old : { rules: rh };
   const head = sh('git rev-parse HEAD', root), key = head + ':' + sh('git diff HEAD | git hash-object --stdin', root), toMain = push.main || tried(() => sh('git rev-parse --abbrev-ref HEAD', root), '') === 'main';
   if (ok.main === key || (!toMain && ok.branch === key)) process.exit(0);
   const part = !toMain && ok.head && tried(() => sh('git cat-file -t ' + ok.head, root), '') === 'commit', files = part ? changed(root, ok.head) : all, base = tried(() => sh('git merge-base origin/main HEAD', root), 'HEAD');
