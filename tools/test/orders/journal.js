@@ -96,17 +96,27 @@ const charts = ([seed, n]) => {
   }
   MY = MY0; box.remove(); return out;
 };
-// 수익률 탭: 시작 시점·고른 달·고른 연도·지수 없음·내 수익률을 섞어 그래프 셋과 월별 표, 칸마다 뜨는 값
+// 수익률 탭: 시작 시점·고른 달·고른 연도·지수 없음이나 늦게 시작한 지수·내 수익률·0%인 달을 섞어 그래프 셋과 월별 표, 칸마다 뜨는 값과 눌렀을 때 옮겨 가는 달
 const rets = ([seed, n]) => {
-  const r = R$(seed), pick = PICK$(r), out = [], K0 = [LED, SEL_YM, BENCH, MYRM, XMODE, RETY, RETY_SEL, MT_KEY, MT_PICKED], S0 = DATA.snapshots, yms = Object.keys(LED0.months).sort(); showPane('ret');
+  const r = R$(seed), pick = PICK$(r), out = [], K0 = [LED, SEL_YM, BENCH, MYRM, XMODE, RETY, RETY_SEL, MT_KEY, MT_PICKED], S0 = DATA.snapshots, yms = Object.keys(LED0.months).sort(), draw = window.renderAll, el = id => document.getElementById(id);
+  const late = Object.assign({}, BENCH, { nq: Object.fromEntries(Object.entries(BENCH.nq).filter(([k]) => k > '201405')) });
+  showPane('ret'); window.renderAll = () => { };
   for (let j = 0; j < n; j++) {
-    const from = Math.floor(r() * (yms.length - 2)), keep = yms.slice(from, r() < .3 ? from + 2 + Math.floor(r() * 30) : undefined); LED = { meta: Object.assign({}, LED0.meta, { dep: r() < .5 ? 1e6 : 0 }), months: Object.fromEntries(keep.map(k => [k, LED0.months[k]])) }; if (r() < .06) LED.months = { [yms[9]]: LED0.months[yms[9]] };
-    BENCH = r() < .2 ? null : K0[2]; XMODE = r() < .4; MYRM = {}; if (XMODE) for (let i = 0; i < 30; i++) MYRM[+yms[Math.min(yms.length - 1, from + Math.floor(r() * 60))]] = r() / 2 - .2; calcRets(); SEL_YM = r() < .05 ? null : pick(keep); RETY = r() < .4 ? pick(keep).slice(0, 4) : null; RETY_SEL = String(SEL_YM); MT_KEY = pick(['st', 'my', 'nq', 'sp', 'ks']); MT_PICKED = r() < .5;
-    renderCumChart(); renderYearChart(); renderRetChart(); renderMonthTable(); out.push([SEL_YM, MT_KEY, RETY].join() + ['cum-card', 'yr-card', 'ret-card', 'mt-card'].map(k => { const e = document.getElementById(k); return H$(e.innerHTML + e.style.display); }).join() + [...document.querySelectorAll('#pane-ret canvas')].map(CV$).join());
-    for (const id of ['cc', 'yc', 'rc']) { const c = document.getElementById(id); if (!c || !c._pgc) continue; for (let i = 0; i < 40; i += 3) { try { c._pgc.set(i); } catch (e) { break; } if (c._pgc.box) out.push(H$(c._pgc.box.innerHTML)); } c._pgc.set(-1); }
-    document.querySelectorAll('#ret-yrs button, .mt-tabs button').forEach((b, i) => { if (i % 5 === j % 5) { b.click(); out.push(H$(document.getElementById('ret-card').innerHTML + document.getElementById('mt-card').innerHTML)); } });
+    const from = Math.floor(r() * (yms.length - 2)), keep = yms.slice(from, r() < .3 ? from + 2 + Math.floor(r() * 30) : undefined);
+    LED = { meta: Object.assign({}, LED0.meta, { dep: r() < .5 ? 1e6 : 0 }), months: Object.fromEntries(keep.map(k => [k, LED0.months[k]])) }; if (r() < .06) LED.months = { [yms[9]]: LED0.months[yms[9]] };
+    BENCH = pick([null, late, K0[2], K0[2], K0[2]]); XMODE = r() < .4; MYRM = {}; if (XMODE) for (let i = 0; i < 30; i++) MYRM[+yms[Math.min(yms.length - 1, from + Math.floor(r() * 60))]] = r() / 2 - .2;
+    calcRets(); if (r() < .3) Object.keys(RET).forEach(k => { if (r() < .2) RET[k] = 0; });
+    SEL_YM = r() < .05 ? null : pick(keep); RETY = r() < .4 ? pick(keep).slice(0, 4) : null; RETY_SEL = r() < .8 ? String(SEL_YM) : '201201'; MT_KEY = pick(['st', 'my', 'nq', 'sp', 'ks']); MT_PICKED = r() < .5;
+    renderCumChart(); renderYearChart(); renderRetChart(); renderMonthTable();
+    out.push([SEL_YM, MT_KEY, RETY].join() + ['cum-card', 'yr-card', 'ret-card', 'mt-card'].map(k => H$(el(k).innerHTML + el(k).style.display)).join() + [...document.querySelectorAll('#pane-ret canvas')].map(CV$).join());
+    for (const id of ['cc', 'yc', 'rc']) {
+      const c = el(id); if (!c || !c._pgc) continue;
+      for (let i = j % 2; i < c._pgc.o.n; i += 2) { c._pgc.set(i); out.push(H$(c._pgc.box.innerHTML)); if (r() < .3) { const s0 = SEL_YM; c._pgc.o.open(i); out.push('옮김' + SEL_YM); SEL_YM = s0; } }
+      c._pgc.set(-1);
+    }
+    document.querySelectorAll('#ret-yrs button, .mt-tabs button').forEach((b, i) => { if (i % 5 === j % 5) { b.click(); out.push(H$(el('ret-card').innerHTML + el('mt-card').innerHTML)); } });
   }
-  [LED, SEL_YM, BENCH, MYRM, XMODE, RETY, RETY_SEL, MT_KEY, MT_PICKED] = K0; DATA.snapshots = S0; calcRets(); showPane('log'); renderAll(); return out;
+  window.renderAll = draw; [LED, SEL_YM, BENCH, MYRM, XMODE, RETY, RETY_SEL, MT_KEY, MT_PICKED] = K0; DATA.snapshots = S0; calcRets(); showPane('log'); renderAll(); return out;
 };
 // 예정 주문 셈(planCore)에 마구 만든 보유·현금·후보·금리·세금을 넣음 → 답 전체의 지문. 4월(세금 미리 확보)·5월(세금 내기)·첫날 구매 방식을 많이
 const plans = ([seed, n]) => {

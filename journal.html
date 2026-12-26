@@ -826,7 +826,7 @@ function cvReady(cv,H){                      // 그래프 판 준비: 화면 배
   cv.width=W2*dpr; cv.height=H*dpr; cv.style.height=H+'px'; g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W2,H);
   return {g:g,W2:W2,H:H};
 }
-function cvInk(){ return {fg:cssv('--fg'),mut:cssv('--mut'),line:cssv('--line'),buy:cssv('--buy'),sell:cssv('--sell'),maC:cssv('--ma'),card:cssv('--card')||'#fff'}; }      // 지금 바탕(밝게·어둡게)에 맞는 색
+function cvInk(){ return {fg:cssv('--fg'),mut:cssv('--mut'),line:cssv('--line'),buy:cssv('--buy'),sell:cssv('--sell'),maC:cssv('--ma'),seg:cssv('--seg'),card:cssv('--card')||'#fff'}; }      // 지금 바탕(밝게·어둡게)에 맞는 색
 function cvLine(g,x1,y1,x2,y2){ g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); }      // 곧은 선 하나
 function fnt(g,s){ g.font=s+' -apple-system,sans-serif'; }                      // 글자 크기·굵기('bold 10px')
 function maAt(cs,i,n){ if(i<n-1) return null; var t=0; for(var k=i-n+1;k<=i;k++) t+=cs[k]; return t/n; }      // i번째 달까지 n달 평균(이평). 달이 모자라면 null
@@ -1302,11 +1302,7 @@ function benchDca(k, ym){                                                    // 
   if(!BENCH||!LED) return null;
   var ks=ymsOf(LED), dep=LED.meta.dep, init0=(LED.meta.init!=null?LED.meta.init:LED.meta.dep), units=0, n=0;
   for(var i=0;i<ks.length&&ks[i]<=String(ym);i++){ var p=benchKRW(k,ks[i]); if(p==null) return null; units+=(i===0?init0:dep)/p; n++; }         // 첫 달에는 초기 자금으로, 이후 매달 월 불입금으로 삼
-  var pn=benchKRW(k,String(ym)); return pn==null?null:{value:units*pn, dep:init0+dep*(n-1)};
-}
-function drawLabels(g, L){                                                  // 막대 위 숫자는 지수 점 위에 다시 그림(흰 테두리로 읽기 쉽게)
-  g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round'; g.lineWidth=3; var halo=cssv('--card')||'#fff';
-  L.forEach(function(l){ g.font=l[4]; g.strokeStyle=halo; g.strokeText(l[0],l[1],l[2]); g.fillStyle=l[3]; g.fillText(l[0],l[1],l[2]); });
+  var end=benchKRW(k,String(ym)); return end==null?null:{value:units*end, dep:init0+dep*(n-1)};
 }
 function benchLegend(prefix, vals){                                          // vals: {ks,sp,nq} 수익률(없으면 null)
   if(!BENCH) return '';
@@ -1324,54 +1320,52 @@ function calcRets(){
   }
 }
 var MT_KEY='st';
+/* 수익률 그래프(월별·누적·연도별)와 표가 같이 쓰는 셈: 누구의(st 전략 · my 내 것 · ks·sp·nq 지수) 어느 해 */
+function ymIn(y,m){ return y+(m<10?'0':'')+m; }      // 해와 달 → '202611'
+function retOf(k,ym){ return k==='st'?RET[ym]:k==='my'?MYRM[ym]:benchRet(k,ym); }      // k의 그 달 수익률(없으면 null이나 undefined)
+function monthsOf(y,k,by){                   // 한 해 열두 달 {v 달마다 수익률(없으면 null), n 있는 달 수, p 그 해에 몇 배가 됐나(복리)}. by를 주면 by에 기록이 있는 달만(같은 기간끼리 견주려고)
+  var v=[], n=0, p=1; for(var m=1;m<=12;m++){ var ym=ymIn(y,m), r=by&&retOf(by,ym)==null?null:retOf(k,ym); if(r==null) r=null; else { n++; p*=1+r; } v.push(r); }
+  return {v:v,n:n,p:p};
+}
+function yrRet(a){ return a.n?a.p-1:null; }      // 그 해 수익률(기록이 없으면 null)
+function retYears(R){ return Object.keys(R).map(function(ym){ return ym.slice(0,4); }).sort().filter(function(y,i,a){ return y!==a[i-1]; }); }      // 기록 R{연월: …}이 있는 해들
+function eachB(f){ var o={}; BK.forEach(function(k){ o[k]=f(k); }); return o; }      // 지수마다 f(k) → {ks,sp,nq}
+/* 카드의 글 */
+function rcShow(card,on){ card.style.display=on?'block':'none'; return !!on; }      // 보여 줄 것이 없으면 카드를 숨김
+function rcHead(t,v,tail){ return '<div class="rc-h"><div class="rc-t">'+t+'</div>'+(v!=null?'<div class="rc-y '+pn(v)+'">'+pc(v)+(tail||'')+'</div>':'')+'</div>'; }      // 카드 제목과 오른쪽 큰 숫자
+function bestHtml(v,n,unit,lab){             // 그래프 아래 한 줄: 플러스 몇 번 · 최고 · 최저. lab(i) = i번째 칸의 이름
+  var hi=-1, lo=-1, up=0; v.forEach(function(x,i){ if(x==null) return; if(hi<0||x>v[hi]) hi=i; if(lo<0||x<v[lo]) lo=i; if(x>0) up++; });
+  return '<div class="rc-s"><span>플러스 <b>'+up+'</b> / '+n+unit+'</span><span>최고 <b class="p">'+lab(hi)+' '+pc(v[hi])+'</b></span><span>최저 <b class="'+pn(v[lo])+'">'+lab(lo)+' '+pc(v[lo])+'</b></span></div>';
+}
+/* 월별 수익률 표 */
+function mtRow(name,a,cls){                  // 표 한 줄: 이름 · 열두 달(오르면 붉게, 내리면 푸르게. 15%면 가장 진함) · 연간. a = monthsOf
+  var ink=function(v){ return 'color:'+(v>=0?'var(--buy)':'var(--sell)'); }, txt=function(v){ return (v*100).toFixed(1); };
+  return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+name+'</td>'+a.v.map(function(v){ return v==null?'<td style=""></td>':'<td style="background:rgba('+(v>=0?'214,64,64,':'50,100,220,')+(Math.min(Math.abs(v)/0.15,1)*0.5).toFixed(2)+');'+ink(v)+'">'+txt(v)+'</td>'; }).join('')
+    +'<td class="y" style="'+ink(a.p-1)+'">'+txt(a.p-1)+'</td></tr>';
+}
+function mtYear(y){                          // 한 해 줄. 내 수익률 표에는 같은 달들의 코스피·S&P500·나스닥100도 아래에 붙여 비교
+  var a=monthsOf(y,MT_KEY); if(!a.n) return '';
+  return mtRow(y+(a.n<12?'*':''),a)+(MT_KEY==='my'&&BENCH?BK.map(function(k){ var b=monthsOf(y,k,'my'); return b.n?mtRow(BN[k],b,'mt-cmp'):''; }).join(''):'');
+}
 function renderMonthTable(){                 // 연도(세로) × 월(가로) 월별 수익률 표: 현재 전략 / 나스닥100 / S&P500 / 코스피
-  var card=document.getElementById('mt-card');
-  if(!LED){ card.style.display='none'; return; }
-  card.style.display='block';
-  var hasMy=!!(XMODE&&MYRM&&Object.keys(MYRM).length), keys=['st'].concat(hasMy?['my']:[]).concat(BENCH?BK:[]); if(keys.indexOf(MT_KEY)<0) MT_KEY='st';
-  if(hasMy&&!MT_PICKED&&!Object.keys(RET).length) MT_KEY='my';              // 전략 기록이 없으면(이번 달 시작 등) 내 수익률을 먼저 보여 줌
-  var NAMES={st:'현재 전략',my:'내 수익률',nq:'나스닥100',sp:'S&P500',ks:'코스피'}, order=['st','my','nq','sp','ks'].filter(function(k){ return keys.indexOf(k)>=0; });
-  var ks=ymsOf(LED), y0=+ks[0].slice(0,4), y1=+ks[ks.length-1].slice(0,4);
-  if(hasMy){ var my0=+Object.keys(MYRM).sort()[0].slice(0,4); y0=Math.min(y0,my0); y1=Math.max(y1,+String(myThisYm()).slice(0,4)); }
-  var val=function(ym){ return MT_KEY==='st'?(RET[ym]==null?null:RET[ym]):MT_KEY==='my'?(MYRM[ym]==null?null:MYRM[ym]):benchRet(MT_KEY,ym); };
-  var tint=function(v){ if(v==null) return ''; var a=Math.min(Math.abs(v)/0.15,1)*0.5; return 'background:'+(v>=0?'rgba(214,64,64,':'rgba(50,100,220,')+a.toFixed(2)+')'; };
-  var h='<div class="rc-h"><div class="rc-t">월별 수익률 표 (%)</div></div><div class="mt-tabs">'
-    +order.map(function(k){ return '<button class="'+(k===MT_KEY?'on':'')+'" data-k="'+k+'">'+NAMES[k]+'</button>'; }).join('')+'</div>'
-    +'<div class="mt-wrap"><table class="mt-tb'+(MT_KEY==='my'?' mt-my':'')+'"><tr><th>연도</th>';
-  for(var m=1;m<=12;m++) h+='<th>'+m+'월</th>';
-  h+='<th>연간</th></tr>';
-  for(var y=y0;y<=y1;y++){
-    var row='', prod=1, cnt=0;
-    for(m=1;m<=12;m++){
-      var ym=y+(m<10?'0':'')+m, v=val(ym);
-      if(v!=null){ prod*=1+v; cnt++; }
-      row+='<td style="'+tint(v)+(v==null?'':';color:'+(v>=0?'var(--buy)':'var(--sell)'))+'">'+(v==null?'':(v*100).toFixed(1))+'</td>';
-    }
-    if(!cnt) continue;
-    var t=prod-1;
-    h+='<tr><td>'+y+(cnt<12?'*':'')+'</td>'+row+'<td class="y" style="color:'+(t>=0?'var(--buy)':'var(--sell)')+'">'+(t*100).toFixed(1)+'</td></tr>';
-    if(MT_KEY==='my'&&BENCH){                                                    // 내 수익률 표: 같은 연·월의 코스피·S&P500·나스닥100(내 수익률이 있는 달만)도 아래에 붙여 비교
-      [['ks','코스피'],['sp','S&P500'],['nq','나스닥100']].forEach(function(c){
-        var r2='', p2=1, n2=0;
-        for(var mm=1;mm<=12;mm++){ var ym2=y+(mm<10?'0':'')+mm, v2=(MYRM[ym2]!=null)?benchRet(c[0],ym2):null; if(v2!=null){ p2*=1+v2; n2++; }
-          r2+='<td style="'+tint(v2)+(v2==null?'':';color:'+(v2>=0?'var(--buy)':'var(--sell)'))+'">'+(v2==null?'':(v2*100).toFixed(1))+'</td>'; }
-        if(!n2) return; var t2=p2-1;
-        h+='<tr class="mt-cmp"><td>'+((typeof BN!=='undefined'&&BN[c[0]])?BN[c[0]]:c[1])+'</td>'+r2+'<td class="y" style="color:'+(t2>=0?'var(--buy)':'var(--sell)')+'">'+(t2*100).toFixed(1)+'</td></tr>';
-      });
-    }
-  }
-  h+='</table></div><div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+(MT_KEY==='st'?'':MT_KEY==='my'?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+'</div>';
-  card.innerHTML=h;
-  Array.prototype.forEach.call(card.querySelectorAll('.mt-tabs button'),function(b){ b.onclick=function(){ MT_KEY=b.getAttribute('data-k'); MT_PICKED=true; renderMonthTable(); }; });
+  var card=$('mt-card'); if(!rcShow(card,LED)) return;
+  var NAMES={st:'현재 전략',my:'내 수익률',nq:'나스닥100',sp:'S&P500',ks:'코스피'}, my=XMODE?Object.keys(MYRM).sort():[], keys=Object.keys(NAMES).filter(function(k){ return k==='st'||(k==='my'?my.length:BENCH); });
+  if(keys.indexOf(MT_KEY)<0) MT_KEY='st';
+  if(my.length&&!MT_PICKED&&!Object.keys(RET).length) MT_KEY='my';              // 전략 기록이 없으면(이번 달 시작 등) 내 수익률을 먼저 보여 줌
+  var ks=ymsOf(LED), y0=+ks[0].slice(0,4), y1=+ks.pop().slice(0,4), rows='', mine=MT_KEY==='my'; if(my.length){ y0=Math.min(y0,+my[0].slice(0,4)); y1=Math.max(y1,+String(myThisYm()).slice(0,4)); }
+  for(var y=y0;y<=y1;y++) rows+=mtYear(y);
+  card.innerHTML=rcHead('월별 수익률 표 (%)')+'<div class="mt-tabs">'+keys.map(function(k){ return '<button class="'+(k===MT_KEY?'on':'')+'" data-k="'+k+'">'+NAMES[k]+'</button>'; }).join('')+'</div>'
+    +'<div class="mt-wrap"><table class="mt-tb'+(mine?' mt-my':'')+'"><tr><th>연도</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(m){ return '<th>'+m+'월</th>'; }).join('')+'<th>연간</th></tr>'+rows+'</table></div>'
+    +'<div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+(MT_KEY==='st'?'':mine?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+'</div>';
+  onTap(card,'.mt-tabs button',function(b){ MT_KEY=b.dataset.k; MT_PICKED=true; renderMonthTable(); });
 }
 var RETY=null, RETY_SEL=null;                                                      // 월별 수익률 그래프에서 따로 고른 연도(다른 곳에서 월·연도를 고르면 그쪽을 따름)
 
-function lineAxis(g,W2,H,L,R,T,B,lo,hi,mut,line){                          // 수익률(%) 꺾은선 공통: 0% 선·눈금(오른쪽)
-  var span=(hi-lo)*100, step=[2,5,10,20,25,50,100,200].filter(function(c){ return span/c<=4.5; })[0]||200, Yv=function(v){ return T+(hi-v)/(hi-lo)*(H-T-B); };
-  g.font='10px -apple-system,sans-serif'; g.textBaseline='middle'; g.textAlign='left';
-  for(var t=Math.ceil(lo*100/step)*step; t<=hi*100+1e-9; t+=step){ var yy=Yv(t/100);
-    g.strokeStyle=t===0?mut:line; g.lineWidth=1; g.beginPath(); g.moveTo(L,yy); g.lineTo(W2-R,yy); g.stroke();
-    g.fillStyle=mut; g.fillText((t>0?'+':'')+t+'%',W2-R+4,yy); }
+/* 수익률 꺾은선 그리기 */
+function lineAxis(P,L,R,T,B,lo,hi,c){        // 0% 선과 눈금(글자는 오른쪽) → 수익률의 높이를 돌려주는 함수
+  var g=P.g, span=(hi-lo)*100, step=[2,5,10,20,25,50,100,200].filter(function(x){ return span/x<=4.5; })[0]||200, Yv=function(v){ return T+(hi-v)/(hi-lo)*(P.H-T-B); };
+  fnt(g,'10px'); g.textBaseline='middle'; g.textAlign='left'; g.lineWidth=1; g.fillStyle=c.mut;
+  for(var t=Math.ceil(lo*100/step)*step; t<=hi*100+1e-9; t+=step){ var y=Yv(t/100); g.strokeStyle=t===0?c.mut:c.line; cvLine(g,L,y,P.W2-R,y); g.fillText((t>0?'+':'')+t+'%',P.W2-R+4,y); }
   return Yv;
 }
 function lineDraw(g,pts,X,Yv,color,lw,dot,cardC){                          // pts: 값 배열(없으면 null → 선이 끊김)
@@ -1379,102 +1373,57 @@ function lineDraw(g,pts,X,Yv,color,lw,dot,cardC){                          // pt
   pts.forEach(function(v,i){ if(v==null){ pen=false; return; } var x=X(i), y=Yv(v); if(!pen){ g.moveTo(x,y); pen=true; } else g.lineTo(x,y); }); g.stroke();
   if(dot) pts.forEach(function(v,i){ if(v==null) return; g.fillStyle=color; g.strokeStyle=cardC; g.lineWidth=1.5; g.beginPath(); g.arc(X(i),Yv(v),3,0,6.2832); g.fill(); g.stroke(); });
 }
-function renderRetChart(){
-  var card=document.getElementById('ret-card');
-  if(!LED || !SEL_YM){ card.style.display='none'; return; }
-  card.style.display='block';
-  var yrsAll={}; Object.keys(RET).forEach(function(k){ yrsAll[k.slice(0,4)]=1; }); if(XMODE&&MYRM) Object.keys(MYRM).forEach(function(k){ yrsAll[String(k).slice(0,4)]=1; });
-  var yrList=Object.keys(yrsAll).sort();
-  var Y=(RETY&&RETY_SEL===String(SEL_YM)&&yrsAll[RETY])?RETY:String(SEL_YM).slice(0,4), vals=[], ann=1, n=0, win=0, best=null, worst=null, bv={ks:[],sp:[],nq:[]}, bann={ks:1,sp:1,nq:1}, bany={ks:false,sp:false,nq:false};
-  var hasSt=false, hasMyY=false; for(var q=1;q<=12;q++){ var yq=Y+(q<10?'0':'')+q; if(RET[yq]!=null) hasSt=true; if(XMODE&&MYRM[yq]!=null) hasMyY=true; }
-  var useMy=hasMyY&&!hasSt;                                                    // 전략 기록이 없는 해는 내 수익률을 보여 줌
-  for(var m=1;m<=12;m++){
-    var ym=Y+(m<10?'0':'')+m, r=useMy?MYRM[ym]:RET[ym];
-    vals.push(r==null?null:r);
-    BK.forEach(function(k){ var br=r==null?null:benchRet(k,ym); bv[k].push(br); if(br!=null){ bann[k]*=1+br; bany[k]=true; } });
-    if(r!=null){ n++; ann*=1+r; if(r>0) win++; if(best==null||r>best.r) best={r:r,m:m}; if(worst==null||r<worst.r) worst={r:r,m:m}; }
-  }
-  var annR=ann-1, cls=pn(annR);
-  card.innerHTML='<div class="yr-row" id="ret-yrs">'+yrList.map(function(y){ return '<button type="button" class="yr-btn'+(y===Y?' sel':'')+'" data-ry="'+y+'">'+y+'</button>'; }).join('')+'</div>'
-    +'<div class="rc-h"><div class="rc-t">'+Y+'년 월별 수익률'+(useMy?' <span style="font-weight:400;color:var(--mut);font-size:12px">(내 수익률)</span>':'')+'</div>'
-    +(n?'<div class="rc-y '+cls+'">'+pc(annR)+'</div>':'')+'</div>'
-    +'<canvas id="rc"></canvas>'+benchLegend(Y+'년 지수 수익률', {ks:bany.ks?bann.ks-1:null,sp:bany.sp?bann.sp-1:null,nq:bany.nq?bann.nq-1:null})
-    +(n?'<div class="rc-s"><span>플러스 <b>'+win+'</b> / '+n+'개월</span><span>최고 <b class="p">'+best.m+'월 '+pc(best.r)+'</b></span><span>최저 <b class="'+pn(worst.r)+'">'+worst.m+'월 '+pc(worst.r)+'</b></span></div>'
-      :'<div class="rc-s">이 해는 수익률 데이터가 없습니다.</div>');
-  card.querySelectorAll('#ret-yrs .yr-btn').forEach(function(b){ b.onclick=function(){ RETY=b.dataset.ry; RETY_SEL=String(SEL_YM); renderRetChart(); }; });          // 연도 버튼: 그 해의 월별 수익률만 바꿔 보여 줌(고른 월·일지는 그대로)
-  var cv=document.getElementById('rc'); if(!n) { cv.style.display='none'; return; }
-  var W2=cv.clientWidth||600, H=190, dpr=window.devicePixelRatio||1;
-  cv.width=W2*dpr; cv.height=H*dpr; cv.style.height=H+'px';
-  var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W2,H);
-  var buyC=cssv('--buy'), sellC=cssv('--sell'), mut=cssv('--mut'), line=cssv('--line'), fg=cssv('--fg');
-  var hi=0, lo=0; vals.forEach(function(v){ if(v!=null){ hi=Math.max(hi,v); lo=Math.min(lo,v); } });
-  BK.forEach(function(k){ bv[k].forEach(function(v){ if(v!=null){ hi=Math.max(hi,v); lo=Math.min(lo,v); } }); });
-  var span=(hi-lo)||0.01; hi+=span*0.14; lo-=span*(lo<0?0.14:0);
-  var L=8, R=40, T=14, B=22, slot=(W2-L-R)/12, cardC=cssv('--card')||'#fff', X=function(i){ return L+slot*(i+0.5); };
-  var Y0=lineAxis(g,W2,H,L,R,T,B,lo,hi,mut,line);
+function lineNums(g,v,X,Yv,font,c){          // 점마다 수익률 숫자(흰 테두리로 읽기 쉽게): 오른 칸은 점 위, 내린 칸은 점 아래
+  g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round'; g.lineWidth=3; g.strokeStyle=c.card; fnt(g,font);
+  v.forEach(function(r,i){ if(r==null) return; var up=r>=0, t=(up?'+':'')+(r*100).toFixed(Math.abs(r)>=0.095?0:1), y=Yv(r)+(up?-10:11); g.strokeText(t,X(i),y); g.fillStyle=up?c.buy:c.sell; g.fillText(t,X(i),y); });
+}
+function retDraw(cv,o){                      // 월별·연도별 수익률 꺾은선. o = {v 전략이나 내 것, b {ks,sp,nq}, name v의 이름, fs 글자 크기, lab(i) 칸 이름, on(i) 고른 칸인가, title(i)·sub(k,i)·note(i) 정보칸 글, open(i) 눌렀을 때}
+  var P=cvReady(cv,190), g=P.g, c=cvInk(), n=o.v.length, all=[0].concat(o.v,o.b.ks,o.b.sp,o.b.nq).filter(function(r){ return r!=null; }), hi=Math.max.apply(null,all), lo=Math.min.apply(null,all), pad=((hi-lo)||0.01)*0.14;
+  var L=8, R=40, T=14, B=22, slot=(P.W2-L-R)/n, X=function(i){ return L+slot*(i+0.5); }, Yv=lineAxis(P,L,R,T,B,lo<0?lo-pad:lo,hi+pad,c);
   g.textAlign='center'; g.textBaseline='middle';
-  var LBL=[];
-  for(var i=0;i<12;i++){ var ym=Y+(i<9?'0':'')+(i+1), sel=String(SEL_YM)===ym;
-    if(sel){ g.fillStyle=cssv('--seg')||line; g.globalAlpha=.7; g.fillRect(L+slot*i,T-6,slot,H-T-B+6); g.globalAlpha=1; }
-    g.font=(sel?'700 ':'')+'11px -apple-system,sans-serif'; g.fillStyle=sel?fg:mut; g.fillText((i+1)+'월',X(i),H-9); }
-  BK.slice().reverse().forEach(function(k){ lineDraw(g,bv[k],X,Y0,BC[k],1.6,false,cardC); });
-  lineDraw(g,vals,X,Y0,fg,2.6,true,cardC);
-  vals.forEach(function(v,i){ if(v==null) return;
-    var txt=(v>=0?'+':'')+(Math.abs(v)>=0.095?(v*100).toFixed(0):(v*100).toFixed(1));
-    LBL.push([txt, X(i), v>=0?Y0(v)-10:Y0(v)+11, v>=0?buyC:sellC, '600 10.5px -apple-system,sans-serif']); });
-  drawLabels(g, LBL);
-  pgChart(cv,{n:12,x:X,w:slot,left:L,right:W2-R,top:T-6,bottom:H-B,leave:true,html:function(i){             // 그 달 전략(또는 내 수익률)·코스피·S&P500·나스닥100 수익률
-    return retInfo(Y+'년 '+(i+1)+'월 수익률',[[useMy?'내 수익률':'전략',fg,vals[i]]].concat(BENCH?BK.map(function(k){ return [BN[k],BC[k],bv[k][i]]; }):[]),'',['수익률']);
-  },open:function(i){                                                            // 누르면 그 달로 이동(손가락은 같은 달을 한 번 더)
-    var ym=Y+(i<9?'0':'')+(i+1); if(useMy||RET[ym]==null) return;
-    SEL_YM=ym; SEL_HOLD=null; renderAll();
+  for(var i=0;i<n;i++){                      // 아래 칸 이름. 고른 칸은 바탕을 칠하고 굵게
+    var on=o.on(i); if(on){ g.fillStyle=c.seg; g.globalAlpha=.7; g.fillRect(L+slot*i,T-6,slot,P.H-T-B+6); g.globalAlpha=1; }
+    fnt(g,(on?'700 ':'')+o.fs+'px'); g.fillStyle=on?c.fg:c.mut; g.fillText(o.lab(i),X(i),P.H-9);
+  }
+  BK.slice().reverse().forEach(function(k){ lineDraw(g,o.b[k],X,Yv,BC[k],1.6,false,c.card); });
+  lineDraw(g,o.v,X,Yv,c.fg,2.6,true,c.card); lineNums(g,o.v,X,Yv,'600 '+(o.fs-0.5)+'px',c);
+  pgChart(cv,{n:n,x:X,w:slot,left:L,right:P.W2-R,top:T-6,bottom:P.H-B,leave:true,open:o.open,html:function(i){      // 그 칸의 전략(또는 내 수익률)·코스피·S&P500·나스닥100
+    return retInfo(o.title(i),[[o.name,c.fg,o.v[i]]].concat(BENCH?BK.map(function(k){ return [BN[k],BC[k],o.b[k][i],o.sub?o.sub(k,i):'']; }):[]),o.note?o.note(i):'',['수익률']);
   }});
 }
-window.addEventListener('resize',function(){ if(LED && SEL_YM) renderRetChart(); });
+function renderRetChart(){                   // 월별 수익률: 고른 해(따로 고른 해 RETY가 먼저). 전략 기록이 없는 해는 내 수익률을 보여 줌
+  var card=$('ret-card'); if(!rcShow(card,LED&&SEL_YM)) return;
+  var sel=String(SEL_YM), yrs=retYears(XMODE?Object.assign({},RET,MYRM):RET), Y=RETY&&RETY_SEL===sel&&yrs.indexOf(RETY)>=0?RETY:sel.slice(0,4), mine=XMODE&&!monthsOf(Y,'st').n&&monthsOf(Y,'my').n>0;
+  var a=monthsOf(Y,mine?'my':'st'), b=eachB(function(k){ return monthsOf(Y,k,mine?'my':'st'); }), lab=function(i){ return (i+1)+'월'; };
+  card.innerHTML='<div class="yr-row" id="ret-yrs">'+yrs.map(function(y){ return '<button type="button" class="yr-btn'+(y===Y?' sel':'')+'" data-ry="'+y+'">'+y+'</button>'; }).join('')+'</div>'
+    +rcHead(Y+'년 월별 수익률'+(mine?' <span style="font-weight:400;color:var(--mut);font-size:12px">(내 수익률)</span>':''),yrRet(a))+'<canvas id="rc"></canvas>'+benchLegend(Y+'년 지수 수익률',eachB(function(k){ return yrRet(b[k]); }))
+    +(a.n?bestHtml(a.v,a.n,'개월',lab):'<div class="rc-s">이 해는 수익률 데이터가 없습니다.</div>');
+  onTap(card,'#ret-yrs .yr-btn',function(e){ RETY=e.dataset.ry; RETY_SEL=String(SEL_YM); renderRetChart(); });          // 연도 버튼: 그 해의 월별 수익률만 바꿔 보여 줌(고른 월·일지는 그대로)
+  if(!a.n){ $('rc').style.display='none'; return; }
+  retDraw($('rc'),{v:a.v,b:eachB(function(k){ return b[k].v; }),name:mine?'내 수익률':'전략',fs:11,lab:lab,on:function(i){ return sel===ymIn(Y,i+1); },title:function(i){ return Y+'년 '+lab(i)+' 수익률'; },
+    open:function(i){ var ym=ymIn(Y,i+1); if(mine||RET[ym]==null) return; SEL_YM=ym; SEL_HOLD=null; renderAll(); }});      // 누르면 그 달로 이동(손가락은 같은 달을 한 번 더)
+}
+
 
 /* ── 연도별 누적 수익률 꺾은선 (복리, 시간가중: 입금액 영향 제외. 전략 + 코스피·S&P500·나스닥100, 세로축은 배수의 로그 눈금) ── */
-function renderCumChart(){
-  var card=document.getElementById('cum-card');
-  if(!LED || !SEL_YM){ card.style.display='none'; return; }
-  var rk=Object.keys(RET).sort(); if(!rk.length){ card.style.display='none'; return; }
-  card.style.display='block';
-  var years=[]; rk.forEach(function(ym){ var y=ym.slice(0,4); if(years.indexOf(y)<0) years.push(y); });
-  var keys=['st'].concat(BENCH?BK:[]), cum={}, pts={};
-  keys.forEach(function(k){ cum[k]=1; pts[k]=[1]; });
-  years.forEach(function(y){
-    keys.forEach(function(k){ rk.forEach(function(ym){ if(ym.slice(0,4)!==y) return; var r=k==='st'?RET[ym]:benchRet(k,ym); if(r!=null) cum[k]*=1+r; }); pts[k].push(cum[k]); });
-  });
-  var last=rk[rk.length-1], partial=years.filter(function(y){ return rk.filter(function(ym){ return ym.slice(0,4)===y; }).length<12; });
-  var name=function(k){ return k==='st'?'전략':BN[k]; }, col=function(k){ return k==='st'?(cssv('--fg')):BC[k]; };
-  card.innerHTML='<div class="rc-h"><div class="rc-t">연도별 누적 수익률</div><div class="rc-y '+(cum.st>=1?'p':'n')+'">'+pc(cum.st-1)+'</div></div>'
-    +'<canvas id="cc"></canvas>'
-    +'<div class="rc-b">'+keys.map(function(k){ var v=cum[k]-1; return '<span><i style="background:'+col(k)+'"></i>'+name(k)+' <b class="'+pn(v)+'">'+pc(v)+'</b></span>'; }).join('')+'<span class="mut">'+fmt(rk[0])+'~'+fmt(last)+' · 복리·입금 영향 제외</span></div>';
-  var cv=document.getElementById('cc'), W2=cv.clientWidth||600, H=190, dpr=window.devicePixelRatio||1;
-  cv.width=W2*dpr; cv.height=H*dpr; cv.style.height=H+'px';
-  var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W2,H);
-  var mut=cssv('--mut'), line=cssv('--line'), cardC=cssv('--card')||'#fff';
-  var mn=1, mx=1; keys.forEach(function(k){ pts[k].forEach(function(v){ mn=Math.min(mn,v); mx=Math.max(mx,v); }); });
-  var lo=Math.log(mn)-0.08, hi=Math.log(mx)+0.1, L=22, R=58, T=8, B=22, pw=W2-L-R, ph=H-T-B, n=years.length+1;
-  var X=function(i){ return L+i/(n-1)*pw; }, Yv=function(v){ return T+(hi-Math.log(v))/(hi-lo)*ph; };
-  g.font='10px -apple-system,sans-serif'; g.textBaseline='middle';
-  [0.5,1,2,3,5,10,20,50,100].forEach(function(m){                 // 눈금: 배수 → +%
-    if(Math.log(m)<lo||Math.log(m)>hi) return; var yy=Yv(m);
-    g.strokeStyle=m===1?mut:line; g.lineWidth=1; g.beginPath(); g.moveTo(L,yy); g.lineTo(L+pw,yy); g.stroke();
-    g.fillStyle=mut; g.textAlign='left'; g.fillText((m>=1?'+':'')+Math.round((m-1)*100)+'%',L+pw+4,yy);
-  });
-  g.textAlign='center';
-  for(var i=0;i<n;i++){ var lab=i===0?'시작':("'"+years[i-1].slice(2)+(partial.indexOf(years[i-1])>=0?'*':'')); g.fillStyle=mut; g.fillText(lab,X(i),H-9); }
-  keys.slice().reverse().forEach(function(k){                                            // 전략이 맨 위에 그려지게 마지막
-    g.strokeStyle=col(k); g.lineWidth=k==='st'?2.6:1.8; g.lineJoin='round'; g.beginPath();
-    pts[k].forEach(function(v,i){ var x=X(i), y=Yv(v); if(i===0) g.moveTo(x,y); else g.lineTo(x,y); }); g.stroke();
-    if(k==='st'){ pts[k].forEach(function(v,i){ g.fillStyle=col(k); g.strokeStyle=cardC; g.lineWidth=1.5; g.beginPath(); g.arc(X(i),Yv(v),3,0,6.2832); g.fill(); g.stroke(); }); }
-  });
-  var slot=pw/years.length;
-  pgChart(cv,{n:years.length,x:function(i){ return X(i+1); },w:slot,left:L,right:Math.min(W2,L+pw+slot/2),top:T,bottom:H-B,leave:true,html:function(i){       // 그 해 수익률과 그 해 말까지 누적('시작' 칸은 고르지 않음)
-    return retInfo(years[i]+'년',keys.map(function(k){ return [name(k),col(k),pts[k][i+1]/pts[k][i]-1,'',pts[k][i+1]-1]; }),partial.indexOf(years[i])>=0?'12개월이 안 되는 해':'',['그 해','누적']);
-  },open:function(i){ goYear(years[i]); }});
+function cumDraw(cv,years,lines,part){       // 누적 꺾은선: '시작' 칸부터 해마다 한 점. lines = [{name, col, st 전략인가, pts 몇 배가 됐나}], part[i] = 12개월이 안 되는 해인가
+  var P=cvReady(cv,190), g=P.g, c=cvInk(), n=years.length, all=[].concat.apply([],lines.map(function(x){ return x.pts; })), lo=Math.log(Math.min.apply(null,all))-0.08, hi=Math.log(Math.max.apply(null,all))+0.1;
+  var L=22, R=58, T=8, B=22, pw=P.W2-L-R, slot=pw/n, X=function(i){ return L+i/n*pw; }, Yv=function(v){ return T+(hi-Math.log(v))/(hi-lo)*(P.H-T-B); };
+  fnt(g,'10px'); g.textBaseline='middle'; g.textAlign='left'; g.lineWidth=1; g.fillStyle=c.mut;
+  [0.5,1,2,3,5,10,20,50,100].forEach(function(m){ if(Math.log(m)<lo||Math.log(m)>hi) return; var y=Yv(m); g.strokeStyle=m===1?c.mut:c.line; cvLine(g,L,y,L+pw,y); g.fillText((m>=1?'+':'')+Math.round((m-1)*100)+'%',L+pw+4,y); });      // 눈금: 배수 → +%
+  g.textAlign='center'; g.fillText('시작',X(0),P.H-9); years.forEach(function(y,i){ g.fillText("'"+y.slice(2)+(part[i]?'*':''),X(i+1),P.H-9); });
+  lines.slice().reverse().forEach(function(x){ lineDraw(g,x.pts,X,Yv,x.col,x.st?2.6:1.8,x.st,c.card); });      // 전략이 맨 위에 그려지게 마지막
+  pgChart(cv,{n:n,x:function(i){ return X(i+1); },w:slot,left:L,right:Math.min(P.W2,L+pw+slot/2),top:T,bottom:P.H-B,leave:true,open:function(i){ goYear(years[i]); },html:function(i){      // 그 해 수익률과 그 해 말까지 누적('시작' 칸은 고르지 않음)
+    return retInfo(years[i]+'년',lines.map(function(x){ return [x.name,x.col,x.pts[i+1]/x.pts[i]-1,'',x.pts[i+1]-1]; }),part[i]?'12개월이 안 되는 해':'',['그 해','누적']);
+  }});
 }
-window.addEventListener('resize',function(){ if(LED && SEL_YM) renderCumChart(); });
+function renderCumChart(){
+  var card=$('cum-card'), years=LED&&SEL_YM?retYears(RET):[]; if(!rcShow(card,years.length)) return;
+  var yms=Object.keys(RET).sort(), lines=['st'].concat(BENCH?BK:[]).map(function(k){ var p=1, pts=[1].concat(years.map(function(y){ return p*=monthsOf(y,k,'st').p; })), st=k==='st'; return {name:st?'전략':BN[k],col:st?cssv('--fg'):BC[k],st:st,pts:pts,r:p-1}; });
+  card.innerHTML=rcHead('연도별 누적 수익률',lines[0].r)+'<canvas id="cc"></canvas><div class="rc-b">'+lines.map(function(x){ return '<span><i style="background:'+x.col+'"></i>'+x.name+' <b class="'+pn(x.r)+'">'+pc(x.r)+'</b></span>'; }).join('')+'<span class="mut">'+fmt(yms[0])+'~'+fmt(yms.pop())+' · 복리·입금 영향 제외</span></div>';
+  cumDraw($('cc'),years,lines,years.map(function(y){ return monthsOf(y,'st').n<12; }));
+}
+
 
 /* ── 수익률 그래프 셋(월별·누적·연도별)이 같이 쓰는 것: 고른 칸의 전략·코스피·S&P500·나스닥100 수치(그래프 바로 아래 정보칸), 누른 해로 이동(손가락은 같은 해를 한 번 더) ── */
 function goYear(y){ var first=Object.keys(DATA.snapshots).sort().filter(function(ym){ return ym.slice(0,4)===y; })[0]; if(!first) return; SEL_YM=first; SEL_HOLD=null; renderAll(); }
@@ -1490,50 +1439,16 @@ function retInfo(title, rows, note, head){                                  // r
 
 /* ── 연도별 수익률 그래프 (막대를 누르면 그 해로 이동) ── */
 function renderYearChart(){
-  var card=document.getElementById('yr-card');
-  if(!LED || !SEL_YM){ card.style.display='none'; return; }
-  var ys={}, cnt={}, bys={ks:{},sp:{},nq:{}}, bcnt={ks:{},sp:{},nq:{}};
-  Object.keys(RET).forEach(function(ym){ var y=ym.slice(0,4); ys[y]=(ys[y]||1)*(1+RET[ym]); cnt[y]=(cnt[y]||0)+1; BK.forEach(function(k){ var br=benchRet(k,ym); if(br!=null){ bys[k][y]=(bys[k][y]||1)*(1+br); bcnt[k][y]=(bcnt[k][y]||0)+1; } }); });
-  var years=Object.keys(ys).sort();
-  if(!years.length){ card.style.display='none'; return; }
-  card.style.display='block';
-  var vals=years.map(function(y){ return ys[y]-1; });
-  var win=vals.filter(function(v){ return v>0; }).length;
-  var best=0, worst=0; vals.forEach(function(v,i){ if(v>vals[best]) best=i; if(v<vals[worst]) worst=i; });
-  var full=years.filter(function(y,i){ return !(i===years.length-1 && cnt[y]<12 && years.length>1); });          // 연평균(복리): 시작한 해는 12개월이 안 돼도 포함, 아직 진행 중인 올해는 제외
-  var gp=1; full.forEach(function(y){ gp*=ys[y]; });
-  var cagr=full.length?Math.pow(gp,1/full.length)-1:null;
-  card.innerHTML='<div class="rc-h"><div class="rc-t">연도별 수익률</div>'
-    +(cagr!=null?'<div class="rc-y '+pn(cagr)+'">'+pc(cagr)+'<span style="font-size:11px;color:var(--mut);font-weight:600"> 연평균</span></div>':'')+'</div>'
-    +'<canvas id="yc"></canvas>'+benchLegend('연평균(시작한 해 포함, 올해 제외)', (function(){ var o={}; BK.forEach(function(k){ var f=full.filter(function(y){ return bys[k][y]!=null; }), p=1; f.forEach(function(y){ p*=bys[k][y]; }); o[k]=f.length?Math.pow(p,1/f.length)-1:null; }); return o; })())
-    +'<div class="rc-s"><span>플러스 <b>'+win+'</b> / '+years.length+'년</span><span>최고 <b class="p">'+years[best]+' '+pc(vals[best])+'</b></span><span>최저 <b class="'+pn(vals[worst])+'">'+years[worst]+' '+pc(vals[worst])+'</b></span></div>'
-    +'<div class="rc-s">연평균은 시작한 해(12개월이 안 돼도 포함)부터 지난해까지 '+full.length+'개 연도의 복리 평균입니다. 올해(진행 중)는 뺍니다.'+(years.filter(function(y){ return cnt[y]<12; }).length?' 별(*) 표시 연도는 12개월이 안 되는 해(시작한 해, 올해)의 수익률입니다.':'')+'</div>';
-  var cv=document.getElementById('yc');
-  var W2=cv.clientWidth||600, H=190, dpr=window.devicePixelRatio||1;
-  cv.width=W2*dpr; cv.height=H*dpr; cv.style.height=H+'px';
-  var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W2,H);
-  var buyC=cssv('--buy'), sellC=cssv('--sell'), mut=cssv('--mut'), fg=cssv('--fg');
-  var hi=0, lo=0; vals.forEach(function(v){ hi=Math.max(hi,v); lo=Math.min(lo,v); });
-  BK.forEach(function(k){ years.forEach(function(y){ if(bys[k][y]!=null){ var v=bys[k][y]-1; hi=Math.max(hi,v); lo=Math.min(lo,v); } }); });
-  var span=(hi-lo)||0.01; hi+=span*0.14; lo-=span*(lo<0?0.14:0);
-  var L=8, R=40, T=14, B=22, slot=(W2-L-R)/years.length, cardC=cssv('--card')||'#fff', X=function(i){ return L+slot*(i+0.5); };
-  var Y0=lineAxis(g,W2,H,L,R,T,B,lo,hi,mut,cssv('--line'));
-  g.textAlign='center'; g.textBaseline='middle';
-  var selY=String(SEL_YM).slice(0,4), LBL=[];
-  years.forEach(function(y,i){ var sel=y===selY, isP=cnt[y]<12;
-    if(sel){ g.fillStyle=cssv('--seg')||mut; g.globalAlpha=.7; g.fillRect(L+slot*i,T-6,slot,H-T-B+6); g.globalAlpha=1; }
-    g.font=(sel?'700 ':'')+'10.5px -apple-system,sans-serif'; g.fillStyle=sel?fg:mut; g.fillText("'"+y.slice(2)+(isP?'*':''),X(i),H-9); });
-  BK.slice().reverse().forEach(function(k){ lineDraw(g,years.map(function(y){ return bys[k][y]!=null?bys[k][y]-1:null; }),X,Y0,BC[k],1.6,false,cardC); });
-  lineDraw(g,vals,X,Y0,fg,2.6,true,cardC);
-  vals.forEach(function(v,i){
-    var txt=(v>=0?'+':'')+(Math.abs(v)>=0.095?(v*100).toFixed(0):(v*100).toFixed(1));
-    LBL.push([txt, X(i), v>=0?Y0(v)-10:Y0(v)+11, v>=0?buyC:sellC, '600 10px -apple-system,sans-serif']); });
-  drawLabels(g, LBL);
-  pgChart(cv,{n:years.length,x:X,w:slot,left:L,right:W2-R,top:T-6,bottom:H-B,leave:true,html:function(i){ var y=years[i];       // 그 해 전략·코스피·S&P500·나스닥100 수익률
-    return retInfo(y+'년 수익률',[['전략',fg,ys[y]-1,'']].concat(BENCH?BK.map(function(k){ return [BN[k],BC[k],bys[k][y]!=null?bys[k][y]-1:null,(bcnt[k][y]&&bcnt[k][y]<12)?bcnt[k][y]+'개월':'']; }):[]),cnt[y]<12?'12개월이 안 되는 해('+cnt[y]+'개월)':'',['수익률']);
-  },open:function(i){ goYear(years[i]); }});
+  var card=$('yr-card'), years=LED&&SEL_YM?retYears(RET):[], n=years.length; if(!rcShow(card,n)) return;
+  var st=years.map(function(y){ return monthsOf(y,'st'); }), b=eachB(function(k){ return years.map(function(y){ return monthsOf(y,k,'st'); }); }), v=st.map(yrRet), short=function(i){ return st[i].n<12; };
+  var full=n>1&&short(n-1)?n-1:n;            // 연평균(복리)에 넣을 해: 시작한 해는 12개월이 안 돼도 포함, 아직 진행 중인 올해는 제외
+  var avg=function(a){ var L=a.slice(0,full).filter(function(x){ return x.n; }); return L.length?Math.pow(L.reduce(function(t,x){ return t*x.p; },1),1/L.length)-1:null; };
+  card.innerHTML=rcHead('연도별 수익률',avg(st),'<span style="font-size:11px;color:var(--mut);font-weight:600"> 연평균</span>')+'<canvas id="yc"></canvas>'+benchLegend('연평균(시작한 해 포함, 올해 제외)',eachB(function(k){ return avg(b[k]); }))+bestHtml(v,n,'년',function(i){ return years[i]; })
+    +'<div class="rc-s">연평균은 시작한 해(12개월이 안 돼도 포함)부터 지난해까지 '+full+'개 연도의 복리 평균입니다. 올해(진행 중)는 뺍니다.'+(years.some(function(y,i){ return short(i); })?' 별(*) 표시 연도는 12개월이 안 되는 해(시작한 해, 올해)의 수익률입니다.':'')+'</div>';
+  retDraw($('yc'),{v:v,b:eachB(function(k){ return b[k].map(yrRet); }),name:'전략',fs:10.5,lab:function(i){ return "'"+years[i].slice(2)+(short(i)?'*':''); },on:function(i){ return years[i]===String(SEL_YM).slice(0,4); },title:function(i){ return years[i]+'년 수익률'; },
+    sub:function(k,i){ var m=b[k][i].n; return m&&m<12?m+'개월':''; },note:function(i){ return short(i)?'12개월이 안 되는 해('+st[i].n+'개월)':''; },open:function(i){ goYear(years[i]); }});
 }
-window.addEventListener('resize',function(){ if(LED && SEL_YM) renderYearChart(); });
+window.addEventListener('resize',function(){ if(LED&&SEL_YM){ renderRetChart(); renderCumChart(); renderYearChart(); } });
 
 
 /* ── 이번 달(아직 구매 전) 예정 주문: 지금 사면 어떻게 사는지 ── */
@@ -2514,17 +2429,16 @@ function myMonthlyRet(){                       // 내 체결로 만든 월별 �
   }
   return out;
 }
-function myRetRender(){
-  var host=document.getElementById('my-ret'); if(!host) return;
-  if(!XMODE){ host.innerHTML=''; host.style.display='none'; return; }       // 내 수익률은 내 일지(?x=1)에서만
-  var M=myMonthlyRet(), oldR=JSON.stringify(MYRM); MYRM={}; if(M) M.forEach(function(m){ if(m.r!=null) MYRM[m.ym]=m.r; });
-  if(JSON.stringify(MYRM)!==oldR&&LED&&SEL_YM){ renderRetChart(); renderMonthTable(); }        // 내 수익률이 바뀌면(체결 입력·시세 갱신) 월별 그래프·표도 다시 그림
-  if(!M||!M.length){ host.innerHTML=''; return; }
-  var pct=function(x){ return (x>=0?'+':'')+(x*100).toFixed(1); }, byY={}, cum=1;
-  M.forEach(function(m){ var y=Math.floor(m.ym/100); (byY[y]=byY[y]||{})[m.ym%100]=m.r; if(m.r!=null) cum*=1+m.r; });
-  var rows=Object.keys(byY).sort().map(function(y){ var ann=1, any=false, c='';
-    for(var mo=1;mo<=12;mo++){ var r=byY[y][mo]; if(r==null){ c+='<td class="na">'+(byY[y].hasOwnProperty(mo)?'-':'')+'</td>'; } else { any=true; ann*=1+r; c+='<td class="'+pn(r)+'">'+pct(r)+'</td>'; } }
-    return '<tr><td>'+y+'</td>'+c+'<td class="yr '+(ann>=1?'p':'n')+'">'+(any?pct(ann-1):'')+'</td></tr>'; }).join('');
+function myRetRender(){                      // 내 수익률(내 일지 ?x=1에서만): 월별 표와 누적
+  var host=$('my-ret'); if(!host) return;
+  if(!XMODE){ host.innerHTML=''; host.style.display='none'; return; }
+  var M=myMonthlyRet()||[], old=JSON.stringify(MYRM), has={}, cum=1; MYRM={}; M.forEach(function(m){ has[m.ym]=1; if(m.r!=null){ MYRM[m.ym]=m.r; cum*=1+m.r; } });
+  if(JSON.stringify(MYRM)!==old&&LED&&SEL_YM){ renderRetChart(); renderMonthTable(); }        // 내 수익률이 바뀌면(체결 입력·시세 갱신) 월별 그래프·표도 다시 그림
+  if(!M.length){ host.innerHTML=''; return; }
+  var pct=function(x){ return (x>=0?'+':'')+(x*100).toFixed(1); };
+  var rows=retYears(has).map(function(y){
+    var a=monthsOf(y,'my'); return '<tr><td>'+y+'</td>'+a.v.map(function(r,i){ return r==null?'<td class="na">'+(has[ymIn(y,i+1)]?'-':'')+'</td>':'<td class="'+pn(r)+'">'+pct(r)+'</td>'; }).join('')+'<td class="yr '+pn(a.p-1)+'">'+(a.n?pct(a.p-1):'')+'</td></tr>';
+  }).join('');
   host.innerHTML='<div class="my-rt"><div class="my-h"><span class="my-t">내 수익률 <small style="color:var(--mut);font-weight:400">(월별 · %)</small></span><span class="my-c">누적 <b style="color:var(--'+(cum>=1?'buy':'sell')+')">'+pct(cum-1)+'%</b></span></div>'
     +'<div class="my-rts"><table class="my-mt"><tr><th>연도</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(m){ return '<th>'+m+'월</th>'; }).join('')+'<th>연간</th></tr>'+rows+'</table></div>'
     +'<p class="amt-note" style="margin:6px 0 0">입력한 체결 날짜로 계산한 값이에요. 그달 말 보유 종목 평가금의 변화에 그달 사고판 돈을 반영했고(현금·입금은 빼요), 이번 달은 지금 가격 기준이라 진행 중이에요. 월봉이 없는 종목은 마지막 체결가로 계산해요.</p></div>';
@@ -2860,6 +2774,6 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 </script>
 <script defer src="tk.js?v=4"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='a9f8de28';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='cf4f9162';verOn(PB)})();</script>
 </body>
 </html>
