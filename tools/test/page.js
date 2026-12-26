@@ -108,6 +108,7 @@ const WATCH = short => {
   window.addEventListener('beforeunload', () => { net++; });   // 새로고침이 시작됐으면 새 화면이 올 때까지 조용한 것이 아님
   new MutationObserver(() => { drawn++; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
   window.__still = () => document.readyState !== 'complete' || T.size || net ? -1 : drawn;
+  window.__soon = () => T.size;   // 기다리는 짧은 일(창의 커서 옮기기 등)의 수
 };
 // 화면이 할 일을 다 하고 멎을 때까지 기다림
 async function idleOf(p, max, busy) {
@@ -123,8 +124,8 @@ async function openPage(srv, o) {
   const p = await c.newPage(), errs = [], calls = [], by = {}, miss = [], said = [], busy = { n: 0 }, ks = Object.keys(srv); p.setDefaultTimeout(15000);   // 기본 30초면 틀린 화면에서 걸음마다 오래 멈춤
   p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') said.push(m.text()); });
   p.on('response', r => { if (r.status() >= 400 && r.url().startsWith(own)) miss.push(r.status() + ' ' + decodeURIComponent(r.url().slice(own.length))); });
-  // 창이 열리고 0.05초 뒤 커서를 옮기는 화면은 컴퓨터가 바쁠 때 적던 글이 딴 칸으로 감 → 빈 채면 한 번 더 적음(2026-12-23 smoke가 가끔 실패하던 까닭)
-  const fill = p.fill.bind(p); p.fill = async (sel, v, q) => { await fill(sel, v, q); if (v !== '' && await p.$eval(sel, e => e.value) === '') await fill(sel, v, q); };
+  // 창이 열리고 0.05초 뒤 커서를 옮기는 화면은 컴퓨터가 바쁠 때 적던 글이 딴 칸으로 감 → 커서가 옮겨 간 뒤에 적음(2026-12-23 smoke가 가끔 실패하던 까닭, 2026-12-26 전에 있던 값이 그대로 남는 때도 막음)
+  const fill = p.fill.bind(p); p.fill = async (sel, v, q) => { await p.waitForSelector(sel, { state: 'attached' }); await p.waitForFunction(() => !window.__soon || !window.__soon(), null, { timeout: 500 }).catch(() => { }); await fill(sel, v, q); };
   const store = Object.assign({}, o.store); ks.forEach(k => { if (typeof APPS[k][0] === 'string') { store[k + '_u'] = APPS[k][0]; store[k + '_k'] = 'x'; } });
   if (Object.keys(store).length) await p.addInitScript(s => { try { for (const k in s) if (localStorage.getItem(k) === null) localStorage.setItem(k, s[k]); } catch (e) { } }, store);
   if (o.now) await p.clock[o.flow ? 'setSystemTime' : 'setFixedTime'](new Date(o.now)); if (o.init) await p.addInitScript(o.init);

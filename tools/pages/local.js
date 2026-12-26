@@ -54,20 +54,26 @@ function gbmEval(x) {
   for (var i = 0; i < G.trees.length; i++) { var T = G.trees[i], nd = 0; while (T.f[nd] >= 0) nd = x[T.f[nd]] <= T.t[nd] ? T.l[nd] : T.r[nd]; s += T.v[nd]; }
   return s;
 }
+// 0~n-1의 차례를 섞어 times번 fn(차례). 난수 씨앗이 늘 같아 같은 종목이면 항목별 몫도 늘 같음
+function shuffled(n, times, fn) {
+  var idx = [], seed = 12345, i, k, tmp, rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  for (i = 0; i < n; i++) idx.push(i);
+  for (var t = 0; t < times; t++) {
+    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
+    fn(idx);
+  }
+}
 // 항목별 몫(샤플리): 기준 종목(지표 중앙값)에서 시작해 항목을 하나씩 실제 값으로 바꿀 때 점수가 오른 만큼을, 바꾸는 순서를 섞어 평균. 합 = 최종 − 기준
 function gbmShapley(x0) {
-  var n = G.feats.length, ref = G.feats.map(function (p) { return p.med != null ? p.med : p.m; }), P = 300, idx = [], seed = 12345, phiS = [], phiR = [], i, k;
-  for (i = 0; i < n; i++) { idx.push(i); phiS.push(0); phiR.push(0); }
-  var rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-  for (var t = 0; t < P; t++) {
-    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); var tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
+  var ref = G.feats.map(function (p) { return p.med != null ? p.med : p.m; }), P = 300, zero = function () { return 0; }, phiS = ref.map(zero), phiR = ref.map(zero);
+  shuffled(ref.length, P, function (idx) {
     var cur = ref.slice(), r = G.base, sc = rawToScore(r);
-    for (i = 0; i < n; i++) {
-      var j = idx[i]; if (x0[j] === cur[j]) continue;
+    idx.forEach(function (j) {
+      if (x0[j] === cur[j]) return;
       cur[j] = x0[j]; var r2 = gbmEval(cur), sc2 = rawToScore(r2);
       phiR[j] += r2 - r; phiS[j] += sc2 - sc; r = r2; sc = sc2;
-    }
-  }
+    });
+  });
   return { pts: phiS.map(function (v) { return v / P; }), raw: phiR.map(function (v) { return v / P; }) };
 }
 // 종목 하나의 점수와 항목별 몫. light면 점수만
@@ -87,14 +93,11 @@ function rawToScore(raw) {
 // 항목별 "점수 몫": 기준값에서 시작해 항목을 하나씩 더할 때 점수가 오른 만큼을, 더하는 순서를 1500번 섞어 평균냄(샤플리 값).
 // 어떤 순서로 더해도 합은 (최종 점수 - 기준 점수)가 되고, 순서에 따른 유불리가 없음
 function shapleyPoints(contribs, b) {
-  var n = contribs.length, phi = [], P = 1500, idx = [], seed = 12345, i, k;
-  for (i = 0; i < n; i++) { phi.push(0); idx.push(i); }
-  var rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-  for (var t = 0; t < P; t++) {
-    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); var tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
-    var r = b, prev = rawToScore(b);
-    for (i = 0; i < n; i++) { r += contribs[idx[i]]; var cur = rawToScore(r); phi[idx[i]] += cur - prev; prev = cur; }
-  }
+  var P = 1500, phi = contribs.map(function () { return 0; }), base = rawToScore(b);
+  shuffled(contribs.length, P, function (idx) {
+    var r = b, prev = base;
+    idx.forEach(function (j) { r += contribs[j]; var cur = rawToScore(r); phi[j] += cur - prev; prev = cur; });
+  });
   return phi.map(function (x) { return x / P; });
 }
 // 지표 값 모음 fv → { raw 예측값, score 점수, base 기준 점수, b 기준값, items [{f 지표, v 값, contrib 가감, pts 점수 몫}] }. light = 점수만 필요할 때(몫은 안 셈)
@@ -195,6 +198,8 @@ function cutGet(o, k) { var v = o[k]; if (typeof v === 'string') { try { v = JSO
 // 달러: 소수 둘째 자리까지 = toLocaleString('en-US', {소수 2자리})와 같은 글자(120만 값으로 견줌). 그것은 부를 때마다 숫자 틀을 새로 만들어 느림. 'e2'로 자리를 옮겨 반올림해야 1.005 같은 값도 같음
 function usd2(v) { var a = Math.abs(v), r = Math.round(+(a + 'e2')) / 100; return (v < 0 ? '-' : '') + (r === r ? r : a).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ','); }
 function esc(s) { return pgEsc(s); }
+// 주가 하나(원화는 원 단위로)
+function pxS(v, us) { return us ? '$' + usd2(+v) : pgNum(Math.round(v)) + '원'; }
 // 큰 돈을 짧게(한국은 조·억, 미국은 B·M·K)
 function bigNum(v, us) {
   if (!(v > 0)) return '-';
@@ -204,8 +209,55 @@ function bigNum(v, us) {
   return pgNum(Math.round(v / 1e4)) + '만원';
 }
 
+//@keep 이 기기에 기억하기(localStorage). 저장이 막힌 브라우저면 읽을 때는 없는 것(null)으로, 쓸 때는 그냥 넘어감
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+// o = {이름: 값, …}, 값이 null이면 지움. 저장 공간이 모자라면 거기서 멈추고 false
+function lsPut(o) { try { for (var k in o) { if (o[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, o[k]); } return true; } catch (e) { return false; } }
+// '내 일지'를 보는 중인가: 주소가 ?x=1이면 켜고 ?x=0이면 끔(기억해 둠), 주소에 없으면 기억한 것
+function myMode() {
+  var m = /[?&]x=([01])(&|$)/.exec(location.search), on = m ? m[1] === '1' : lsGet('jx') === '1';
+  if (m) lsPut({ jx: on ? '1' : null });
+  return on;
+}
+
+//@stat 장부에서 계산한 숫자(tools/learn/11_site.js → result/site_stats.json)로 화면의 [data-st] 글자를 바꿈. 파일이 없거나 깨졌으면 HTML에 적힌 값 그대로
+function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
+  fetch('tools/learn/result/site_stats.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (S) {
+    if (!S) return;
+    document.querySelectorAll('[data-st]').forEach(function (e) { var v = S.text && S.text[e.getAttribute('data-st')]; if (v != null && v !== '') e.textContent = v; });
+    if (then) then(S);
+  }).catch(function () {});
+}
+
 //@css 색 읽기: theme.css의 색 이름(--fg 등) → 지금 밝기 모드의 값(그래프를 그릴 때)
 function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+//@bar 월봉과 그 그래프(목록·매매일지): 봉 다듬기 · 이평 · 붓질 · 값 상자. 무엇을 어떻게 그리는지는 쪽마다 다름(notes/09). 색은 css, 글자는 txt 구역
+// 시트가 준 봉 한 줄 [연월, 시, 고, 저, 종, 거래량] → 숫자로. 빈 시가·고가·저가는 종가로 메움
+function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+x[2] || 0, o, c), Math.min(+x[3] || Infinity, o, c), c, +x[5] || 0]; }
+// i번째 달까지 n달 평균(이평). 달이 모자라면 null
+function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
+// 그래프 판 준비: 화면 배율에 맞춰 크기를 잡고 지움 → {g: 붓, W2: 폭, H: 높이}
+function cvReady(cv, H) {
+  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d');
+  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
+  return { g: g, W2: W2, H: H };
+}
+// 지금 바탕(밝게·어둡게)에 맞는 색
+function cvInk() { return { fg: cssv('--fg'), mut: cssv('--mut'), line: cssv('--line'), buy: cssv('--buy'), sell: cssv('--sell'), maC: cssv('--ma'), seg: cssv('--seg'), card: cssv('--card') || '#fff' }; }
+// 곧은 선 하나 · 글자 크기와 굵기('bold 10px')
+function cvLine(g, x1, y1, x2, y2) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+function fnt(g, s) { g.font = s + ' -apple-system,sans-serif'; }
+// 가리킨 달의 값 상자: 그래프를 가리지 않게 바로 아래 두 줄로(폰·PC 같음). head 머리 글 · v [시, 고, 저, 종, 거래량] · prev 전달 종가 · m6, m10 그달 이평(없으면 null) · us 미국
+function barTip(cv, head, v, prev, m6, m10, us) {
+  var c = v[3], px = function (x) { return pxS(x, us); }, row = function (l, a, p) { return '<div><span>' + l + '</span><span>' + a + (p ? ' ' + p : '') + '</span></div>'; };
+  var than = function (x) { var r = c / x - 1; return '<span style="color:var(--' + (r >= 0 ? 'buy' : 'sell') + ')">' + (r >= 0 ? '+' : '') + (r * 100).toFixed(1) + '%</span>'; };
+  if (!cv._info) { cv._info = document.createElement('div'); cv._info.className = 'cinfo'; cv.insertAdjacentElement('afterend', cv._info); }
+  cv._info.innerHTML = '<div class="ci-h">' + head + '</div><div class="ci-g">' + row('시가', px(v[0])) + row('종가', '<b>' + px(c) + '</b>') + row('고가', px(v[1])) + row('저가', px(v[2])) +
+    (prev ? row('전월 대비', '', than(prev)) : '') + (v[4] > 0 ? row('거래대금', '≈ ' + bigNum(v[4] * c, us)) + row('거래량', pgNum(Math.round(v[4])) + '주') : '') +
+    (m6 != null ? row('6이평', px(m6), than(m6)) : '') + (m10 != null ? row('10이평', px(m10), than(m10)) : '') + '</div>';
+  cv._info.style.display = 'block';
+}
 
 //@chk 새 판 확인 켜기: 열고 3초 뒤·돌아올 때 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(pb)과 다르면 한 번만 새로 받아 새로고침(공통 pgVer).
 // 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거")

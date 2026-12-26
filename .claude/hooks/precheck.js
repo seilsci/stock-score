@@ -146,7 +146,8 @@ function changed(root, from) { return [...new Set([...git(root, 'diff --name-onl
 function ci(all) {
   const { root, name, rules } = repoOf(process.cwd());
   if (!rules) { console.log('[점검] ✖ ' + name + ': RULES에 이 저장소가 없어요(이름이 바뀌었으면 RULES도) → 아무것도 안 보고 통과하지 않게 실패'); process.exit(1); }
-  const files = all ? null : tried(() => git(root, 'diff --name-only HEAD^1 HEAD'), null), hit = pick(rules, files, files ? 'HEAD^1' : 'HEAD');   // 받은 기록이 얕아 못 견주면 전부
+  const files = all ? null : tried(() => git(root, 'diff --name-only HEAD^1 HEAD'), null);   // 받은 기록이 얕아 못 견주면 전부
+  const from = files ? 'HEAD^1' : tried(() => sh('git merge-base origin/main HEAD', root), 'HEAD'), hit = pick(rules, files, from);   // 전부 볼 땐 main에서 갈라진 곳과 견줌 — HEAD와 견주면 이미 커밋한 새 코드가 구조를 어겨도 못 봄(2026-12-27)
   const need = [...new Set(hit.flatMap(r => (r[3] || '').split(' ')).filter(Boolean))];
   if (process.argv.includes('--need')) { console.log('browser=' + (need.includes(PW) ? 1 : 0) + '\npip=' + need.filter(n => n !== PW && n !== 'php').map(n => n.split(':').pop()).join(' ')); return; }
   console.log('[점검] ' + name + ': ' + (files ? '바뀐 파일 ' + files.length + '개' : '전부') + ' → 점검 ' + hit.length + '/' + (rules.length + 1) + '가지');
@@ -167,7 +168,7 @@ function hook() {
   if (!push.dir) stop('어느 저장소인지 알 수 없는 push(반복문·변수 경로)라 점검을 못 해 막았어요. 저장소마다 `cd 경로 && git push …`로 따로 올리세요.');
   const R = tried(() => repoOf(push.dir), null); if (!R || !R.rules) process.exit(0);
   const { root, name, rules } = R, all = tried(() => changed(root, 'origin/main'), null); if (!all) process.exit(0);
-  // 이번에 바뀐 것 가운데: 원본(옆 household-ledger)과 다른 공통 파일 복사본, 지운 파일을 가리키는 문서, 색인에 없는 notes, 60줄 넘는 CLAUDE.md(옆에 household-ledger가 없으면 못 봄)
+  // 이번에 바뀐 것 가운데: 원본(옆 household-ledger)과 다른 공통 파일 복사본, 지운 파일을 가리키는 문서, 색인에 없는 notes, 너무 긴 CLAUDE.md(옆에 household-ledger가 없으면 못 봄)
   const sync = path.join(root, '..', 'household-ledger', 'tools', 'dev', 'common_sync.py');
   if (fs.existsSync(sync)) {
     const z = spawnSync('python3', [sync, '--hook', name], { encoding: 'utf8' }), bad = lines(z.stdout || '').filter(l => l.split(' ').some(w => all.includes(w)));

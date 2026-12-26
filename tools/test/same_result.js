@@ -25,7 +25,7 @@ function check(nm) {
   if (SELF && !SAVE) out.push(...R.snapDiff(SNAPS[nm], b, news, fewer));
   const sa = a.steps, sb = b.steps; for (let i = 0; i < Math.max(sa.length, sb.length); i++) R.diff((sa[i] || [])[1], (sb[i] || [])[1], ['[' + ((sa[i] || sb[i])[0]) + ']'], out);
   const seen = (t, u) => { const o = {}; for (const n in t) if (JSON.stringify(t[n]) !== JSON.stringify(u[n])) o[n] = SELF ? t[n].map(r => Array.from(r, x => M.norm(M.look(x)))) : t[n]; return o; };   // 다른 탭만
-  R.diff(seen(a.tabs, b.tabs), seen(b.tabs, a.tabs), ['시트'], out); R.diff(a.P, b.P, ['속성'], out); R.diff(a.T, b.T, ['자동 실행'], out); R.diff(a.mails, b.mails, ['메일'], out); R.diff(a.alerts, b.alerts, ['알림'], out);
+  R.diff(seen(a.tabs, b.tabs), seen(b.tabs, a.tabs), ['시트'], out); R.diff(a.P, b.P, ['속성'], out); R.diff(a.T, b.T, ['자동 실행'], out); R.diff(a.mails, b.mails, ['메일'], out); R.diff(a.alerts, b.alerts, ['알림'], out); R.diff(a.notes, b.notes, ['기록'], out);
   const how = K.cases[nm].opt || {}, tag = K.cases[nm].tag ? ' · ' + K.cases[nm].tag : how.noApi || how.apiDown ? ' · API 장애 때' : how.apiLost ? ' · 답을 못 받았을 때' : how.spare < 2 ? ' · 시트 줄 모자랄 때' : '';   // 표에서 보통 때와 나눔
   const bad = !!(out.length || sb.some(s => s[0] === '시험이 멈춤'));
   log.push((bad ? '✖ ' : '✔ ') + nm.padEnd(16) + ' ' + sb.length + '걸음' + (out.length ? ' · 다름 ' + out.length : '') + (CALLS ? ' | ' + keys.map(k => a.C[k] + '→' + b.C[k]).join(' ') : ''));

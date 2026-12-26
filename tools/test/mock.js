@@ -227,9 +227,10 @@ function mk(code, sheets, PROPS, opt) {
   };
   const SCACHE = opt.scache || store(), DCACHE = opt.dcache || store();
   const pw = () => { C.propW++; if (opt.propDown) throw new Error('Service error: Properties'); };
-  const props = { getProperty: k => { C.prop++; return PROPS[k] ?? null; }, getProperties: () => { C.prop++; return Object.assign({}, PROPS); }, setProperty: (k, v) => { pw(); PROPS[k] = String(v); }, deleteProperty: k => { pw(); delete PROPS[k]; },
-    setProperties: (o, del) => { pw(); if (del) for (const k in PROPS) delete PROPS[k]; for (const k in o) PROPS[k] = String(o[k]); } };
-  const DP = {}, dprops = { getProperty: k => { C.prop++; return DP[k] ?? null; }, setProperty: (k, v) => { pw(); DP[k] = String(v); }, deleteProperty: k => { pw(); delete DP[k]; } };   // 문서 속성(스크립트 속성과 따로)
+  // 속성 칸 하나(O에 기억). 스크립트 속성과 문서 속성은 같은 기능이고 칸만 따로
+  const propStore = O => ({ getProperty: k => { C.prop++; return O[k] ?? null; }, getProperties: () => { C.prop++; return Object.assign({}, O); }, setProperty: (k, v) => { pw(); O[k] = String(v); }, deleteProperty: k => { pw(); delete O[k]; },
+    setProperties: (o, del) => { pw(); if (del) for (const k in O) delete O[k]; for (const k in o) O[k] = String(o[k]); } });
+  const props = propStore(PROPS), dprops = propStore({});
   const ui = opt.ui || { alerts: [], alert(...a) { this.alerts.push(a[0]); return 'YES'; } };
   const menu = () => { const m = {}; ['addItem', 'addSeparator', 'addSubMenu', 'addToUi'].forEach(k => m[k] = () => m); return m; };
   const UI = { alert: (...a) => ui.alert(...a), createMenu: menu, ButtonSet: { YES_NO: 1, OK_CANCEL: 2, OK: 3 }, Button: { YES: 'YES', OK: 'YES', NO: 'NO' } };
