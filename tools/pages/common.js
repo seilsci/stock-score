@@ -70,27 +70,36 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 //   box: 상자(없으면 그래프 바로 아래 div.cinfo를 만듦), hint: 고르기 전 글, at: 처음 고를 칸, key: 다시 그려도 같은 글이면 고른 칸을 그대로 둠,
 //   leave: true면 마우스가 벗어날 때 띠만 지우고, 다른 곳이나 다른 그래프를 고르면 상자도 숨김(주식점수 월봉과 같게. 없으면 마지막 칸을 그대로 둠), skip(e): 참이면 고르지 않음(끌어서 기간을 옮기는 중),
 //   open(i): 누르면 할 일(손가락은 첫 번째에 값만 보이고 같은 칸을 한 번 더 누르면)}
-function pgChart(el,o){var q=el._pgc,cv=el.tagName==='CANVAS',keep=q&&o.key!==undefined&&o.key===q.o.key?q.i:-1;
-  if(!q){q=el._pgc={i:-1};el.style.cursor='pointer';el.style.touchAction='pan-y';el.style.webkitTapHighlightColor='transparent';
-    q.b=cv?document.createElement('div'):document.createElementNS('http://www.w3.org/2000/svg','rect');q.b.setAttribute('class','pgband');
-    q.b.style.cssText=(cv?'position:absolute;background:#808080;opacity:.16':'fill:#808080;fill-opacity:.16')+';pointer-events:none;display:none';
-    var near=function(e){var p=q.o,r,x,k=0;if(!p.n||(p.skip&&p.skip(e)))return -1;
-      if(cv)x=e.clientX-el.getBoundingClientRect().left;else{r=el.getScreenCTM();if(!r)return -1;x=(e.clientX-r.e)/r.a;}
-      for(var i=1;i<p.n;i++)if(Math.abs(p.x(i)-x)<Math.abs(p.x(k)-x))k=i;return k;};
-    q.set=function(i){var p=q.o,b=q.b,x,w;q.i=i;
-      if(i<0){b.style.display='none';q.box.innerHTML=p.hint||'';if(p.leave)q.box.style.display='none';return;}
-      if(p.leave){var y=el.getBoundingClientRect().top;if(pgChart.on&&pgChart.on!==q)pgChart.on.set(-1);pgChart.on=q;q.box.style.display='block';y=el.getBoundingClientRect().top-y;if(y)scrollBy(0,y);}   // 위 그래프의 상자가 닫혀도 이 그래프가 손 밑에서 밀려나지 않게
-      w=Math.min(p.right-p.left,Math.max(cv?1:8,p.w||(p.n>1?Math.abs(p.x(p.n-1)-p.x(0))/(p.n-1):0)));x=Math.max(p.left,Math.min(p.right-w,p.x(i)-w/2));
-      if(cv){b.style.left=el.offsetLeft+x+'px';b.style.top=el.offsetTop+p.top+'px';b.style.width=w+'px';b.style.height=p.bottom-p.top+'px';}
-      else{b.setAttribute('x',x);b.setAttribute('y',p.top);b.setAttribute('width',w);b.setAttribute('height',p.bottom-p.top);b.setAttribute('rx',2);}
-      b.style.display='';q.box.innerHTML=p.html(i);};
-    var go=function(e){var i=near(e);if(i>=0&&i!==q.i)q.set(i);};
-    el.addEventListener('pointermove',go);
-    el.addEventListener('pointerdown',function(e){var was=q.i;go(e);q.go=e.pointerType!=='touch'||was===q.i;});
-    el.addEventListener('pointerleave',function(e){if(q.o.leave&&e.pointerType==='mouse'){q.b.style.display='none';q.i=-1;}});
-    el.addEventListener('click',function(){if(q.o.open&&q.go&&q.i>=0)q.o.open(q.i);});}
+function pgChart(el,o){var q=el._pgc||pgChartNew(el),keep=q.o&&o.key!==undefined&&o.key===q.o.key?q.i:-1;
   q.o=o;q.box=o.box||(q.box&&q.box.isConnected?q.box:document.createElement('div'));
   if(!o.box&&!q.box.isConnected){q.box.className='cinfo';el.insertAdjacentElement('afterend',q.box);}
-  if(!q.b.isConnected){if(cv)el.insertAdjacentElement('afterend',q.b);else el.insertBefore(q.b,el.firstChild);}
-  if(keep<0||keep>=o.n)keep=o.at>=0&&o.at<o.n?o.at:-1;q.set(keep);
-  if(!pgChart.out){pgChart.out=1;document.addEventListener('pointerdown',function(e){var c=pgChart.on;if(c&&e.pointerType!=='touch'&&!(e.target._pgc===c||c.box.contains(e.target)||(e.target.closest&&e.target.closest('svg')&&e.target.closest('svg')._pgc===c))){c.set(-1);pgChart.on=null;}});}}
+  if(!q.b.isConnected){if(q.cv)el.insertAdjacentElement('afterend',q.b);else el.insertBefore(q.b,el.firstChild);}
+  if(keep<0||keep>=o.n)keep=o.at>=0&&o.at<o.n?o.at:-1;q.set(keep);pgChartOut();}
+// 처음 부를 때 한 번만: 띠를 만들고 손잡이를 붙임. q = {el 그래프, cv canvas인지, b 띠, box 상자, o 지금 설정, i 고른 칸, go 이번에 누른 것으로 열지, set(i) 고르기(-1 = 풂, 페이지도 부름)}
+function pgChartNew(el){var cv=el.tagName==='CANVAS',b=cv?document.createElement('div'):document.createElementNS('http://www.w3.org/2000/svg','rect'),q=el._pgc={el:el,cv:cv,b:b,i:-1,set:function(i){pgChartSet(q,i);}};
+  el.style.cursor='pointer';el.style.touchAction='pan-y';el.style.webkitTapHighlightColor='transparent';b.setAttribute('class','pgband');
+  b.style.cssText=(cv?'position:absolute;background:#808080;opacity:.16':'fill:#808080;fill-opacity:.16')+';pointer-events:none;display:none';
+  var go=function(e){var i=pgChartAt(q,e);if(i>=0&&i!==q.i)q.set(i);};
+  el.addEventListener('pointermove',go);
+  el.addEventListener('pointerdown',function(e){var was=q.i;go(e);q.go=e.pointerType!=='touch'||was===q.i;});
+  el.addEventListener('pointerleave',function(e){if(q.o.leave&&e.pointerType==='mouse'){b.style.display='none';q.i=-1;}});
+  el.addEventListener('click',function(){if(q.o.open&&q.go&&q.i>=0)q.o.open(q.i);});return q;}
+// 누른(올린) 자리에서 가장 가까운 칸(고르지 않을 때는 -1)
+function pgChartAt(q,e){var p=q.o,r,x,k=0;if(!p.n||(p.skip&&p.skip(e)))return -1;
+  if(q.cv)x=e.clientX-q.el.getBoundingClientRect().left;else{r=q.el.getScreenCTM();if(!r)return -1;x=(e.clientX-r.e)/r.a;}
+  for(var i=1;i<p.n;i++)if(Math.abs(p.x(i)-x)<Math.abs(p.x(k)-x))k=i;return k;}
+// i번 칸 고르기: 띠를 옮기고 상자에 값. -1이면 띠를 지우고 고르기 전 글로
+function pgChartSet(q,i){var p=q.o;q.i=i;if(i<0){q.b.style.display='none';q.box.innerHTML=p.hint||'';if(p.leave)q.box.style.display='none';return;}
+  if(p.leave)pgChartOpen(q);pgChartBand(q,i);q.box.innerHTML=p.html(i);}
+// 상자를 하나만 열어 두는 그래프(leave): 다른 그래프에서 고른 것을 풀고 이 상자를 염
+function pgChartOpen(q){var y=q.el.getBoundingClientRect().top;if(pgChart.on&&pgChart.on!==q)pgChart.on.set(-1);pgChart.on=q;q.box.style.display='block';
+  y=q.el.getBoundingClientRect().top-y;if(y)scrollBy(0,y);}   // 위 그래프의 상자가 닫혀도 이 그래프가 손 밑에서 밀려나지 않게
+// i번 칸에 회색 세로 띠(그림 자리 안에서)
+function pgChartBand(q,i){var p=q.o,b=q.b,w=Math.min(p.right-p.left,Math.max(q.cv?1:8,p.w||(p.n>1?Math.abs(p.x(p.n-1)-p.x(0))/(p.n-1):0))),x=Math.max(p.left,Math.min(p.right-w,p.x(i)-w/2)),h=p.bottom-p.top;
+  if(q.cv){b.style.left=q.el.offsetLeft+x+'px';b.style.top=q.el.offsetTop+p.top+'px';b.style.width=w+'px';b.style.height=h+'px';}
+  else [['x',x],['y',p.top],['width',w],['height',h],['rx',2]].forEach(function(a){b.setAttribute(a[0],a[1]);});
+  b.style.display='';}
+// 열어 둔 그래프(leave) 밖을 마우스로 누르면 고른 것을 풂(문서에 한 번만 붙임)
+function pgChartOut(){if(pgChart.out)return;pgChart.out=1;
+  document.addEventListener('pointerdown',function(e){var c=pgChart.on,t=e.target,g=t.closest&&t.closest('svg');
+    if(!c||e.pointerType==='touch'||t._pgc===c||c.box.contains(t)||(g&&g._pgc===c))return;c.set(-1);pgChart.on=null;});}

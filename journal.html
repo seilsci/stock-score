@@ -15,30 +15,33 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
     if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
 function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
 function pgEsc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
-function pgChart(el,o){var q=el._pgc,cv=el.tagName==='CANVAS',keep=q&&o.key!==undefined&&o.key===q.o.key?q.i:-1;
-  if(!q){q=el._pgc={i:-1};el.style.cursor='pointer';el.style.touchAction='pan-y';el.style.webkitTapHighlightColor='transparent';
-    q.b=cv?document.createElement('div'):document.createElementNS('http://www.w3.org/2000/svg','rect');q.b.setAttribute('class','pgband');
-    q.b.style.cssText=(cv?'position:absolute;background:#808080;opacity:.16':'fill:#808080;fill-opacity:.16')+';pointer-events:none;display:none';
-    var near=function(e){var p=q.o,r,x,k=0;if(!p.n||(p.skip&&p.skip(e)))return -1;
-      if(cv)x=e.clientX-el.getBoundingClientRect().left;else{r=el.getScreenCTM();if(!r)return -1;x=(e.clientX-r.e)/r.a;}
-      for(var i=1;i<p.n;i++)if(Math.abs(p.x(i)-x)<Math.abs(p.x(k)-x))k=i;return k;};
-    q.set=function(i){var p=q.o,b=q.b,x,w;q.i=i;
-      if(i<0){b.style.display='none';q.box.innerHTML=p.hint||'';if(p.leave)q.box.style.display='none';return;}
-      if(p.leave){var y=el.getBoundingClientRect().top;if(pgChart.on&&pgChart.on!==q)pgChart.on.set(-1);pgChart.on=q;q.box.style.display='block';y=el.getBoundingClientRect().top-y;if(y)scrollBy(0,y);}   // 위 그래프의 상자가 닫혀도 이 그래프가 손 밑에서 밀려나지 않게
-      w=Math.min(p.right-p.left,Math.max(cv?1:8,p.w||(p.n>1?Math.abs(p.x(p.n-1)-p.x(0))/(p.n-1):0)));x=Math.max(p.left,Math.min(p.right-w,p.x(i)-w/2));
-      if(cv){b.style.left=el.offsetLeft+x+'px';b.style.top=el.offsetTop+p.top+'px';b.style.width=w+'px';b.style.height=p.bottom-p.top+'px';}
-      else{b.setAttribute('x',x);b.setAttribute('y',p.top);b.setAttribute('width',w);b.setAttribute('height',p.bottom-p.top);b.setAttribute('rx',2);}
-      b.style.display='';q.box.innerHTML=p.html(i);};
-    var go=function(e){var i=near(e);if(i>=0&&i!==q.i)q.set(i);};
-    el.addEventListener('pointermove',go);
-    el.addEventListener('pointerdown',function(e){var was=q.i;go(e);q.go=e.pointerType!=='touch'||was===q.i;});
-    el.addEventListener('pointerleave',function(e){if(q.o.leave&&e.pointerType==='mouse'){q.b.style.display='none';q.i=-1;}});
-    el.addEventListener('click',function(){if(q.o.open&&q.go&&q.i>=0)q.o.open(q.i);});}
+function pgChart(el,o){var q=el._pgc||pgChartNew(el),keep=q.o&&o.key!==undefined&&o.key===q.o.key?q.i:-1;
   q.o=o;q.box=o.box||(q.box&&q.box.isConnected?q.box:document.createElement('div'));
   if(!o.box&&!q.box.isConnected){q.box.className='cinfo';el.insertAdjacentElement('afterend',q.box);}
-  if(!q.b.isConnected){if(cv)el.insertAdjacentElement('afterend',q.b);else el.insertBefore(q.b,el.firstChild);}
-  if(keep<0||keep>=o.n)keep=o.at>=0&&o.at<o.n?o.at:-1;q.set(keep);
-  if(!pgChart.out){pgChart.out=1;document.addEventListener('pointerdown',function(e){var c=pgChart.on;if(c&&e.pointerType!=='touch'&&!(e.target._pgc===c||c.box.contains(e.target)||(e.target.closest&&e.target.closest('svg')&&e.target.closest('svg')._pgc===c))){c.set(-1);pgChart.on=null;}});}}
+  if(!q.b.isConnected){if(q.cv)el.insertAdjacentElement('afterend',q.b);else el.insertBefore(q.b,el.firstChild);}
+  if(keep<0||keep>=o.n)keep=o.at>=0&&o.at<o.n?o.at:-1;q.set(keep);pgChartOut();}
+function pgChartNew(el){var cv=el.tagName==='CANVAS',b=cv?document.createElement('div'):document.createElementNS('http://www.w3.org/2000/svg','rect'),q=el._pgc={el:el,cv:cv,b:b,i:-1,set:function(i){pgChartSet(q,i);}};
+  el.style.cursor='pointer';el.style.touchAction='pan-y';el.style.webkitTapHighlightColor='transparent';b.setAttribute('class','pgband');
+  b.style.cssText=(cv?'position:absolute;background:#808080;opacity:.16':'fill:#808080;fill-opacity:.16')+';pointer-events:none;display:none';
+  var go=function(e){var i=pgChartAt(q,e);if(i>=0&&i!==q.i)q.set(i);};
+  el.addEventListener('pointermove',go);
+  el.addEventListener('pointerdown',function(e){var was=q.i;go(e);q.go=e.pointerType!=='touch'||was===q.i;});
+  el.addEventListener('pointerleave',function(e){if(q.o.leave&&e.pointerType==='mouse'){b.style.display='none';q.i=-1;}});
+  el.addEventListener('click',function(){if(q.o.open&&q.go&&q.i>=0)q.o.open(q.i);});return q;}
+function pgChartAt(q,e){var p=q.o,r,x,k=0;if(!p.n||(p.skip&&p.skip(e)))return -1;
+  if(q.cv)x=e.clientX-q.el.getBoundingClientRect().left;else{r=q.el.getScreenCTM();if(!r)return -1;x=(e.clientX-r.e)/r.a;}
+  for(var i=1;i<p.n;i++)if(Math.abs(p.x(i)-x)<Math.abs(p.x(k)-x))k=i;return k;}
+function pgChartSet(q,i){var p=q.o;q.i=i;if(i<0){q.b.style.display='none';q.box.innerHTML=p.hint||'';if(p.leave)q.box.style.display='none';return;}
+  if(p.leave)pgChartOpen(q);pgChartBand(q,i);q.box.innerHTML=p.html(i);}
+function pgChartOpen(q){var y=q.el.getBoundingClientRect().top;if(pgChart.on&&pgChart.on!==q)pgChart.on.set(-1);pgChart.on=q;q.box.style.display='block';
+  y=q.el.getBoundingClientRect().top-y;if(y)scrollBy(0,y);}   // 위 그래프의 상자가 닫혀도 이 그래프가 손 밑에서 밀려나지 않게
+function pgChartBand(q,i){var p=q.o,b=q.b,w=Math.min(p.right-p.left,Math.max(q.cv?1:8,p.w||(p.n>1?Math.abs(p.x(p.n-1)-p.x(0))/(p.n-1):0))),x=Math.max(p.left,Math.min(p.right-w,p.x(i)-w/2)),h=p.bottom-p.top;
+  if(q.cv){b.style.left=q.el.offsetLeft+x+'px';b.style.top=q.el.offsetTop+p.top+'px';b.style.width=w+'px';b.style.height=h+'px';}
+  else [['x',x],['y',p.top],['width',w],['height',h],['rx',2]].forEach(function(a){b.setAttribute(a[0],a[1]);});
+  b.style.display='';}
+function pgChartOut(){if(pgChart.out)return;pgChart.out=1;
+  document.addEventListener('pointerdown',function(e){var c=pgChart.on,t=e.target,g=t.closest&&t.closest('svg');
+    if(!c||e.pointerType==='touch'||t._pgc===c||c.box.contains(t)||(g&&g._pgc===c))return;c.set(-1);pgChart.on=null;});}
 function avg_(a) { var t = 0; a.forEach(function (x) { t += x; }); return t / a.length; }
 function featsOf(d, r) {
   var mon = d.map(function (x) { var e = function (v) { return v === '' || v == null ? null : +v; };
@@ -3028,6 +3031,6 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 </script>
 <script defer src="tk.js?v=4"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='1937ff9b';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='bb1f453d';verOn(PB)})();</script>
 </body>
 </html>
