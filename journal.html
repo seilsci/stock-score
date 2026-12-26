@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,tap,chart,score,cut,txt,css,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,tap,chart,score,cut,txt,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
@@ -217,6 +217,7 @@ function cutMap(t, i, end) {
 function cutGet(o, k) { var v = o[k]; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = null; } o[k] = v; } return v || null; }
 function usd2(v) { var a = Math.abs(v), r = Math.round(+(a + 'e2')) / 100; return (v < 0 ? '-' : '') + (r === r ? r : a).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ','); }
 function esc(s) { return pgEsc(s); }
+function pxS(v, us) { return us ? '$' + usd2(+v) : pgNum(Math.round(v)) + '원'; }
 function bigNum(v, us) {
   if (!(v > 0)) return '-';
   if (us) return '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : Math.round(v));
@@ -225,6 +226,25 @@ function bigNum(v, us) {
   return pgNum(Math.round(v / 1e4)) + '만원';
 }
 function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+x[2] || 0, o, c), Math.min(+x[3] || Infinity, o, c), c, +x[5] || 0]; }
+function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
+function cvReady(cv, H) {
+  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d');
+  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
+  return { g: g, W2: W2, H: H };
+}
+function cvInk() { return { fg: cssv('--fg'), mut: cssv('--mut'), line: cssv('--line'), buy: cssv('--buy'), sell: cssv('--sell'), maC: cssv('--ma'), seg: cssv('--seg'), card: cssv('--card') || '#fff' }; }
+function cvLine(g, x1, y1, x2, y2) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+function fnt(g, s) { g.font = s + ' -apple-system,sans-serif'; }
+function barTip(cv, head, v, prev, m6, m10, us) {
+  var c = v[3], px = function (x) { return pxS(x, us); }, row = function (l, a, p) { return '<div><span>' + l + '</span><span>' + a + (p ? ' ' + p : '') + '</span></div>'; };
+  var than = function (x) { var r = c / x - 1; return '<span style="color:var(--' + (r >= 0 ? 'buy' : 'sell') + ')">' + (r >= 0 ? '+' : '') + (r * 100).toFixed(1) + '%</span>'; };
+  if (!cv._info) { cv._info = document.createElement('div'); cv._info.className = 'cinfo'; cv.insertAdjacentElement('afterend', cv._info); }
+  cv._info.innerHTML = '<div class="ci-h">' + head + '</div><div class="ci-g">' + row('시가', px(v[0])) + row('종가', '<b>' + px(c) + '</b>') + row('고가', px(v[1])) + row('저가', px(v[2])) +
+    (prev ? row('전월 대비', '', than(prev)) : '') + (v[4] > 0 ? row('거래대금', '≈ ' + bigNum(v[4] * c, us)) + row('거래량', pgNum(Math.round(v[4])) + '주') : '') +
+    (m6 != null ? row('6이평', px(m6), than(m6)) : '') + (m10 != null ? row('10이평', px(m10), than(m10)) : '') + '</div>';
+  cv._info.style.display = 'block';
+}
 function verOn(pb) {
   var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
   function busy() { return pgTyping() || !!document.querySelector('#sc-modal.open'); }
@@ -821,16 +841,6 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
 
 /* ── 월봉 캔들 차트 (월 이평선: 한국 6·미국 10, 매수 ▲ · 매도 ▼, 마우스 올리면 시가·고가·저가·종가) ── */
 var BARS = null, BARS_P = null, BARS_U = {};
-/* 그래프들이 같이 쓰는 붓질 */
-function cvReady(cv,H){                      // 그래프 판 준비: 화면 배율에 맞춰 크기를 잡고 지움 → {g: 붓, W2: 폭, H: 높이}
-  var W2=cv.clientWidth||600, dpr=window.devicePixelRatio||1, g=cv.getContext('2d');
-  cv.width=W2*dpr; cv.height=H*dpr; cv.style.height=H+'px'; g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W2,H);
-  return {g:g,W2:W2,H:H};
-}
-function cvInk(){ return {fg:cssv('--fg'),mut:cssv('--mut'),line:cssv('--line'),buy:cssv('--buy'),sell:cssv('--sell'),maC:cssv('--ma'),seg:cssv('--seg'),card:cssv('--card')||'#fff'}; }      // 지금 바탕(밝게·어둡게)에 맞는 색
-function cvLine(g,x1,y1,x2,y2){ g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); }      // 곧은 선 하나
-function fnt(g,s){ g.font=s+' -apple-system,sans-serif'; }                      // 글자 크기·굵기('bold 10px')
-function maAt(cs,i,n){ if(i<n-1) return null; var t=0; for(var k=i-n+1;k<=i;k++) t+=cs[k]; return t/n; }      // i번째 달까지 n달 평균(이평). 달이 모자라면 null
 function barPos(u,ym){ var q=+ym; while(u.pos[q]==null && q>u.yms[0]) q--; return u.pos[q]==null?-1:u.pos[q]; }      // 연월 → 월봉 자리(빠진 달은 직전 달, 상장 전이면 -1)
 function ymOfDay(d){ d=String(d); return +d.slice(0,4)*100+ +d.slice(5,7); }     // '2026-11-05' → 202611
 function loadBars(cb){                       // 월봉 묶음(12.8MB, 받는 크기 4.6MB). 보유 종목의 이평을 적느라 열 때 바로 받음 — 통째로 풀지 않고 종목마다 잘라만 두고 barsFor가 쓸 때 풂
@@ -852,27 +862,12 @@ function barsFor(y, rawOverride){            // 종목 월봉(펼친 것). 예�
   return BARS_U[y] || (BARS_U[y]=unpackBars(raw, BARS._s||2));
 }
 function hideTip(){ document.querySelectorAll('canvas').forEach(function(c){ if(c._hi!=null){ c._hi=null; if(c._args) drawChart.apply(null,c._args); } }); }
-function chartTip(cv, ev, i){                // i = 월 위치
-  var G=cv._g, u=G.u, us=G.us, ym=u.yms[i], fm=function(v){ return pxS(v,us); };
-  var prev=i>0?u.c[i-1]:null, chg=prev?(u.c[i]/prev-1):null, m=G.ma[i], tags=[];
-  var nb=(G.ev.B[ym]||[]).length, ns=(G.ev.S[ym]||[]).length;
-  if(nb) tags.push('<span style="color:var(--buy)">▲ 구매'+(nb>1?' ×'+nb:'')+'</span>');
-  if(ns) tags.push('<span style="color:var(--sell)">▼ 판매'+(ns>1?' ×'+ns:'')+'</span>');
-  var cc=function(v){ return v==null?'':'<span style="color:'+(v>=0?'var(--buy)':'var(--sell)')+'">'+pc(v)+'</span>'; };
+function chartTip(cv, ev, i){                // 가리킨 달(i번째)의 값과 그달의 구매·판매를 그래프 아래 칸에. 다른 그래프에서 고른 것은 풂
+  var G=cv._g, u=G.u, ym=u.yms[i], tag=function(k,c,t){ var n=(G.ev[k][ym]||[]).length; return n?['<span style="color:var(--'+c+')">'+t+(n>1?' ×'+n:'')+'</span>']:[]; };
   if(window.pgChart&&pgChart.on) pgChart.on.set(-1);                           // 수익률 그래프에서 고른 칸도 풂
-  {                                            // 폰·PC 모두: 그래프를 가리지 않게 그래프 바로 아래 정보칸(2열)에 표시 — 다른 그래프를 짚으면 이전 칸은 닫음
-    document.querySelectorAll('.cinfo').forEach(function(e2){ if(e2!==cv._info) e2.style.display='none'; });
-    document.querySelectorAll('canvas').forEach(function(c2){ if(c2!==cv && c2._hi!=null){ c2._hi=null; if(c2._args) drawChart.apply(null,c2._args); } });
-    if(!cv._info){ cv._info=document.createElement('div'); cv._info.className='cinfo'; cv.insertAdjacentElement('afterend',cv._info); }
-    var C2=function(l,a,p){ return '<div><span>'+l+'</span><span>'+a+(p?' '+p:'')+'</span></div>'; };
-    cv._info.innerHTML='<div class="ci-h"><b>'+fmt(ym)+'</b> '+tags.join(' ')+'</div><div class="ci-g">'+
-      C2('시가',fm(u.o[i]))+C2('종가','<b>'+fm(u.c[i])+'</b>')+C2('고가',fm(u.h[i]))+C2('저가',fm(u.l[i]))+
-      (chg!=null?C2('전월 대비','',cc(chg)):'')+(u.v[i]>0?C2('거래대금','≈ '+bigNum(u.v[i]*u.c[i],us)):'')+
-      (u.v[i]>0?C2('거래량',pgNum(Math.round(u.v[i]))+'주'):'')+
-      (G.ma6&&G.ma6[i]!=null?C2('6이평',fm(G.ma6[i]),cc(u.c[i]/G.ma6[i]-1)):'')+
-      (m!=null?C2('10이평',fm(m),cc(u.c[i]/m-1)):'')+'</div>';
-    cv._info.style.display='block';
-  }
+  document.querySelectorAll('.cinfo').forEach(function(e2){ if(e2!==cv._info) e2.style.display='none'; });
+  document.querySelectorAll('canvas').forEach(function(c2){ if(c2!==cv && c2._hi!=null){ c2._hi=null; if(c2._args) drawChart.apply(null,c2._args); } });
+  barTip(cv,'<b>'+fmt(ym)+'</b> '+tag('B','buy','▲ 구매').concat(tag('S','sell','▼ 판매')).join(' '),[u.o[i],u.h[i],u.l[i],u.c[i],u.v[i]],i>0?u.c[i-1]:null,G.ma6&&G.ma6[i],G.ma[i],G.us);
 }
 function bindChart(cv){                      // 마우스·터치로 월을 가리키면 정보창, 옆으로 끌면 기간 이동 (한 번만 연결)
   if(cv._bound) return; cv._bound=true; cv.style.touchAction='pan-y';
@@ -1193,7 +1188,6 @@ function buyScore(x,ym){ return scoreOf(x.y,ym)??(x.brk?scoreFromBars(x.y,x.brk,
 function signNum(n){ return (n>=0?'+':'−')+pgNum(Math.abs(Math.round(n))); }      // 부호 붙은 숫자(빼기는 긴 −)
 function signWon(n){ return signNum(n)+'원'; }
 function qtyS(sh){ return usd2(+sh).replace(/\.?0+$/,'')+'주'; }                    // 소수 둘째 자리까지, 끝의 0은 뺌
-function pxS(v,us){ return us ? '$'+usd2(+v) : pgNum(Math.round(v))+'원'; }
 function prevYmOf(ym){ ym=+ym; return String(ym%100===1 ? ym-89 : ym-1); }
 
 var NEXTFD=null;
@@ -1609,7 +1603,6 @@ function holdLive(){                         // 보유 종목의 현재 월봉(�
   var ys=uniq((DATA.snapshots[ymsOf(LED).pop()]||[]).map(function(h){ return h.y; }));
   return ys.length?apiAsk('hold',ys.join(',')).catch(function(){ return null; }):null;
 }
-function barRow(x){ var c=+x[4], o=+x[1]||c; return [+x[0],o,Math.max(+x[2]||0,o,c),Math.min(+x[3]||Infinity,o,c),c,+x[5]||0]; }      // 시트의 월봉 한 줄 → [연월, 시가, 고가, 저가, 종가, 거래량](빈 칸은 종가로, 고가·저가는 몸통을 감싸게)
 function mergeLiveBars(live){                // 저장된 월봉(bars.json)에 받아 온 최신 월봉을 덮어쓰고 새 달은 덧붙임
   (live&&live.rows||[]).forEach(function(r){
     var u=barsFor(r['키']); if(!u) return;
@@ -2737,6 +2730,6 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 </script>
 <script defer src="tk.js?v=4"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='5cefcc06';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='8e67ed6b';verOn(PB)})();</script>
 </body>
 </html>

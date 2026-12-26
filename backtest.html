@@ -16,6 +16,7 @@ function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3}
 function pgEsc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 function usd2(v) { var a = Math.abs(v), r = Math.round(+(a + 'e2')) / 100; return (v < 0 ? '-' : '') + (r === r ? r : a).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ','); }
 function esc(s) { return pgEsc(s); }
+function pxS(v, us) { return us ? '$' + usd2(+v) : pgNum(Math.round(v)) + '원'; }
 function bigNum(v, us) {
   if (!(v > 0)) return '-';
   if (us) return '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : Math.round(v));
@@ -690,6 +691,6 @@ fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){
 }).catch(function(){});
 </script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='bdbfb535';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='6abfbc37';verOn(PB)})();</script>
 </body>
 </html>

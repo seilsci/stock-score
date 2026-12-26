@@ -195,6 +195,8 @@ function cutGet(o, k) { var v = o[k]; if (typeof v === 'string') { try { v = JSO
 // 달러: 소수 둘째 자리까지 = toLocaleString('en-US', {소수 2자리})와 같은 글자(120만 값으로 견줌). 그것은 부를 때마다 숫자 틀을 새로 만들어 느림. 'e2'로 자리를 옮겨 반올림해야 1.005 같은 값도 같음
 function usd2(v) { var a = Math.abs(v), r = Math.round(+(a + 'e2')) / 100; return (v < 0 ? '-' : '') + (r === r ? r : a).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ','); }
 function esc(s) { return pgEsc(s); }
+// 주가 하나(원화는 원 단위로)
+function pxS(v, us) { return us ? '$' + usd2(+v) : pgNum(Math.round(v)) + '원'; }
 // 큰 돈을 짧게(한국은 조·억, 미국은 B·M·K)
 function bigNum(v, us) {
   if (!(v > 0)) return '-';
@@ -206,6 +208,33 @@ function bigNum(v, us) {
 
 //@css 색 읽기: theme.css의 색 이름(--fg 등) → 지금 밝기 모드의 값(그래프를 그릴 때)
 function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+//@bar 월봉과 그 그래프(목록·매매일지): 봉 다듬기 · 이평 · 붓질 · 값 상자. 무엇을 어떻게 그리는지는 쪽마다 다름(notes/09). 색은 css, 글자는 txt 구역
+// 시트가 준 봉 한 줄 [연월, 시, 고, 저, 종, 거래량] → 숫자로. 빈 시가·고가·저가는 종가로 메움
+function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+x[2] || 0, o, c), Math.min(+x[3] || Infinity, o, c), c, +x[5] || 0]; }
+// i번째 달까지 n달 평균(이평). 달이 모자라면 null
+function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
+// 그래프 판 준비: 화면 배율에 맞춰 크기를 잡고 지움 → {g: 붓, W2: 폭, H: 높이}
+function cvReady(cv, H) {
+  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d');
+  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
+  return { g: g, W2: W2, H: H };
+}
+// 지금 바탕(밝게·어둡게)에 맞는 색
+function cvInk() { return { fg: cssv('--fg'), mut: cssv('--mut'), line: cssv('--line'), buy: cssv('--buy'), sell: cssv('--sell'), maC: cssv('--ma'), seg: cssv('--seg'), card: cssv('--card') || '#fff' }; }
+// 곧은 선 하나 · 글자 크기와 굵기('bold 10px')
+function cvLine(g, x1, y1, x2, y2) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
+function fnt(g, s) { g.font = s + ' -apple-system,sans-serif'; }
+// 가리킨 달의 값 상자: 그래프를 가리지 않게 바로 아래 두 줄로(폰·PC 같음). head 머리 글 · v [시, 고, 저, 종, 거래량] · prev 전달 종가 · m6, m10 그달 이평(없으면 null) · us 미국
+function barTip(cv, head, v, prev, m6, m10, us) {
+  var c = v[3], px = function (x) { return pxS(x, us); }, row = function (l, a, p) { return '<div><span>' + l + '</span><span>' + a + (p ? ' ' + p : '') + '</span></div>'; };
+  var than = function (x) { var r = c / x - 1; return '<span style="color:var(--' + (r >= 0 ? 'buy' : 'sell') + ')">' + (r >= 0 ? '+' : '') + (r * 100).toFixed(1) + '%</span>'; };
+  if (!cv._info) { cv._info = document.createElement('div'); cv._info.className = 'cinfo'; cv.insertAdjacentElement('afterend', cv._info); }
+  cv._info.innerHTML = '<div class="ci-h">' + head + '</div><div class="ci-g">' + row('시가', px(v[0])) + row('종가', '<b>' + px(c) + '</b>') + row('고가', px(v[1])) + row('저가', px(v[2])) +
+    (prev ? row('전월 대비', '', than(prev)) : '') + (v[4] > 0 ? row('거래대금', '≈ ' + bigNum(v[4] * c, us)) + row('거래량', pgNum(Math.round(v[4])) + '주') : '') +
+    (m6 != null ? row('6이평', px(m6), than(m6)) : '') + (m10 != null ? row('10이평', px(m10), than(m10)) : '') + '</div>';
+  cv._info.style.display = 'block';
+}
 
 //@chk 새 판 확인 켜기: 열고 3초 뒤·돌아올 때 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(pb)과 다르면 한 번만 새로 받아 새로고침(공통 pgVer).
 // 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거")
