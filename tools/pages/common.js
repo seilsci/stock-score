@@ -47,6 +47,10 @@ function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3}
 //@esc 태그 막기: 시트·사용자가 적은 글을 화면(HTML)에 넣을 때마다. 따옴표 둘도 막아 속성 안에 넣어도 됨(보이는 글자는 그대로). 빈 값(null)을 빈 글로 볼지는 쪽마다 자기 esc에서
 function pgEsc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 
+//@tap 요소 찾기와 누르기 잇기(2026-12-26, 가계부·매매일지가 같은 코드를 따로 두던 것): $(id) = id로 요소 하나, onTap(el, sel, fn) = el 안에서 sel에 맞는 것마다 누르면 fn(그것, 누름)
+function $(id){return document.getElementById(id);}
+function onTap(el,sel,fn){el.querySelectorAll(sel).forEach(function(b){b.onclick=function(ev){fn(b,ev);};});}
+
 //@amt 금액 입력(2026-12-22 사용자 "코드 실수를 줄이고 같은 작업 같은 결과"): 글자에서 숫자를 읽는 규칙 한 벌 — 서버 amt_·needAmt_(apps-common)와 같음.
 // pgAmt('1,234원') = 1234, 숫자가 하나도 없으면 NaN(글자만 적은 것을 0이나 '지우기'로 저장하지 않게). 문자·표에서 뽑은 숫자나 날짜가 섞인 칸에는 쓰지 않음
 function pgAmt(v){return /\d/.test(v)?Number(String(v).replace(/[^\d.-]/g,'')):NaN;}

@@ -139,20 +139,40 @@ const taps = async ([sel, set, max]) => {
   for (const i of want) { document.getElementById('sc-modal').classList.remove('open'); run(); const e = L()[i]; if (!e) { out.push(i + ' 없음'); continue; } let bad = ''; try { e.click(); } catch (x) { bad = String(x); } await STILL$(); out.push(kind[i] + ' ' + PG$() + bad); if (/h-tg|lr-h|rc-r|sd-tg|clk/.test(kind[i])) { const f = document.querySelector('.lr-c.open .fold-b, .h-cv.open .fold-b'); if (f) { f.click(); await STILL$(); out.push(' 접기 ' + PG$()); } } }
   run(); return out;
 };
-// 내 일지(?x=1): 체결·현금·시세·후보·마감 직전 모드를 섞어 다시 그리고, 보유 줄·추천 줄·점수·체결 카드를 몇 개씩 눌러 봄(바깥 받기는 막아 둠)
+// 내 일지(?x=1): 체결·현금·시세·후보·마감 직전 모드를 섞어 다시 그리고, 보유 줄·추천 줄·점수·체결 카드를 몇 개씩 눌러 봄(바깥 받기는 막아 둠). 비용 자료를 아직 못 받은 때·'지울까요?'에 아니요도
 const mine = async ([seed, n, big]) => {
-  const r = R$(seed), pick = PICK$(r), out = [], A0 = MYREC.api, P0 = MYPRE.rows, card = document.getElementById('my-card'), cnt = {}; HALT$();
+  const r = R$(seed), pick = PICK$(r), out = [], A0 = MYREC.api, P0 = MYPRE.rows, C0 = COSTS, card = document.getElementById('my-card'), cnt = {}, count = k => { cnt[k] = (cnt[k] || 0) + 1; }; HALT$(); window.confirm = () => r() < .8;
+  // 시세: 실시간이나 직전 종가를 종목마다 있기도 없기도
+  const quote = now => {
+    MYLIVE = {}; MYPX = {}; if (r() < .4) MYLIVE['KRW=X'] = { px: 1300 + r() * 200, t: now, src: 'yahoo' };
+    myCalc().pos.forEach(p => {
+      const c = (p.code || '').toUpperCase(), us = p.cur === 'USD', px = p.qty > 0 ? p.cost / p.qty / (us ? 1300 : 1) * (.5 + r()) : 100; if (!c) return;
+      const q = { px: us ? Math.round(px * 100) / 100 : Math.round(px), chg: r() - .5, pct: r() < .1 ? null : r() * 9 - 4, cur: r() < .05 ? pick(['KRW', 'USD']) : us ? 'USD' : 'KRW', src: us ? 'yahoo' : 'naver', t: now - Math.floor(r() * 9e4) };
+      if (r() < .55) MYLIVE[c] = q; else if (r() < .5) MYPX[c] = { px: q.px, cur: q.cur, date: pick(['2026-12-21', '2026-12-18']) };
+    });
+  };
+  // 추천 자료: 후보 일부·돌파월 없는 것·이미 가진 회사, 마감 직전 모드의 금리·수급
+  const advice = () => {
+    const held = myCalc().pos.filter(p => p.qty > 0 && p.code), rows = A0.rows.filter(() => r() < .6).map(x => r() < .1 && held.length ? Object.assign({}, x, { 이름: pick(held).name }) : r() < .1 ? Object.assign({}, x, { 돌파월: '', 차트: [] }) : x);
+    MYREC.api = r() < .05 ? null : { rows: r() < .1 ? [] : rows, rateUp: r() < .5 }; MYREC.open = {}; document.getElementById('my-rec-b')._h = ''; document.getElementById('my-pre-b')._h = '';
+    MYPRE.on = r() < .3; MYPRE.rows = r() < .1 ? null : P0.filter(() => r() < .7); MYPRE.rateBack = [r() < .5, r() < .5]; MYPRE.flow = {};
+    P0.forEach(x => { if (r() < .5) MYPRE.flow[x.코드] = { fv: (r() - .5) * 1e10, iv: (r() - .5) * 1e10 }; });
+  };
+  // 무엇이 나왔나 세기(섞은 것이 정말 여러 경우를 지나는지 보려고)
+  const tally = () => { const R = MYREC.api && COSTS && myRecCompute(myCalc().pos.filter(p => p.qty > 0)); if (!R) return; ['sells', 'watch'].forEach(k => { if (R.P[k].length) count(k); }); if (R.P2.buys.length) count('산것'); if (R.P2.skipped.length) count('못삼'); if (R.nobars.length) count('월봉없음'); };
+  let bad = ''; const html = id => H$(document.getElementById(id).outerHTML), safe = f => { try { f(); } catch (e) { bad = String(e).slice(0, 90); } };
+  const look = t => { out.push(t + [H$(card.innerHTML), html('my-dock'), html('my-ret'), H$([...card.querySelectorAll('input')].map(i => i.value).join('|')), H$(JSON.stringify([MY.map(x => x.id), MYDEL]))].join(' ') + [...card.querySelectorAll('canvas')].filter(c => c.offsetParent).map(CV$).join('·') + bad); };
+  const taps = [['#my-hold tr.clk', 2], ['#my-hold .lr-sc[data-hs]', 1], ['#my-hold [data-delk]', 1], ['#my-rec-b .rc-r.clk', 2], ['#my-rec-b .lr-sc[data-rs]', 1], ['#my-list .my-cn', 1], ['#my-list .lr-sc', 1], ['#my-list [data-del]', 1], ['#my-sp tr.pk', 1], ['#my-list .my-jy button', 1]].flatMap(([sel, k]) => Array(k).fill(sel));
   for (let j = 0; j < n; j++) {
-    MY = MIXMY$(r, pick(big ? [40, 90, 160] : [0, 1, 4, 12, 30])); MYLIVE = {}; MYPX = {}; MYPRE.on = r() < .3; const now = Date.now();
-    myCalc().pos.forEach(p => { const c = (p.code || '').toUpperCase(), us = p.cur === 'USD', px = p.qty > 0 ? p.cost / p.qty / (us ? 1300 : 1) * (.5 + r()) : 100, q = { px: us ? Math.round(px * 100) / 100 : Math.round(px), chg: r() - .5, pct: r() < .1 ? null : r() * 9 - 4, cur: r() < .05 ? 'KRW' : us ? 'USD' : 'KRW', src: us ? 'yahoo' : 'naver', t: now - Math.floor(r() * 9e4) }; if (!c) return; if (r() < .55) MYLIVE[c] = q; else if (r() < .5) MYPX[c] = { px: q.px, cur: q.cur, date: pick(['2026-12-21', '2026-12-18']) }; });
-    if (r() < .4) MYLIVE['KRW=X'] = { px: 1300 + r() * 200, t: now, src: 'yahoo' }; MYCASH = pick([0, 0, 5e6, 9e7, -3e6]); CASHSIGN = MYCASH < 0 || r() < .1 ? -1 : 1; MY_VIEW = pick(['card', 'list']); MYJ_Y = pick([null, '2024']); MY_SIDE = pick(['B', 'S']); MYSHOWN = {}; MYH_OPEN = {}; MYREC.open = {};
-    const held = myCalc().pos.filter(p => p.qty > 0 && p.code), rows = A0.rows.filter(() => r() < .6).map(x => r() < .1 && held.length ? Object.assign({}, x, { 이름: pick(held).name }) : r() < .1 ? Object.assign({}, x, { 돌파월: '', 차트: [] }) : x); MYREC.api = r() < .05 ? null : { rows: r() < .1 ? [] : rows, rateUp: r() < .5 }; MYPRE.rows = r() < .1 ? null : P0.filter(() => r() < .7); MYPRE.rateBack = [r() < .5, r() < .5]; MYPRE.flow = {}; P0.forEach(x => { if (r() < .5) MYPRE.flow[x.코드] = { fv: (r() - .5) * 1e10, iv: (r() - .5) * 1e10 }; }); const rec = document.getElementById('my-rec-b'); rec._h = ''; document.getElementById('my-pre-b')._h = '';
-    let bad = ''; const look = t => { const e = [...document.querySelectorAll('#my-card canvas')].filter(c => c.offsetParent).map(CV$).join('·'); out.push(j + t + H$(card.innerHTML) + ' ' + H$(document.getElementById('my-dock').outerHTML) + ' ' + H$(document.getElementById('my-ret').innerHTML) + ' ' + H$([...card.querySelectorAll('input')].map(i => i.value).join('|')) + e + bad); };
-    try { renderMy(); } catch (e) { bad = String(e).slice(0, 90); } look(''); const R = MYREC.api && myRecCompute(myCalc().pos.filter(p => p.qty > 0)); if (R) ['sells', 'watch'].forEach(k => { if (R.P[k].length) cnt[k] = (cnt[k] || 0) + 1; }); if (R && R.P2.buys.length) cnt.산것 = (cnt.산것 || 0) + 1; if (R && R.P2.skipped.length) cnt.못삼 = (cnt.못삼 || 0) + 1; if (R && R.nobars.length) cnt.월봉없음 = (cnt.월봉없음 || 0) + 1;
-    for (const [sel, k] of [['#my-hold tr.clk', 2], ['#my-hold .lr-sc[data-hs]', 1], ['#my-rec-b .rc-r.clk', 2], ['#my-rec-b .lr-sc[data-rs]', 1], ['#my-list .my-cn', 1], ['#my-list .lr-sc', 1], ['#my-sp tr.pk', 1], ['#my-list .my-jy button', 1]]) for (let i = 0; i < k; i++) {
-      const L = [...document.querySelectorAll(sel)]; if (!L.length || r() < .5) continue; const e = L[Math.floor(r() * L.length)]; try { e.click(); } catch (x) { bad = String(x).slice(0, 90); } look(' ' + sel); out.push(H$(document.getElementById('sc-content').innerHTML)); if (/hold tr|rc-r/.test(sel) && r() < .5) { rec._h = ''; MYSHOWN = {}; renderMy(); look(' 다시'); } }
+    MY = MIXMY$(r, pick(big ? [40, 90, 160] : [0, 1, 4, 12, 30])); if (r() < .08) MY = MY.filter(t => t.side === 'D'); MYDEL = []; COSTS = r() < .08 ? null : C0; quote(Date.now()); advice();
+    MYCASH = pick([0, 0, 5e6, 9e7, -3e6]); CASHSIGN = MYCASH < 0 || r() < .1 ? -1 : 1; MY_VIEW = pick(['card', 'list']); MYJ_Y = pick([null, '2024']); MY_SIDE = pick(['B', 'S']); MYSHOWN = {}; MYH_OPEN = {};
+    bad = ''; safe(renderMy); look(j + ''); tally();
+    for (const sel of taps) {
+      const L = [...document.querySelectorAll(sel)]; if (!L.length || r() < .5) continue; safe(() => L[Math.floor(r() * L.length)].click()); look(' ' + sel); out.push(html('sc-content'));
+      if (/hold tr|rc-r/.test(sel) && r() < .5) { document.getElementById('my-rec-b')._h = ''; MYSHOWN = {}; safe(renderMy); look(' 다시'); }
+    }
   }
-  document.getElementById('sc-modal').classList.remove('open'); return [JSON.stringify(cnt), ...out];
+  COSTS = C0; MYREC.api = A0; MYPRE.rows = P0; document.getElementById('sc-modal').classList.remove('open'); return [JSON.stringify(cnt), ...out];
 };
 // 마감 직전 셈(myPreEval): 돌파·따라가기·익절·유예가 고루 나오게 만든 가짜 월봉에 지금 값을 넣어 → 답의 지문
 const closing = ([seed, n]) => {

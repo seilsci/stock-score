@@ -53,9 +53,9 @@ def put(html, name=''):
     bad = [w for w in want if w not in P]
     if bad:
         sys.exit(f'{name}: 없는 구역 {",".join(bad)} (있는 것: {",".join(P)})')
-    fn = {k: re.findall(r'^function (\w+)\(', v, re.M) for k, v in P.items()}
+    fn = {k: re.findall(r'^function ([\w$]+)\(', v, re.M) for k, v in P.items()}
     rest = html[:m.start()] + html[m.end():]
-    use = lambda f, s: re.search(r'(?<![\w.])' + f + r'(?=[(.,)\s;])', s)
+    use = lambda f, s: re.search(r'(?<![\w.$])' + re.escape(f) + (r'\(' if f == '$' else r'(?=[(.,)\s;])'), s)   # $는 글('$12')·정규식 끝에도 나와 괄호가 붙은 것만
     miss = [k for k in P if k not in want and any(use(f, rest) or any(use(f, P[w]) for w in want) for f in fn[k])]
     idle = [w for w in want if fn[w] and not any(use(f, rest) or any(use(f, P[k]) for k in want if k != w) for f in fn[w])]
     if miss or idle:
