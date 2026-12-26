@@ -1,10 +1,10 @@
 // 매매일지(journal.html)를 고치기 전·후로 견줄 때의 순서(household-ledger의 same_page.js가 읽음, 혼자 돌리지 않음): 화면 안에서 장부·거래·예정 주문·내 체결을 마구 섞어 다시 그리고, 셈하는 함수에 마구 만든 값을 넣고, 누를 수 있는 것을 하나씩 눌러 봄
 // 언제: 모양과 값이 전과 같아야 하는 정리(함수 나누기·묶기)를 한 뒤. 만든 까닭: 2026-12-26 함수 나누기(household-ledger notes/18) — 진짜 장부 한 벌로는 갈라지는 곳의 절반도 안 지나감(못 산 종목·첫날 구매·금융소득세 등이 없음)
 // 쓰는 법: 고치기 전 화면을 폴더에 베껴 두고(html·js·css와 tools/learn/costs.json·tools/learn/result/*.json·tools/symbols.json), 옆에 있는 household-ledger에서
-//   W=393 node tools/test/same_page.js <옛 폴더> <stock-score 폴더> <stock-score>/tools/test/orders/journal.js [달|차트|수익률|셈|시작|예정|예정누르기|누르기|내일지|마감|입력칸|내누르기 …]   (폭 1280도. 묶음마다 10~60초, 넷까지 동시에)
+//   W=393 node tools/test/same_page.js <옛 폴더> <stock-score 폴더> <stock-score>/tools/test/orders/journal.js [달|차트|수익률|셈|시작|예정|예정누르기|누르기|내일지|마감|묻기|입력칸|내누르기 …]   (폭 1280도. 묶음마다 10~60초, 넷까지 동시에)
 // 통과 기준: 묶음마다 '모두 같음'. 함수 이름이 바뀌면 아래에서 부르는 것(planCore·simulateFrom·myPreEval·myCalc·render…·drawChart)도 고침
 const M = require('../mock'), K = require('../cases/stock'), { servers } = require('../page');
-/* global AMT, BARS, BARS_U, BENCH, CASHSIGN, COSTS, DATA, EXIT_C, FEAT_IX, FIRST_YM, G, HOLD_OVER, LED, LED0, MT_KEY, MT_PICKED, MY, MYBARS_TRY, MYCASH, MYDEL, MYH_OPEN, MYINFO, MYJ_Y, MYLIVE, MYLIVE_BUSY, MYLIVE_CODES, MYLIVE_TIMER, MYPRE, MYPX, MYPX_BUSY, MYREC, MYRM, MYSHOWN, MYS_SORT, MY_SIDE, MY_VIEW, NEXTFD, PLAN, PLAN_YM, REASON, RET, RETY, RETY_SEL, SC_CACHE, SEL_HOLD, SEL_YM, SNAP0, SOLD_LIMIT, SOLD_SORT, START_Y, START_YM, SUBV, SYM, W, XMODE, barsFor, calcRets, chartTip, decPlanOf, drawChart, eqAlloc, exitFor, fdNextOf, finOfYear, isUSy, loadBars, loadCosts, loadSym, myAutoFee, myCalc, myEventsOf, myMonthlyRet, myPreCands, myPreEval, myPreKey, myPreLoad, myPreRender, myPxInfo, myRecCompute, myRecLoad, myRecRender, myRetRender, mySave, mySellNet, mySellPick, myThisYm, nextYmOf, pgChart, planCore, planHoldings, prevYmOf, renderAll, renderCumChart, renderHoldings, renderLedger, renderMonthTable, renderMy, renderMySold, renderNav, renderPlanView, renderRetChart, renderSoldList, renderStartCard, renderSummary, renderYearChart, showPane, simulateFrom, syncMsg, tradesOf, usGainOfYear, C$, CV$, H$, HALT$, HAVE$, KEYS$, MIXLED$, MIXMY$, PG$, PICK$, PUSH$, R$, STILL$ */
+/* global AMT, API, BARS, BARS_U, BENCH, CASHSIGN, COSTS, DATA, EXIT_C, FEAT_IX, FIRST_YM, G, HOLD_OVER, LED, LED0, MT_KEY, MT_PICKED, MY, MYBARS_TRY, MYCASH, MYDEL, MYH_OPEN, MYINFO, MYJ_Y, MYLIVE, MYLIVE_BUSY, MYLIVE_CODES, MYLIVE_HOLD, MYLIVE_N, MYLIVE_TIMER, MYPRE, MYPX, MYPX_BUSY, MYPX_T, MYPX_TRY, MYREC, MYRM, MYSHOWN, MYS_SORT, MY_SIDE, MY_VIEW, NEXTFD, PLAN, PLAN_YM, REASON, RET, RETY, RETY_SEL, SC_CACHE, SEL_HOLD, SEL_YM, SNAP0, SOLD_LIMIT, SOLD_SORT, START_Y, START_YM, SUBV, SYM, W, XMODE, barsFor, calcRets, chartTip, decPlanOf, drawChart, eqAlloc, exitFor, fdNextOf, finOfYear, holdLive, isUSy, loadBars, loadCosts, loadSym, mergeLiveBars, myAcInput, myAutoFee, myBarKey, myCalc, myEventsOf, myFetchPx, myHoldBars, myLivePoll, myMonthlyRet, myPreCands, myPreEval, myPreFlowNeed, myPreKey, myPreLoad, myPreRender, myPxInfo, myRecCompute, myRecLoad, myRecRender, myRetRender, mySave, mySellNet, mySellPick, myThisYm, nextYmOf, pgChart, planCore, planHoldings, prevYmOf, renderAll, renderCumChart, renderHoldings, renderLedger, renderMonthTable, renderMy, renderMySold, renderNav, renderPlanView, renderRetChart, renderSoldList, renderStartCard, renderSummary, renderYearChart, showPane, simulateFrom, syncMsg, tradesOf, usGainOfYear, C$, CV$, H$, HALT$, HAVE$, KEYS$, MIXLED$, MIXMY$, PG$, PICK$, PUSH$, R$, STILL$ */
 
 const LIB = () => {
   if (navigator.clipboard) navigator.clipboard.writeText = () => Promise.resolve();   // 시험 창엔 클립보드 권한이 없음
@@ -205,8 +205,10 @@ const mine = async ([seed, n, big]) => {
   // 추천 자료: 후보 일부·돌파월 없는 것·이미 가진 회사, 마감 직전 모드의 금리·수급
   const advice = () => {
     const held = myCalc().pos.filter(p => p.qty > 0 && p.code), rows = A0.rows.filter(() => r() < .6).map(x => r() < .1 && held.length ? Object.assign({}, x, { 이름: pick(held).name }) : r() < .1 ? Object.assign({}, x, { 돌파월: '', 차트: [] }) : x);
-    MYREC.api = r() < .05 ? null : { rows: r() < .1 ? [] : rows, rateUp: r() < .5 }; MYREC.open = {}; document.getElementById('my-rec-b')._h = ''; document.getElementById('my-pre-b')._h = '';
-    MYPRE.on = r() < .3; MYPRE.rows = r() < .1 ? null : P0.filter(() => r() < .7); MYPRE.rateBack = [r() < .5, r() < .5]; MYPRE.flow = {};
+    if (r() < .2 && rows.length) rows.push(Object.assign({}, rows[0], { 최근종가: rows[0].최근종가 * 1.2, 차트: rows[0].차트.slice(1) }));      // 같은 종목이 두 번 온 것(뒤의 것을 씀)
+    MYREC.api = r() < .05 ? null : { rows: r() < .1 ? [] : rows, rateUp: r() < .5 }; MYREC.open = {}; document.getElementById('my-rec-b')._h = null; document.getElementById('my-pre-b')._h = null;
+    MYPRE.on = r() < .5; myCalc().pos.forEach(p => { const u = r() < .5 && p.code && barsFor(myBarKey(p.code)), L = u ? u.c.slice(-10) : []; if (u) MYLIVE[p.code.toUpperCase()] = { px: L.reduce((a, b) => a + b, 0) / L.length * pick([.8, .95, 1.05, 2.2]), chg: 1, cur: p.cur, t: Date.now() }; });
+    MYPRE.rows = r() < .1 ? null : P0.filter(() => r() < .7).map(x => r() < .15 ? Object.assign({}, x, { 차트: x.차트.slice(0, -1) }) : x); MYPRE.rateBack = [r() < .5, r() < .5]; MYPRE.flow = {};
     P0.forEach(x => { if (r() < .5) MYPRE.flow[x.코드] = { fv: (r() - .5) * 1e10, iv: (r() - .5) * 1e10 }; });
   };
   // 무엇이 나왔나 세기(섞은 것이 정말 여러 경우를 지나는지 보려고)
@@ -215,12 +217,13 @@ const mine = async ([seed, n, big]) => {
   const look = t => { out.push(t + [H$(card.innerHTML), html('my-dock'), html('my-ret'), H$([...card.querySelectorAll('input')].map(i => i.value).join('|')), H$(JSON.stringify([MY.map(x => x.id), MYDEL]))].join(' ') + [...card.querySelectorAll('canvas')].filter(c => c.offsetParent).map(CV$).join('·') + bad); };
   const taps = [['#my-hold tr.clk', 2], ['#my-hold .lr-sc[data-hs]', 1], ['#my-hold [data-delk]', 1], ['#my-rec-b .rc-r.clk', 2], ['#my-rec-b .lr-sc[data-rs]', 1], ['#my-list .my-cn', 1], ['#my-list .lr-sc', 1], ['#my-list [data-del]', 1], ['#my-sp tr.pk', 1], ['#my-list .my-jy button', 1]].flatMap(([sel, k]) => Array(k).fill(sel));
   for (let j = 0; j < n; j++) {
-    MY = MIXMY$(r, pick(big ? [40, 90, 160] : [0, 1, 4, 12, 30])); if (r() < .08) MY = MY.filter(t => t.side === 'D'); MYDEL = []; COSTS = r() < .08 ? null : C0; quote(Date.now()); advice();
+    MY = MIXMY$(r, pick(big ? [40, 90, 160] : [0, 1, 4, 12, 30])); if (r() < .08) MY = MY.filter(t => t.side === 'D'); MYDEL = []; MY.forEach(t => { if (r() < .04) t.d = '2003-04-1' + t.id % 10; });      // 상장한 지 얼마 안 돼 산 때의 점수가 없는 것
+    COSTS = r() < .08 ? null : C0; quote(Date.now()); advice();
     MYCASH = pick([0, 0, 5e6, 9e7, -3e6]); CASHSIGN = MYCASH < 0 || r() < .1 ? -1 : 1; MY_VIEW = pick(['card', 'list']); MYJ_Y = pick([null, '2024']); MY_SIDE = pick(['B', 'S']); MYSHOWN = {}; MYH_OPEN = {};
-    bad = ''; safe(renderMy); look(j + ''); tally();
+    bad = ''; safe(renderMy); look(j + ''); tally(); const kept = ['my-rec-b', 'my-pre-b'].map(i => document.getElementById(i).querySelector('.rc-g, .pre-b')); safe(renderMy); out.push('그대로 둠 ' + kept.map(e => !e || e.isConnected));
     for (const sel of taps) {
       const L = [...document.querySelectorAll(sel)]; if (!L.length || r() < .5) continue; safe(() => L[Math.floor(r() * L.length)].click()); look(' ' + sel); out.push(html('sc-content'));
-      if (/hold tr|rc-r/.test(sel) && r() < .5) { document.getElementById('my-rec-b')._h = ''; MYSHOWN = {}; safe(renderMy); look(' 다시'); }
+      if (/hold tr|rc-r/.test(sel) && r() < .5) { document.getElementById('my-rec-b')._h = null; MYSHOWN = {}; safe(renderMy); look(' 다시'); }
     }
   }
   COSTS = C0; MYREC.api = A0; MYPRE.rows = P0; document.getElementById('sc-modal').classList.remove('open'); return [JSON.stringify(cnt), ...out];
@@ -235,16 +238,64 @@ const closing = ([seed, n]) => {
   }
   MYLIVE = L0; return [JSON.stringify(cnt), H$(out.join()), ...out.filter((x, i) => i % 97 === 0)];
 };
+// 시트에 묻는 것(시세·월봉·후보·수급·종목 찾기): 답을 지어냄(빈 답·실패·야후 코드 이름으로 온 답·빈 칸이 있는 월봉) → 무엇을 물었나와 받은 뒤의 값
+const asks = async ([seed, n]) => {
+  const r = R$(seed), pick = PICK$(r), out = [], K0 = [window.fetch, window.renderMy, MYPX, MYLIVE, C$(MYREC), C$(MYPRE), MYLIVE_CODES, MYLIVE_HOLD, MYPX_TRY, MYCASH], has = KEYS$().slice(0, 12), wait = ms => new Promise(z => setTimeout(z, ms)); let log = []; HALT$(); await wait(50);
+  const bars = () => Array.from({ length: Math.floor(r() * 5) }, (_, i) => [r() < .1 ? '199001' : String(202608 + i), r() < .2 ? '' : 10 + r(), r() < .2 ? 0 : 12 + r(), r() < .2 ? '' : 8 + r(), 9 + 2 * r(), r() < .3 ? null : 1e4 * r()]);
+  const price = v => Object.fromEntries(v.split(',').filter(() => r() < .8).map(c => [c, { px: Math.round(r() * 1e4), cur: pick(['USD', 'KRW']) }]));
+  const row = () => ({ 코드: pick(['aapl', '005930']), 시장: pick(['US', 'KOSPI', 'KOSDAQ']), 이름: 'n', 차트: bars(), 신호: '확인' });
+  const make = { live: price, px: price, hold: v => ({ rows: v.split(',').map(k => ({ 키: k, 차트: r() < .1 ? undefined : bars() })) }), pre: () => ({ rows: r() < .2 ? undefined : [row(), row()], rateBack: r() < .5 ? [true] : undefined, updated: { 한국: '2026-12-22 15:31' } }), flow: v => Object.fromEntries(v.split(',').map(c => [c, { fv: r(), iv: -r() }])), q: v => r() < .3 ? { err: 1 } : [{ code: 'Q1', name: v + ' 하나', mk: 'US' }, { code: 'Q1', name: '겹침', mk: 'US' }, { code: '005930', name: '삼성전자', mk: 'KOSPI' }], '': () => ({ rows: [row()], rateUp: true }) };
+  window.renderMy = () => { log.push('그림'); };
+  window.fetch = (u, o) => { if (!String(u).startsWith(API)) return K0[0](u, o); const [k, v] = decodeURIComponent(String(u).replace(API, '').replace(/^[?&]/, '')).split('='); log.push(k + '=' + (v || '') + (o ? ' 보냄' : '')); if (r() < .12) return Promise.reject(new Error('끊김')); const a = r() < .06 ? null : (make[k] || (() => null))(v); return Promise.resolve({ json: () => Promise.resolve(a) }); };
+  for (let j = 0; j < n; j++) {
+    const codes = [...new Set(Array.from({ length: pick([0, 1, 3, 150]) }, () => pick(['BRK B', 'brk.b', '005930', '000660', 'AAPL', 'X' + Math.floor(r() * 90), 'Y' + Math.floor(r() * 90)])))]; log = [];
+    MYPX = {}; MYLIVE = {}; MYPX_TRY = {}; MYPX_T = r() < .5 ? 0 : Date.now() - pick([0, 17e5]); MYPX_BUSY = MYLIVE_BUSY = MYREC.busy = MYPRE.busy = MYPRE.flowBusy = false; MYREC.t = MYPRE.t = MYPRE.flowT = 0; MYPRE.on = r() < .8; MYPRE.err = false; MYPRE.flowKey = ''; MYPRE.flow = {}; MYREC.api = MYPRE.rows = MYPRE.rateBack = MYPRE.codes = null; MYLIVE_N = pick([0, 0, 1, 2]); MYLIVE_CODES = codes.join(); MYLIVE_HOLD = Object.fromEntries(codes.filter(() => r() < .5).map(c => [c, 1]));
+    myFetchPx(codes); await wait(2); myFetchPx(codes); await wait(2); myLivePoll(); await wait(2); clearTimeout(MYLIVE_TIMER); myPreLoad(); await wait(2); myPreFlowNeed(codes); await wait(2); myPreFlowNeed(codes); await wait(2);
+    const keys = has.filter(() => r() < .3), keep = has.map(k => C$(barsFor(k))); myRecLoad(keys); await wait(2); mergeLiveBars(await holdLive()); const seen = has.map(k => H$(JSON.stringify(barsFor(k)))).join(); has.forEach((k, i) => Object.assign(barsFor(k), keep[i]));
+    MYREC.busy = false; MYREC.t = 0; MYCASH = pick([0, 1e6]); myRecRender(r() < .5 ? [] : has.slice(0, 2).map(k => ({ key: k, code: k.replace(/\.K[SQ]$/, ''), name: k, qty: 1, cost: 1e4, open: '2026-03-02', cur: isUSy(k) ? 'USD' : 'KRW' }))); await wait(2);
+    await new Promise(z => myHoldBars(pick(has), a => { log.push('월봉 ' + JSON.stringify(a)); z(); }));
+    if (j % 4 === 0) { document.getElementById('my-n').value = pick(['없는종목' + j, '삼성전자', ' zz' + j + ' ']); myAcInput(); await wait(420); log.push(document.getElementById('my-ac').innerHTML); }
+    out.push(JSON.stringify([log, MYPX, MYLIVE, MYPRE, MYREC, seen], (k, v) => ['t', 'flowT', 'ev'].includes(k) || k === 'up' && !v ? undefined : v));
+  }
+  [window.fetch, window.renderMy, MYPX, MYLIVE, MYREC, MYPRE, MYLIVE_CODES, MYLIVE_HOLD, MYPX_TRY, MYCASH] = K0; HALT$(); return out;
+};
 // 체결 넣는 칸(wireMy): 칸을 하나씩 치고 고르고 → 고르기 목록·수수료·세금·알림 글, 넣기·백업·합치기·바꾸기까지
 const typing = async () => {
-  HALT$(); const $ = i => document.getElementById(i), out = [], card = $('my-card'), rec = $('my-rec-b'); MYSHOWN = {}; const see = w => out.push(w + ' ' + ['my-d', 'my-n', 'my-k', 'my-c2', 'my-q', 'my-p', 'my-fx', 'my-f', 'my-t2', 'my-cash', 'my-bk-t'].map(i => $(i).value).join('|').slice(0, 300) + ' ' + $('my-msg').textContent + ' ' + $('my-fa').textContent + $('my-ta').textContent + $('my-fxl').style.display + $('my-ac').hidden + $('my-cash-k').textContent + ' ' + MY.length + '/' + MYDEL.length + ' ' + MYCASH + ' ' + H$(card.innerHTML) + H$(JSON.stringify([MY, MYDEL])));
-  const put = (i, v, kind) => { $(i).value = v; $(i).dispatchEvent(new Event(kind || 'input', { bubbles: true })); }, on = i => { $(i).click(); }, side = v => card.querySelector('.my-seg [data-side="' + v + '"]').click(), LA = []; window.alert = t => { LA.push('알림 ' + t); }; window.confirm = t => { LA.push('묻기 ' + t); return !/삭제 안 함/.test(t); };
-  MY = MIXMY$(R$(5), 12); MYDEL = []; renderMy(); see('처음'); on('my-add'); see('빈 채로'); put('my-n', '삼성'); await STILL$(); see('이름 치기'); $('my-n').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); see('엔터'); put('my-q', '7'); put('my-p', '1000'); see('수량·가격'); on('my-add'); await STILL$(); see('넣기'); put('my-d', ''); on('my-add'); see('날짜 빼고'); put('my-d', '2026-12-03'); put('my-n', '애플'); await STILL$(); const d = $('my-ac').querySelector('div'); if (d) d.click(); see('목록에서 고름');
-  put('my-c2', 'USD', 'change'); see('달러'); put('my-q', '2'); put('my-p', '10.5'); see('달러 수량'); put('my-f', '9'); see('수수료 직접'); put('my-f', ''); see('수수료 지움'); put('my-t2', '3'); see('세금 직접'); on('my-add'); see('달러 넣기'); put('my-c2', 'KRW', 'change'); see('원'); side('S'); see('매도'); const pk = $('my-sp').querySelectorAll('tr.pk'); for (const i of [0, 1, 2]) if (pk[i]) { $('my-sp').querySelectorAll('tr.pk')[i].click(); see('팔 종목 ' + i); }
-  on('my-add'); see('팔기'); put('my-n', '없는 것'); put('my-k', 'NOPE'); put('my-q', '5'); put('my-p', '5'); on('my-add'); see('없는 것 팔기'); side('B'); see('매수');
-  for (const v of ['100', '-50', '', '0', 'x']) { put('my-cash', v); see('현금 치기 ' + v); $('my-cash').dispatchEvent(new Event('change')); rec._h = ''; see('현금 ' + v); on('my-cash-s'); see('부호'); }
-  on('my-exp'); see('내보내기'); on('my-imp2'); see('그대로 합치기'); const tx = JSON.parse($('my-bk-t').value); $('my-bk-t').value = JSON.stringify([...tx.slice(0, 3), Object.assign({}, tx[0], { id: 77, qty: 1 })]); on('my-imp2'); see('하나 더하기'); on('my-imp'); see('바꾸기'); for (const v of ['', '{', '{}', '[{}]', '[null]']) { $('my-bk-t').value = v; on('my-imp'); see('깨진 글 ' + v); on('my-imp2'); see('깨진 글 합치기 ' + v); }
-  const x = card.querySelector('[data-del]'); if (x) { x.click(); see('체결 지우기'); } const k = card.querySelector('[data-delk]'); if (k) { k.click(); see('종목 지우기'); } card.querySelectorAll('.my-vt button').forEach(b => { b.click(); see('보기 ' + b.dataset.v); }); const jm = card.querySelector('.my-jm button'); if (jm) { jm.click(); see('달로'); } out.push(...LA); return out;
+  HALT$(); MYSHOWN = {}; showPane('log');
+  const $ = i => document.getElementById(i), out = [], said = [], card = $('my-card'), rec = $('my-rec-b'), nap = ms => new Promise(z => setTimeout(z, ms));
+  const put = (i, v, kind) => { $(i).value = v; $(i).dispatchEvent(new Event(kind || 'input', { bubbles: true })); }, on = i => { $(i).click(); }, tell = (i, kind) => { $(i).dispatchEvent(new Event(kind)); };
+  const side = v => { card.querySelector('.my-seg [data-side="' + v + '"]').click(); }, first = s => { const e = card.querySelector(s); if (e) e.click(); }, picks = () => $('my-sp').querySelectorAll('tr.pk');
+  window.alert = t => { said.push('알림 ' + t); }; window.confirm = t => { said.push('묻기 ' + t); return true; }; window.prompt = (t, v) => { said.push('적기 ' + t + v); return null; };
+  // 칸마다의 글, 어느 칸에 있나, 알림·자동 수수료 글, 체결 수, 현금, 카드와 자료의 지문
+  const see = w => {
+    const v = ['my-d', 'my-n', 'my-k', 'my-c2', 'my-q', 'my-p', 'my-fx', 'my-f', 'my-t2', 'my-cash', 'my-bk-t'].map(i => $(i).value).join('|').slice(0, 300), t = ['my-msg', 'my-fa', 'my-ta', 'my-cash-k', 'my-pre-t'].map(i => $(i).textContent).join('|');
+    out.push([w, v, document.activeElement.id, t, $('my-fxl').style.display, $('my-ac').hidden, MY.length + '/' + MYDEL.length, MYCASH, CASHSIGN, H$(card.innerHTML), H$(JSON.stringify([MY, MYDEL]))].join(' '));
+  };
+  const quotes = () => myCalc().pos.forEach((p, i) => {
+    const c = (p.code || '').toUpperCase(), q = { px: p.cur === 'USD' ? 12.345 + i : 1234.6 + i, chg: 1, cur: p.cur, t: Date.now() }; if (i % 3 === 0) MYLIVE[c] = q; else if (i % 3 === 1) MYPX[c] = q;
+  });
+  const cash = v => [['현금 치기 ' + v, () => { $('my-cash').focus(); put('my-cash', v); }], ['현금 ' + v, () => { tell('my-cash', 'change'); rec._h = null; }], ['부호', () => on('my-cash-s')]];
+  const paste = v => [['바꾸기 ' + v, () => { $('my-bk-t').value = v; on('my-imp'); }], ['합치기 ' + v, () => on('my-imp2')]];
+  const steps = [
+    ['처음', () => { MY = MIXMY$(R$(5), 12); MYDEL = []; renderMy(); }], ['빈 채로', () => on('my-add')],
+    ['이름 치기', () => { put('my-n', '삼성'); return STILL$(); }], ['엔터', () => { $('my-n').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }], ['수량·가격', () => { put('my-q', '7'); put('my-p', '1000'); }],
+    ['넣기', () => { on('my-add'); return STILL$(); }], ['날짜 빼고', () => { put('my-d', ''); on('my-add'); }], ['목록에서 고름', async () => { put('my-d', '2026-12-03'); put('my-n', '애플'); await STILL$(); first('#my-ac div'); }],
+    ['이름 칸으로 돌아옴', () => { $('my-ac').hidden = true; tell('my-n', 'focus'); }], ['이름 칸을 떠남', () => { tell('my-n', 'blur'); return nap(320); }], ['빈 이름 칸으로', () => { put('my-n', ''); $('my-ac').hidden = true; tell('my-n', 'focus'); }],
+    ['가격 0', () => { put('my-n', '가'); put('my-q', '3'); put('my-p', '0'); on('my-add'); }], ['코드만', () => { put('my-n', ''); put('my-k', 'aapl'); put('my-p', '5'); on('my-add'); }],
+    ['달러', () => put('my-c2', 'USD', 'change')], ['달러 수량', () => { put('my-q', '2'); put('my-p', '10.5'); }], ['수수료 직접', () => put('my-f', '9')], ['수수료 지움', () => put('my-f', '')], ['세금 직접', () => put('my-t2', '3')],
+    ['달러 넣기', () => on('my-add')], ['원', () => put('my-c2', 'KRW', 'change')], ['매도', () => side('S')], ['시세 있는 보유', () => { MY = MIXMY$(R$(9), 40).filter(t => t.side === 'B'); quotes(); renderMy(); }],
+    ...Array.from({ length: 9 }, (_, i) => ['팔 종목 ' + i, () => { if (!picks()[i]) return; if (i % 4 === 1) put('my-fx', i > 4 ? '' : '1111'); put('my-d', ['2026-12-03', '2021-05-04', ''][i % 3]); picks()[i].click(); }]),
+    ['이름만 ETF로', () => { put('my-n', 'KODEX 200'); put('my-d', '2021-05-04'); put('my-p', '5000'); }], ['이름만 바꿈', () => put('my-n', '그냥')],
+    ['팔기', () => { MY = MIXMY$(R$(5), 12); renderMy(); put('my-d', '2026-12-03'); if (picks()[0]) picks()[0].click(); put('my-n', '내 것'); on('my-add'); }],
+    ['없는 것 팔기', () => { put('my-n', '없는 것'); put('my-k', 'NOPE'); put('my-q', '5'); put('my-p', '5'); on('my-add'); }], ['매수', () => side('B')], ['구매추천 탭', () => showPane('rec')], ...['100', '7', '-50', '', '0', 'x'].flatMap(cash),
+    ['치는 중에 시세가 옴', () => { $('my-cash').focus(); put('my-cash', '123'); rec._h = null; renderMy(); }], ['치다가 부호', () => on('my-cash-s')], ['다른 기기에서 온 현금', () => { $('my-cash').blur(); MYCASH = -5e6; CASHSIGN = 1; renderMy(); }],
+    ['동기화 키', () => on('my-sync-k')], ['마감 직전 켬', () => on('my-pre-t')], ['마감 직전 끔', () => on('my-pre-t')], ['매매일지 탭', () => showPane('log')], ['내보내기', () => on('my-exp')], ['그대로 합치기', () => on('my-imp2')],
+    ['하나 더하기', () => { const L = JSON.parse($('my-bk-t').value); $('my-bk-t').value = JSON.stringify([...L.slice(0, 3), Object.assign({}, L[0], { id: 77, qty: 1 })]); on('my-imp2'); }], ['바꾸기', () => on('my-imp')],
+    ...['', '{', '{}', '[{}]', '[null]', '[{"id":1,"d":"2026-01-01"}]', '[{"id":1,"side":"B"}]'].flatMap(paste), ['체결 지우기', () => first('[data-del]')], ['종목 지우기', () => first('[data-delk]')],
+    ['보기 1', () => first('.my-vt button:first-child')], ['보기 2', () => first('.my-vt button:last-child')], ['달로', () => first('.my-jm button')]
+  ];
+  for (const [w, f] of steps) { await f(); see(w); }
+  return out.concat(said);
 };
 const base = { url: 'journal.html', now: K.now, first: 6000, init: LIB }, srv = sheets => () => { const o = { now: () => K.now, net: { up: 1, log: [], rate: 'wave' } }, s = servers({ st: Object.assign(K.sheets(M), sheets) }, { now: o.now, spare: 990, fetch: K.fake(o) }); s.st.updateAll(); return s; };
 const run = (f, ...a) => p => p.evaluate(f, a), ready = ['월봉까지 받기', p => p.evaluate(async () => { await new Promise(z => loadBars(z)); await new Promise(z => loadCosts(z)); await STILL$(); }), 300];
@@ -259,6 +310,7 @@ module.exports = {
   내일지: own([['섞기', run(mine, 61, 45), 300], ['체결 많이', run(mine, 62, 12, 1), 300], ['내 판매 목록', run(solds, 63, 12, 1), 300]]),
   마감: own([['섞은 월봉', run(closing, 71, 4000), 300]]),
   입력칸: own([['치고 누르기', run(typing), 900]]),
+  묻기: own([['지어낸 답', run(asks, 91, 60), 300]]),
   내누르기: own([['체결', p => p.evaluate(() => { HALT$(); MY = MIXMY$(R$(8), 30); MYCASH = 2e7; showPane('log'); renderMy(); }), 900], ['매매일지', run(taps, '#my-card, #my-dock', 'MYSHOWN={};MYH_OPEN={};MYREC.open={};document.getElementById("my-rec-b")._h="";MY=MIXMY$(R$(8),30);MYDEL=[];MY_VIEW="card";MY_SIDE="B";renderMy()', 3), 900], ['구매추천', run(taps, '#my-card', 'showPane("rec");MYSHOWN={};MYREC.open={};document.getElementById("my-rec-b")._h="";MY=MIXMY$(R$(8),30);renderMy()', 3), 900]]),
   시작: page([['다시 셈', run(sims, 41, 40), 300], ['시작 카드', p => p.evaluate(async () => { const out = []; for (const s of ['201105', '202004', '202612', '200502']) { START_Y = s.slice(0, 4); const b = () => document.querySelector('#start-card [data-sm="' + s + '"]'); renderStartCard(); if (!b()) { out.push('없음'); continue; } b().click(); await STILL$(); out.push(s + H$(document.querySelector('main').innerHTML)); } return out; }), 1500]]),
   예정: page([['예정 달', p => p.evaluate(async () => { SEL_YM = PLAN_YM; renderAll(); await STILL$(); return H$(document.querySelector('main').innerHTML); }), 1500], ['섞기', run(planViews, 51, 90), 300]]),
