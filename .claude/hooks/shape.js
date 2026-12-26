@@ -4,7 +4,7 @@
 //   ④를 더한 까닭(2026-12-26 사용자 "함수 하나에 일 하나를 공통 지침 아홉째로 … 넣어줘"): 글로만 두면 새 코드에서 큰 함수가 또 생김
 // 받는 것: 파일 이름 → 글(Map). 내는 것: [{file, line, key, say}] — key는 줄 번호가 없는 이름이라, filecheck.js가 견줄 커밋에도 있던 것은 빼고 새로 생긴 것만 막음
 // 까닭을 적으면 지나감(gs_check.js와 같은 약속): ①은 반복문 바로 윗줄~그 줄, ②는 그 함수 안이나 바로 위, ④는 그 함수 안이나 바로 위에 "나누지 않은 까닭: …"
-// 못 보는 것: ①~③은 VBA(.bas)와 화면(.html — 만든 쪽은 주석을 빼고 올림), ④는 .php·.sh·.ps1, 함수 밖에 바로 적은 코드, 짧지만 뜻이 다른 일이 섞인 함수. 배열에 모으는 함수가 조건에 따라 가끔 시트를 읽는 것, 적힌 주석이 맞는 말인지
+// 못 보는 것: ①~③은 VBA(.bas)와 화면(.html — 만든 쪽은 주석을 빼고 올림), ④는 .php·.sh·.ps1, 짧지만 뜻이 다른 일이 섞인 함수. 배열에 모으는 함수가 조건에 따라 가끔 시트를 읽는 것, 적힌 주석이 맞는 말인지
 const path = require('path'), { parse, inline } = require('./names.js');
 
 // 시트를 실제로 읽고 쓰는 부름(IO)과, 손에 쥐기만 하는 부름(HOLD: 반복해도 거의 공짜라 ②에서만 봄)
@@ -89,8 +89,9 @@ function head(file, code, text, out) {
 }
 
 // ④ 함수 하나에 일 하나: 조건·반복으로 갈라지는 곳이 BIG을 넘는 함수. 안쪽의 이름 있는 함수는 따로 셈
+// 이름 없는 함수(누르기 연결 따위)·적자마자 부르는 함수·함수 밖에 바로 적은 코드도 셈(2026-12-26: 항공권의 누르기 함수가 73인데 이름이 없어 못 셌음)
 // 기준이 40인 까닭: 보통 함수는 2~4이고, 정할 때 잰 10곳의 함수 7,747개 가운데 40을 넘는 것은 61개뿐 → 멀쩡한 것은 안 막고 아주 큰 것만 잡음
-const BIG = 40, WHY = /나누지\s*않은\s*까닭/;
+const BIG = 40, WHY = /나누지\s*않은\s*까닭/, OUT = '함수 밖의 코드', HEAD = 25;   // 함수 밖의 코드는 까닭을 파일 머리(HEAD줄 안)에서 찾음
 const MADE = /^(household|todo|flight)\/index\.html$/;   // 만든 화면은 주석이 없어 까닭을 못 봄 → 원본이 있는 저장소에서 봄
 const FORK = /^((If|For|ForIn|ForOf|While|DoWhile)Statement|ConditionalExpression|LogicalExpression|CatchClause)$/;
 
@@ -103,24 +104,32 @@ function nameOf(n, code) {
   if (n.type === 'Property' || n.type === 'MethodDefinition') return fn(n.value) ? text(n.key) : '';
   return '';
 }
+// 이름 없는 함수를 부를 말 = 그것을 넘긴 곳(app.addEventListener('click') 따위). 줄 번호를 안 쓰는 까닭: 줄이 밀려도 전부터 있던 것으로 알아보게
+function handedTo(call, code) {
+  const at = call ? code.slice(call.callee.start, call.callee.end).replace(/\s+/g, ' ').slice(-40) + '(' + ((call.arguments[0] || {}).raw || '') + ')' : '';
+  return '이름 없는 함수 ' + at;
+}
 // 스크립트 하나 → 기준을 넘는 함수 [{name, line, ways 갈라지는 곳, told 까닭을 적었는지}]
 function waysJs({ code, module }) {
-  const notes = [], list = []; let tree;
+  const notes = [], list = [{ name: OUT, ways: 1, loose: true }]; let tree;   // loose = 그 안의 이름 없는 함수를 따로 셈(아니면 감싼 함수에 더함)
   try { tree = parse(code, module, notes); } catch (e) { return []; }   // 문법은 다른 점검이 말함
-  const see = (n, f, stmt) => {
+  const see = (n, f, stmt, call) => {
     if (!n || typeof n.type !== 'string') return;
     const from = /(Declaration|Statement)$/.test(n.type) ? n.start : stmt;   // const a = …는 const부터가 그 문장
-    const name = nameOf(n, code);
-    if (name) { f = { name, n, from, ways: 1 }; list.push(f); }
-    if (f && (FORK.test(n.type) || (n.type === 'SwitchCase' && n.test))) f.ways++;
-    for (const k in n) [].concat(n[k]).forEach(v => { if (v && typeof v === 'object') see(v, f, from); });
+    const now = !!call && call.callee === n, bare = f.loose && FN.test(n.type) && (now ? '바로 부르는 함수' : handedTo(call, code)), name = nameOf(n, code) || bare;
+    if (name) { f = { name, n, from, ways: 1, loose: now }; list.push(f); }
+    if (FORK.test(n.type) || (n.type === 'SwitchCase' && n.test)) f.ways++;
+    if (/^(Call|New)Expression$/.test(n.type)) call = n;
+    for (const k in n) [].concat(n[k]).forEach(v => { if (v && typeof v === 'object') see(v, f, from, call); });
   };
-  see(tree, null, 0);
-  return list.filter(f => f.ways > BIG).map(f => ({ name: f.name, ways: f.ways, line: lineAt(code, f.n.start), told: nearNote(code, notes, aboveOf(code, notes, f.from), f.n.end, WHY) }));
+  see(tree, list[0], 0, null);
+  const told = f => f.n ? nearNote(code, notes, aboveOf(code, notes, f.from), f.n.end, WHY) : notes.some(x => WHY.test(x.value) && lineAt(code, x.start) <= HEAD);
+  return list.filter(f => f.ways > BIG).map(f => ({ name: f.name, ways: f.ways, line: f.n ? lineAt(code, f.n.start) : 1, told: told(f) }));
 }
 // 파이썬·VBA는 파서가 없어 글로 셈: 따옴표 안과 주석을 비우고, 줄마다 갈라지는 말을 셈
 const TEXT = {
   py: {
+    loose: true,   // 함수 밖에 바로 적은 코드도 있음
     blank: /("""|''')[^]*?\1|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g,
     open: /^(\s*)(?:async )?def (\w+)/,
     note: /^\s*[#@]/,
@@ -136,7 +145,8 @@ const TEXT = {
   },
 };
 function waysText(code, how) {
-  const raw = code.split(/\r?\n/), L = code.replace(how.blank, m => m.replace(/[^\n]/g, ' ')).split(/\r?\n/), open = [], list = [];
+  const raw = code.split(/\r?\n/), L = code.replace(how.blank, m => m.replace(/[^\n]/g, ' ')).split(/\r?\n/), open = [];
+  const out = { name: OUT, line: 1, ways: 1, told: WHY.test(raw.slice(0, HEAD).join('\n')) }, list = how.loose ? [out] : [];
   const end = i => { const f = open.pop(); f.told = WHY.test(raw.slice(f.from, i).join('\n')); };
   L.forEach((l, i) => {
     while (open.length && how.shut(l, open[open.length - 1], i ? L[i - 1] : '')) end(i);
@@ -145,7 +155,7 @@ function waysText(code, how) {
       let from = i; while (from > 0 && how.note.test(raw[from - 1])) from--;   // 바로 위의 주석부터
       const f = { name: m[2], line: i + 1, ways: 1, deep: m[1].length, from }; open.push(f); list.push(f);
     }
-    if (open.length) open[open.length - 1].ways += (l.match(how.fork) || []).length;
+    (open[open.length - 1] || out).ways += (l.match(how.fork) || []).length;
   });
   while (open.length) end(L.length);
   return list;
@@ -157,7 +167,7 @@ function big(file, code, out) {
   const list = how ? waysText(code, how) : parts.flatMap(p => waysJs(p).map(f => ({ ...f, line: f.line + p.line - 1 })));
   list.filter(f => f.ways > BIG && !f.told).forEach(f => out.push({
     file, line: f.line, key: '큰 함수 ' + f.name,
-    say: '함수 하나가 여러 일을 함: ' + f.name + '(갈라지는 곳 ' + f.ways + ', ' + BIG + '까지) — 이름 하나로 말할 수 있는 일로 나누거나, 꼭 하나여야 하면 그 함수에 "나누지 않은 까닭: …"',
+    say: '함수 하나가 여러 일을 함: ' + f.name + '(갈라지는 곳 ' + f.ways + ', ' + BIG + '까지) — 이름 하나로 말할 수 있는 일로 나누거나, 꼭 하나여야 하면 그 함수(함수 밖이면 파일 머리)에 "나누지 않은 까닭: …"',
   }));
 }
 
