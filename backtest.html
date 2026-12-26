@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,ver,num,esc,txt,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,ver,num,esc,txt,stat,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
 function pgSoon(busy,go){if(pgSoon.w)return;var t=function(){if(busy&&busy())return;clearInterval(pgSoon.w);go();};pgSoon.w=setInterval(t,1500);t();}
@@ -23,6 +23,13 @@ function bigNum(v, us) {
   if (v >= 1e12) return (v / 1e12).toFixed(2) + '조원';
   if (v >= 1e8) return pgNum(Math.round(v / 1e8)) + '억원';
   return pgNum(Math.round(v / 1e4)) + '만원';
+}
+function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
+  fetch('tools/learn/result/site_stats.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (S) {
+    if (!S) return;
+    document.querySelectorAll('[data-st]').forEach(function (e) { var v = S.text && S.text[e.getAttribute('data-st')]; if (v != null && v !== '') e.textContent = v; });
+    if (then) then(S);
+  }).catch(function () {});
 }
 function verOn(pb) {
   var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
@@ -682,15 +689,12 @@ a14:{t:'미리 확보한 세금 몫은 4월 말 구매에 쓰지 않는다',w:'2
 })();
 </script>
 <script>
-// 장부에서 계산한 숫자(tools/learn/11_site.js → result/site_stats.json)로 [data-st] 글자를 바꿈. 파일이 없으면 HTML에 적힌 값 그대로.
-fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){ return r.ok?r.json():null; }).then(function(S){
-  if(!S) return;
-  document.querySelectorAll('[data-st]').forEach(function(e){ var v=S.text&&S.text[e.getAttribute('data-st')]; if(v!=null&&v!=='') e.textContent=v; });
+siteStats(function(S){                           // 글자 말고 막대 너비([data-stw])와 연도별 그래프의 '지금 규칙' 선도 장부 값으로
   document.querySelectorAll('[data-stw]').forEach(function(e){ var v=S.num&&S.num[e.getAttribute('data-stw')]; if(v!=null) e.style.width=v+'%'; });
   if(window.oyUpdate&&S.oy) window.oyUpdate(S.oy);
-}).catch(function(){});
+});
 </script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='6abfbc37';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='126c718d';verOn(PB)})();</script>
 </body>
 </html>

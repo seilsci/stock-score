@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,tap,score,cut,txt,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,tap,score,cut,txt,keep,stat,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
@@ -65,19 +65,24 @@ function gbmEval(x) {
   for (var i = 0; i < G.trees.length; i++) { var T = G.trees[i], nd = 0; while (T.f[nd] >= 0) nd = x[T.f[nd]] <= T.t[nd] ? T.l[nd] : T.r[nd]; s += T.v[nd]; }
   return s;
 }
+function shuffled(n, times, fn) {
+  var idx = [], seed = 12345, i, k, tmp, rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  for (i = 0; i < n; i++) idx.push(i);
+  for (var t = 0; t < times; t++) {
+    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
+    fn(idx);
+  }
+}
 function gbmShapley(x0) {
-  var n = G.feats.length, ref = G.feats.map(function (p) { return p.med != null ? p.med : p.m; }), P = 300, idx = [], seed = 12345, phiS = [], phiR = [], i, k;
-  for (i = 0; i < n; i++) { idx.push(i); phiS.push(0); phiR.push(0); }
-  var rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-  for (var t = 0; t < P; t++) {
-    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); var tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
+  var ref = G.feats.map(function (p) { return p.med != null ? p.med : p.m; }), P = 300, zero = function () { return 0; }, phiS = ref.map(zero), phiR = ref.map(zero);
+  shuffled(ref.length, P, function (idx) {
     var cur = ref.slice(), r = G.base, sc = rawToScore(r);
-    for (i = 0; i < n; i++) {
-      var j = idx[i]; if (x0[j] === cur[j]) continue;
+    idx.forEach(function (j) {
+      if (x0[j] === cur[j]) return;
       cur[j] = x0[j]; var r2 = gbmEval(cur), sc2 = rawToScore(r2);
       phiR[j] += r2 - r; phiS[j] += sc2 - sc; r = r2; sc = sc2;
-    }
-  }
+    });
+  });
   return { pts: phiS.map(function (v) { return v / P; }), raw: phiR.map(function (v) { return v / P; }) };
 }
 function gbmExplain(fv, light) {
@@ -93,14 +98,11 @@ function rawToScore(raw) {
   return lo / (pct.length - 1) * 100;
 }
 function shapleyPoints(contribs, b) {
-  var n = contribs.length, phi = [], P = 1500, idx = [], seed = 12345, i, k;
-  for (i = 0; i < n; i++) { phi.push(0); idx.push(i); }
-  var rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-  for (var t = 0; t < P; t++) {
-    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); var tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
-    var r = b, prev = rawToScore(b);
-    for (i = 0; i < n; i++) { r += contribs[idx[i]]; var cur = rawToScore(r); phi[idx[i]] += cur - prev; prev = cur; }
-  }
+  var P = 1500, phi = contribs.map(function () { return 0; }), base = rawToScore(b);
+  shuffled(contribs.length, P, function (idx) {
+    var r = b, prev = base;
+    idx.forEach(function (j) { r += contribs[j]; var cur = rawToScore(r); phi[j] += cur - prev; prev = cur; });
+  });
   return phi.map(function (x) { return x / P; });
 }
 function explainFv(fv, light) {
@@ -198,6 +200,20 @@ function bigNum(v, us) {
   if (v >= 1e8) return pgNum(Math.round(v / 1e8)) + '억원';
   return pgNum(Math.round(v / 1e4)) + '만원';
 }
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsPut(o) { try { for (var k in o) { if (o[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, o[k]); } return true; } catch (e) { return false; } }
+function myMode() {
+  var m = /[?&]x=([01])(&|$)/.exec(location.search), on = m ? m[1] === '1' : lsGet('jx') === '1';
+  if (m) lsPut({ jx: on ? '1' : null });
+  return on;
+}
+function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
+  fetch('tools/learn/result/site_stats.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (S) {
+    if (!S) return;
+    document.querySelectorAll('[data-st]').forEach(function (e) { var v = S.text && S.text[e.getAttribute('data-st')]; if (v != null && v !== '') e.textContent = v; });
+    if (then) then(S);
+  }).catch(function () {});
+}
 function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+x[2] || 0, o, c), Math.min(+x[3] || Infinity, o, c), c, +x[5] || 0]; }
 function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
@@ -248,7 +264,7 @@ function chOf(t) {
 }
 var LITE_P = getT(API + '?lite=1'), CH_P = null;
 LITE_P.catch(function () {});
-try { if (!localStorage.getItem('dataChU')) { CH_P = getT(API + '?ch=1', chOf); CH_P.catch(function () {}); } } catch (e) {}
+if (!lsGet('dataChU')) { CH_P = getT(API + '?ch=1', chOf); CH_P.catch(function () {}); }
 </script>
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 theme.css → 글꼴 CSS를 다 받아야 첫 화면이 그려짐). 글꼴이 늦으면 기본 글꼴로 먼저 보임 -->
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -482,8 +498,8 @@ a{color:inherit}
 <div id="sc-modal"><div id="sc-box"><div id="sc-body"></div></div></div>
 <script>
 var DATA = null, M = 'KR', S = '매수', SEL = null, LIST = [], CH_LOADING = false, SC_WAIT = null;
-try { if (/[?&]x=1(&|$)/.test(location.search)) localStorage.setItem('jx', '1'); else if (/[?&]x=0(&|$)/.test(location.search)) localStorage.removeItem('jx'); if (localStorage.getItem('jx') === '1') { document.getElementById('tj').href = 'journal.html?x=1#log'; document.getElementById('tr').href = 'journal.html?x=1#ret'; } } catch (e) {}
-try { M = localStorage.getItem('m') || 'KR'; S = localStorage.getItem('s') || '매수'; } catch (e) {}
+if (myMode()) { $('tj').href = 'journal.html?x=1#log'; $('tr').href = 'journal.html?x=1#ret'; }
+M = lsGet('m') || M; S = lsGet('s') || S;
 
 // 확인 후보는 월말 종가로 확정됨 → 기준일이 그 달 마지막 날이 아니면 잠정(월 중 가격으로 조건을 넘긴 것, 월말에 빠질 수 있음)
 function provisional(d) {
@@ -696,20 +712,20 @@ function showScore(r) {
 document.getElementById('sc-modal').onclick = function (ev) { if (ev.target === this) this.classList.remove('open'); };
 
 document.querySelectorAll('.tab[data-m]').forEach(function (t) {
-  t.onclick = function () { M = t.dataset.m; try { localStorage.setItem('m', M); } catch (e) {} render(); };
+  t.onclick = function () { M = t.dataset.m; lsPut({ m: M }); render(); };
 });
 document.querySelectorAll('.seg button').forEach(function (b) {
-  b.onclick = function () { S = b.dataset.s; try { localStorage.setItem('s', S); } catch (e) {} render(); };
+  b.onclick = function () { S = b.dataset.s; lsPut({ s: S }); render(); };
 });
 // 지난번에 받은 자료를 먼저 보여 주고(즉시), 새 자료는 뒤에서 받아 바꿈. 목록(작음)과 월봉 차트(큼)는 따로 받고 따로 저장
 // 목록은 받은 글자 그대로 저장(2026-12-14: 예전엔 차트를 붙인 뒤 저장해 dataCh와 차트가 두 번 들어갔음). LT = 지금 화면에 그린 목록 글자
 var cached = false, CH = null, CHU = '', LT = '';
 try {
-  var t0 = localStorage.getItem('dataLite') || '', c0 = JSON.parse(t0 || localStorage.getItem('dataCache') || 'null');      // dataCache = 예전 방식(차트까지 한 덩어리) 저장분
+  var t0 = lsGet('dataLite') || '', c0 = JSON.parse(t0 || lsGet('dataCache') || 'null');      // dataCache = 예전 방식(차트까지 한 덩어리) 저장분
   if (c0 && c0.rows) { DATA = c0; cached = true; LT = t0; }
-  localStorage.removeItem('dataCache');                                                                    // 2MB가 넘어 저장 공간을 차지하므로 지움
+  lsPut({ dataCache: null });                                                                    // 2MB가 넘어 저장 공간을 차지하므로 지움
 } catch (e) {}
-try { CH = chOf(localStorage.getItem('dataCh') || 'null'); CHU = CH && CH.charts ? JSON.stringify(CH.updated) : ''; } catch (e) { CH = null; }
+try { CH = chOf(lsGet('dataCh') || 'null'); CHU = CH && CH.charts ? JSON.stringify(CH.updated) : ''; } catch (e) { CH = null; }
 function chart(r) { var c = CH && CH.charts && cutGet(CH.charts, keyOf(r)); return c || r['차트']; }   // 이 줄의 월봉. 예전 방식 저장분은 줄 안에 들어 있음
 function loadCharts(p) {
   CH_LOADING = true;
@@ -718,8 +734,7 @@ function loadCharts(p) {
     CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); drawChart();
     var mo = document.getElementById('sc-modal');
     if (SC_WAIT && mo.classList.contains('open')) showScore(SC_WAIT);
-    try { localStorage.setItem('dataCh', c.t); localStorage.setItem('dataChU', CHU); }
-    catch (e) { try { localStorage.removeItem('dataCh'); localStorage.removeItem('dataChU'); } catch (e2) {} }   // 저장 공간이 모자라면 다음에 다시 받음
+    if (!lsPut({ dataCh: c.t, dataChU: CHU })) lsPut({ dataCh: null, dataChU: null });   // 저장 공간이 모자라면 다음에 다시 받음
   }).catch(function () { CH_LOADING = false; drawChart(); if (SC_WAIT) { var w = SC_WAIT; SC_WAIT = null; showScore(w); } });
 }
 render();
@@ -735,7 +750,7 @@ function loadLite(p) {
     if (t === LT && DATA) { var u = document.getElementById('upd'); u.textContent = u.textContent.replace(' · 새 데이터 확인 중…', '').replace(' (새로고침 실패, 지난 데이터)', ''); }
     else {
       DATA = d; LT = t; render();
-      try { localStorage.setItem('dataLite', t); } catch (e) {}
+      lsPut({ dataLite: t });
     }
     if (!CH_LOADING && JSON.stringify(d.updated) !== CHU) loadCharts();       // 차트는 시트가 새로 갱신됐을 때만 다시 받음(받는 중이면 그대로)
   }).catch(function (e) {
@@ -763,15 +778,9 @@ document.addEventListener('visibilitychange', refreshIfStale);
 window.addEventListener('focus', refreshIfStale);
 window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt = 0; refreshIfStale(); } });
 </script>
-<script>
-// 장부에서 계산한 숫자(tools/learn/11_site.js → result/site_stats.json)로 [data-st] 글자를 바꿈. 파일이 없으면 HTML에 적힌 값 그대로.
-fetch('tools/learn/result/site_stats.json',{cache:'no-cache'}).then(function(r){ return r.ok?r.json():null; }).then(function(S){
-  if(!S) return;
-  document.querySelectorAll('[data-st]').forEach(function(e){ var v=S.text&&S.text[e.getAttribute('data-st')]; if(v!=null&&v!=='') e.textContent=v; });
-}).catch(function(){});
-</script>
+<script>siteStats();</script>
 <script defer src="tidy.js"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='7e713b4e';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ab99c0d2';verOn(PB)})();</script>
 </body>
 </html>

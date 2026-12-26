@@ -54,20 +54,26 @@ function gbmEval(x) {
   for (var i = 0; i < G.trees.length; i++) { var T = G.trees[i], nd = 0; while (T.f[nd] >= 0) nd = x[T.f[nd]] <= T.t[nd] ? T.l[nd] : T.r[nd]; s += T.v[nd]; }
   return s;
 }
+// 0~n-1의 차례를 섞어 times번 fn(차례). 난수 씨앗이 늘 같아 같은 종목이면 항목별 몫도 늘 같음
+function shuffled(n, times, fn) {
+  var idx = [], seed = 12345, i, k, tmp, rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+  for (i = 0; i < n; i++) idx.push(i);
+  for (var t = 0; t < times; t++) {
+    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
+    fn(idx);
+  }
+}
 // 항목별 몫(샤플리): 기준 종목(지표 중앙값)에서 시작해 항목을 하나씩 실제 값으로 바꿀 때 점수가 오른 만큼을, 바꾸는 순서를 섞어 평균. 합 = 최종 − 기준
 function gbmShapley(x0) {
-  var n = G.feats.length, ref = G.feats.map(function (p) { return p.med != null ? p.med : p.m; }), P = 300, idx = [], seed = 12345, phiS = [], phiR = [], i, k;
-  for (i = 0; i < n; i++) { idx.push(i); phiS.push(0); phiR.push(0); }
-  var rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-  for (var t = 0; t < P; t++) {
-    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); var tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
+  var ref = G.feats.map(function (p) { return p.med != null ? p.med : p.m; }), P = 300, zero = function () { return 0; }, phiS = ref.map(zero), phiR = ref.map(zero);
+  shuffled(ref.length, P, function (idx) {
     var cur = ref.slice(), r = G.base, sc = rawToScore(r);
-    for (i = 0; i < n; i++) {
-      var j = idx[i]; if (x0[j] === cur[j]) continue;
+    idx.forEach(function (j) {
+      if (x0[j] === cur[j]) return;
       cur[j] = x0[j]; var r2 = gbmEval(cur), sc2 = rawToScore(r2);
       phiR[j] += r2 - r; phiS[j] += sc2 - sc; r = r2; sc = sc2;
-    }
-  }
+    });
+  });
   return { pts: phiS.map(function (v) { return v / P; }), raw: phiR.map(function (v) { return v / P; }) };
 }
 // 종목 하나의 점수와 항목별 몫. light면 점수만
@@ -87,14 +93,11 @@ function rawToScore(raw) {
 // 항목별 "점수 몫": 기준값에서 시작해 항목을 하나씩 더할 때 점수가 오른 만큼을, 더하는 순서를 1500번 섞어 평균냄(샤플리 값).
 // 어떤 순서로 더해도 합은 (최종 점수 - 기준 점수)가 되고, 순서에 따른 유불리가 없음
 function shapleyPoints(contribs, b) {
-  var n = contribs.length, phi = [], P = 1500, idx = [], seed = 12345, i, k;
-  for (i = 0; i < n; i++) { phi.push(0); idx.push(i); }
-  var rnd = function () { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
-  for (var t = 0; t < P; t++) {
-    for (i = n - 1; i > 0; i--) { k = Math.floor(rnd() * (i + 1)); var tmp = idx[i]; idx[i] = idx[k]; idx[k] = tmp; }
-    var r = b, prev = rawToScore(b);
-    for (i = 0; i < n; i++) { r += contribs[idx[i]]; var cur = rawToScore(r); phi[idx[i]] += cur - prev; prev = cur; }
-  }
+  var P = 1500, phi = contribs.map(function () { return 0; }), base = rawToScore(b);
+  shuffled(contribs.length, P, function (idx) {
+    var r = b, prev = base;
+    idx.forEach(function (j) { r += contribs[j]; var cur = rawToScore(r); phi[j] += cur - prev; prev = cur; });
+  });
   return phi.map(function (x) { return x / P; });
 }
 // 지표 값 모음 fv → { raw 예측값, score 점수, base 기준 점수, b 기준값, items [{f 지표, v 값, contrib 가감, pts 점수 몫}] }. light = 점수만 필요할 때(몫은 안 셈)
@@ -204,6 +207,26 @@ function bigNum(v, us) {
   if (v >= 1e12) return (v / 1e12).toFixed(2) + '조원';
   if (v >= 1e8) return pgNum(Math.round(v / 1e8)) + '억원';
   return pgNum(Math.round(v / 1e4)) + '만원';
+}
+
+//@keep 이 기기에 기억하기(localStorage). 저장이 막힌 브라우저면 읽을 때는 없는 것(null)으로, 쓸 때는 그냥 넘어감
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+// o = {이름: 값, …}, 값이 null이면 지움. 저장 공간이 모자라면 거기서 멈추고 false
+function lsPut(o) { try { for (var k in o) { if (o[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, o[k]); } return true; } catch (e) { return false; } }
+// '내 일지'를 보는 중인가: 주소가 ?x=1이면 켜고 ?x=0이면 끔(기억해 둠), 주소에 없으면 기억한 것
+function myMode() {
+  var m = /[?&]x=([01])(&|$)/.exec(location.search), on = m ? m[1] === '1' : lsGet('jx') === '1';
+  if (m) lsPut({ jx: on ? '1' : null });
+  return on;
+}
+
+//@stat 장부에서 계산한 숫자(tools/learn/11_site.js → result/site_stats.json)로 화면의 [data-st] 글자를 바꿈. 파일이 없거나 깨졌으면 HTML에 적힌 값 그대로
+function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
+  fetch('tools/learn/result/site_stats.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (S) {
+    if (!S) return;
+    document.querySelectorAll('[data-st]').forEach(function (e) { var v = S.text && S.text[e.getAttribute('data-st')]; if (v != null && v !== '') e.textContent = v; });
+    if (then) then(S);
+  }).catch(function () {});
 }
 
 //@css 색 읽기: theme.css의 색 이름(--fg 등) → 지금 밝기 모드의 값(그래프를 그릴 때)
