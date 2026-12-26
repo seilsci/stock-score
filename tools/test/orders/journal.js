@@ -4,7 +4,7 @@
 //   W=393 node tools/test/same_page.js <옛 폴더> <stock-score 폴더> <stock-score>/tools/test/orders/journal.js [달|차트|수익률|셈|시작|예정|예정누르기|누르기|내일지|마감|입력칸|내누르기 …]   (폭 1280도. 묶음마다 10~60초, 넷까지 동시에)
 // 통과 기준: 묶음마다 '모두 같음'. 함수 이름이 바뀌면 아래에서 부르는 것(planCore·simulateFrom·myPreEval·myCalc·render…·drawChart)도 고침
 const M = require('../mock'), K = require('../cases/stock'), { servers } = require('../page');
-/* global AMT, BARS, BARS_U, BENCH, CASHSIGN, COSTS, DATA, EXIT_C, FEAT_IX, FIRST_YM, G, HOLD_OVER, LED, LED0, MT_KEY, MT_PICKED, MY, MYBARS_TRY, MYCASH, MYDEL, MYH_OPEN, MYINFO, MYJ_Y, MYLIVE, MYLIVE_BUSY, MYLIVE_CODES, MYLIVE_TIMER, MYPRE, MYPX, MYPX_BUSY, MYREC, MYRM, MYSHOWN, MYS_SORT, MY_SIDE, MY_VIEW, NEXTFD, PLAN, PLAN_YM, REASON, RET, RETY, RETY_SEL, SC_CACHE, SEL_HOLD, SEL_YM, SNAP0, SOLD_LIMIT, SOLD_SORT, START_Y, START_YM, SUBV, SYM, W, XMODE, barsFor, calcRets, chartTip, decPlanOf, drawChart, eqAlloc, exitFor, fdNextOf, finOfYear, isUSy, loadBars, loadCosts, loadSym, myAutoFee, myCalc, myEventsOf, myMonthlyRet, myPreCands, myPreEval, myPreKey, myPreLoad, myPreRender, myPxInfo, myRecCompute, myRecLoad, myRecRender, myRetRender, mySave, mySellNet, mySellPick, myThisYm, nextYmOf, pgChart, planCore, planHoldings, prevYmOf, renderAll, renderCumChart, renderHoldings, renderLedger, renderMonthTable, renderMy, renderMySold, renderNav, renderPlanView, renderRetChart, renderSoldList, renderStartCard, renderSummary, renderYearChart, showPane, simulateFrom, syncMsg, tradesOf, usGainOfYear, C$, CV$, H$, HALT$, HAVE$, KEYS$, MIXLED$, MIXMY$, PG$, PICK$, R$, STILL$ */
+/* global AMT, BARS, BARS_U, BENCH, CASHSIGN, COSTS, DATA, EXIT_C, FEAT_IX, FIRST_YM, G, HOLD_OVER, LED, LED0, MT_KEY, MT_PICKED, MY, MYBARS_TRY, MYCASH, MYDEL, MYH_OPEN, MYINFO, MYJ_Y, MYLIVE, MYLIVE_BUSY, MYLIVE_CODES, MYLIVE_TIMER, MYPRE, MYPX, MYPX_BUSY, MYREC, MYRM, MYSHOWN, MYS_SORT, MY_SIDE, MY_VIEW, NEXTFD, PLAN, PLAN_YM, REASON, RET, RETY, RETY_SEL, SC_CACHE, SEL_HOLD, SEL_YM, SNAP0, SOLD_LIMIT, SOLD_SORT, START_Y, START_YM, SUBV, SYM, W, XMODE, barsFor, calcRets, chartTip, decPlanOf, drawChart, eqAlloc, exitFor, fdNextOf, finOfYear, isUSy, loadBars, loadCosts, loadSym, myAutoFee, myCalc, myEventsOf, myMonthlyRet, myPreCands, myPreEval, myPreKey, myPreLoad, myPreRender, myPxInfo, myRecCompute, myRecLoad, myRecRender, myRetRender, mySave, mySellNet, mySellPick, myThisYm, nextYmOf, pgChart, planCore, planHoldings, prevYmOf, renderAll, renderCumChart, renderHoldings, renderLedger, renderMonthTable, renderMy, renderMySold, renderNav, renderPlanView, renderRetChart, renderSoldList, renderStartCard, renderSummary, renderYearChart, showPane, simulateFrom, syncMsg, tradesOf, usGainOfYear, C$, CV$, H$, HALT$, HAVE$, KEYS$, MIXLED$, MIXMY$, PG$, PICK$, PUSH$, R$, STILL$ */
 
 const LIB = () => {
   if (navigator.clipboard) navigator.clipboard.writeText = () => Promise.resolve();   // 시험 창엔 클립보드 권한이 없음
@@ -13,6 +13,15 @@ const LIB = () => {
   window.CV$ = c => c.width + 'x' + c.height + H$(c.toDataURL());
   window.PG$ = () => H$(document.querySelector('main').innerHTML) + H$(document.getElementById('my-dock').innerHTML) + H$(document.getElementById('sc-modal').outerHTML) + [...document.querySelectorAll('canvas')].filter(c => c.offsetParent).map(CV$).join('·');
   window.TIMES$ = (g, k) => g.ev ? Object.keys(g.ev[k]).map(m => [m, g.ev[k][m].length]) : Object.entries(g['ev' + k]);   // 그래프의 달마다 거래 횟수(2026-12-26 전엔 evB·evS에 횟수만)
+  // 거래 내역과 보유 목록에서 점수 칩 하나씩·줄 하나씩을 눌러 봄 → 나무의 글과 열린 그래프의 지문, 목록을 다시 그린 뒤에도 그 종목이 골라져 있나
+  window.PUSH$ = pick => {
+    const all = s => [...document.querySelectorAll(s)], out = [];
+    ['#led .lr-sc', '#hold-list .h-sc', '#led .lr-h[data-r], #led .lr-h[data-g]', '#hold-list .h-tg'].forEach(s => {
+      const a = all(s); if (!a.length) return;
+      pick(a).click(); out.push(H$(document.getElementById('sc-content').innerHTML) + all('.lr-c.open canvas, .h-cv.open canvas').map(CV$).join());
+    });
+    renderHoldings(HOLD_OVER); return '누름' + out + H$(document.getElementById('hold-list').innerHTML);
+  };
   // 월봉이 넉넉한 종목들(한국·미국 섞어 늘 같은 차례)
   window.KEYS$ = () => { const a = Object.keys(BARS).filter(k => k !== '_s'), kr = a.filter(k => /\.K[SQ]$/.test(k)), us = a.filter(k => !/\.K[SQ]$/.test(k)), out = []; for (let i = 0; i < 60; i++) out.push(kr[i * 11 % kr.length], us[i * 7 % us.length]); return out.filter(k => barsFor(k) && barsFor(k).yms.length > 30); };
   // 장부 한 벌을 베껴 몇 달을 마구 바꿈: 못 산 종목·점수 없는 종목·세금·배당·나눠 판 것·첫날 구매(다음 달 첫날) 꼴
@@ -21,6 +30,8 @@ const LIB = () => {
     yms.forEach(ym => {
       const m = M2[ym] = C$(M2[ym]); if (!m) return;
       const some = () => { const y = pick(all), us = isUSy(y), px = us ? 12.345 + r() * 300 : Math.round(1000 + r() * 90000); return { y, name: pick(['가 <b>&"나"', '다라 ' + y, 'ETF 미국 S&P500']), us, px }; };
+      if (r() < .1) { m.buys = []; m.skipped = []; return; }
+      m.buys.forEach(x => { if (r() < .3) x.brk = +prevYmOf(ym); });
       if (r() < .5) m.skipped = [some(), some()].map(x => Object.assign(x, { one: x.px * (x.us ? 1300 : 1), per: 1000 * r() }));
       if (r() < .5) m.buys = m.buys.concat([some(), some()].map(x => Object.assign(x, { sh: 1 + Math.floor(r() * 90) / (r() < .5 ? 1 : 3), fxUsed: x.us ? 1301.5 : null, gross: 123456.7, fee: 34.5, feeRate: x.us ? .003 : .00015, amt: 123491.2, score: r() < .3 ? null : r() / 3 - .05, brk: r() < .6 ? +prevYmOf(prevYmOf(ym)) : undefined })));
       if (r() < .5) m.sells = m.sells.concat([some(), some()].map(x => Object.assign(x, { sh: 1 + Math.floor(r() * 90) / 4, fxUsed: x.us ? 1301.5 : null, gross: 223456.7, fee: 34.5, feeRate: x.us ? .003 : .00015, tax: r() < .5 ? 0 : 400, taxRate: .0023, etfTax: r() < .5 ? 0 : 777, amt: 222491.2, basis: r() < .2 ? 0 : 200000, ret: r() - .5, reason: pick(Object.keys(REASON).concat(['모르는 까닭', '', undefined])), buyYm: +prevYmOf(prevYmOf(ym)) })));
@@ -31,24 +42,25 @@ const LIB = () => {
   // 보유 종목 몇 개: 그달에 월봉이 있는 종목을 산 달·수량·원가를 섞어
   window.HAVE$ = (r, ym, n) => {
     const all = KEYS$(), out = []; for (let i = 0; i < n * 4 && out.length < n; i++) { const y = all[Math.floor(r() * all.length)], u = barsFor(y), at = u.pos[ym]; if (at == null || at < 14 || out.some(h => h.y === y)) continue;
-      const back = 1 + Math.floor(r() * 13), px = u.c[at - back], us = isUSy(y), sh = 1 + Math.floor(r() * 40) / (r() < .2 ? 3 : 1); out.push({ y, name: r() < .2 ? 'TIGER 미국 ' + y : '이름 ' + y, buyYm: u.yms[at - back], buyPx: px, curPx: u.c[at], sh, basis: sh * px * (us ? 1250 : 1) * (.5 + r()), score: r() < .2 ? null : r() / 3 - .05 }); }
+      const back = 1 + Math.floor(r() * 13), px = u.c[at - back], us = isUSy(y), sh = r() < .1 ? .4567 : 1 + Math.floor(r() * 40) / (r() < .2 ? 3 : 1); out.push({ y, name: r() < .2 ? 'TIGER 미국 ' + y : '이름 ' + y, buyYm: u.yms[at - back], buyPx: px, curPx: u.c[at], sh, basis: sh * px * (us ? 1250 : 1) * (.5 + r()), score: r() < .2 ? null : r() / 3 - .05 }); }
     return out;
   };
   // 내 체결: 종목 여러 개를 사고팔고 분배금도, 코드가 없거나 월봉이 없는 것도
   window.MIXMY$ = (r, n) => {
     const pick = PICK$(r), all = KEYS$().slice(0, 40), L = [], own = {}; for (let i = 0; i < n; i++) {
       const y = pick(all.slice(0, 3 + Math.floor(n / 3))), us = isUSy(y), code = r() < .04 ? '' : r() < .05 ? pick(['ZZ9', '999999', 'BRK B']) : y.replace(/\.K[SQ]$/, ''), name = (r() < .3 ? 'KODEX ' : '') + '내 ' + y + (r() < .1 ? ' <b>' : ''), d = '20' + pick(['24', '25', '26', '26', '26']) + '-' + ('0' + (1 + Math.floor(r() * 12))).slice(-2) + '-' + ('0' + (1 + Math.floor(r() * 28))).slice(-2);
-      const px = us ? Math.round(1000 + r() * 30000) / 100 : Math.round(1000 + r() * 90000), q = r() < .2 ? Math.round(r() * 1e4) / 1e4 + .1 : 1 + Math.floor(r() * 50), side = r() < .08 ? 'D' : own[y] > 3 && r() < .45 ? 'S' : 'B'; own[y] = (own[y] || 0) + (side === 'B' ? q : side === 'S' ? -q : 0);
+      const px = us ? Math.round(1000 + r() * 30000) / 100 : Math.round(1000 + r() * 90000), q = r() < .2 ? Math.round(r() * 1e4) / 1e4 + .1 : 1 + Math.floor(r() * 50), side = r() < .08 ? 'D' : r() < .04 || own[y] > 3 && r() < .45 ? 'S' : 'B'; own[y] = (own[y] || 0) + (side === 'B' ? q : side === 'S' ? -q : 0);
       L.push({ id: 1000 + i, d: d > '2026-12-22' ? '2026-12-0' + (1 + i % 9) : d, side, name, code, qty: side === 'D' ? 0 : side === 'S' && r() < .3 ? own[y] + q : q, px, amt: side === 'D' ? Math.round(r() * 1e5) : undefined, cur: us ? 'USD' : 'KRW', fx: us ? 1250 + Math.round(r() * 200) : 1, fee: r() < .3 ? 0 : Math.round(r() * 900), tax: side === 'S' && !us ? Math.round(r() * 900) : 0 });
     } return L;
   };
 };
 // 달마다 요약·거래 내역·보유 목록: 진짜 장부로 한 번, 섞은 장부로 한 번(첫날 구매 방식도)
 const months = ([seed, from, step, mix]) => {
-  const r = R$(seed), out = [], L0 = LED, L00 = LED0, N0 = NEXTFD, s0 = SEL_YM, yms = Object.keys(LED.months).sort(), want = yms.filter((y, i) => i % step === from);
+  const r = R$(seed), pick = PICK$(r), out = [], L0 = LED, L00 = LED0, N0 = NEXTFD, s0 = SEL_YM, D0 = DATA, yms = Object.keys(LED.months).sort(), want = yms.filter((y, i) => i % step === from);
+  if (mix) DATA = Object.assign({}, DATA, { trades: DATA.trades.map(t => r() < .2 ? Object.assign({}, t, { feats: [] }) : t) }), SC_CACHE = {};       // 산 때의 지표가 없는 거래도
   if (mix) { LED = LED0 = MIXLED$(L0, r, yms); LED0.meta = Object.assign({}, L0.meta, { firstDay: mix === 2, taxMay: r() < .5 }); EXIT_C = null; NEXTFD = null; if (mix === 2) want.push(yms[yms.length - 1]); }
-  for (const ym of want) { SEL_YM = ym; SEL_HOLD = r() < .3 ? (DATA.snapshots[ym] || [])[0] : null; renderSummary(); renderLedger(); renderHoldings(); renderNav(); out.push(ym + ['sum-card', 'led-label', 'led', 'hold-panel', 'mo-row'].map(k => H$(document.getElementById(k).innerHTML)).join()); }
-  LED = L0; LED0 = L00; EXIT_C = null; NEXTFD = N0; SEL_YM = s0; SEL_HOLD = null; renderAll(); return out;
+  for (const ym of want) { SEL_YM = ym; SEL_HOLD = r() < .3 ? (DATA.snapshots[ym] || [])[0] : null; renderSummary(); renderLedger(); renderHoldings(); renderNav(); out.push(ym + ['sum-card', 'led-label', 'led', 'hold-panel', 'mo-row'].map(k => H$(document.getElementById(k).innerHTML)).join()); if (want.indexOf(ym) % 3 === 0 || ym > '202600') out.push(PUSH$(pick), PUSH$(pick)); }
+  document.getElementById('sc-modal').classList.remove('open'); DATA = D0; SC_CACHE = {}; LED = L0; LED0 = L00; EXIT_C = null; NEXTFD = N0; SEL_YM = s0; SEL_HOLD = null; renderAll(); return out;
 };
 // 그래프: 거래 하나씩(산 달·판 달·끝 달·옆으로 끈 만큼·숨긴 번호·가리킨 달·폭)을 섞어 그림. 내 체결 그래프·시트 월봉·장부 없는 때·장부에 없는 예정 구매(가격 모름)·같은 달에 두 번 판 것도
 const charts = ([seed, n]) => {
@@ -120,22 +132,51 @@ const sims = ([seed, n]) => {
   }
   [LED, LED0, AMT.dep, AMT.init, EXIT_C] = K0; return [JSON.stringify(cnt), ...out];
 };
-// 예정 화면: 받아 온 예정 주문을 바탕으로 보유·판매·구매·못 산 것·유예·다음 달 후보를 섞어 그림
+// 예정 화면: 받아 온 예정 주문을 바탕으로 보유·판매·구매·못 산 것·유예·다음 달 후보를 섞어 그림(전체 그리기에서 다른 칸은 쉬게 하고 예정 화면과 보유 목록만)
 const planViews = ([seed, n]) => {
-  const r = R$(seed), pick = PICK$(r), out = [], K0 = [PLAN, LED0, LED], last = PLAN.base, lastYm = Object.keys(LED0.months).sort().pop(), rows = PLAN.next; SEL_YM = PLAN_YM;
+  const r = R$(seed), pick = PICK$(r), out = [], K0 = [PLAN, LED0, LED], last = PLAN.base, lastYm = Object.keys(LED0.months).sort().pop(), rows = PLAN.next, api0 = PLAN.api;
+  const rest = ['wireMy', 'renderMy', 'wireAmtInputs', 'syncAmtInputs', 'renderStartCard', 'renderSoldList', 'renderCumChart', 'renderYearChart', 'renderRetChart', 'renderMonthTable', 'renderNav'], real = rest.map(k => window[k]);
+  const see = () => out.push(['sum-card', 'led-label', 'led', 'hold-panel'].map(k => H$(document.getElementById(k).innerHTML)).join());
+  // 예정 주문 한 벌: 첫날 구매 방식도, 후보가 없거나 돌파한 달·차트가 빈 것도
+  const plan = fd => {
+    const holds = HAVE$(r, PLAN_YM, 2 + Math.floor(r() * 8)).concat(last.slice(0, Math.floor(r() * 4)));
+    const next = r() < .15 ? [] : rows.filter(() => r() < .7).map(x => r() < .2 ? Object.assign({}, x, { 돌파월: '', 차트: r() < .5 ? [] : x.차트 }) : x);
+    const some = LED0.months[lastYm].cands.map(c => ({ y: c.y, name: c.name, us: c.us, px: c.px, score: pick(['-', 30, 71]), brk: c.brk, row: pick(rows) }));
+    const P = planCore({ nowYm: PLAN_YM, lastYm, holds, cash: pick([1e5, 5e6, 9e7]) * r(), dep: 1e6, fx: 1400, rateUp: r() < .4, picks: some, N: 4, usGainPrev: 3e7 * r(), fd, cands: some });
+    return Object.assign(P, { fd, next, api: { updated: r() < .1 ? {} : api0.updated, rateUp: pick([true, false, undefined]), candidates: 3 }, fx: 1400, base: holds });
+  };
+  // 판매 예정을 바꿈: 까닭·세금 섞기, 일부만 파는 것, 이달에 산 것을 도로 파는 것
+  const mixSells = P => {
+    if (r() < .3) P.sells.slice(0, 2).forEach(x => { x.reason = pick(['taxPresell', '모름', '']); x.etfTax = 555; x.tax = 0; });
+    if (r() < .3) P.sells.slice(0, 1).forEach(x => { x.sh /= 2; x.basis /= 2; });
+    if (r() < .1) P.buys = [];
+    if (r() < .4) P.buys.slice(0, 1).forEach(b => P.sells.push(Object.assign({ tax: 3, taxRate: .002, etfTax: 0, basis: b.amt, buyPx: b.px, buyYm: +PLAN_YM, ret: .1, reason: 'ma10' }, b)));
+  };
+  SEL_YM = PLAN_YM; rest.forEach(k => { window[k] = () => { }; });
   for (let j = 0; j < n; j++) {
-    const fd = r() < .5, holds = HAVE$(r, PLAN_YM, 2 + Math.floor(r() * 8)).concat(last.slice(0, Math.floor(r() * 4))), next = r() < .15 ? [] : rows.filter(() => r() < .7).map(x => r() < .2 ? Object.assign({}, x, { 돌파월: '', 차트: r() < .5 ? [] : x.차트 }) : x), some = LED0.months[lastYm].cands.map(c => ({ y: c.y, name: c.name, us: c.us, px: c.px, score: pick(['-', 30, 71]), brk: c.brk, row: pick(rows) }));
-    const P = planCore({ nowYm: PLAN_YM, lastYm, holds, cash: pick([1e5, 5e6, 9e7]) * r(), dep: 1e6, fx: 1400, rateUp: r() < .4, picks: some, N: 4, usGainPrev: 3e7 * r(), fd, cands: some }); Object.assign(P, { fd, next, api: { updated: r() < .1 ? {} : PLAN.api.updated, rateUp: pick([true, false, undefined]), candidates: 3 }, fx: 1400, base: holds });
-    if (r() < .3) P.sells.slice(0, 2).forEach(x => { x.reason = pick(['taxPresell', '모름', '']); x.etfTax = 555; x.tax = 0; }); if (r() < .1) P.buys = []; PLAN = P; LED0 = Object.assign({}, K0[1], { meta: Object.assign({}, K0[1].meta, { firstDay: fd }) }); renderPlanView(); const D = decPlanOf(P);
-    renderHoldings({ holds: planHoldings(P).concat(D ? D.p2.buys.map(x => ({ y: x.y, name: x.name, buyYm: +D.dnx, buyPx: x.px, curPx: x.px, sh: x.sh, basis: x.amt, ret: 0, score: null, sc100: typeof x.score === 'number' ? x.score : null, row: r() < .8 ? D.rowOf[x.y] : undefined, brk: x.brk, apiScore: x.score })) : []), fx: 1400, nx: D ? D.dnx : null });
-    out.push(['sum-card', 'led-label', 'led', 'hold-panel'].map(k => H$(document.getElementById(k).innerHTML)).join());
-    if (j % 3 === 0) { const chips = [...document.querySelectorAll('#led .lr-sc, #hold-list .h-sc')], c = pick(chips.length ? chips : [document.body]); c.click(); out.push('점수' + H$(document.getElementById('sc-content').innerHTML)); const heads = document.querySelectorAll('#led .lr-h[data-g], #led .lr-h[data-r], #hold-list .h-tg'); if (heads.length) { const h = heads[Math.floor(r() * heads.length)]; h.click(); out.push('그래프' + [...document.querySelectorAll('.lr-c.open canvas, .h-cv.open canvas')].map(CV$).join()); } }
+    const fd = r() < .5; PLAN = plan(fd); mixSells(PLAN); LED0 = Object.assign({}, K0[1], { meta: Object.assign({}, K0[1].meta, { firstDay: fd }) }); renderAll(); see(); if (j % 3 === 0) out.push(PUSH$(pick));
+    if (j % 4 === 0) {                                                       // 시트 행이나 돌파한 달만 아는 보유 종목
+      const D = decPlanOf(PLAN), more = D ? D.p2.buys.map(x => ({ y: x.y, name: x.name, buyYm: +D.dnx, buyPx: x.px, curPx: x.px, sh: x.sh, basis: x.amt, ret: 0, score: null, sc100: typeof x.score === 'number' ? x.score : null, row: r() < .5 ? D.rowOf[x.y] : undefined, brk: x.brk, apiScore: x.score })) : [];
+      renderHoldings({ holds: planHoldings(PLAN).concat(more), fx: 1400, nx: D ? D.dnx : null }); see(); out.push(PUSH$(pick));
+    }
   }
-  [PLAN, LED0, LED] = K0; document.getElementById('sc-modal').classList.remove('open'); renderAll(); return out;
+  rest.forEach((k, i) => { window[k] = real[i]; }); [PLAN, LED0, LED] = K0; document.getElementById('sc-modal').classList.remove('open'); renderAll(); return out;
+};
+// 판매 목록: 차례 단추·더 보기·열기를 눌러 봄. 판 거래가 없는 장부와 섞은 장부(my면 내 체결을 섞어 내 판매 목록)
+const solds = ([seed, n, my]) => {
+  const r = R$(seed), pick = PICK$(r), out = [], K0 = [LED, MY, SOLD_LIMIT, SOLD_SORT, MYS_SORT, START_YM], yms = Object.keys(LED0.months).sort(), all = s => [...document.querySelectorAll(s)];
+  const see = what => out.push(what + H$(document.getElementById('view-sold').innerHTML) + all('.sd-c.open canvas').map(CV$).join());
+  for (let j = 0; j < n; j++) {
+    const from = pick([0, 0, yms.length - 3, yms.length - 40]);
+    if (my) MY = MIXMY$(r, pick([0, 3, 30, 60])); else { LED = Object.assign({}, LED0, { months: Object.fromEntries(yms.slice(from).map(k => [k, LED0.months[k]])) }); if (j % 2) LED = MIXLED$(LED, r, yms.slice(from)); if (!from && !j) LED = { meta: LED0.meta, months: { [yms[0]]: LED0.months[yms[0]] } }; START_YM = yms[from]; }
+    renderSoldList(); see('처음 ');
+    all('#sold-ctl .sd-btn').forEach((b, i) => { const m = document.getElementById('sold-more'); if (!m.hidden && i % 2) { m.click(); see('더 '); } all('#sold-ctl .sd-btn')[i].click(); see('차례 ' + i); const g = all('#sold-list .sd-tg'); if (g.length) { pick(g).click(); see('열기 '); } });
+  }
+  [LED, MY, SOLD_LIMIT, SOLD_SORT, MYS_SORT, START_YM] = K0; myCalc(); renderSoldList(); return out;
 };
 // 누를 수 있는 것(onclick)을 꼴마다 몇 개씩: 다시 그리고 → i번째를 누르고 → 화면 전체의 글·그림 지문
 const taps = async ([sel, set, max]) => {
-  const run = new Function(set), root = () => [...document.querySelectorAll(sel)], L = () => root().flatMap(x => [x, ...x.querySelectorAll('*')]).filter(e => typeof e.onclick === 'function' && e.offsetParent), out = [], few = {}; run(); const kind = L().map(e => e.id ? '#' + e.id : e.tagName + e.className + Object.keys(e.dataset)), want = kind.map(k => (few[k] = (few[k] || 0) + 1) <= max).map((v, i) => v ? i : -1).filter(i => i >= 0); out.push('개수 ' + kind.length + '/' + want.length);
+  const run = new Function(set), root = () => [...document.querySelectorAll(sel)], L = () => root().flatMap(x => [x, ...x.querySelectorAll('*')]).filter(e => typeof e.onclick === 'function' && e.offsetParent), out = [], few = {}; run(); const kind = L().map(e => e.id ? '#' + e.id : e.tagName + e.className + Object.keys(e.dataset).map(k => ({ g: 'r', buyidx: 's', decidx: 's', candsc: 's', decskip: 's' })[k] || k)), want = kind.map(k => (few[k] = (few[k] || 0) + 1) <= max).map((v, i) => v ? i : -1).filter(i => i >= 0); out.push('개수 ' + kind.length + '/' + want.length);
   for (const i of want) { document.getElementById('sc-modal').classList.remove('open'); run(); const e = L()[i]; if (!e) { out.push(i + ' 없음'); continue; } let bad = ''; try { e.click(); } catch (x) { bad = String(x); } await STILL$(); out.push(kind[i] + ' ' + PG$() + bad); if (/h-tg|lr-h|rc-r|sd-tg|clk/.test(kind[i])) { const f = document.querySelector('.lr-c.open .fold-b, .h-cv.open .fold-b'); if (f) { f.click(); await STILL$(); out.push(' 접기 ' + PG$()); } } }
   run(); return out;
 };
@@ -205,12 +246,12 @@ module.exports = {
   차트: page([['그래프 1', run(charts, 11, 150), 300], ['그래프 2', run(charts, 12, 150), 300]]),
   수익률: page([['섞기', run(rets, 21, 30), 500]]),
   셈: page([['예정 셈', run(plans, 31, 1500), 300], ['예정 셈 2', run(plans, 32, 1500), 300]]),
-  내일지: own([['섞기', run(mine, 61, 45), 300], ['체결 많이', run(mine, 62, 12, 1), 300]]),
+  내일지: own([['섞기', run(mine, 61, 45), 300], ['체결 많이', run(mine, 62, 12, 1), 300], ['내 판매 목록', run(solds, 63, 12, 1), 300]]),
   마감: own([['섞은 월봉', run(closing, 71, 4000), 300]]),
   입력칸: own([['치고 누르기', run(typing), 900]]),
   내누르기: own([['체결', p => p.evaluate(() => { HALT$(); MY = MIXMY$(R$(8), 30); MYCASH = 2e7; showPane('log'); renderMy(); }), 900], ['매매일지', run(taps, '#my-card, #my-dock', 'MYSHOWN={};MYH_OPEN={};MYREC.open={};document.getElementById("my-rec-b")._h="";MY=MIXMY$(R$(8),30);MYDEL=[];MY_VIEW="card";MY_SIDE="B";renderMy()', 3), 900], ['구매추천', run(taps, '#my-card', 'showPane("rec");MYSHOWN={};MYREC.open={};document.getElementById("my-rec-b")._h="";MY=MIXMY$(R$(8),30);renderMy()', 3), 900]]),
   시작: page([['다시 셈', run(sims, 41, 40), 300], ['시작 카드', p => p.evaluate(async () => { const out = []; for (const s of ['201105', '202004', '202612', '200502']) { START_Y = s.slice(0, 4); const b = () => document.querySelector('#start-card [data-sm="' + s + '"]'); renderStartCard(); if (!b()) { out.push('없음'); continue; } b().click(); await STILL$(); out.push(s + H$(document.querySelector('main').innerHTML)); } return out; }), 1500]]),
   예정: page([['예정 달', p => p.evaluate(async () => { SEL_YM = PLAN_YM; renderAll(); await STILL$(); return H$(document.querySelector('main').innerHTML); }), 1500], ['섞기', run(planViews, 51, 90), 300]]),
   예정누르기: page([['예정 달', p => p.evaluate(async () => { SEL_YM = PLAN_YM; renderAll(); await STILL$(); }), 1500], ['누르기', run(taps, '#pane-log', 'SEL_YM=PLAN_YM;SEL_HOLD=null;renderAll()', 5), 300]]),
-  누르기: page([['거래 내역', run(taps, '#pane-log', 'SEL_YM="202005";SEL_HOLD=null;renderAll()', 5), 300], ['매도 목록', run(taps, '#view-sold', 'SUBV="sold";SOLD_SORT="score";SOLD_LIMIT=100;document.querySelector("#subtabs [data-v=sold]").click();renderSoldList()', 4), 300], ['수익률', run(taps, '#pane-ret', 'SEL_YM="202005";showPane("ret")', 4), 300], ['시작 카드', run(taps, '#start-card', 'showPane("log");START_Y=START_YM.slice(0,4);renderAll()', 2), 300]]),
+  누르기: page([['거래 내역', run(taps, '#pane-log', 'SEL_YM="202005";SEL_HOLD=null;renderAll()', 5), 300], ['매도 목록', run(taps, '#view-sold', 'SUBV="sold";SOLD_SORT="score";SOLD_LIMIT=100;document.querySelector("#subtabs [data-v=sold]").click();renderSoldList()', 4), 300], ['매도 목록 섞기', run(solds, 81, 12, 0), 300], ['수익률', run(taps, '#pane-ret', 'SEL_YM="202005";showPane("ret")', 4), 300], ['시작 카드', run(taps, '#start-card', 'showPane("log");START_Y=START_YM.slice(0,4);renderAll()', 2), 300]]),
 };
