@@ -8,7 +8,7 @@
 // 차례: 읽기(파일과 견줄 커밋의 내용을 한 번에) → 점검(종류마다) → 말하기. 이름 보기는 names.js, 구조 보기는 shape.js, 파이썬·yml은 filecheck.py, .sh는 bash -n. 서버(.gs)의 없는 이름은 tools/test/gs_check.js가 봄(여기서는 문법과 같은 폴더에 같은 이름만)
 const { spawnSync, execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), vm = require('vm');
 if (require.main === module && !process.execArgv.includes('--expose-internals')) process.exit(spawnSync(process.execPath, ['--expose-internals', __filename, ...process.argv.slice(2)], { stdio: 'inherit' }).status);
-const { Names, parse } = require('./names.js'), { shape } = require('./shape.js');
+const { Names, parse, bare, scriptTags } = require('./names.js'), { shape } = require('./shape.js');
 
 const git = (a, inp) => execFileSync('git', ['-c', 'core.quotePath=false', ...a], { input: inp, maxBuffer: 2e9, stdio: ['pipe', 'pipe', 'ignore'] }), lines = b => String(b).split('\n').filter(Boolean);
 const SKIP = /(^|\/)(gnuboard5|node_modules|vendor)\/|\.min\.js$/;   // 남이 만든 것
@@ -18,11 +18,12 @@ const CODE = /\.(js|gs|html?|css|py|sh|yml|json|bas|cls|ps1|bat|php|md)$/;
 const eol = t => { const n = t.split('\n').length - 1, r = t.split('\r\n').length - 1; return !n || (r && r < n) ? '' : r ? 'CRLF' : 'LF'; };
 
 const bad = [], say = (f, line, m) => bad.push(f + (line ? ':' + line : '') + '  ' + m), text = new Map();
-const read = f => { if (!text.has(f)) { let t = null; try { const b = fs.readFileSync(f); if (!b.subarray(0, 8000).includes(0)) t = b.toString('utf8'); } catch (e) { } text.set(f, t); } return text.get(f); };   // 글이 아니면(그림 등)·없으면 null
+const words = (f, b) => /\.(bas|cls)$/.test(f) ? new TextDecoder('euc-kr').decode(b) : b.toString('utf8');   // 엑셀 매크로는 CP949
+const read = f => { if (!text.has(f)) { let t = null; try { const b = fs.readFileSync(f); if (!b.subarray(0, 8000).includes(0)) t = words(f, b); } catch (e) { } text.set(f, t); } return text.get(f); };   // 글이 아니면(그림 등)·없으면 null
 // 견줄 커밋에 있던 내용 {파일: 글} — 한 번에 받음
 function before(base, files) {
   const raw = git(['cat-file', '--batch'], files.map(f => base + ':' + f).join('\n') + '\n'), out = new Map(); let i = 0;
-  files.forEach(f => { const j = raw.indexOf(10, i), h = raw.toString('utf8', i, j).split(' '); i = j + 1; if (h[h.length - 1] === 'missing' || h[1] !== 'blob') return; const n = +h[2]; out.set(f, raw.toString('utf8', i, i + n)); i += n + 1; });
+  files.forEach(f => { const j = raw.indexOf(10, i), h = raw.toString('utf8', i, j).split(' '); i = j + 1; if (h[h.length - 1] === 'missing' || h[1] !== 'blob') return; const n = +h[2]; out.set(f, words(f, raw.subarray(i, i + n))); i += n + 1; });
   return out;
 }
 
@@ -43,13 +44,14 @@ function plain(files, base) {
 }
 // ── 화면·스크립트 ── 한 화면에서 도는 것끼리(안에 적은 스크립트 + 부르는 파일 + onclick 글), 한 폴더의 .gs끼리, 나머지 .js는 파일마다 이름을 같이 봄
 const pageOf = f => {   // 화면이 부르는 순서대로 [{name, code, line, how}]
-  const t = read(f).replace(/<!--[^]*?-->/g, m => m.replace(/[^\n]/g, ' ')).replace(/<\?[^]*?\?>/g, m => '0' + m.slice(1).replace(/[^\n]/g, ' ')), out = [], ln = i => t.slice(0, i).split('\n').length; let rest = t;
-  for (const m of t.matchAll(/<script\b([^>]*)>([^]*?)<\/script>/gi)) {
-    rest = rest.slice(0, m.index) + m[0].replace(/[^\n]/g, ' ') + rest.slice(m.index + m[0].length); const src = /\bsrc\s*=\s*["']?([^"'\s>?#]+)/i.exec(m[1]), type = (/\btype\s*=\s*["']?([^"'\s>]+)/i.exec(m[1]) || [])[1] || '';
-    if (type && !/javascript|module|^text\/plain$/i.test(type)) continue;   // text/plain = 가계부처럼 코드를 글로 두었다가 자료를 받은 뒤 돌리는 것
-    if (!src) out.push({ name: f, code: m[2], line: ln(m.index + m[0].indexOf('>') + 1), how: /module/i.test(type) ? 'module' : '' });
-    else if (!/^(https?:)?\/\//.test(src[1])) { const p = src[1][0] === '/' ? src[1].slice(1) : path.posix.join(path.posix.dirname(f), src[1]); if (read(p) !== null) out.push({ name: p, code: read(p), line: 1, how: /module/i.test(type) ? 'module' : '' }); }
-  }
+  const t = bare(read(f)), out = [], ln = i => t.slice(0, i).split('\n').length; let rest = t;
+  scriptTags(t).forEach(s => {
+    rest = rest.slice(0, s.at) + t.slice(s.at, s.to).replace(/[^\n]/g, ' ') + rest.slice(s.to); if (!s.run) return;
+    const how = s.module ? 'module' : '';
+    if (!s.src) return out.push({ name: f, code: s.code, line: s.line, how });
+    if (/^(https?:)?\/\//.test(s.src)) return;
+    const p = s.src[0] === '/' ? s.src.slice(1) : path.posix.join(path.posix.dirname(f), s.src); if (read(p) !== null) out.push({ name: p, code: read(p), line: 1, how });
+  });
   for (const m of rest.matchAll(/\son[a-z]+\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) out.push({ name: f, code: (m[1] === undefined ? m[2] : m[1]).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), line: ln(m.index), how: 'on' });
   return out;
 };
@@ -81,10 +83,10 @@ function fresh(files, base) {
   if (now.length) { const old = before(base, files); files.forEach(f => text.set(f, old.has(f) ? old.get(f) : null)); const was = new Set(look().map(key)); had.push(...now.filter(l => !was.has(key(l))).map(l => l + ' — 이번 변경으로 쓰는 곳이 없음(지움)')); }
   bad.push(...had);
 }
-// 이번에 구조를 어긴 것(shape.js: 시트를 하나씩 부름·역할이 아닌 파일이 시트를 만짐·주석과 머리말 없음). 걸린 것이 있을 때만 견줄 커밋의 같은 종류 파일을 모두 읽어,
+// 이번에 구조를 어긴 것(shape.js: 시트를 하나씩 부름·역할이 아닌 파일이 시트를 만짐·주석과 머리말 없음·함수 하나가 여러 일을 함). 걸린 것이 있을 때만 견줄 커밋의 같은 종류 파일을 모두 읽어,
 // 그 파일에 전부터 있던 것과 이번에 고치거나 지운 다른 파일에서 옮겨 온 것은 빼고 말함(옛 코드 때문에 막지 않음)
 function shaped(files, base) {
-  const want = files.filter(f => /\.(gs|js|py|sh|ps1)$/.test(f)), gs = want.some(f => /\.gs$/.test(f)) ? lines(git(['ls-files', '*.gs'])) : [];
+  const want = files.filter(f => /\.(gs|js|py|sh|ps1|html|bas)$/.test(f)), gs = want.some(f => /\.gs$/.test(f)) ? lines(git(['ls-files', '*.gs'])) : [];
   let now = shape(want, new Map([...new Set(want.concat(gs))].map(f => [f, read(f)]).filter(x => x[1]))); if (!now.length) return;
   const ext = new Set(now.map(x => path.extname(x.file))), all = lines(git(['ls-tree', '-r', '--name-only', base])).filter(f => ext.has(path.extname(f)) && !SKIP.test(f));
   const old = shape(all, before(base, all)).filter(x => x.key !== '머리말').concat(all.map(file => ({ file, key: '머리말' }))), take = same => { now = now.filter(x => { const i = old.findIndex(o => o.key === x.key && same(o, x)); if (i >= 0) old.splice(i, 1); return i < 0; }); };

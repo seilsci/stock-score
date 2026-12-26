@@ -113,4 +113,20 @@ const SEE = {
   ExportNamedDeclaration(n, s) { this.see(n.declaration, s); }, MetaProperty() { },
 };
 SEE.ForInStatement = SEE.ForOfStatement = SEE.ForStatement; SEE.ClassExpression = SEE.ClassDeclaration; SEE.ContinueStatement = SEE.BreakStatement; SEE.UpdateExpression = SEE.AssignmentExpression; SEE.ExportDefaultDeclaration = SEE.ExportNamedDeclaration;
-module.exports = { Names, parse };
+
+// ── 화면 글(.html)에서 스크립트 떼기 ── 파일 점검(filecheck.js)과 구조 보기(shape.js)가 같이 씀
+// 주석과 <?…?> 자리를 줄 수를 지키며 비움
+const bare = t => t.replace(/<!--[^]*?-->/g, m => m.replace(/[^\n]/g, ' ')).replace(/<\?[^]*?\?>/g, m => '0' + m.slice(1).replace(/[^\n]/g, ' '));
+// 비운 글 → <script>마다 {src 부르는 주소(안에 적은 것이면 ''), code, line 코드의 첫 줄, module, run 도는 코드인지, at·to 태그의 자리}
+function scriptTags(t) {
+  return [...t.matchAll(/<script\b([^>]*)>([^]*?)<\/script>/gi)].map(m => {
+    const of = k => (new RegExp('\\b' + k + '\\s*=\\s*["\']?([^"\'\\s>]+)', 'i').exec(m[1]) || [])[1] || '', type = of('type'), start = m.index + m[0].indexOf('>') + 1;
+    return {
+      src: of('src').replace(/[?#].*/, ''), code: m[2], line: t.slice(0, start).split('\n').length, module: /module/i.test(type), at: m.index, to: m.index + m[0].length,
+      run: !type || /javascript|module|^text\/plain$/i.test(type),   // text/plain = 가계부처럼 코드를 글로 두었다가 자료를 받은 뒤 돌리는 것
+    };
+  });
+}
+// 화면 안에 바로 적은 코드만. 공통 화면 코드 자리는 비움(원본 common.js에서 봄)
+const inline = html => scriptTags(bare(html)).filter(s => s.run && !s.src).map(s => ({ ...s, code: s.code.replace(/\/\*@common [^]*?\/\*@common-end\*\//g, m => m.replace(/[^\n]/g, ' ')) }));
+module.exports = { Names, parse, bare, scriptTags, inline };

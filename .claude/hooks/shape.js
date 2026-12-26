@@ -1,10 +1,11 @@
-// 구조 보기: 코드가 업무일지 구조를 지키는지 — ① 시트를 반복문 안에서 하나씩 부름 ② 시트를 만지는 역할이 아닌 파일이 시트를 바로 만짐 ③ 주석·머리말이 없음
+// 구조 보기: 코드가 업무일지 구조를 지키는지 — ① 시트를 반복문 안에서 하나씩 부름 ② 시트를 만지는 역할이 아닌 파일이 시트를 바로 만짐 ③ 주석·머리말이 없음 ④ 함수 하나가 여러 일을 함(갈라지는 곳이 BIG을 넘음)
 //   filecheck.js가 부름(혼자 돌리지 않음). 10곳 같은 파일(원본 household-ledger, common_sync.py가 복사)
-//   만든 까닭(2026-12-24 사용자 "지금 넣어줘"): 구조변경의 골격(CLAUDE.md '새로 만들 때')이 글로만 있어, 이 셋은 어겨도 올리기 전 점검이 못 잡았음
+//   만든 까닭(2026-12-24 사용자 "지금 넣어줘"): 구조변경의 골격(CLAUDE.md '새로 만들 때')이 글로만 있어, ①~③은 어겨도 올리기 전 점검이 못 잡았음
+//   ④를 더한 까닭(2026-12-26 사용자 "함수 하나에 일 하나를 공통 지침 아홉째로 … 넣어줘"): 글로만 두면 새 코드에서 큰 함수가 또 생김
 // 받는 것: 파일 이름 → 글(Map). 내는 것: [{file, line, key, say}] — key는 줄 번호가 없는 이름이라, filecheck.js가 견줄 커밋에도 있던 것은 빼고 새로 생긴 것만 막음
-// 까닭을 적으면 지나감(gs_check.js와 같은 약속): ①은 반복문 바로 윗줄~그 줄, ②는 그 함수 안이나 바로 위
-// 못 보는 것: VBA(.bas), 화면(.html — 만든 쪽은 주석을 빼고 올림), 배열에 모으는 함수가 조건에 따라 가끔 시트를 읽는 것, 적힌 주석이 맞는 말인지
-const path = require('path'), { parse } = require('./names.js');
+// 까닭을 적으면 지나감(gs_check.js와 같은 약속): ①은 반복문 바로 윗줄~그 줄, ②는 그 함수 안이나 바로 위, ④는 그 함수 안이나 바로 위에 "나누지 않은 까닭: …"
+// 못 보는 것: ①~③은 VBA(.bas)와 화면(.html — 만든 쪽은 주석을 빼고 올림), ④는 .php·.sh·.ps1, 함수 밖에 바로 적은 코드, 짧지만 뜻이 다른 일이 섞인 함수. 배열에 모으는 함수가 조건에 따라 가끔 시트를 읽는 것, 적힌 주석이 맞는 말인지
+const path = require('path'), { parse, inline } = require('./names.js');
 
 // 시트를 실제로 읽고 쓰는 부름(IO)과, 손에 쥐기만 하는 부름(HOLD: 반복해도 거의 공짜라 ②에서만 봄)
 const IO = /^((get|set)(Display|RichText)?Values?|(get|set)(Formula|FormulaR1C1|Note|NumberFormat|Background|BackgroundColor|FontColor|FontSize|FontWeight|FontFamily|FontStyle|FontLine|HorizontalAlignment|VerticalAlignment|Wrap|WrapStrategy|DataValidation|RowHeight|ColumnWidth|ConditionalFormatRule)s?|set(Border|FrozenRows|FrozenColumns)|appendRow|(insert|delete)(Row|Column|Sheet)\w*|get(Last|Max)(Row|Column)s?|getMergedRanges|merge(Across|Vertically)?|breakApart|copyTo|copyFormatToRange|clear(Contents?|Formats?|DataValidations|Notes?)?|(hide|show|unhide)(Row|Column|Sheet)s?|removeDuplicates)$/;
@@ -87,11 +88,84 @@ function head(file, code, text, out) {
   const no = [['언제', /언제/], ['쓰는 법', /쓰는 법|사용법/], ['통과 기준', /통과 ?기준/]].filter(([, re]) => !re.test(top)).map(([k]) => k); if (no.length) say('새 도구의 머리말에 없는 것: ' + no.join('·'));
 }
 
+// ④ 함수 하나에 일 하나: 조건·반복으로 갈라지는 곳이 BIG을 넘는 함수. 안쪽의 이름 있는 함수는 따로 셈
+// 기준이 40인 까닭: 보통 함수는 2~4이고, 정할 때 잰 10곳의 함수 7,747개 가운데 40을 넘는 것은 61개뿐 → 멀쩡한 것은 안 막고 아주 큰 것만 잡음
+const BIG = 40, WHY = /나누지\s*않은\s*까닭/;
+const MADE = /^(household|todo|flight)\/index\.html$/;   // 만든 화면은 주석이 없어 까닭을 못 봄 → 원본이 있는 저장소에서 봄
+const FORK = /^((If|For|ForIn|ForOf|While|DoWhile)Statement|ConditionalExpression|LogicalExpression|CatchClause)$/;
+
+// 이름 있는 함수면 그 이름: function a(), const a = …, x.a = …, { a: … }, 클래스의 a()
+function nameOf(n, code) {
+  const text = k => code.slice(k.start, k.end), fn = v => v && FN.test(v.type);
+  if (n.type === 'FunctionDeclaration') return n.id ? n.id.name : '';
+  if (n.type === 'VariableDeclarator') return fn(n.init) ? text(n.id) : '';
+  if (n.type === 'AssignmentExpression') return fn(n.right) ? text(n.left) : '';
+  if (n.type === 'Property' || n.type === 'MethodDefinition') return fn(n.value) ? text(n.key) : '';
+  return '';
+}
+// 스크립트 하나 → 기준을 넘는 함수 [{name, line, ways 갈라지는 곳, told 까닭을 적었는지}]
+function waysJs({ code, module }) {
+  const notes = [], list = []; let tree;
+  try { tree = parse(code, module, notes); } catch (e) { return []; }   // 문법은 다른 점검이 말함
+  const see = (n, f, stmt) => {
+    if (!n || typeof n.type !== 'string') return;
+    const from = /(Declaration|Statement)$/.test(n.type) ? n.start : stmt;   // const a = …는 const부터가 그 문장
+    const name = nameOf(n, code);
+    if (name) { f = { name, n, from, ways: 1 }; list.push(f); }
+    if (f && (FORK.test(n.type) || (n.type === 'SwitchCase' && n.test))) f.ways++;
+    for (const k in n) [].concat(n[k]).forEach(v => { if (v && typeof v === 'object') see(v, f, from); });
+  };
+  see(tree, null, 0);
+  return list.filter(f => f.ways > BIG).map(f => ({ name: f.name, ways: f.ways, line: lineAt(code, f.n.start), told: nearNote(code, notes, aboveOf(code, notes, f.from), f.n.end, WHY) }));
+}
+// 파이썬·VBA는 파서가 없어 글로 셈: 따옴표 안과 주석을 비우고, 줄마다 갈라지는 말을 셈
+const TEXT = {
+  py: {
+    blank: /("""|''')[^]*?\1|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g,
+    open: /^(\s*)(?:async )?def (\w+)/,
+    note: /^\s*[#@]/,
+    fork: /\b(?:if|elif|for|while|except|and|or)\b|^\s*case\b/g,
+    shut: (l, f) => /\S/.test(l) && !/^\s*[)\]}]/.test(l) && l.search(/\S/) <= f.deep,   // 들여쓰기가 def까지 돌아오면 끝
+  },
+  bas: {
+    blank: /"[^"\n]*"|'[^\n]*/g,
+    open: /^(\s*)(?:(?:Public|Private|Friend)\s+)?(?:Static\s+)?(?:Sub|Function|Property\s+(?:Get|Let|Set))\s+(\w+)/i,
+    note: /^\s*'/,
+    fork: /^\s*(?:If|ElseIf|For|While|Do\s+While|Do\s+Until)\b|^\s*Case\b(?!\s+Else\b)|\b(?:And|Or)\b/gi,
+    shut: (l, f, before) => /^\s*End\s+(Sub|Function|Property)\b/i.test(before),
+  },
+};
+function waysText(code, how) {
+  const raw = code.split(/\r?\n/), L = code.replace(how.blank, m => m.replace(/[^\n]/g, ' ')).split(/\r?\n/), open = [], list = [];
+  const end = i => { const f = open.pop(); f.told = WHY.test(raw.slice(f.from, i).join('\n')); };
+  L.forEach((l, i) => {
+    while (open.length && how.shut(l, open[open.length - 1], i ? L[i - 1] : '')) end(i);
+    const m = how.open.exec(l);
+    if (m) {
+      let from = i; while (from > 0 && how.note.test(raw[from - 1])) from--;   // 바로 위의 주석부터
+      const f = { name: m[2], line: i + 1, ways: 1, deep: m[1].length, from }; open.push(f); list.push(f);
+    }
+    if (open.length) open[open.length - 1].ways += (l.match(how.fork) || []).length;
+  });
+  while (open.length) end(L.length);
+  return list;
+}
+// 파일 하나에서 기준을 넘고 까닭도 없는 함수를 말함
+function big(file, code, out) {
+  if (MADE.test(file)) return;
+  const how = TEXT[file.split('.').pop()], parts = /\.html$/.test(file) ? inline(code) : [{ code, line: 1 }];
+  const list = how ? waysText(code, how) : parts.flatMap(p => waysJs(p).map(f => ({ ...f, line: f.line + p.line - 1 })));
+  list.filter(f => f.ways > BIG && !f.told).forEach(f => out.push({
+    file, line: f.line, key: '큰 함수 ' + f.name,
+    say: '함수 하나가 여러 일을 함: ' + f.name + '(갈라지는 곳 ' + f.ways + ', ' + BIG + '까지) — 이름 하나로 말할 수 있는 일로 나누거나, 꼭 하나여야 하면 그 함수에 "나누지 않은 까닭: …"',
+  }));
+}
+
 // files: 볼 파일(바뀐 것), text: 그때의 글(서버는 한 폴더를 같이 봐야 해 저장소의 .gs 모두)
 function shape(files, text) {
   const out = []; if (!parse) return out;
   [...new Set(files.filter(f => f.endsWith('.gs')).map(f => path.posix.dirname(f)))].forEach(d => server(d, text, out));
-  files.forEach(f => { const t = text.get(f); if (!t) return; if (/\.(gs|js|py)$/.test(f)) noted(f, t, out); if (/\.(gs|js|py|sh|ps1)$/.test(f)) head(f, t, text, out); });
+  files.forEach(f => { const t = text.get(f); if (!t) return; if (/\.(gs|js|py)$/.test(f)) noted(f, t, out); if (/\.(gs|js|py|sh|ps1)$/.test(f)) head(f, t, text, out); if (/\.(gs|js|py|html|bas)$/.test(f)) big(f, t, out); });
   return out;
 }
 module.exports = { shape };
