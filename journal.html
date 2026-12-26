@@ -1204,7 +1204,7 @@ function fdNextOf(ym){                      // 첫날 구매 방식: ym 월말 �
   if(!COSTS||!BARS) return {ym:nx,loading:true};
   if(NEXTFD&&NEXTFD.base===LED&&NEXTFD.ym===nx) return NEXTFD;
   var cands=(m.cands||[]).map(function(c){ var sc=c.brk?scoreOf(c.y,c.brk):null; if(sc==null&&c.brk) sc=scoreFromBars(c.y,c.brk,c.us); if(sc==null) sc=rawPct(c.score); return {y:c.y,name:c.name,us:c.us,px:c.px,score:sc!=null?sc:'-',brk:c.brk}; });
-  var core=planCore({nowYm:nx,lastYm:ym,holds:DATA.snapshots[ym]||[],cash:m.cash,dep:LED.meta.dep,fx:m.fx,rateUp:false,picks:[],N:4,usGainYtd:0,fd:true,cands:cands});
+  var core=planCore({nowYm:nx,lastYm:ym,holds:DATA.snapshots[ym]||[],cash:m.cash,dep:LED.meta.dep,fx:m.fx,rateUp:false,picks:[],N:4,fd:true,cands:cands});
   var buys=core.buys.map(function(b){ return Object.assign({},b,{score:typeof b.score==='number'?b.score/100:null,sc100:typeof b.score==='number'?b.score:null}); });
   NEXTFD={ym:nx,buys:buys,skipped:core.skipped,base:LED};
   return NEXTFD;
@@ -1578,13 +1578,12 @@ function barsOf(y){
   var u=barsFor(y); if(!u) return null;
   u.cs=u.c; return u;                          // yms·cs·pos(월 → 위치) + o·h·l
 }
-function ma10At(cs,i){ if(i<9) return null; var t=0; for(var k=i-9;k<=i;k++) t+=cs[k]; return t/10; }
-function exitMaAt(cs,i,y){ var n=isUSy(y)?10:6; if(i<n-1) return null; var t=0; for(var k=i-n+1;k<=i;k++) t+=cs[k]; return t/n; }   // 판매 기준 이평: 한국 6이평 · 미국 10이평(익절 트레일은 그대로 10이평의 2배)
+function exitMaAt(cs,i,y){ return maAt(cs,i,isUSy(y)?10:6); }      // 판매 기준 이평: 한국 6이평 · 미국 10이평(익절 트레일은 어디나 10이평의 2배)
+function closeAt(y,ym,other){ var b=barsOf(y), i=b&&b.pos[ym]; return i!=null?b.cs[i]:other; }      // 그달 말 종가. 월봉이 없으면 other
 function krTaxY(Y){ var t=COSTS.kr.sell_tax, v=0, nm=function(x){ return x<10000?x*100+1:x; }, yy=Y<10000?Y*100+12:Y; Object.keys(t).map(Number).sort(function(a,b){ return nm(a)-nm(b); }).forEach(function(y){ if(nm(y)<=yy) v=t[y]; }); return v; }          // 키: 연도(YYYY) 또는 연월(YYYYMM, 그 달 말 매도부터). Y: 연도 또는 연월
 function isEtfHold(h){ var t=findFeats({y:h.y,buyYm:h.buyYm}); var f=t&&t.feats.filter(function(x){ return x[0]==='etf'; })[0]; return !!(f&&f[1]===1); }
 
-// 시뮬레이션(7_backtest.js)과 같은 규칙: 매도(익절 트레일 → 판매 기준 이평(한국 6·미국 10) 아래 유예 2달, 금리 인상 중이면 즉시) → 입금 → 정수 주 매수(종목당 현금÷4)
-// o: {nowYm, lastYm, holds[], cash, dep, fx, rateUp, picks[{y,name,us,px,score}], N}
+
 function coKeyN(name, y){                     // 같은 회사 판별(백테스트 coKey와 같은 규칙): 이름에서 괄호·ADR·Class·우선주 꼬리를 떼어 같으면 한 회사 → 한 회사는 하나만 삼
   var n=name||''; if(!n) return y;
   n=n.replace(/\s*\(.*?\)\s*/g,'').replace(/\s*(ADR|ADS)\s*$/,'').replace(/\s*(Class|클래스)\s*[A-C]\s*$/,'').replace(/\s+[A-C]$/,'');
@@ -1629,86 +1628,76 @@ function eqAlloc(E,cash,slots){                  // 구매 금액 나누기: E=[
   var skipped=S.length?E.filter(function(x,j){ return j<last&&S.indexOf(x)<0; }):E.slice();
   return {buys:res, skipped:skipped.map(function(x){ return {e:x,per:S.length?per:cash}; }), left:left};
 }
-function planCore(o){
-  var C=COSTS, usFee=C.us.commission+C.us.fx_spread, krFee=C.kr.commission;
-  var sells=[], watch=[], cash=o.cash, fdBuys=[], fdSkipped=[], holdsAll=o.holds, fdRsv=0, fdGain=0;
-  if(o.fd){                                                                                // 첫날 구매: 이번 달 첫날에 지난달 말 확정 후보를 지난달 말 현금으로 이미 샀다(가격은 첫날 종가)
-    var heldF={}; o.holds.forEach(function(h){ heldF[coKeyN(h.name,h.y)]=1; });
-    var finX=(o.finPrev&&LED.meta&&LED.meta.finTax)?finExtraJ(o.finPrev.F,o.finPrev.wh):0;
-    var rsvF=(+o.nowYm%100===5)?Math.min(Math.max(0,o.cash),C.us.cg_tax_rate*Math.max(0,(o.usGainPrev||0)-C.us.cg_exemption_krw)+finX):0; fdRsv=rsvF; fdGain=o.usGainPrev||0;   // 5월 첫날 구매: 이번 5월에 낼 양도세(작년 이익 기준)·종합과세 추가분을 먼저 떼어 둠
-    var cF=o.cash-rsvF, slotsF=o.N||4, listF=o.cands||[], EF=[];
-    listF.forEach(function(rf){ if(heldF[coKeyN(rf.name,rf.y)]) return; EF.push({r:rf,pk:rf.px*(rf.us?o.fx:1),fee:rf.us?usFee:krFee,co:coKeyN(rf.name,rf.y)}); });
-    var AF=eqAlloc(EF,cF,slotsF);
-    AF.skipped.forEach(function(q){ var rf=q.e.r; fdSkipped.push({y:rf.y,name:rf.name,us:rf.us,px:rf.px,one:q.e.pk,per:Math.min(q.per,cF)}); });
-    AF.buys.forEach(function(q){ var rf=q.e.r, feeF=q.e.fee, aF=q.a; fdBuys.push({y:rf.y,name:rf.name,us:rf.us,sh:q.sh,px:rf.px,fxUsed:rf.us?o.fx:null,gross:aF*(1-feeF),fee:aF*feeF,feeRate:feeF,amt:aF,score:rf.score,brk:rf.brk}); });
-    cF=AF.left;
-    cash=cF+rsvF;
-    holdsAll=o.holds.concat(fdBuys.map(function(x){ return {y:x.y,name:x.name,buyYm:+o.nowYm,buyPx:x.px,curPx:x.px,sh:x.sh,basis:x.amt,score:x.score}; }));
+/* ── 매매 셈: 구매·판매 예정(planCore)과 시작 시점 바꾸기(simulateFrom)가 같이 쓰는 규칙. 시뮬레이션(7_backtest.js)과 같음 ── */
+function feeOf(us){ return us?COSTS.us.commission+COSTS.us.fx_spread:COSTS.kr.commission; }      // 사거나 팔 때 한 번에 드는 비용(미국은 환전까지)
+function sellTax(us,etf,ym){ return us||etf?0:krTaxY(+ym); }      // 팔 때 내는 거래세율(미국 주식·ETF는 없음)
+function cgTax(gain){ return COSTS.us.cg_tax_rate*Math.max(0,gain-COSTS.us.cg_exemption_krw); }      // 미국 주식 양도세: 한 해 실현 이익에서 250만원을 빼고 22%
+function taxHold(cash,tax){ return Math.min(Math.max(0,cash),tax); }      // 세금으로 떼어 두거나 낼 돈: 가진 현금까지만
+function exitStep(st,cs,i,y,up){                 // 한 달치 판매 판단. st = {tp 10이평의 두 배를 넘은 적, gc 판매 기준 이평 아래로 이어진 달 수, low 이번 달도 아래인가}를 고치고, 팔 까닭이 생기면 돌려줌. up = 금리 인상 중(유예 없이 바로)
+  var px=cs[i], ma=maAt(cs,i,10), xm=exitMaAt(cs,i,y), trail=ma!=null&&px<2*ma&&st.tp;
+  if(ma!=null&&px>=2*ma) st.tp=true;
+  st.low=xm!=null&&px<xm; if(xm!=null) st.gc=st.low?st.gc+1:0;
+  return trail?'tpTrail':st.low&&st.gc>=(up?1:2)?(up?'ma10-금리인상':'ma10-유예만료'):null;
+}
+function buyRow(r,sh,amt,fx){ var fee=feeOf(r.us); return {y:r.y,name:r.name,us:r.us,sh:sh,px:r.px,fxUsed:r.us?fx:null,gross:amt*(1-fee),fee:amt*fee,feeRate:fee,amt:amt,score:r.score}; }      // 산 줄. amt = 수수료까지 쓴 돈
+function skipRow(r,fx,per,cash){ return {y:r.y,name:r.name,us:r.us,px:r.px,one:r.px*(r.us?fx:1),per:Math.min(per,cash)}; }      // 못 산 줄. one = 1주 값, per = 한 종목에 쓸 수 있던 돈
+function buyUp(cands,cash,slots,fx){             // 점수 순 후보를 현금으로 나눠 삼(eqAlloc) → {buys 산 줄, of 산 줄마다 그 후보, skipped 1주도 못 산 줄, left 남은 돈}
+  var A=eqAlloc(cands.map(function(r){ return {r:r,pk:r.px*(r.us?fx:1),fee:feeOf(r.us),co:coKeyN(r.name,r.y)}; }),cash,slots);
+  return {buys:A.buys.map(function(q){ return buyRow(q.e.r,q.sh,q.a,fx); }),of:A.buys.map(function(q){ return q.e.r; }),skipped:A.skipped.map(function(q){ return skipRow(q.e.r,fx,q.per,cash); }),left:A.left};
+}
+function sellRow(h,n,q,k,why){                   // 보유 h를 n주 판 줄(일부만 팔면 산 값도 그만큼). q = {px, us, etf}, k = {fx, ym, etfTax ETF 차익세를 떼나}, why = 까닭
+  var gross=n*q.px*(q.us?k.fx:1), fee=feeOf(q.us), tax=sellTax(q.us,q.etf,k.ym), net=gross*(1-fee-tax), basis=n<h.sh?h.basis*(n/h.sh):h.basis, etfTx=q.us||!k.etfTax?0:etfGainTax(h.name,q.etf,net,basis), got=net-etfTx;
+  return {y:h.y,name:h.name||h.y,us:q.us,sh:n,px:q.px,fxUsed:q.us?k.fx:null,gross:gross,fee:gross*fee,feeRate:fee,tax:gross*tax,taxRate:tax,etfTax:etfTx,amt:got,basis:basis,ret:got/basis-1,reason:why,buyYm:h.buyYm};
+}
+function lessPri(a,b){ return a[0]<b[0]||(a[0]===b[0]&&(a[1]<b[1]||(a[1]===b[1]&&a[2]<b[2]))); }      // 차례 [큰 순서, 그다음, 그다음] 비교
+function fewest(sh,ok){ var lo=1, hi=Math.ceil(sh); while(lo<hi){ var mid=(lo+hi)>>1; if(ok(mid)) hi=mid; else lo=mid+1; } return Math.min(lo,sh); }      // ok가 되는 가장 적은 주 수(모자라면 모두)
+// 세금 몫 미리 확보: 현금(st.cash)이 곧 낼 세금보다 적으면 모자란 만큼만(정수 주) 미리 판다 — 세금 때문에 억지로 팔거나 다음 구매를 못 하는 일을 막음. 1순위 판매 기준 이평 아래라 유예 중인 종목, 2순위 점수 낮은 종목(같으면 이평에 가까운 것)
+// L = 팔 수 있는 보유 [{h, px, xm 판매 기준 이평, us, etf}] · k = sellRow와 같고 thisYear면 지금 파는 이익도 그 세금에 들어감 · need(g) = 이익이 g만큼 더 늘 때 낼 세금 · sold(h, 줄, 다 팔았나) = 판 것을 적고 현금을 늘림
+function presell(L,st,k,need,sold){
+  L.forEach(function(q){ var rel=q.xm?q.px/q.xm:9; q.pri=q.xm!=null&&q.px<q.xm?[0,rel,0]:[1,q.h.score==null?0:+q.h.score,rel]; });
+  while(L.length&&need(0)-st.cash>0){
+    var q=L.reduce(function(a,b){ return lessPri(b.pri,a.pri)?b:a; }), h=q.h, one=q.px*(q.us?k.fx:1)*(1-feeOf(q.us)-sellTax(q.us,q.etf,k.ym)), up=k.thisYear&&q.us?one-h.basis/h.sh:0;      // one = 1주 팔아 받는 돈, up = 1주마다 느는 이익
+    var n=fewest(h.sh,function(m){ return st.cash+m*one>=need(m*up); }), all=n>=h.sh; sold(h,sellRow(h,n,q,k,'taxPresell'),all);
+    if(!all) break; L.splice(L.indexOf(q),1);
   }
-  holdsAll.forEach(function(h){
-    var b=barsOf(h.y); if(!b) return;
-    var iNow=b.pos[o.nowYm], iBuy=b.pos[h.buyYm]; if(iNow==null||iBuy==null) return;       // 이번 달 가격이 없으면 보유 유지
-    var iEnd=b.pos[o.lastYm]!=null?b.pos[o.lastYm]:iNow-1, tp=false, gc=0;
-    for(var m=iBuy+(o.fd?0:1);m<=iEnd;m++){                                                // 매수 다음 달(첫날 구매면 산 달)~지난달 상태 복원
-      var mm=ma10At(b.cs,m), xm=exitMaAt(b.cs,m,h.y);
-      if(mm!=null && b.cs[m]>=2*mm) tp=true;
-      if(xm!=null){ if(b.cs[m]<xm) gc++; else gc=0; }
-    }
-    var price=b.cs[iNow], ma=ma10At(b.cs,iNow), xma=exitMaAt(b.cs,iNow,h.y), reason=null, status=null;
-    if(ma!=null){ if(price>=2*ma) tp=true; else if(tp) reason='tpTrail'; }
-    if(!reason && xma!=null && price<xma){
-      var need=o.rateUp?1:2;
-      if(gc+1>=need) reason=o.rateUp?'ma10-금리인상':'ma10-유예만료'; else status='유예';
-    }
-    var us=isUSy(h.y);
-    if(reason){
-      var fxv=us?o.fx:1, val=h.sh*price*fxv, feeR=us?usFee:krFee, taxR=us?0:(isEtfHold(h)?0:krTaxY(+o.nowYm)), got=val*(1-feeR-taxR), etfTx=us?0:etfGainTax(h.name,isEtfHold(h),got,h.basis); got-=etfTx;
-      sells.push({y:h.y,name:h.name||h.y,us:us,sh:h.sh,px:price,fxUsed:us?o.fx:null,gross:val,fee:val*feeR,feeRate:feeR,tax:val*taxR,taxRate:taxR,etfTax:etfTx,amt:got,basis:h.basis,ret:got/h.basis-1,reason:reason,buyYm:h.buyYm,buyPx:h.buyPx});
-      cash+=got;
-    } else if(status) watch.push({y:h.y,name:h.name||h.y,us:us,buyYm:h.buyYm});
+}
+
+/* ── 한 달의 구매·판매 예정: 매도(익절 트레일 → 판매 기준 이평 아래 유예 2달, 금리 인상 중이면 바로) → 4월 말 세금 몫 미리 확보 → 5월 세금 → 입금 → 정수 주 매수(종목당 현금÷4) ── */
+function coSet(L){ var s={}; L.forEach(function(h){ s[coKeyN(h.name,h.y)]=1; }); return s; }      // 가진 회사 표 {같은 회사 키:1}
+function planBuy(o,L,held,cash,N,key){           // 아직 안 가진 후보만 나눠 사기. key = 산 줄에 같이 적을 후보의 값 이름
+  var A=buyUp((L||[]).filter(function(r){ return !held[coKeyN(r.name,r.y)]; }),cash,N,o.fx); A.buys.forEach(function(x,i){ x[key]=A.of[i][key]; }); return A;
+}
+function planFirst(o,N,rsv){                     // 첫날 구매: 이번 달 첫날에 지난달 말 확정 후보를 지난달 말 현금으로 이미 샀다고 봄(가격은 첫날 종가). rsv = 5월이면 먼저 떼어 둘 세금
+  var A=planBuy(o,o.cands,coSet(o.holds),o.cash-rsv,N,'brk');
+  return {buys:A.buys,skipped:A.skipped,cash:A.left+rsv,holds:o.holds.concat(A.buys.map(function(x){ return {y:x.y,name:x.name,buyYm:+o.nowYm,buyPx:x.px,curPx:x.px,sh:x.sh,basis:x.amt,score:x.score}; }))};
+}
+function planSold(R,h,x){ x.buyPx=h.buyPx; R.sells.push(x); R.cash+=x.amt; }      // 판 것 적기
+function planSells(o,R){                         // 보유마다 팔지·유예인지: 산 달부터(월말 구매면 다음 달부터) 지난달까지 되짚고 이번 달 가격으로 판단
+  R.holds.forEach(function(h){
+    var b=barsOf(h.y), now=b&&b.pos[o.nowYm], buy=b&&b.pos[h.buyYm]; if(now==null||buy==null) return;      // 이번 달 가격이 없으면 보유 유지
+    var us=isUSy(h.y), end=b.pos[o.lastYm]!=null?b.pos[o.lastYm]:now-1, st={tp:false,gc:0}, m, why;
+    for(m=buy+(o.fd?0:1);m<=end;m++) exitStep(st,b.cs,m,h.y);
+    why=exitStep(st,b.cs,now,h.y,o.rateUp);
+    if(why) planSold(R,h,sellRow(h,h.sh,{px:b.cs[now],us:us,etf:!us&&isEtfHold(h)},R.k,why));
+    else if(st.low) R.watch.push({y:h.y,name:h.name||h.y,us:us,buyYm:h.buyYm});
   });
-  if(+o.nowYm%100===4 && o.taxPresell!==false){                                            // 4월 말: (이번 달 입금을 빼고) 현금이 5월에 낼 양도세보다 적으면 모자란 만큼 미리 판다(5월에 세금 때문에 억지로 팔거나 5월 구매를 못 하는 일을 막음). 1순위 판매 기준 이평 아래라 유예 중인 종목, 2순위 점수 낮은 종목(같으면 이평에 가까운 것)
-    var g11=o.usGainPrev||0;                                                        // 5월에 낼 세금 = 작년 한 해 실현 이익 기준(지금 파는 이익은 올해 몫이라 영향 없음)
-    var finX11=(o.finPrev&&LED.meta&&LED.meta.finTax)?finExtraJ(o.finPrev.F,o.finPrev.wh):0;
-    var taxOf11=function(g){ return C.us.cg_tax_rate*Math.max(0,g-C.us.cg_exemption_krw)+finX11; };
-    var soldK={}; sells.forEach(function(x){ soldK[x.y]=1; });
-    var pool=[]; holdsAll.forEach(function(h){
-      if(soldK[h.y]) return; var b=barsOf(h.y); if(!b) return; var iN=b.pos[o.nowYm]; if(iN==null) return;
-      var pr=b.cs[iN], xm=exitMaAt(b.cs,iN,h.y), us2=isUSy(h.y), rel=xm?pr/xm:9, grace=!!(xm!=null&&pr<xm);
-      pool.push({h:h,price:pr,us:us2,pri:grace?[0,rel,0]:[1,(h.score==null?0:+h.score),rel]});
-    });
-    while(taxOf11(g11)-cash>0 && pool.length){
-      var bi=0; pool.forEach(function(q,i){ var a=q.pri, c2=pool[bi].pri; if(a[0]<c2[0]||(a[0]===c2[0]&&(a[1]<c2[1]||(a[1]===c2[1]&&a[2]<c2[2])))) bi=i; });
-      var q=pool[bi], h2=q.h, fxv2=q.us?o.fx:1, feeR2=q.us?usFee:krFee, taxR2=q.us?0:(isEtfHold(h2)?0:krTaxY(+o.nowYm));
-      var perGot=q.price*fxv2*(1-feeR2-taxR2), gPer=0, gNow=g11, cNow=cash;      // 필요한 만큼만(정수 주) 판다: 그 이익의 세금까지 넣어 현금이 세금 이상이 되는 가장 작은 주 수
-      var okN=function(n){ return cNow+n*perGot>=taxOf11(gNow+n*gPer); }, lo=1, hi=Math.ceil(h2.sh); while(lo<hi){ var mid=(lo+hi)>>1; if(okN(mid)) hi=mid; else lo=mid+1; }
-      var nSell=Math.min(lo,h2.sh), whole=nSell>=h2.sh, fr=nSell/h2.sh, val2=nSell*q.price*fxv2, got2=val2*(1-feeR2-taxR2), basis2=h2.basis*fr, etfTx2=q.us?0:etfGainTax(h2.name,isEtfHold(h2),got2,basis2); got2-=etfTx2;
-      sells.push({y:h2.y,name:h2.name||h2.y,us:q.us,sh:nSell,px:q.price,fxUsed:q.us?o.fx:null,gross:val2,fee:val2*feeR2,feeRate:feeR2,tax:val2*taxR2,taxRate:taxR2,etfTax:etfTx2,amt:got2,basis:basis2,ret:got2/basis2-1,reason:'taxPresell',buyYm:h2.buyYm,buyPx:h2.buyPx,part:!whole});
-      cash+=got2; if(whole){ pool.splice(bi,1); watch=watch.filter(function(w){ return w.y!==h2.y; }); } else break;
-    }
+}
+function planPresell(o,R,due){                   // 4월 말: (이번 달 입금을 빼고) 현금이 5월에 낼 세금 due보다 적으면 모자란 만큼 미리 팖. 지금 파는 이익은 올해 몫이라 due는 그대로
+  var gone={}, L=[]; R.sells.forEach(function(x){ gone[x.y]=1; });
+  R.holds.forEach(function(h){ var b=barsOf(h.y), i=b&&b.pos[o.nowYm], us=isUSy(h.y); if(!gone[h.y]&&i!=null) L.push({h:h,px:b.cs[i],xm:exitMaAt(b.cs,i,h.y),us:us,etf:!us&&isEtfHold(h)}); });
+  presell(L,R,R.k,function(){ return due; },function(h,x,all){ planSold(R,h,x); x.part=!all; if(all) R.watch=R.watch.filter(function(w){ return w.y!==h.y; }); });
+}
+// o: {nowYm 이번 달, lastYm 지난달, holds[], cash, dep 이번 달 입금, fx, rateUp 금리 인상 중, N 몇 종목(4), picks[{y,name,us,px,score}] 이번 달 말에 살 후보, fd 첫날 구매 방식이면 cands[] 지난달 말 후보, usGainPrev 작년 미국 실현 이익, finPrev 작년 금융소득 {F,wh}, taxPresell}
+function planCore(o){
+  var mo=+o.nowYm%100, N=o.N||4, pre=mo===4&&o.taxPresell!==false, due=cgTax(o.usGainPrev||0)+(o.finPrev&&LED.meta&&LED.meta.finTax?finExtraJ(o.finPrev.F,o.finPrev.wh):0);      // due = 5월에 낼 세금(작년 미국 이익의 양도세 + 종합과세 추가분)
+  var rsv=o.fd&&mo===5?taxHold(o.cash,due):0, B=o.fd?planFirst(o,N,rsv):null, R={cash:B?B.cash:o.cash,holds:B?B.holds:o.holds,sells:[],watch:[],k:{fx:o.fx,ym:o.nowYm,etfTax:true}};
+  planSells(o,R); if(pre) planPresell(o,R,due);
+  var tax=mo===5?taxHold(R.cash,due):0, left=R.cash-tax, cash1=left+o.dep, end=cash1;      // 세금은 4월 말에 미리 확보한 돈으로만 냄(새 입금은 안 씀). 확보가 모자란 달은 보유 종목을 팔아야 하는데 예정 화면은 거기까지 계산하지 않음
+  if(!B){                                        // 월말 구매: 판 종목은 다시 살 수 있고, 4월이면 세금 몫은 떼어 두고 새 입금으로만
+    var keep=pre?taxHold(left,due):0, held=coSet(o.holds); R.sells.forEach(function(x){ delete held[coKeyN(x.name,x.y)]; });
+    B=planBuy(o,o.picks,held,cash1-keep,N,'row'); end=B.left+keep;
   }
-  var rsvA=0;                                                                               // 4월 말 구매: 미리 판 돈(양도세 몫)은 떼어 두고 새 입금으로만 산다(백테스트와 같은 규칙)
-  if(!o.fd && +o.nowYm%100===4 && o.taxPresell!==false){
-    var finXA=(o.finPrev&&LED.meta&&LED.meta.finTax)?finExtraJ(o.finPrev.F,o.finPrev.wh):0;
-    rsvA=Math.min(Math.max(0,cash),C.us.cg_tax_rate*Math.max(0,(o.usGainPrev||0)-C.us.cg_exemption_krw)+finXA);
-  }
-  var taxPaid=0;
-  if(+o.nowYm%100===5){                                                                     // 5월: 작년 한 해 미국 주식 실현 이익에서 250만원 공제 후 22%를 냄(다음 해 5월 확정신고·납부)
-    var gain=o.usGainPrev||0;
-    var finX5=(o.finPrev&&LED.meta&&LED.meta.finTax)?finExtraJ(o.finPrev.F,o.finPrev.wh):0;
-    taxPaid=C.us.cg_tax_rate*Math.max(0,gain-C.us.cg_exemption_krw)+finX5; taxPaid=Math.min(taxPaid,Math.max(0,cash)); cash-=taxPaid;   // 4월 말에 미리 확보한 돈으로만 낸다(새 입금은 쓰지 않음). 확보가 모자란 달은 보유 종목을 팔아야 하는데 예정 화면은 거기까지 계산하지 않음
-  }
-  var cash1=cash+o.dep, N=o.N||4, buys=[], skipped=[], c=cash1-rsvA, slots=N, list=o.picks||[];
-  if(o.fd){ buys=fdBuys; skipped=fdSkipped; }
-  else {
-  var held={}; (o.holds||[]).forEach(function(h){ held[coKeyN(h.name,h.y)]=1; }); sells.forEach(function(x){ delete held[coKeyN(x.name,x.y)]; });
-  var EB=[]; list.forEach(function(r){ if(held[coKeyN(r.name,r.y)]) return; EB.push({r:r,pk:r.px*(r.us?o.fx:1),fee:r.us?usFee:krFee,co:coKeyN(r.name,r.y)}); });
-  var AB=eqAlloc(EB,c,slots);                                                            // 살 수 있는 종목을 먼저 정해 같은 금액으로 나누고, 남은 돈은 몫에 못 미친 종목부터 1주씩
-  AB.skipped.forEach(function(q){ var r=q.e.r; skipped.push({y:r.y,name:r.name,us:r.us,px:r.px,one:q.e.pk,per:Math.min(q.per,c)}); });
-  AB.buys.forEach(function(q){ var r=q.e.r, fee=q.e.fee, a=q.a; buys.push({y:r.y,name:r.name,us:r.us,sh:q.sh,px:r.px,fxUsed:r.us?o.fx:null,gross:a*(1-fee),fee:a*fee,feeRate:fee,amt:a,score:r.score,row:r.row}); });
-  c=AB.left+rsvA;
-  }
-  return {sells:sells,watch:watch,buys:buys,skipped:skipped,tax:taxPaid,cash0:o.cash,cashAfterSell:cash,cash1:cash1,cashEnd:c,fdRsv:fdRsv,fdGain:fdGain};
+  return {sells:R.sells,watch:R.watch,buys:B.buys,skipped:B.skipped,tax:tax,cash0:o.cash,cashAfterSell:left,cash1:cash1,cashEnd:end,fdRsv:rsv,fdGain:o.fd?o.usGainPrev||0:0};
 }
 
 var DIVS={};                                                               // 종목별 월별 주당 배당(그 종목 통화) — divs.json(7_backtest.js가 만듦). 시작 시점을 바꿔 다시 계산할 때 보유 종목의 배당을 구함
@@ -1718,29 +1707,15 @@ function etfGainTax(name,etf,netGot,basis){ var r=COSTS.kr&&COSTS.kr.etf_gain_ta
 function usGainOfYear(Y){                 // Y년 한 해 미국 주식 실현 이익(판매금 - 구매금액). 양도세는 다음 해 5월에 이 값으로 계산
   var g=0; Object.keys(LED.months).forEach(function(ym){ if(+ym.slice(0,4)===+Y) LED.months[ym].sells.forEach(function(x){ if(x.us) g+=x.amt-x.basis; }); }); return g;
 }
-function usGainYtdOf(nowYm){            // 그해 1월~지난달 미국 주식 실현 이익(판매금 - 구매금액)
-  var Y=String(nowYm).slice(0,4), g=0;
-  Object.keys(LED.months).forEach(function(ym){ if(ym.slice(0,4)===Y && ym<String(nowYm)) LED.months[ym].sells.forEach(function(x){ if(x.us) g+=x.amt-x.basis; }); });
-  return g;
-}
 
 function isFD(){ return !!(LED0&&LED0.meta&&LED0.meta.firstDay); }                // 장부가 '다음 달 첫날 구매'(돌파 후 +10%·정배열) 방식이면 true. 옛 장부(월말 구매)는 false라 예전 그대로 동작
-function exitFor(y,buyYm){                 // 그 달에 샀다면 언제·왜 파는지(수량과 무관). 익절 트레일 → 판매 기준 이평(한국 6·미국 10) 아래 유예(금리 상승 달이면 즉시)
-  var b=barsOf(y); if(!b) return undefined;  // 월봉이 없으면 알 수 없음
-  var iBuy=b.pos[buyYm]; if(iBuy==null) return undefined;
-  var tp=false, gc=0;
-  for(var m=iBuy+(isFD()?0:1);m<b.yms.length;m++){                                   // 첫날 구매면 산 달의 월말부터 판단
+function exitFor(y,buyYm){                 // 그 달에 샀다면 언제·왜 파는지(수량과 무관). 월봉이 없어 알 수 없으면 undefined, 끝까지 보유면 null
+  var b=barsOf(y), buy=b&&b.pos[buyYm], st={tp:false,gc:0}; if(buy==null) return undefined;
+  for(var m=buy+(isFD()?0:1);m<b.yms.length;m++){                                    // 첫날 구매면 산 달의 월말부터 판단
     var ym=String(b.yms[m]), L0=LED0.months[ym]; if(!L0) break;                       // 장부 마지막 달까지만
-    var ma=ma10At(b.cs,m), xma=exitMaAt(b.cs,m,y); if(ma==null&&xma==null) continue;
-    var px=b.cs[m], reason=null;
-    if(ma!=null){ if(px>=2*ma) tp=true; else if(tp) reason='tpTrail'; }
-    if(!reason && xma!=null){
-      if(px<xma){ gc++; var need=L0.rateUp?1:2; if(gc>=need) reason=L0.rateUp?'ma10-금리인상':'ma10-유예만료'; }
-      else gc=0;
-    }
-    if(reason) return {ym:ym,reason:reason};
+    var why=exitStep(st,b.cs,m,y,L0.rateUp); if(why) return {ym:ym,reason:why};
   }
-  return null;                               // 끝까지 보유
+  return null;
 }
 
 function holdLive(){                         // 보유 종목의 현재 월봉(시트 목록 밖으로 밀려난 종목도 최신 가격으로 판매 예정 계산). 실패해도 계속(저장된 월봉 사용)
@@ -1778,7 +1753,7 @@ function loadPlan(){
       .sort(function(a,b){ return (+b['점수'])-(+a['점수']) || (+b['시총'])-(+a['시총']); })
       .map(function(x){ return {y:x['시장']==='US'?x['코드']:x['코드']+(x['시장']==='KOSPI'?'.KS':'.KQ'),name:x['이름'],us:x['시장']==='US',px:+x['최근종가'],score:+x['점수'],cap:x['시총'],row:x}; });
     var fd=isFD(), cands=fd?(L.cands||[]).map(function(c){ var sc=c.brk?scoreOf(c.y,c.brk):null; return {y:c.y,name:c.name,us:c.us,px:c.px,score:sc!=null?sc:'-',brk:c.brk}; }):null;
-    var core=planCore({nowYm:nextYmOf(lastYm),lastYm:lastYm,holds:DATA.snapshots[lastYm]||[],cash:L.cash,dep:planDep(),fx:L.fx,rateUp:api.rateUp===true,picks:picks,N:4,usGainYtd:usGainYtdOf(nextYmOf(lastYm)),usGainPrev:usGainOfYear(Math.floor(+nextYmOf(lastYm)/100)-1),finPrev:finOfYear(Math.floor(+nextYmOf(lastYm)/100)-1),fd:fd,cands:cands});
+    var core=planCore({nowYm:nextYmOf(lastYm),lastYm:lastYm,holds:DATA.snapshots[lastYm]||[],cash:L.cash,dep:planDep(),fx:L.fx,rateUp:api.rateUp===true,picks:picks,N:4,usGainPrev:usGainOfYear(Math.floor(+nextYmOf(lastYm)/100)-1),finPrev:finOfYear(Math.floor(+nextYmOf(lastYm)/100)-1),fd:fd,cands:cands});
     core.fd=fd; core.next=api.rows.filter(function(x){ return x['신호']==='확인'; }).sort(function(a,b){ return (+b['점수'])-(+a['점수']); });
     core.api={updated:api.updated,rateUp:api.rateUp,candidates:api.rows.filter(function(x){ return x['신호']===SIGN; }).length};
     core.fx=L.fx; core.base=DATA.snapshots[lastYm]||[];
@@ -1831,7 +1806,7 @@ function planHoldings(P){                    // 예상 보유 = 지난달 보유
   (P.base||[]).forEach(function(h){
     var sd=sold[h.y+'|'+h.buyYm], sh=h.sh, basis=h.basis;
     if(sd){ if(sd.sh>=h.sh-1e-9) return; sh=h.sh-sd.sh; basis=h.basis-sd.basis; }
-    var b=barsOf(h.y), i=b&&b.pos[nowYm], cur=(b&&i!=null)?b.cs[i]:h.curPx;
+    var cur=closeAt(h.y,nowYm,h.curPx);
     out.push({y:h.y,name:h.name,buyYm:h.buyYm,buyPx:h.buyPx,curPx:cur,sh:sh,basis:basis,ret:cur/h.buyPx-1,score:h.score});
   });
   P.buys.forEach(function(x){
@@ -1986,101 +1961,77 @@ function exitMap(){
   DATA.trades.forEach(function(t){ EXIT_C[t.y+'|'+t.buyYm]={ym:String(t.sellYm),reason:t.reason}; });
   return EXIT_C;
 }
-function simulateFrom(S){
-  var C=COSTS, usFee=C.us.commission+C.us.fx_spread, krFee=C.kr.commission, dep=curDep(), EX=exitMap(), exHeld=!!LED0.meta.excludeHeld;
-  var yms=Object.keys(LED0.months).sort().filter(function(ym){ return ym>=S; });
-  var holds=[], cash=0, months={}, snaps={}, usGain={}, fd=isFD(), pend=null, TM=!!(LED0.meta&&LED0.meta.taxMay), FT=!!(LED0.meta&&LED0.meta.finTax&&LED0.meta.taxMay), fin={}, finW={}, finPaid={};
-  var finXof=function(Yx){ return (FT&&!finPaid[Yx])?finExtraJ(fin[Yx]||0,finW[Yx]||0):0; };
-  var closeAt=function(y,ym,fallback){ var b=barsOf(y); var i=b&&b.pos[ym]; return i!=null?b.cs[i]:fallback; };
-  yms.forEach(function(ym){
-    var M0=LED0.months[ym], fx=M0.fx, Y=+ym.slice(0,4), mo=+ym.slice(4), sells=[], keep=[], buys=[], skipped=[];
-    var buyStep=function(cands, hasCands){                                       // 점수(후보) 순서대로 정수 주 구매: 1주도 못 사면 다음 순위, 후보가 모자라면 있는 만큼 나눔
-      var slots=4;
-      if(hasCands){                                                              // 새 규칙: 살 수 있는 종목을 먼저 정해 같은 금액으로 나누고, 남은 돈은 몫에 못 미친 종목부터 1주씩(eqAlloc). 옛 장부 재생(hasCands 아님)은 옛 방식 그대로
-        var E2=[];
-        cands.forEach(function(r){
-          if(exHeld && holds.some(function(h){ return coKeyN(h.name,h.y)===coKeyN(r.name,r.y); })) return;
-          var bb=barsOf(r.y), isBuy=!!(bb&&bb.pos[ym]!=null), ex=EX[r.y+'|'+ym]; if(ex===undefined){ ex=isBuy?exitFor(r.y,+ym):undefined; if(ex===undefined) isBuy=false; }
-          if(!isBuy){ skipped.push({y:r.y,name:r.name,us:r.us,px:r.px,one:r.px*(r.us?fx:1),per:Math.min(cash/Math.min(slots,cands.length),cash)}); return; }
-          E2.push({r:r,ex:ex,pk:r.px*(r.us?fx:1),fee:r.us?usFee:krFee,co:coKeyN(r.name,r.y)});
-        });
-        var A2=eqAlloc(E2,cash,slots);
-        A2.skipped.forEach(function(q){ var r=q.e.r; skipped.push({y:r.y,name:r.name,us:r.us,px:r.px,one:q.e.pk,per:Math.min(q.per,cash)}); });
-        A2.buys.forEach(function(q){ var r=q.e.r, fee=q.e.fee, a=q.a, ex=q.e.ex;
-          holds.push({y:r.y,name:r.name,us:r.us,etf:(r.etf!==undefined?r.etf:isEtfHold({y:r.y,buyYm:+ym})),sh:q.sh,buyYm:+ym,buyPx:r.px,basis:a,last:r.px,score:r.score,exit:ex?ex.ym:null,exitReason:ex?ex.reason:null});
-          buys.push({y:r.y,name:r.name,us:r.us,sh:q.sh,px:r.px,fxUsed:r.us?fx:null,gross:a*(1-fee),fee:a*fee,feeRate:fee,amt:a,score:r.score}); });
-        cash=A2.left; return;
-      }
-      for(var li=0; li<cands.length && slots>0; li++){
-        var r=cands[li], per=cash/Math.min(slots,cands.length-li), ex, isBuy;
-        if(exHeld && holds.some(function(h){ return coKeyN(h.name,h.y)===coKeyN(r.name,r.y); })) continue;      // 이미 가진 종목은 또 사지 않음(새 장부만: 옛 장부는 원래 일지와 같게)
-        if(hasCands){
-          var bb=barsOf(r.y); isBuy=!!(bb&&bb.pos[ym]!=null);                    // 월봉이 있어야 보유 평가·판매 시점을 계산할 수 있음
-          ex=EX[r.y+'|'+ym]; if(ex===undefined){ ex=isBuy?exitFor(r.y,+ym):undefined; if(ex===undefined) isBuy=false; }   // 원래 일지가 산 종목은 실제 판매 기록, 아니면 같은 규칙으로 계산
-        } else { isBuy=M0.buys.some(function(b){ return b.y===r.y; }); ex=EX[r.y+'|'+ym]; }
-        var fee=r.us?usFee:krFee, pKrw=r.px*(r.us?fx:1), lots=isBuy?Math.floor(Math.min(per,cash)*(1-fee)/pKrw):0;
-        if(lots<1){ skipped.push({y:r.y,name:r.name,us:r.us,px:r.px,one:pKrw,per:Math.min(per,cash)}); continue; }
-        var a=lots*pKrw/(1-fee); cash-=a; slots--;
-        holds.push({y:r.y,name:r.name,us:r.us,etf:(r.etf!==undefined?r.etf:isEtfHold({y:r.y,buyYm:+ym})),sh:lots,buyYm:+ym,buyPx:r.px,basis:a,last:r.px,score:r.score,exit:ex?ex.ym:null,exitReason:ex?ex.reason:null});
-        buys.push({y:r.y,name:r.name,us:r.us,sh:lots,px:r.px,fxUsed:r.us?fx:null,gross:a*(1-fee),fee:a*fee,feeRate:fee,amt:a,score:r.score});
-      }
-    };
-    if(fd && pend){                                                              // 첫날 구매. 낼 달(5월 장부는 5월에 작년 이익 몫, 옛 장부는 12월에 그해 이익 몫)에는 양도세를 먼저 떼어 두고 남은 돈으로 산다(백테스트와 같은 규칙)
-      var rsv=(mo===(TM?5:12))?Math.min(Math.max(0,cash),C.us.cg_tax_rate*Math.max(0,(usGain[TM?Y-1:Y]||0)-C.us.cg_exemption_krw)+finXof(TM?Y-1:Y)):0;
-      cash-=rsv; buyStep(pend, true); cash+=rsv;
-    }                                          // 첫날 구매: 지난달 말에 확정된 후보를 이달 첫날(지난달 말 현금으로) 삼
-    var divsM=[];
-    if(LED0.meta.dividends){ holds.forEach(function(h){                      // 그달 배당락이 있는 보유 종목의 세후 배당을 받음(미국 15%·한국 15.4%, 백테스트와 같은 규칙)
-      var d=DIVS[h.y]&&DIVS[h.y][ym]; if(!(d>0)) return; var gr=h.sh*d*(h.us?fx:1), dt=gr*(h.us?0.15:0.154); cash+=gr-dt; fin[Y]=(fin[Y]||0)+gr; finW[Y]=(finW[Y]||0)+dt;
-      divsM.push({y:h.y,name:h.name,us:h.us,sh:h.sh,per:d,gross:Math.round(gr),tax:Math.round(dt),net:Math.round(gr-dt)}); }); }
-    holds.forEach(function(h){
-      if(h.exit && h.exit<=ym){                                              // 판매
-        var px=closeAt(h.y,ym,h.last), val=h.sh*px*(h.us?fx:1), feeR=h.us?usFee:krFee, taxR=h.us?0:(h.etf?0:krTaxY(+ym)), got=val*(1-feeR-taxR), etfTx=(h.us||!LED0.meta.etfTax)?0:etfGainTax(h.name,h.etf,got,h.basis); got-=etfTx; if(etfTx>0){ fin[Y]=(fin[Y]||0)+etfTx/COSTS.kr.etf_gain_tax; finW[Y]=(finW[Y]||0)+etfTx; }
-        if(h.us) usGain[Y]=(usGain[Y]||0)+got-h.basis;
-        sells.push({y:h.y,name:h.name,us:h.us,sh:h.sh,px:px,fxUsed:h.us?fx:null,gross:val,fee:val*feeR,feeRate:feeR,tax:val*taxR,taxRate:taxR,etfTax:etfTx,amt:got,basis:h.basis,ret:got/h.basis-1,reason:h.exitReason,buyYm:h.buyYm});
-        cash+=got;
-      } else keep.push(h);
-    });
-    holds=keep;
-    if(mo===(TM?4:11) && LED0.meta.taxPresell){                                         // 양도세 몫 미리 확보: 4월 말(5월 납부 장부) · 11월 말(옛 장부). 백테스트와 같은 규칙, taxPresell 장부만
-      var taxOfN=function(){ return C.us.cg_tax_rate*Math.max(0,(usGain[TM?Y-1:Y]||0)-C.us.cg_exemption_krw)+finXof(TM?Y-1:Y); };
-      while(holds.length && taxOfN()-cash>0){
-        var bj=0, bpr=null; holds.forEach(function(h,j){ var bb2=barsOf(h.y), ii=bb2&&bb2.pos[ym], pr=closeAt(h.y,ym,h.last), xm=(bb2&&ii!=null)?exitMaAt(bb2.cs,ii,h.y):null, rel=xm?pr/xm:9, p=(xm!=null&&pr<xm)?[0,rel,0]:[1,(h.score==null?0:+h.score),rel]; if(!bpr||p[0]<bpr[0]||(p[0]===bpr[0]&&(p[1]<bpr[1]||(p[1]===bpr[1]&&p[2]<bpr[2])))){ bpr=p; bj=j; } });
-        var hh=holds[bj], px2=closeAt(hh.y,ym,hh.last), feeR3=hh.us?usFee:krFee, taxR3=hh.us?0:(hh.etf?0:krTaxY(+ym)), perG=px2*(hh.us?fx:1)*(1-feeR3-taxR3), gP=(hh.us&&!TM)?perG-hh.basis/hh.sh:0, gN=usGain[TM?Y-1:Y]||0, cN=cash;
-        var finXm=finXof(TM?Y-1:Y), okM=function(n){ return cN+n*perG>=C.us.cg_tax_rate*Math.max(0,gN+n*gP-C.us.cg_exemption_krw)+finXm; }, lo2=1, hi2=Math.ceil(hh.sh); while(lo2<hi2){ var md=(lo2+hi2)>>1; if(okM(md)) hi2=md; else lo2=md+1; }
-        var nS=Math.min(lo2,hh.sh), whole3=nS>=hh.sh, fr3=nS/hh.sh, val3=nS*px2*(hh.us?fx:1), got3=val3*(1-feeR3-taxR3), basis3=hh.basis*fr3, etfTx3=(hh.us||!LED0.meta.etfTax)?0:etfGainTax(hh.name,hh.etf,got3,basis3); got3-=etfTx3; if(etfTx3>0){ fin[Y]=(fin[Y]||0)+etfTx3/COSTS.kr.etf_gain_tax; finW[Y]=(finW[Y]||0)+etfTx3; }
-        if(hh.us) usGain[Y]=(usGain[Y]||0)+got3-basis3;
-        sells.push({y:hh.y,name:hh.name,us:hh.us,sh:nS,px:px2,fxUsed:hh.us?fx:null,gross:val3,fee:val3*feeR3,feeRate:feeR3,tax:val3*taxR3,taxRate:taxR3,etfTax:etfTx3,amt:got3,basis:basis3,ret:got3/basis3-1,reason:'taxPresell',buyYm:hh.buyYm,part:!whole3});
-        cash+=got3; if(whole3) holds.splice(bj,1); else { hh.sh-=nS; hh.basis-=basis3; break; }
-      }
-    }
-    var tax=0, finTaxM=0, depM=(ym===yms[0]?curInit():dep);                                     // 첫 달에는 첫달 투자금만 넣고(그 달 월 불입금은 따로 안 더함), 이후 매달 월 불입금
-    cash+=depM;                                                                     // 입금을 먼저 받고
-    if(mo===(TM?5:12)){                                                            // 세금(새 장부: 다음 해 5월에 작년 몫 / 옛 장부: 12월에 그해 몫)을 먼저 낸 뒤 남은 돈으로 산다
-      var TY=TM?Y-1:Y; tax=C.us.cg_tax_rate*Math.max(0,(usGain[TY]||0)-C.us.cg_exemption_krw); usGain[TY]=0; finTaxM=finXof(TY); finPaid[TY]=true; tax+=finTaxM;
-      if(cash>=tax) cash-=tax;
-      else {                                                                       // 현금이 모자라면 보유 종목을 같은 비율로 팔아 냄(시뮬레이션과 같은 방식)
-        var hv0=0; holds.forEach(function(h){ h.last=closeAt(h.y,ym,h.last); hv0+=h.sh*h.last*(h.us?fx:1); });
-        var f0=hv0>0?Math.min(1,(tax-cash)/hv0):0; holds.forEach(function(h){ h.sh*=1-f0; }); cash=0;
-      }
-    }
-    if(!fd){                                                                        // 옛 방식: 그달 말 종가에 구매
-      var hasCands=!!(M0.cands&&M0.cands.length);                              // 새 장부: 그달 점수 상위 후보 12개 / 옛 장부: 원래 일지가 본 후보만
-      var cands=hasCands?M0.cands:((M0.order&&M0.order.length)?M0.order.map(function(y){ return M0.buys.filter(function(b){ return b.y===y; })[0]||M0.skipped.filter(function(b){ return b.y===y; })[0]; }).filter(Boolean):M0.buys.concat(M0.skipped));
-      var rsvS=0;                                                               // 4월 말 구매: 미리 판 양도세 몫은 떼어 두고 새 입금으로만 산다(백테스트와 같은 규칙)
-      if(LED0.meta.taxPresell && mo===(TM?4:11)) rsvS=Math.min(Math.max(0,cash),C.us.cg_tax_rate*Math.max(0,(usGain[TM?Y-1:Y]||0)-C.us.cg_exemption_krw)+finXof(TM?Y-1:Y));
-      cash-=rsvS; buyStep(cands, hasCands); cash+=rsvS;
-    } else pend=(M0.cands&&M0.cands.length)?M0.cands:null;                      // 첫날 구매: 이달 말에 확정된 후보는 다음 달 첫날 삼
-    var hv=0;
-    holds.forEach(function(h){ h.last=closeAt(h.y,ym,h.last); hv+=h.sh*h.last*(h.us?fx:1); });
-    months[ym]={divs:divsM,finYtd:Math.round(fin[Y]||0),dep:depM,tax:Math.round(tax-finTaxM),finTax:Math.round(finTaxM),cash:Math.round(cash),holdVal:Math.round(hv),fx:fx,
-      buys:buys.map(function(x){ return Object.assign({},x,{amt:Math.round(x.amt),gross:Math.round(x.gross),fee:Math.round(x.fee)}); }),
-      sells:sells.map(function(x){ return Object.assign({},x,{amt:Math.round(x.amt),basis:Math.round(x.basis),gross:Math.round(x.gross),fee:Math.round(x.fee),tax:Math.round(x.tax),etfTax:Math.round(x.etfTax||0)}); }),
-      skipped:skipped.map(function(x){ return Object.assign({},x,{one:Math.round(x.one),per:Math.round(x.per)}); }),
-      cands:M0.cands||[]};                                                      // 그달 말 확정 후보(원래 장부 값): 마지막 달이면 이번 달 첫날 구매·예정 주문 계산에 씀
-    snaps[ym]=holds.map(function(h){ return {y:h.y,name:h.name,buyYm:h.buyYm,buyPx:h.buyPx,curPx:h.last,sh:h.sh,basis:h.basis,ret:h.last/h.buyPx-1,score:h.score}; });
+/* 셈하는 동안의 상태 W = {exit 산 종목마다 판 때(exitMap), once 가진 회사는 또 안 삼, first 첫날 구매 방식, may 세금을 다음 해 5월에 냄(옛 장부는 그해 12월), finOn 종합과세 셈, holds 보유, cash, pend 다음 달 첫날 살 후보, gain·fin·wh 해마다 미국 실현 이익·금융소득·이미 뗀 세금, months·snaps 답}
+   한 달 M = {ym, Y, fx, k 파는 셈의 조건, buys, sells, skipped, divs, tax 낸 세금(fin = 그중 종합과세)}. 한 달의 차례는 simMonth */
+function simHas(W,r){ return W.once&&W.holds.some(function(h){ return coKeyN(h.name,h.y)===coKeyN(r.name,r.y); }); }      // 이미 가진 회사인가(새 장부만 봄: 옛 장부는 원래 일지와 같게)
+function simOwn(W,M,r,x,ex){                     // 산 줄 x를 적고 보유에 더함. ex = 언제·왜 팔지(없으면 끝까지 보유)
+  M.buys.push(x); W.holds.push({y:x.y,name:x.name,us:x.us,etf:r.etf!==undefined?r.etf:isEtfHold({y:x.y,buyYm:+M.ym}),sh:x.sh,buyYm:+M.ym,buyPx:x.px,basis:x.amt,last:x.px,score:x.score,exit:ex?ex.ym:null,exitReason:ex?ex.reason:null});
+}
+function simBuy(W,M,cands){                      // 후보(점수 순)를 4종목까지 나눠 삼. 그달 월봉이 없거나 판매 시점을 모르는 종목은 못 산 것으로
+  var L=cands.filter(function(r){ return !simHas(W,r); }), exits=L.map(function(r){ var b=barsOf(r.y), ex=W.exit[r.y+'|'+M.ym]; return b&&b.pos[M.ym]!=null?(ex!==undefined?ex:exitFor(r.y,+M.ym)):undefined; });      // 원래 일지가 산 종목은 실제 판매 기록, 아니면 같은 규칙으로 계산
+  L.forEach(function(r,i){ if(exits[i]===undefined) M.skipped.push(skipRow(r,M.fx,W.cash/Math.min(4,cands.length),W.cash)); });
+  var A=buyUp(L.filter(function(r,i){ return exits[i]!==undefined; }),W.cash,4,M.fx);
+  M.skipped=M.skipped.concat(A.skipped); A.buys.forEach(function(x,i){ simOwn(W,M,A.of[i],x,exits[L.indexOf(A.of[i])]); }); W.cash=A.left;
+}
+function simBuyOld(W,M,m){                       // 옛 장부(후보가 안 적힌 달 m): 그때 산 것만 남은 돈을 남은 자리로 나눠 차례로 사고, 못 사면 다음 순위
+  var all=m.buys.concat(m.skipped), L=m.order&&m.order.length?m.order.map(function(y){ return all.filter(function(b){ return b.y===y; })[0]; }).filter(Boolean):all, slots=4;
+  L.forEach(function(r,i){
+    if(!slots||simHas(W,r)) return;
+    var per=W.cash/Math.min(slots,L.length-i), fee=feeOf(r.us), px=r.px*(r.us?M.fx:1), n=m.buys.some(function(b){ return b.y===r.y; })?Math.floor(Math.min(per,W.cash)*(1-fee)/px):0, amt=n*px/(1-fee);
+    if(n<1){ M.skipped.push(skipRow(r,M.fx,per,W.cash)); return; }
+    W.cash-=amt; slots--; simOwn(W,M,r,buyRow(r,n,amt,M.fx),W.exit[r.y+'|'+M.ym]);
   });
-  return {meta:Object.assign({},LED0.meta,{dep:dep,init:curInit()}),months:months,snaps:snaps};
+}
+function simFinAdd(W,Y,got,tax){ W.fin[Y]=(W.fin[Y]||0)+got; W.wh[Y]=(W.wh[Y]||0)+tax; }      // 그해 금융소득(세전)과 이미 뗀 세금 더하기
+function simDivs(W,M){                           // 그달 배당락이 있는 보유 종목의 세후 배당을 받음(미국 15%·한국 15.4%, 백테스트와 같은 규칙)
+  W.holds.forEach(function(h){
+    var d=DIVS[h.y]&&DIVS[h.y][M.ym]; if(!(d>0)) return; var got=h.sh*d*(h.us?M.fx:1), tax=got*(h.us?0.15:0.154); W.cash+=got-tax; simFinAdd(W,M.Y,got,tax);
+    M.divs.push({y:h.y,name:h.name,us:h.us,sh:h.sh,per:d,gross:Math.round(got),tax:Math.round(tax),net:Math.round(got-tax)});
+  });
+}
+function simSold(W,M,x){                         // 판 것 적기: 현금, 그해 미국 실현 이익, ETF 차익(금융소득)
+  if(x.etfTax>0) simFinAdd(W,M.Y,x.etfTax/COSTS.kr.etf_gain_tax,x.etfTax);
+  if(x.us) W.gain[M.Y]=(W.gain[M.Y]||0)+x.amt-x.basis;
+  M.sells.push(x); W.cash+=x.amt;
+}
+function simSell(W,M){                           // 팔 때가 된 종목 팔기
+  var due=function(h){ return !!h.exit&&h.exit<=M.ym; }, out=W.holds.filter(due); W.holds=W.holds.filter(function(h){ return !due(h); });
+  out.forEach(function(h){ simSold(W,M,sellRow(h,h.sh,{px:closeAt(h.y,M.ym,h.last),us:h.us,etf:h.etf},M.k,h.exitReason)); });
+}
+function simDue(W,Y,more){ return cgTax((W.gain[Y]||0)+(more||0))+simFin(W,Y); }      // Y년 몫으로 낼 세금(양도세 + 종합과세). more = 이익이 더 늘면
+function simFin(W,Y){ return W.finOn?finExtraJ(W.fin[Y]||0,W.wh[Y]||0):0; }      // Y년 몫으로 낼 종합과세 추가분
+function simPresell(W,M){                        // 세금 몫 미리 확보(5월에 내는 장부는 4월 말, 옛 장부는 11월 말). taxPresell 장부만
+  presell(W.holds.map(function(h){ var b=barsOf(h.y), i=b&&b.pos[M.ym]; return {h:h,px:closeAt(h.y,M.ym,h.last),xm:i!=null?exitMaAt(b.cs,i,h.y):null,us:h.us,etf:h.etf}; }),W,M.k,function(more){ return simDue(W,M.taxY,more); },
+    function(h,x,all){ x.part=!all; simSold(W,M,x); if(all) W.holds.splice(W.holds.indexOf(h),1); else { h.sh-=x.sh; h.basis-=x.basis; } });
+}
+function simValue(W,M){ var v=0; W.holds.forEach(function(h){ h.last=closeAt(h.y,M.ym,h.last); v+=h.sh*h.last*(h.us?M.fx:1); }); return v; }      // 그달 말 종가로 본 보유 금액(종가는 h.last에 적어 둠)
+function simTax(W,M){                            // 세금 내기. 현금이 모자라면 보유 종목을 같은 비율로 팔아 냄(시뮬레이션과 같은 방식)
+  M.fin=simFin(W,M.taxY); M.tax=simDue(W,M.taxY);
+  if(W.cash>=M.tax){ W.cash-=M.tax; return; }
+  var v=simValue(W,M), cut=v>0?Math.min(1,(M.tax-W.cash)/v):0; W.holds.forEach(function(h){ h.sh*=1-cut; }); W.cash=0;
+}
+function simAside(W,M,on,buy){ var r=on?taxHold(W.cash,simDue(W,M.taxY)):0; W.cash-=r; buy(); W.cash+=r; }      // 낼 세금은 떼어 두고 남은 돈으로만 사기(백테스트와 같은 규칙)
+function rounded(L,keys){ return L.map(function(x){ var o=Object.assign({},x); keys.forEach(function(k){ o[k]=Math.round(o[k]); }); return o; }); }      // 금액 칸만 원 단위로 다듬은 줄
+function simNote(W,M,dep,cands){                 // 그달의 장부 줄과 보유 목록 적기. cands = 그달 말 확정 후보(원래 장부 값): 마지막 달이면 이번 달 첫날 구매·예정 주문 계산에 씀
+  var hv=simValue(W,M);
+  W.months[M.ym]={divs:M.divs,finYtd:Math.round(W.fin[M.Y]||0),dep:dep,tax:Math.round(M.tax-M.fin),finTax:Math.round(M.fin),cash:Math.round(W.cash),holdVal:Math.round(hv),fx:M.fx,
+    buys:rounded(M.buys,['amt','gross','fee']),sells:rounded(M.sells,['amt','basis','gross','fee','tax','etfTax']),skipped:rounded(M.skipped,['one','per']),cands:cands};
+  W.snaps[M.ym]=W.holds.map(function(h){ return {y:h.y,name:h.name,buyYm:h.buyYm,buyPx:h.buyPx,curPx:h.last,sh:h.sh,basis:h.basis,ret:h.last/h.buyPx-1,score:h.score}; });
+}
+function simMonth(W,ym,dep){                     // 한 달: 첫날 구매 → 배당 → 판매 → 세금 몫 미리 확보 → 입금 → 세금 → 월말 구매(첫날 구매 방식이면 후보만 적어 둠) → 장부에 적기
+  var m=LED0.months[ym], Y=+ym.slice(0,4), mo=+ym.slice(4), pay=mo===(W.may?5:12), pre=mo===(W.may?4:11)&&LED0.meta.taxPresell, cands=m.cands&&m.cands.length?m.cands:null;
+  var M={ym:ym,Y:Y,taxY:W.may?Y-1:Y,fx:m.fx,k:{fx:m.fx,ym:ym,etfTax:LED0.meta.etfTax,thisYear:!W.may},buys:[],sells:[],skipped:[],divs:[],tax:0,fin:0};
+  if(W.first&&W.pend) simAside(W,M,pay,function(){ simBuy(W,M,W.pend); });
+  if(LED0.meta.dividends) simDivs(W,M);
+  simSell(W,M); if(pre) simPresell(W,M);
+  W.cash+=dep; if(pay) simTax(W,M);
+  if(W.first) W.pend=cands; else simAside(W,M,pre,function(){ if(cands) simBuy(W,M,cands); else simBuyOld(W,M,m); });
+  simNote(W,M,dep,m.cands||[]);
+}
+function simulateFrom(S){                        // S달부터 다시 계산한 장부 {meta, months, snaps}. 첫 달에는 첫달 투자금만 넣고(그 달 월 불입금은 따로 안 더함), 이후 매달 월 불입금
+  var g=LED0.meta, dep=curDep(), init=curInit(), W={exit:exitMap(),once:!!g.excludeHeld,first:isFD(),may:!!g.taxMay,finOn:!!(g.finTax&&g.taxMay),holds:[],cash:0,pend:null,gain:{},fin:{},wh:{},months:{},snaps:{}};
+  Object.keys(LED0.months).sort().filter(function(ym){ return ym>=S; }).forEach(function(ym,i){ simMonth(W,ym,i?dep:init); });
+  return {meta:Object.assign({},g,{dep:dep,init:init}),months:W.months,snaps:W.snaps};
 }
 function userStart(S){ if(XMODE){ stampSettings(); } applyStart(S); if(XMODE) syncSoon(); }
 function applyStart(S){
@@ -2620,7 +2571,7 @@ function myRecCompute(open){
   try {
   open.forEach(function(p){ var bk=myBarKey(p.code); if(!bk){ nobars.push(p); return; } var by=ymOfDay(p.open||'')||ym; names[bk]=p;
     holds.push({y:bk,name:p.name||p.code,buyYm:by,buyPx:p.cost/p.qty,curPx:0,sh:p.qty,basis:p.cost,score:null}); });
-  var P=planCore({nowYm:ym,lastYm:prev,holds:holds,cash:MYCASH,dep:0,fx:fx,rateUp:api.rateUp===true,picks:[],N:4,usGainYtd:0,fd:true,cands:[]});
+  var P=planCore({nowYm:ym,lastYm:prev,holds:holds,cash:MYCASH,dep:0,fx:fx,rateUp:api.rateUp===true,picks:[],N:4,fd:true,cands:[]});
   var sold={}, watchY={}; P.sells.forEach(function(x){ sold[x.y]=1; }); P.watch.forEach(function(x){ watchY[x.y]=1; });
   var remain=holds.filter(function(h){ return !sold[h.y]; });
   var rows=api.rows.filter(function(x){ return x['신호']==='확인'; }).sort(function(a,b){ return (+b['점수'])-(+a['점수']); });
@@ -2628,7 +2579,7 @@ function myRecCompute(open){
   var PC=myPreCands(); if(PC) nc=PC.nc;                                    // 마감 직전 모드: 실시간 가격으로 다시 계산한 후보
   if(nobars.length){ myNeedBars(nobars); var heldNo={}; nobars.forEach(function(p){ heldNo[coKeyN(p.name||p.code,p.code)]=1; });      // 월봉이 아직 없는 보유 종목도 '이미 가진 종목'이라 후보에서 뺌
     nc=nc.filter(function(c){ return !heldNo[coKeyN(c.name,c.y)]; }); }
-  var dnx=nextYmOf(ym), P2=planCore({nowYm:dnx,lastYm:ym,holds:remain,cash:P.cash1,dep:0,fx:fx,rateUp:false,picks:[],N:4,usGainYtd:0,fd:true,cands:nc});
+  var dnx=nextYmOf(ym), P2=planCore({nowYm:dnx,lastYm:ym,holds:remain,cash:P.cash1,dep:0,fx:fx,rateUp:false,picks:[],N:4,fd:true,cands:nc});
   return {ym:ym,dnx:dnx,P:P,P2:P2,keep:remain.filter(function(h){ return !watchY[h.y]; }),nobars:nobars,names:names,nc:nc};
   } finally { myLiveUnpatch(); }
 }
@@ -2784,7 +2735,7 @@ function mySellNet(open,R,fxBase){               // '지금 전부 판다면' �
     var etft=(!isUS)?etfGainTax(p.name,etf,after,p.cost):0, net=after-etft, o=out[p.key]={net:net,fxc:fxc,fee:fee,krt:krt,etft:etft,ust:0,us:isUS};
     if(isUS){ o.g=net-p.cost; usUn+=o.g; if(o.g>0) posSum+=o.g; }
   });
-  var T=function(g){ return C.us.cg_tax_rate*Math.max(0,g-C.us.cg_exemption_krw); }, inc=T(usReal+usUn)-T(usReal);
+  var inc=cgTax(usReal+usUn)-cgTax(usReal);
   if(inc>0&&posSum>0) Object.keys(out).forEach(function(k){ var o=out[k]; if(o.us&&o.g>0){ o.ust=inc*o.g/posSum; o.net-=o.ust; } });
   return out;
 }
@@ -3050,6 +3001,6 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 </script>
 <script defer src="tk.js?v=4"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='8a19b698';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='92432771';verOn(PB)})();</script>
 </body>
 </html>
