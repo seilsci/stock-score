@@ -20,6 +20,7 @@
 (notes 12 = 옛 CLAUDE 원문)
 
 ## 방식 (7곳 공통: household-ledger(가계부·할일)·stock-score(주식점수)·galaxy-ko(순위컷)·decoder-helper(디코더)·seilsci-homepage(세일과학 홈페이지)·flight-tracker(항공권)·seilsci.github.io(커밋 기록) — household-ledger에서 고치고 `python3 tools/dev/common_sync.py --apply`)
+- 새 계정: 사용자가 "클로드.md를 숙지하고 필요한 권한과 환경변수를 나에게 요청해줘"라고 하면 household-ledger notes/19(새 계정 초기설정)의 2번부터 차례로 — 되는지 스스로 확인하고, 안 되는 것만 거기 적힌 글로 한 번에 요청. household-ledger가 옆에 없으면 `add_repo`로 먼저 붙이고, 그것도 안 되면 "https://claude.ai/connect-github 에서 GitHub(seilsci)를 연결해 주세요"부터(2026-12-27 사용자 "지금의 너와 같게 일할수 있게").
 - 한국어로 짧게(생각·중간 설명도), 숫자는 표. 시각은 모두 KST(클라우드 date는 UTC → `TZ=Asia/Seoul date`, 화면엔 KST 표시). 남에게 줄 글은 수치 뺀 쉬운 말 불릿. 스크린샷은 특이점(이상한 값·중복·옛 버전)부터.
 - 폰 작업이 많음: 코드는 복붙용 풀코드(바뀐 함수 전체), 터미널 명령은 한 줄씩.
 - 고를 게 있는 화면·디자인은 미리보기 그림으로 먼저 묻고, 고를 게 없으면 바로 하고 그림으로 보여 줌.
