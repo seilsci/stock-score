@@ -55,7 +55,7 @@
 | 무엇 | 자리 | 먼저 볼 시험(push 때 훅이 저절로) |
 |---|---|---|
 | 서버 | apps-script/ 들어오는 곳 main · 종목 범위·칸 이름 config · 미국 ETF 목록 us_etf · 시세 받기 market · 신호 signal · 점수 score · 하루 한 번 갱신 update · 사이트 답 site · 지금 값 live · 내 일지 journal · 주문 알림 order | `node tools/test/gs_check.js`·`node tools/test/same_result.js - stock` |
-| 화면 | index.html 첫 화면 · journal.html 매매일지(내 일지 `?x=1`) · backtest.html 시험 카드 — 셈 → 그리기 → 누르기 연결, 파일 안 구역 제목(`/* ── … */`) 아래에 | `node tools/dev/pages.js`·`node tools/test/page_fail.js` |
+| 화면 | index.html 첫 화면 · journal.html 매매일지(내 일지 `?x=1`) · backtest.html 시험 카드 — 셈 → 그리기 → 누르기 연결, 파일 안 구역 제목(`/* ── … */`) 아래에. 따로 둔 파일: 모양 theme.css · 오른쪽 아래 ▲▼ fab.js(세 쪽 모두) · 설명 글을 문장마다 줄바꿈 tidy.js(첫 화면·일지) · 미국 종목 이름 뒤 티커 tk.js(일지) | `node tools/dev/pages.js`·`node tools/test/page_fail.js` |
 | 두 쪽이 같이 쓰는 화면 코드 | 페이지에 베끼지 않고 tools/pages/local.js의 `//@이름` 구역에: 점수 풀이·설명 나무 score · 큰 자료 잘라 쓰기 cut · 글자 txt · 이 기기에 기억하기 keep · 장부 숫자 채우기 stat · 색 css · 월봉 붓질·값 상자 bar · 새 판 확인 켜기 chk | `node tools/test/score_same.js`(서버 = 화면 = 학습 점수) |
 | 여러 저장소 공통 | apps-common/ 5개·tools/pages/common.js·훅·시험·배포 도구 — 원본은 household-ledger라 여기서 고치지 않음 | |
 | 학습·시험 / 자동 주문(멈춤) | tools/learn/(PC에서만, 새 시험은 스킬 stock-experiment) / tools/kiwoom/(notes/06) | |
