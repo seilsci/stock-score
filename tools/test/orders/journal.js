@@ -13,7 +13,7 @@ const M = require('../mock'), K = require('../cases/stock'), { servers } = requi
 /* global myPreCands, myPreEval, myPreFlowNeed, myPreKey, myPreLoad, myPreRender, myPxInfo, myRecCompute, myRecLoad, myRecRender, myRetRender, mySave, mySellNet, mySellPick, myThisYm, nextYmOf */
 /* global pgChart, planCore, planHoldings, prevYmOf, renderAll, renderCumChart, renderHoldings, renderLedger, renderMonthTable, renderMy, renderMySold, renderNav, renderPlanView, renderRetChart */
 /* global renderSoldList, renderStartCard, renderSummary, renderYearChart, showPane, simulateFrom, syncMsg, tradesOf, usGainOfYear, C$, CV$, H$, HALT$, HAVE$, KEYS$, MIXLED$, MIXMY$, PG$, PICK$ */
-/* global PUSH$, R$, STILL$ */
+/* global PUSH$, R$, STILL$, VIEW, viewFree */
 
 const LIB = () => {
   if (navigator.clipboard) navigator.clipboard.writeText = () => Promise.resolve();   // 시험 창엔 클립보드 권한이 없음
@@ -400,7 +400,9 @@ const base = { url: 'journal.html', now: K.now, first: 6000, init: LIB },
   srv = sheets => () => { const o = { now: () => K.now, net: { up: 1, log: [], rate: 'wave' } }, s = servers({ st: Object.assign(K.sheets(M), sheets) }, { now: o.now, spare: 990, fetch: K.fake(o) });
   s.st.updateAll(); return s; };
 const run = (f, ...a) => p => p.evaluate(f, a), ready = ['월봉까지 받기', p => p.evaluate(async () => { await new Promise(z => loadBars(z)); await new Promise(z => loadCosts(z)); await STILL$(); }), 300];
-const readyX = ['내 일지 자료까지 받기', p => p.evaluate(async () => { await new Promise(z => loadBars(z)); await new Promise(z => loadCosts(z)); await new Promise(z => loadSym(z)); MYREC.t = 0;
+// 내 일지의 수익률 탭과 보유 창은 다 받은 뒤에, 체결이 바뀔 때만 그림(2026-12-29) → 견줄 때는 부를 때마다 그리게(옛 화면처럼)
+const readyX = ['내 일지 자료까지 받기', p => p.evaluate(async () => { if (typeof VIEW !== 'undefined') { const draw = window.renderMy; window.renderMy = () => { viewFree(); VIEW.key = null; draw(); }; }
+  await new Promise(z => loadBars(z)); await new Promise(z => loadCosts(z)); await new Promise(z => loadSym(z)); MYREC.t = 0;
   myRecLoad([]); await STILL$(); MYPRE.on = true; MYPRE.t = 0; myPreLoad(); await STILL$(); MYPRE.on = false; return [MYREC.api.rows.length, MYPRE.rows.length]; }), 300];
 const page = (steps, o) => Object.assign({}, base, { srv: srv() }, o, { steps: [ready, ...steps] });
 const own = steps => Object.assign({}, base, { url: 'journal.html?x=1', srv: srv(), steps: [readyX, ...steps] });

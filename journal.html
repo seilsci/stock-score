@@ -1,9 +1,12 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,fit,num,esc,tap,chart,score,cut,txt,keep,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,pill,ver,fit,num,esc,tap,chart,score,cut,txt,keep,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
+function pgPill(t,click){var e=document.getElementById('pg-pill');if(!t){if(e)e.remove();return;}
+  if(!e){document.body.insertAdjacentHTML('beforeend','<div id="pg-pill" style="position:fixed;top:8px;right:8px;z-index:50;font:12px sans-serif;padding:6px 10px;border-radius:14px;background:rgba(40,40,40,.82);color:#fff"></div>');e=document.getElementById('pg-pill');}
+  e.textContent=t;e.style.cursor=click?'pointer':'';e.onclick=click===true?function(){location.reload();}:click||null;}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
 function pgSoon(busy,go){if(pgSoon.w)return;var t=function(){if(busy&&busy())return;clearInterval(pgSoon.w);go();};pgSoon.w=setInterval(t,1500);t();}
 function pgFresh(){var u=[location.href];document.querySelectorAll('script[src],link[rel=stylesheet]').forEach(function(e){var s=e.src||e.href;if(s&&s.indexOf(location.origin)===0)u.push(s);});
@@ -359,7 +362,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-auto{font-style:normal;font-size:10.5px;font-weight:700;color:var(--acc);margin-left:6px}.my-form label>em.my-auto{position:absolute;right:2px;top:0}.my-form label{position:relative}
 .my-form.h{display:none}.my-sbt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.my-sync button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-sync{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--mut);margin:-2px 0 10px}.my-sync button{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap}
-.my-rt{margin:4px 0 10px}.my-rt .my-h{margin:10px 0 6px}.my-rts{overflow-x:auto}
+.my-rt{margin:4px 0 10px}.my-rt .my-h{margin:10px 0 6px}.my-rts{overflow-x:auto}#pane-ret.wait>div:not(#my-ret){display:none}.x-open main{visibility:hidden}
 .my-mt{border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums;min-width:100%}.my-mt th{font-weight:600;color:var(--mut);padding:4px 5px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.my-mt td{padding:5px 5px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 .my-mt th:first-child,.my-mt td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}.my-mt td.p{color:var(--buy)}.my-mt td.n{color:var(--sell)}.my-mt td.yr{font-weight:700;border-left:1px solid var(--line)}.my-mt td.na{color:var(--mut)}
 .my-bk{font-size:12px;color:var(--mut);margin-top:6px}.my-bk summary{cursor:pointer}.my-bk textarea{width:100%;height:90px;font:11px/1.4 monospace;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px;margin-top:6px}
@@ -586,7 +589,7 @@ canvas{display:block;width:100%;height:230px}
 <link rel="stylesheet" href="theme.css?v=1223a">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
-<body>
+<body><script>if(myMode()&&lsGet('jview')){ document.documentElement.classList.add('x-open'); setTimeout(function(){ document.documentElement.classList.remove('x-open'); },3000); }      // 내 일지: 저장해 둔 값으로 그릴 때까지(viewOpen, 0.1~0.3초) 일반 일지의 첫 모양이 비치지 않게. 화면 코드가 고장 나도 3초 뒤엔 보임</script>
 <main>
   <div id="topbar">
   <a id="x-exit" class="x-exit" href="journal.html?x=0" hidden>👤 내 일지 보는 중 <b>나가기 ✕</b></a>
@@ -851,12 +854,12 @@ function renderHoldings(over){            // over: 예정 달의 예상 보유 {
 }
 
 /* ── 월봉 캔들 차트 (월 이평선: 한국 6·미국 10, 매수 ▲ · 매도 ▼, 마우스 올리면 시가·고가·저가·종가) ── */
-var BARS = null, BARS_P = null, BARS_U = {};
+var BARS = null, BARS_P = null, BARS_U = {}, BARS_BAD = false;      // BAD = 월봉 묶음을 못 받음(BARS엔 따로 받은 내 종목만)
 function barPos(u,ym){ var q=+ym; while(u.pos[q]==null && q>u.yms[0]) q--; return u.pos[q]==null?-1:u.pos[q]; }      // 연월 → 월봉 자리(빠진 달은 직전 달, 상장 전이면 -1)
 function ymOfDay(d){ d=String(d); return +d.slice(0,4)*100+ +d.slice(5,7); }     // '2026-11-05' → 202611
 function loadBars(cb){                       // 월봉 묶음(12.8MB, 받는 크기 4.6MB). 보유 종목의 이평을 적느라 열 때 바로 받음 — 통째로 풀지 않고 종목마다 잘라만 두고 barsFor가 쓸 때 풂
   if(BARS){ cb(); return; }
-  if(!BARS_P) BARS_P = fetch('tools/learn/result/bars.json').then(function(r){ return r.text(); }).then(function(t){ var m=/^\{"_s":(\d),/.exec(t), b=m&&cutMap(t,m[0].length,']'); if(b) b._s=+m[1]; BARS=b||JSON.parse(t); }).catch(function(){ BARS={_s:6}; });
+  if(!BARS_P) BARS_P = fetch('tools/learn/result/bars.json').then(function(r){ return r.text(); }).then(function(t){ var m=/^\{"_s":(\d),/.exec(t), b=m&&cutMap(t,m[0].length,']'); if(b) b._s=+m[1]; BARS=b||JSON.parse(t); }).catch(function(){ BARS={_s:6}; BARS_BAD=true; });
   BARS_P.then(cb);
 }
 function unpackBars(raw, s){                 // [ym, 시가, 고가, 저가, 종가, 거래량, ...](s=6), 거래량 없는 s=5, 옛 형식 [ym, 종가, ...](s=2) → 배열들
@@ -1436,7 +1439,7 @@ function renderCumChart(){
 
 
 /* ── 수익률 그래프 셋(월별·누적·연도별)이 같이 쓰는 것: 고른 칸의 전략·코스피·S&P500·나스닥100 수치(그래프 바로 아래 정보칸), 누른 해로 이동(손가락은 같은 해를 한 번 더) ── */
-function goYear(y){ var first=Object.keys(DATA.snapshots).sort().filter(function(ym){ return ym.slice(0,4)===y; })[0]; if(!first) return; SEL_YM=first; SEL_HOLD=null; renderAll(); }
+function goYear(y){ if(!DATA) return; var first=Object.keys(DATA.snapshots).sort().filter(function(ym){ return ym.slice(0,4)===y; })[0]; if(!first) return; SEL_YM=first; SEL_HOLD=null; renderAll(); }
 function retInfo(title, rows, note, head){                                  // rows: [[이름, 색, 수익률(없으면 null), 보조글, 누적(없으면 생략)]], head: 숫자 열 제목(예: ['그 해','누적'])
   var cum=rows.some(function(r){ return r[4]!==undefined; }), td='padding:2px 0 2px 14px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap';
   var num=function(v){ return v==null?'<span style="color:var(--mut)">-</span>':'<b style="color:'+(v>=0?'var(--buy)':'var(--sell)')+'">'+pc(v)+'</b>'; };
@@ -1996,7 +1999,7 @@ function renderSoldList(){
 /* ── 내 체결 내역 (?x=1): 직접 입력한 매수·매도를 이 브라우저에 저장하고, 이동평균 단가로 보유·손익을 계산 ── */
 function lsList(k){ try{ var a=JSON.parse(lsGet(k)); return Array.isArray(a)?a:[]; }catch(e){ return []; } }      // 기억해 둔 목록(없거나 깨졌으면 빈 것)
 var MY=lsList('jmy'), MYDEL=lsList('jmydel'), MY_SIDE='B';      // 체결 · 지운 체결의 id · 입력칸의 구분(B 매수, S 매도)
-function mySave(){ lsPut({jmy:JSON.stringify(MY),jmydel:JSON.stringify(MYDEL)}); syncSoon(); }
+function mySave(){ lsPut({jmy:JSON.stringify(MY),jmydel:JSON.stringify(MYDEL)}); viewFree(); syncSoon(); }      // 내가 고친 것은 저장해 둔 값(viewOpen)을 기다리지 않고 바로 보임
 
 /* ── 서버 동기화(Apps Script '내일지' 탭): 폰·PC 어디서 열어도 같은 체결·금액·시작 시점. 동기화 키가 맞아야 읽고 씀 ── */
 function lsNum(k){ return +lsGet(k)||0; }        // 기억해 둔 숫자(없으면 0)
@@ -2066,7 +2069,7 @@ function syncSoon(){ if(!XMODE||!SYNC.key||SYNC.applying) return; clearTimeout(S
 // 동기화 키 넣기
 function syncSetKey(){
   var k=prompt('동기화 키를 입력하세요 (Apps Script 스크립트 속성 MY_KEY와 같은 글자). 폰·PC 모두 같은 키를 쓰면 같은 내용이 보여요.',SYNC.key||'');
-  if(k===null) return; k=k.trim(); SYNC.key=k; lsPut({jkey:k||null});
+  if(k===null) return; k=k.trim(); SYNC.key=k; lsPut({jkey:k||null,jview:null});      // 키가 바뀌면 남의 일지일 수 있음 → 저장해 둔 수익률도 지움
   SYNC.rev=0; syncRevSave(); syncPull();
 }
 function myKey(t){ return (t.code||t.name||'').toUpperCase().replace(/\s+/g,''); }
@@ -2076,11 +2079,11 @@ function myBarKey(code){                       // 입력한 코드 → 월봉 �
   if(/^\d{6}$/.test(c)){ if(barsOf(c+'.KS')) return c+'.KS'; if(barsOf(c+'.KQ')) return c+'.KQ'; return null; }
   if(barsOf(c)) return c; var h=yfCode(c); return h!==c&&barsOf(h)?h:null;      // 'BRK B' → 야후 코드 'BRK-B'
 }
-var MYBARS_TRY={};
+var MYBARS_TRY={}, MYBARS_ASK=0;                 // 이미 물어본 종목 · 답을 기다리는 수
 function myNeedBars(list){                       // 월봉이 없는 보유 종목은 시트(?hold=)에서 받아 와 다시 그림(종목마다 한 번만 시도)
-  (list||[]).forEach(function(p){ var c=String(p.code||'').toUpperCase().trim(); if(!c||MYBARS_TRY[c]) return; MYBARS_TRY[c]=1;
-    var yk=/^\d{6}$/.test(c)?c+'.KS':yfCode(c);
-    myEnsureBars(yk,function(ok){ if(ok) renderMy(); else setTimeout(function(){ MYBARS_TRY[c]=0; renderMy(); },60000); }); });      // 못 받으면 1분 뒤 한 번 더
+  (list||[]).forEach(function(p){ var c=String(p.code||'').toUpperCase().trim(); if(!c||MYBARS_TRY[c]) return; MYBARS_TRY[c]=1; MYBARS_ASK++;
+    var yk=/^\d{6}$/.test(c)?c+'.KS':yfCode(c), wait=1;
+    myEnsureBars(yk,function(ok){ MYBARS_ASK-=wait; wait=0; if(ok||VIEW.hold) renderMy(); if(!ok) setTimeout(function(){ MYBARS_TRY[c]=0; renderMy(); },60000); }); });      // 못 받으면 1분 뒤 한 번 더
 }
 var MY_ETF={'TIGER 반도체TOP10레버리지':'488080.KS','TIGER 삼성전자단일종목레버리지':'0195R0.KS','TIGER SK하이닉스단일종목레버리지':'0195S0.KS'};   // 이 사이트 종목 목록에 없는 내가 샀던 ETF(코드가 숫자 6자리가 아닌 것 포함): 차트용 월봉만 따로 받음
 function myChartKey(t){ var k=myBarKey(t.code||''); if(k) return k; if(MY_ETF[t.name]) return MY_ETF[t.name]; var c=String(t.code||'').toUpperCase(); return /^[0-9A-Z]{6}$/.test(c)?c+'.KS':null; }      // 사이트 목록에 월봉이 없으면 코드로 시트에서 받아 봄(코스피 .KS → 없으면 코스닥 .KQ)
@@ -2223,18 +2226,18 @@ function myTween(){                           // 값이 바뀐 숫자는 0.6초 
     (function step(t){ var x=Math.min(1,(t-t0)/600); el.textContent=myFmtTick(f,from+(to-from)*x); if(x<1) requestAnimationFrame(step); })(t0);
   });
 }
-var MYPX={}, MYPX_T=0, MYPX_BUSY=false, MYPX_TRY={};
+var MYPX={}, MYPX_T=0, MYPX_BUSY=false, MYPX_TRY={}, MYPX_GOT={}, MYPX_BAD=false;      // GOT = 답을 받아 본 종목(값이 없다는 답도) · BAD = 한 번이라도 못 받음
 function myFetchPx(codes){                    // 보유 종목의 직전 마감 종가를 받음: 새 종목이 생기거나 30분이 지나면 다시 받음
   var now=Date.now(); if(MYPX_BUSY||!codes.length||(now-MYPX_T<=1800000&&!codes.some(function(c){ return !MYPX[c]&&(!MYPX_TRY[c]||now-MYPX_TRY[c]>300000); }))) return;
   MYPX_BUSY=true; codes.forEach(function(c){ MYPX_TRY[c]=now; });
-  pxAsk('px',codes).then(function(o){ MYPX=Object.assign({},MYPX,o); MYPX_T=Date.now(); MYPX_BUSY=false; renderMy(); }).catch(function(){ MYPX_BUSY=false; });
+  pxAsk('px',codes).then(function(o){ MYPX=Object.assign({},MYPX,o); MYPX_T=Date.now(); MYPX_BUSY=false; codes.forEach(function(c){ MYPX_GOT[c]=1; }); renderMy(); }).catch(function(){ var first=!MYPX_BAD; MYPX_BUSY=false; MYPX_BAD=true; if(first&&VIEW.hold) renderMy(); });      // 못 받은 것은 처음 한 번만 알림(그릴 때마다 다시 묻기 때문에 매번 그리면 쉬지 않고 물음)
 }
 function myNoScoreText(code){                 // 점수를 못 구하는 종목 설명: 목록에는 있는데 월봉이 모자라면 '월봉이 형성되지 않음', 목록에 없으면 '목록 밖 종목'
   var c=(code||'').toUpperCase(); if(!c) return '목록 밖 종목';
   var inList=!!(SYM&&SYM.some(function(x){ return x[0]===c; }))||myBarKey(c)!=null;
   return inList?'월봉이 형성되지 않음':'목록 밖 종목';
 }
-var MYREC={api:null,busy:false,t:0,open:{}}, MYH_OPEN={};      // 추천 자료(open = 열어 둔 추천 종목 그래프) · 열어 둔 보유 종목 그래프
+var MYREC={api:null,busy:false,t:0,good:false,open:{}}, MYH_OPEN={};      // 추천 자료(good = 후보와 보유 월봉을 다 받아 봤나, open = 열어 둔 추천 종목 그래프) · 열어 둔 보유 종목 그래프
 var CASHSIGN=MYCASH<0||(MYCASH===0&&lsGet('jcashsign')==='-1')?-1:1;
 function cashSignSave(){ lsPut({jcashsign:CASHSIGN}); }   // 부호는 따로 기억: 버튼으로만 바뀌고(빈 칸이어도) 다른 곳을 눌러도 풀리지 않음
 function korSigned(n){ return n<0?'−'+korMan(-n):korMan(n); }            // 만원 단위 정수(음수 가능) → '−200만원'
@@ -2243,7 +2246,7 @@ function myPrevYm(y){ return y%100===1?y-89:y-1; }
 function myRecLoad(keys){                     // 후보(시트 '확인' 행)·금리 판단·보유 종목의 최신 월봉을 받아 둠(10분마다 새로)
   if(MYREC.busy||(MYREC.t&&Date.now()-MYREC.t<600000)) return; MYREC.busy=true;     // 받기에 실패(api=null)해도 10분은 다시 안 받음(예전엔 실패하면 화면을 계속 다시 그림)
   var none=function(){ return null; };
-  Promise.all([new Promise(loadBars),new Promise(loadCosts),apiAsk().catch(none),keys.length?apiAsk('hold',keys.join(',')).catch(none):null]).then(function(r){ mergeLiveBars(r[3]); MYREC.api=r[2]; MYREC.t=Date.now(); MYREC.busy=false; renderMy(); });
+  Promise.all([new Promise(loadBars),new Promise(loadCosts),apiAsk().catch(none),keys.length?apiAsk('hold',keys.join(',')).catch(none):null]).then(function(r){ mergeLiveBars(r[3]); MYREC.api=r[2]; if(r[2]&&r[2].rows&&(!keys.length||r[3]&&r[3].rows)) MYREC.good=true; MYREC.t=Date.now(); MYREC.busy=false; renderMy(); });
 }
 
 /* ── 마감 직전 모드: 실시간 가격을 이번 달 종가로 넣어 후보·판매를 다시 계산(규칙은 서버 signal.gs confirmInfo2_·planCore와 같음, 확정이 아니라 '지금 마감하면') ── */
@@ -2404,26 +2407,85 @@ function myMonthlyRet(){                       // 내 체결로 만든 월별 �
   }
   return out;
 }
-function myRetRender(){                      // 내 수익률(내 일지 ?x=1에서만): 월별 표와 누적
-  var host=$('my-ret'); if(!host) return;
-  if(!XMODE){ host.innerHTML=''; host.style.display='none'; return; }
-  var M=myMonthlyRet()||[], old=JSON.stringify(MYRM), has={}, cum=1; MYRM={}; M.forEach(function(m){ has[m.ym]=1; if(m.r!=null){ MYRM[m.ym]=m.r; cum*=1+m.r; } });
-  if(JSON.stringify(MYRM)!==old&&LED&&SEL_YM){ renderRetChart(); renderMonthTable(); }        // 내 수익률이 바뀌면(체결 입력·시세 갱신) 월별 그래프·표도 다시 그림
-  if(!M.length){ host.innerHTML=''; return; }
-  var pct=function(x){ return (x>=0?'+':'')+(x*100).toFixed(1); };
+function myRetHtml(M){                       // 내 수익률 표의 글(월별 · 누적). M = myMonthlyRet의 달들(MYRM에 넣은 뒤 부름)
+  if(!M.length) return '';
+  var has={}, cum=1, pct=function(x){ return (x>=0?'+':'')+(x*100).toFixed(1); }; M.forEach(function(m){ has[m.ym]=1; if(m.r!=null) cum*=1+m.r; });
   var rows=retYears(has).map(function(y){
     var a=monthsOf(y,'my'); return '<tr><td>'+y+'</td>'+a.v.map(function(r,i){ return r==null?'<td class="na">'+(has[ymIn(y,i+1)]?'-':'')+'</td>':'<td class="'+pn(r)+'">'+pct(r)+'</td>'; }).join('')+'<td class="yr '+pn(a.p-1)+'">'+(a.n?pct(a.p-1):'')+'</td></tr>';
   }).join('');
-  host.innerHTML='<div class="my-rt"><div class="my-h"><span class="my-t">내 수익률 <small style="color:var(--mut);font-weight:400">(월별 · %)</small></span><span class="my-c">누적 <b style="color:var(--'+(cum>=1?'buy':'sell')+')">'+pct(cum-1)+'%</b></span></div>'
+  return '<div class="my-rt"><div class="my-h"><span class="my-t">내 수익률 <small style="color:var(--mut);font-weight:400">(월별 · %)</small></span><span class="my-c">누적 <b style="color:var(--'+(cum>=1?'buy':'sell')+')">'+pct(cum-1)+'%</b></span></div>'
     +'<div class="my-rts"><table class="my-mt"><tr><th>연도</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(m){ return '<th>'+m+'월</th>'; }).join('')+'<th>연간</th></tr>'+rows+'</table></div>'
-    +'<p class="amt-note" style="margin:6px 0 0">입력한 체결 날짜로 계산한 값이에요. 그달 말 보유 종목 평가금의 변화에 그달 사고판 돈을 반영했고(현금·입금은 빼요), 이번 달은 지금 가격 기준이라 진행 중이에요. 월봉이 없는 종목은 마지막 체결가로 계산해요.</p></div>';
+    +'<p class="amt-note" style="margin:6px 0 0">입력한 체결 날짜로 계산한 값이에요.<br>그달 말 보유 종목 평가금의 변화에 그달 사고판 돈을 반영했고(현금·입금은 빼요), 이번 달은 지금 가격 기준이라 진행 중이에요.<br>월봉이 없는 종목은 마지막 체결가로 계산해요.</p></div>';      // 줄바꿈을 여기서 넣음: tidy.js가 그린 뒤에 나누면 높이가 한 번 더 바뀜
 }
-function myDock(show, n, val, unrl, cost){       // 내 보유 종목: 화면 아래 고정 창(접기·펼치기, 접힘 상태 기억)
+function retCards(){ renderCumChart(); renderYearChart(); renderRetChart(); renderMonthTable(); }      // 수익률 탭의 그래프 셋과 표
+function retSet(M){ VIEW.M=M; MYRM={}; M.forEach(function(m){ if(m.r!=null) MYRM[m.ym]=m.r; }); }      // 화면에 쓸 내 수익률을 M으로
+function retPaint(){                         // 수익률 탭을 지금 든 값으로 그림(옆으로 밀어 둔 표는 그 자리 그대로). 내 일지를 열 때 저장해 둔 값도 없으면 다 올 때까지 글 한 줄만
+  var pane=$('pane-ret'), wait=XMODE&&VIEW.hold&&!VIEW.old; pane.classList.toggle('wait',wait);
+  if(wait){ putHtml($('my-ret'),'<p class="amt-note">수익률을 계산하는 중…</p>'); return; }
+  var at=['.my-rts','.mt-all>.on .mt-wrap'].map(function(q){ var e=pane.querySelector(q); return [q,e?e.scrollLeft:0]; });
+  if(XMODE) putHtml($('my-ret'),myRetHtml(VIEW.M));
+  retCards(); at.forEach(function(a){ var e=pane.querySelector(a[0]); if(a[1]&&e) e.scrollLeft=a[1]; });
+}
+/* ── 내 일지를 새로고침해도 안 흔들리게(2026-12-29 사용자 "그냥 저장해서 보여줬다가 값다 갱신된후 한번만 교체하면 안흔들릴것 같아. 이 페이지는 항상 최신일 필요는 없어"):
+   보던 수익률 탭과 아래 보유 창의 값을 이 기기에 적어 둠(viewSave) → 열자마자 그것으로 그림(viewOpen) → 새 값이 다 왔는지 봄(myGot) → 한 번만 바꿈(viewTurn). 그 뒤 수익률 탭은 체결이 바뀌거나 탭을 다시 열 때만 그림(myRetRender) ── */
+var VIEW={hold:XMODE,old:false,late:false,touch:false,again:0,bench:false,synced:false,M:[],key:null,led:null,ok:false};   // hold 여는 중(아직 안 바꿈) · old 저장해 둔 값을 보이는 중 · late 20초가 지남 · bench·synced 지수·동기화의 답이 옴 · M 지금 보이는 달들 · key·led·ok 무엇으로 그렸나, 온전한 값이었나
+function viewLite(L){                        // 장부에서 수익률 탭이 쓰는 것만(달마다 환율·현금·보유 금액)
+  var m={}; ymsOf(L).forEach(function(ym){ var x=L.months[ym]; m[ym]={fx:x.fx,cash:x.cash,holdVal:x.holdVal}; }); return {meta:{dep:L.meta.dep},months:m};
+}
+function viewSave(){                         // 지금 보이는 값을 적어 둠: 온전한 값으로 그렸을 때와 화면을 떠날 때. 저장이 꽉 찼으면 옛것을 남기지 않고 지움
+  if(!XMODE||VIEW.hold||!VIEW.ok) return;
+  var j=MY.length?JSON.stringify({v:1,t:Date.now(),M:VIEW.M.map(function(m){ return {ym:m.ym,r:m.r}; }),led0:viewLite(LED0),led:LED===LED0?null:viewLite(LED),bench:BENCH,sel:SEL_YM,start:START_YM,dock:VIEW_DOCK.map(function(i){ return $(i)._h||''; })}):null;
+  if(!lsPut({jview:j})) lsPut({jview:null});
+}
+var VIEW_DOCK=['my-dock-t','my-sum','my-hold'];      // 아래 보유 창의 세 칸(제목 줄·합계·종목 표)
+function viewOpen(){                         // 저장해 둔 값으로 바로 그림(자료를 하나도 안 기다림). 보던 탭이 수익률이면 그 탭까지. 저장해 둔 것이 없거나 깨졌으면 예전 순서대로
+  if(!XMODE) return;
+  setTimeout(viewLate,20000); ['touchstart','touchend','touchcancel'].forEach(function(t){ document.addEventListener(t,function(e){ VIEW.touch=e.touches.length>0; },{passive:true}); });
+  try{
+    var s=JSON.parse(lsGet('jview')); if(!s||s.v!==1||!MY.length) return;
+    LED0=s.led0; LED=s.led||LED0; SEL_YM=s.sel; START_YM=s.start; FIRST_YM=ymsOf(LED0)[0]; if(s.bench) benchSet(s.bench); calcRets(); retSet(s.M); VIEW.t=s.t; VIEW.old=true;
+    VIEW_DOCK.forEach(function(i,k){ putHtml($(i),s.dock[k]); }); myDock(true);
+    if(paneNow()==='ret'){ history.scrollRestoration='manual'; showPane('ret'); }
+  }catch(e){ LED=LED0=SEL_YM=START_YM=FIRST_YM=BENCH=null; calcRets(); retSet([]); VIEW.old=false; lsPut({jview:null}); }
+}
+function got1(ok,busy){ return ok?'ok':busy?'wait':'bad'; }      // 자료 하나: 받음 · 받는 중 · 못 받음
+function gotPx(open){                        // 보유 종목의 시세: 실시간이 다 왔거나, 실시간을 못 받았으면 직전 종가라도
+  var C=open.map(function(p){ return (p.code||'').toUpperCase(); }).filter(String); if(C.every(function(c){ return MYLIVE[c]; })) return 'ok';
+  return MYLIVE_BUSY?'wait':got1(C.every(function(c){ return MYPX_GOT[c]; }),MYPX_BUSY&&!MYPX_BAD);
+}
+function myGot(open){                        // 수익률과 보유 창에 드는 새 값이 다 왔나 → 'ok' 다 옴 · 'wait' 받는 중 · 'bad' 못 받은 것이 있음
+  if(!DATA||START_BUSY||!BARS||!COSTS) return 'wait';
+  var L=[got1(!BARS_BAD),got1(BENCH,!VIEW.bench),got1(VIEW.synced,true),got1(!MYBARS_ASK,true),got1(MYREC.good||!MYREC.t&&!MYREC.busy,MYREC.busy),gotPx(open)];
+  return L.indexOf('wait')>=0?'wait':L.indexOf('bad')>=0?'bad':'ok';
+}
+function viewTurn(got){                      // 새 값으로 바꿔도 되나: 다 왔으면 예. 못 받은 것이 있으면 저장해 둔 값을 그대로 두고 띠로 알림(나중에 오면 그때 바꿈), 저장해 둔 것이 없으면 온 것만으로
+  if(!VIEW.hold) return true;
+  if(got==='wait'&&!VIEW.late) return false;
+  if(got!=='ok'&&VIEW.old){ viewStale(); return false; }
+  viewFree(); return true;
+}
+function viewFree(){ if(VIEW.old) pgPill(''); VIEW.hold=VIEW.old=false; }      // 저장해 둔 값에서 벗어남(다 왔거나, 내가 체결을 고쳤거나)
+function viewStale(){ pgPill('↻ '+new Date(VIEW.t+324e5).toISOString().slice(5,16).replace('T',' ')+' 값이에요 · 눌러서 다시',true); $('pg-pill').style.top=$('topbar')?$('topbar').offsetHeight+8+'px':''; }      // 최신을 못 받아 지난 값을 보이는 중(한국 시각). 위쪽 '나가기'와 탭을 안 가리게 그 아래에
+function viewLate(){ if(!VIEW.hold) return; VIEW.late=true; if(DATA&&!START_BUSY) renderMy(); else if(VIEW.old) viewStale(); }      // 20초가 지나도 안 오면 못 받은 것으로 봄
+function retBusy(){ return VIEW.touch||!!(pgChart.on&&pgChart.on.i>=0&&pgChart.on.el.isConnected); }      // 손을 대고 있거나 그래프에서 고른 칸의 값을 보는 중
+function myRetRender(got){                   // 수익률 탭을 새 값으로: 처음 한 번, 그 뒤로는 체결·고른 달·장부가 바뀐 때만(시세만 바뀐 것은 그냥 둠). 못 받은 것이 있는 채로 그렸으면 다 왔을 때 한 번 더
+  if(viewKey()===VIEW.key&&LED===VIEW.led&&(VIEW.ok||got!=='ok')) return;
+  if(VIEW.key&&got==='wait') return;                                       // 새 체결의 시세를 받는 중 → 오면 그때 한 번
+  if(retBusy()&&!$('pane-ret').hidden){ clearTimeout(VIEW.again); VIEW.again=setTimeout(renderMy,1000); return; }      // 만지는 중이면 끝난 뒤에
+  myRetDraw(got);
+}
+function viewKey(){ return SEL_YM+'|'+JSON.stringify(MY); }
+function myRetDraw(got){ retSet(myMonthlyRet()||[]); VIEW.key=viewKey(); VIEW.led=LED; VIEW.ok=got==='ok'; retPaint(); viewSave(); }      // 다시 셈해 그리고 적어 둠
+function retShow(){                          // 수익률 탭을 열 때: 숨어 있던 그래프는 보일 때 다시 그려야 폭이 맞음. 내 일지는 여는 중만 아니면 지금 값으로 다시 셈함
+  if(!LED||!SEL_YM) return; if(!XMODE||VIEW.hold||START_BUSY) retPaint(); else myRetDraw(myGot(myOpen(myCalc())));
+}
+function myDockHtml(n,val,unrl,cost){            // 보유 창 제목 줄의 글. 현금은 구매추천 탭에서만 쓰므로 여기엔 안 보임
+  var pct=cost>0?(unrl/cost*100):0; return n>0?'보유 '+n+'개 · 평가 '+won(val)+' · <b class="'+pn(unrl)+'">'+(unrl>=0?'+':'−')+won(Math.abs(unrl))+'('+(pct>=0?'+':'')+pct.toFixed(1)+'%)</b>':'보유 종목 없음';
+}
+function myDock(show){                           // 내 보유 종목: 화면 아래 고정 창(접기·펼치기, 접힘 상태 기억)
   var d=document.getElementById('my-dock'); if(!d) return;
   d.hidden=!show;
   if(show){
-    var pct=cost>0?(unrl/cost*100):0, c=pn(unrl);
-    putHtml(document.getElementById('my-dock-t'),n>0?'보유 '+n+'개 · 평가 '+won(val)+' · <b class="'+c+'">'+(unrl>=0?'+':'−')+won(Math.abs(unrl))+'('+(pct>=0?'+':'')+pct.toFixed(1)+'%)</b>':'보유 종목 없음');      // 현금은 구매추천 탭에서만 쓰므로 여기엔 안 보임
     if(!d._w){ d._w=1; d.classList.toggle('c',lsGet('jdock')==='c');
       document.getElementById('my-dock-h').onclick=function(){ var c2=!d.classList.contains('c'); d.classList.toggle('c',c2); lsPut({jdock:c2?'c':''}); myDockPad(); if(window._fabPlace) window._fabPlace(); };
       window.addEventListener('resize',myDockPad); }
@@ -2544,7 +2606,7 @@ function myHashImport(){                         // 주소 뒤에 #addmy=<글자
     new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(function(t){ done(JSON.parse(t)); }).catch(function(){ alert('주소로 가져올 수 없는 글이에요.'); });
   }catch(e){ alert('주소로 가져올 수 없는 글이에요.'); }
 }
-/* ── 내 일지 화면을 다시 그리는 차례(renderMy): 시세 받기 myAsk → 보유 종목마다 값 myHold → 글(한 줄 myHoldHtml · 합계 mySumHtml · 시세 출처 myBasis) → 누르기 myHoldBind → 체결 목록 myList → 내 수익률 · 추천 ── */
+/* ── 내 일지 화면을 다시 그리는 차례(renderMy): 시세 받기 myAsk → 보유 종목마다 값 myHold → 글(한 줄 myHoldHtml · 합계 mySumHtml · 시세 출처 myBasis) → 누르기 myHoldBind(여기까지 myHoldShow) · 체결 목록 myList · 추천 · 내 수익률 myRetRender ── */
 function myAsk(open){                            // 보유 종목의 시세(달러 종목이 있으면 환율도)와 종목 목록을 받기 시작. 오면 다시 그림
   var codes=open.map(function(p){ return (p.code||'').toUpperCase(); }).filter(function(c){ return c; });
   myFetchPx(codes); myLiveStart(open.some(function(p){ return p.cur==='USD'; })?codes.concat(['KRW=X']):codes); if(!SYM) loadSym(function(){ renderMy(); });
@@ -2619,16 +2681,20 @@ function myListBind(el){                         // 체결 목록 누르기: 종
   onTap(el,'.my-vt button',function(b){ MY_VIEW=b.dataset.v; lsPut({jmyview:MY_VIEW}); renderMy(); });
   onTap(el,'[data-del]',function(b){ if(confirm('이 체결을 지울까요?')) myDrop([+b.dataset.del]); });
 }
-function renderMy(){                             // 내 일지(?x=1)를 통째로 다시 그림(체결·시세·후보가 바뀔 때마다)
+function myOpen(R){ return R.pos.filter(function(p){ return p.qty>0; }); }      // 지금 가진 종목만
+function renderMy(){                             // 내 일지(?x=1)를 통째로 다시 그림(체결·시세·후보가 바뀔 때마다). 여는 중에는 보유 창과 수익률을 저장해 둔 값 그대로 두고, 다 오면 한 번에 바꿈(viewTurn)
   var card=$('my-card'); if(!card) return;
   card.style.display=XMODE?'block':'none'; if(!XMODE){ myDock(false); return; }
-  var fx=myFxLive(), R=myCalc(), open=R.pos.filter(function(p){ return p.qty>0; }); myAsk(open);
-  var net=mySellNet(open,R,fx), L=open.map(function(p){ return myHold(p,net[p.key],fx); }), cost=0, val=0; L.forEach(function(h){ cost+=h.p.cost; val+=h.v!=null?h.v:h.p.cost; });
-  $('my-cnt').textContent=MY.length+'건'; putHtml($('my-sum'),MY.length?mySumHtml(cost,val,R.realized):'');
-  putHtml($('my-hold'),L.length?'<div class="hh"><span>가격(등락)</span><span>수량</span><span>평가금</span><span>평가손익</span></div><table class="my-tb my-tb2">'+L.map(myHoldHtml).join('')+'</table><p class="amt-note" style="margin:0 0 8px">'+myBasis(L)+'</p>':'');
-  myDock(open.length>0||MYCASH!==0||MY.length>0,open.length,val,val-cost,cost); myTween(); mySellPick(); myHoldBind(L);
-  myList(); myRetRender(); myRecRender(open);
+  var R=myCalc(), open=myOpen(R); myAsk(open);
+  $('my-cnt').textContent=MY.length+'건'; mySellPick(); myList(); myRecRender(open);
+  var got=myGot(open); if(viewTurn(got)){ myHoldShow(open,R); myRetRender(got); }
   try{ var sold=$('view-sold'); if(sold&&!sold.hidden) renderMySold(); }catch(e){}
+}
+function myHoldShow(open,R){                     // 아래 보유 창: 합계 · 종목 표 · 제목 줄
+  var fx=myFxLive(), net=mySellNet(open,R,fx), L=open.map(function(p){ return myHold(p,net[p.key],fx); }), cost=0, val=0; L.forEach(function(h){ cost+=h.p.cost; val+=h.v!=null?h.v:h.p.cost; });
+  putHtml($('my-sum'),MY.length?mySumHtml(cost,val,R.realized):'');
+  putHtml($('my-hold'),L.length?'<div class="hh"><span>가격(등락)</span><span>수량</span><span>평가금</span><span>평가손익</span></div><table class="my-tb my-tb2">'+L.map(myHoldHtml).join('')+'</table><p class="amt-note" style="margin:0 0 8px">'+myBasis(L)+'</p>':'');
+  var show=open.length>0||MYCASH!==0||MY.length>0; if(show) putHtml($('my-dock-t'),myDockHtml(open.length,val,val-cost,cost)); myDock(show); myTween(); myHoldBind(L);
 }
 /* 내 일지 입력칸·단추 잇기(처음 한 번) */
 function myCashSet(man){                     // 내 현금 바꾸기(만원, 부호는 단추 것): 저장 → 다른 기기로 → 다시 그림
@@ -2700,6 +2766,8 @@ function applySub(){
   if(XMODE&&sold) renderMySold();
 }
 document.querySelectorAll('#subtabs button').forEach(function(b){ b.onclick=function(){ SUBV=b.dataset.v; lsPut({jsub:SUBV}); applySub(); window.scrollTo(0,0); }; });
+function paneNow(){ return location.hash==='#ret'?'ret':location.hash==='#log'?'log':(function(t){ return t==='ret'||t==='rec'&&XMODE?t:'log'; })(ssTab()||(XMODE?'rec':'log')); }      // 열 탭: #ret·#log 주소가 있으면 그 탭, 없으면 이 탭에서 마지막에 보던 탭(새로고침해도 유지), 처음 들어오면 매매일지(내 일지는 구매추천)
+function ssTab(){ try{ return sessionStorage.getItem('jtabs'); }catch(e){ return null; } }
 function showPane(p){ var rec=(p==='rec'); document.body.classList.toggle('xrec',rec); var tabKey=p; if(rec) p='log';                          // 위쪽 탭: 매매일지(거래 내역·보유·추천) ↔ 수익률(내 수익률·누적·연도별·월별 그래프와 표)
   document.getElementById('pane-log').hidden=(p!=='log'); document.getElementById('pane-ret').hidden=(p!=='ret');
   tightenCards(document.getElementById(p==='ret'?'pane-ret':'pane-log'));                 // 숨겨져 있던 동안 그린 카드는 보일 때 겹침을 다시 잼
@@ -2707,7 +2775,7 @@ function showPane(p){ var rec=(p==='rec'); document.body.classList.toggle('xrec'
   var ti=document.getElementById('pg-title'); if(ti) ti.textContent=p==='ret'?'수익률':rec?'구매추천':'매매일지';
   try{ sessionStorage.setItem('jtabs',tabKey); }catch(e){}                  // sessionStorage: 같은 탭에서 새로고침하면 보던 탭 그대로
   applySub();
-  if(p==='ret'&&LED&&SEL_YM){ renderCumChart(); renderYearChart(); renderRetChart(); renderMonthTable(); myRetRender(); }       // 숨겨져 있던 그래프는 보일 때 다시 그려야 폭이 맞음
+  if(p==='ret') retShow();
   if(XMODE&&p==='log'&&!rec) myToBottom(); else window.scrollTo(0,0);          // 내 일지 매매일지 탭은 맨 아래(최근 체결·보유 종목)부터 보여 줌
 }
 function myToBottom(){                              // 최근 거래가 맨 아래라서 열자마자 맨 아래로(카드가 늦게 그려져도 1초쯤 다시 맞춤)
@@ -2716,9 +2784,10 @@ function myToBottom(){                              // 최근 거래가 맨 아�
 document.querySelectorAll('.navtabs .ntab[data-p]').forEach(function(b){ b.onclick=function(ev){ ev.preventDefault(); showPane(b.dataset.p); }; });
 // 화면 전체를 다시 그림
 function renderAll(){
+  if(XMODE&&(!DATA||START_BUSY)) return;      // 내 일지를 여는 중: 장부가 저장해 둔 줄거리(viewLite)뿐이라 다 셈한 뒤에 그림
   try{ if(SEL_YM) sessionStorage.setItem('jsel',(PLAN_YM&&String(SEL_YM)===PLAN_YM)?'plan':String(SEL_YM)); }catch(e){}
   try{ var sl=document.getElementById('strat-label'); if(sl&&DATA&&DATA.meta&&DATA.meta.strategy) { var fd=!!DATA.meta.firstDay; sl.textContent=fd?('이평 돌파 후 +10%·정배열 매수'+(DATA.meta.flowRule?'(한국은 외국인·기관 같은 방향이면 제외)':'')+'(다음 달 첫날 구매)'):DATA.meta.strategy; var sx=document.getElementById('sell-label'); if(sx) sx.style.display=fd?'':'none'; } }catch(e){}
-  wireMy(); if(XMODE&&!window._myb){ window._myb=1; loadBars(renderMy); } renderMy(); wireAmtInputs(); syncAmtInputs(); renderStartCard(); renderSoldList(); renderCumChart(); renderYearChart(); renderRetChart(); renderMonthTable(); renderNav();
+  wireMy(); if(XMODE&&!window._myb){ window._myb=1; loadBars(renderMy); } renderMy(); wireAmtInputs(); syncAmtInputs(); renderStartCard(); renderSoldList(); if(!XMODE) retCards(); renderNav();      // 내 일지의 수익률 탭은 renderMy가 때를 봐서 그림
   if(PLAN_YM && String(SEL_YM)===PLAN_YM){
     renderPlanView();
     if(PLAN) renderHoldings(planOver(PLAN));
@@ -2732,9 +2801,11 @@ function renderAll(){
 var RSOON=0;
 function rSoon(){ if(DATA&&!START_BUSY&&!RSOON) RSOON=requestAnimationFrame(function(){ RSOON=0; if(!START_BUSY) renderAll(); }); }      // 거래 자료보다 늦게 온 점수 모델·지수: 다음 그림 앞에 한 번만 다시 그림(하나씩 올 때마다 통째로 그리지 않음)
 P_W.then(function(w){ W=w; rSoon(); }).catch(function(){});
-P_BEN.then(function(b){ BENCH=b; if(b&&b.ksP){ BN={ks:'코스피 TR',sp:'S&P500 TR',nq:'나스닥100 TR'}; var bnE=document.getElementById('bn-note'); if(bnE) bnE.textContent='배당 포함 TR 지수, 수수료·세금 제외'; } rSoon(); }).catch(function(){});
+function benchSet(b){ BENCH=b; if(b&&b.ksP){ BN={ks:'코스피 TR',sp:'S&P500 TR',nq:'나스닥100 TR'}; var bnE=document.getElementById('bn-note'); if(bnE) bnE.textContent='배당 포함 TR 지수, 수수료·세금 제외'; } }      // 비교 지수와 그 이름
+viewOpen(); document.documentElement.classList.remove('x-open');
+P_BEN.then(benchSet).catch(function(){}).then(function(){ VIEW.bench=true; rSoon(); });
 P_GBM.then(function(g){ G=g; SC_CACHE={}; rSoon(); }).catch(function(){});
-P_LED.then(function(l){ LED=l; LED0=l; FIRST_YM=ymsOf(l)[0]; START_YM=FIRST_YM; START_Y=FIRST_YM.slice(0,4); calcRets(); PLAN_YM=nextYmOf(ymsOf(l).pop()); })   // 장부를 못 받으면 맨 아래 catch로(예전엔 여기서 삼켜 빈 화면만 남았음)
+P_LED.then(function(l){ LED0=l; FIRST_YM=ymsOf(l)[0]; if(!VIEW.old){ LED=l; START_YM=FIRST_YM; } START_Y=FIRST_YM.slice(0,4); calcRets(); PLAN_YM=nextYmOf(ymsOf(l).pop()); })   // 장부를 못 받으면 맨 아래 catch로(예전엔 여기서 삼켜 빈 화면만 남았음)
 .then(function(){ return P_DIV.then(function(d){ DIVS=d||{}; }).catch(function(){}); }).then(function(){ return P_TRD; }).then(function(d){
   DATA=d; SNAP0=d.snapshots;
   var yms=Object.keys(d.snapshots).sort();
@@ -2743,16 +2814,17 @@ P_LED.then(function(l){ LED=l; LED0=l; FIRST_YM=ymsOf(l)[0]; START_YM=FIRST_YM; 
   var S0=null; if(XMODE){ S0=lsGet('jstart')||'202611'; if(!(S0===PLAN_YM || (LED0&&LED0.months[S0]))) S0=null; }
   else { try{ var mS=document.cookie.match(/(?:^|;\s*)jstartS=(\d{6})/); if(mS&&(mS[1]===PLAN_YM||(LED0&&LED0.months[mS[1]]))) S0=mS[1]; }catch(e){} }
   if(S0) applyStart(S0);
-  else if(!isDefaultAmt() && START_YM) applyStart(START_YM); else renderAll();                      // 저장해 둔 금액이 기본값이 아니면 그 금액으로 다시 계산
-  if(XMODE) syncPull();
+  else if(!isDefaultAmt() && FIRST_YM) applyStart(FIRST_YM); else { LED=LED0; START_YM=FIRST_YM; calcRets(); renderAll(); }                      // 저장해 둔 금액이 기본값이 아니면 그 금액으로 다시 계산
+  if(XMODE) syncPull().then(function(){ VIEW.synced=true; if(!START_BUSY) renderMy(); });
   myHashImport();
-  try{ var cur=location.hash==='#ret'?'ret':location.hash==='#log'?'log':(sessionStorage.getItem('jtabs')||(XMODE?'rec':'log')); var pn=(cur==='ret'?'ret':(cur==='rec'&&XMODE)?'rec':'log'); showPane(pn); if(!(XMODE&&pn==='log')) window.scrollTo(0,0); }catch(e){}      // #ret·#log 주소가 있으면 그 탭, 없으면 이 탭에서 마지막에 보던 탭(새로고침해도 유지), 처음 들어오면 매매일지
-}).catch(function(e){                             // 원인을 함께 보여 주고(스크린샷으로 알 수 있게) 다시 불러오기 단추
+  var pn=paneNow(); if(VIEW.old&&pn==='ret'&&!$('pane-ret').hidden) return;      // 저장해 둔 값으로 이미 열어 둔 탭(다시 열면 읽던 자리가 맨 위로 감)
+  showPane(pn); if(!(XMODE&&pn==='log')) window.scrollTo(0,0);
+}).catch(function(e){ if(VIEW.old) viewStale();   // 원인을 함께 보여 주고(스크린샷으로 알 수 있게) 다시 불러오기 단추
   var why=e&&(e.message||String(e))||'알 수 없음', at=e&&e.stack?String(e.stack).split('\n').slice(0,2).join(' / '):'';
   document.querySelector('main').innerHTML='<div style="color:var(--mut);padding:40px 16px;text-align:center">데이터를 불러오지 못했어요.<div style="font-size:12px;margin-top:8px;word-break:break-all">원인: '+esc(why)+(at&&at.indexOf(why)<0?'<br>'+esc(at.slice(0,240)):'')+'</div><button type="button" onclick="location.reload()" style="margin-top:14px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)">다시 불러오기</button></div>';
   try{ console.error(e); }catch(_){}
 });
-document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visibilityState==='visible'&&DATA) syncPull(); });
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') viewSave(); else if(XMODE&&DATA) syncPull(); });
 </script>
 <script defer src="tidy.js"></script>
 <script>
@@ -2766,6 +2838,6 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 </script>
 <script defer src="tk.js?v=5"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='af26aa44';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='465b3d6a';verOn(PB)})();</script>
 </body>
 </html>

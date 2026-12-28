@@ -2,8 +2,8 @@
 //   화면 오류가 없는지, 지난 자료·까닭·다시 불러오기 단추가 보이는지, 내 일지(?x=1)의 체결이 사라지거나 두 번 들어가거나 지운 것이 되살아나지 않는지 봄
 // 언제 썼나: 2026-12-22 사용자 "두 곳에서 동시에 저장, 중간에 끊김, 구글이나 외부 사이트가 응답하지 않을 때"
 // 쓰는 법: node tools/test/page_fail.js   (저장소 파일을 작은 http 서버로 열고 서버·시세는 모두 가짜 — cases/stock.js. 실제 시트·바깥에는 아무것도 안 감, 글꼴도 안 받음: 늦게 오면 높이가 달라짐)
-// 통과 기준: 마지막 줄 '모두 통과', 종료 코드 0(약 20초, 묶음 일곱을 동시에). 실제 서버로 여는 점검은 tools/dev/pages.js
-/* global SYNC */   // 화면 안에서 도는 함수가 쓰는 화면의 이름(파일 점검 filecheck용)
+// 통과 기준: 마지막 줄 '모두 통과', 종료 코드 0(약 25초, 묶음 여덟을 동시에). 실제 서버로 여는 점검은 tools/dev/pages.js
+/* global SYNC, VIEW, DATA, START_BUSY, MYREC, viewLate, myDrop */   // 화면 안에서 도는 함수가 쓰는 화면의 이름(파일 점검 filecheck용)
 const path = require('path'), M = require('./mock'), K = require('./cases/stock'), { openPage, servers, web, wait, eq, stepOf, runAll } = require('./page'), ROOT = path.join(__dirname, '..', '..');
 // 가짜 시세로 하루 갱신까지 마친 서버. o = {up: 값 곱하기, off: 안 되는 곳}
 function stock(sheets) { const o = { now: () => K.now, net: { up: 1, log: [], rate: 'wave' } }, srv = servers({ st: Object.assign(K.sheets(M), sheets) }, { now: o.now, spare: 990, fetch: K.fake(o) }); srv.net = o.net; srv.st.updateAll(); return srv; }
@@ -143,6 +143,38 @@ async function shown(log) {   // 내 일지에 보이는 것(2026-12-29 사용�
   await step('구매 금액 나누기: 화면과 학습(백테스트)이 산 주 수가 같고, 자리가 남으면 더 살 수 있는 후보가 없음(무작위 3천 판)', async () => { if (require('./alloc_same')(3000)) return '다름(위에 찍은 판)'; });
   w.close(); await P.close();
 }
+async function calm(log) {   // 내 일지를 새로고침할 때(2026-12-29 사용자 "그냥 저장해서 보여줬다가 값다 갱신된후 한번만 교체하면 안흔들릴것 같아. 이 페이지는 항상 최신일 필요는 없어"). 체결은 지어낸 것
+  const book = [T(1, 'B', 9, 1000, { d: '2025-06-10' }), T(2, 'S', 3, 1200, { d: '2026-03-11' }), T(3, 'B', 5, 1100, { d: '2026-09-12' })], cut = {}, hold = {};
+  const srv = stock({ 내일지: [['내일지', 5], [JSON.stringify({ v: 1, trades: book, del: [], init: null, dep: null, cash: 0, start: null, sts: 5 })]] }), w = await web(ROOT);
+  const EYE = () => {   // 화면이 바뀐 것을 처음부터 셈: 칸마다 다시 그린 수, 수익률 탭이 보인 뒤의 높이, 처음에 비친 제목
+    const n = window.__n = {}, H = window.__h = new Set(), T = window.__t = new Set(), at = i => document.getElementById(i);
+    document.addEventListener('DOMContentLoaded', () => ['my-ret', 'cum-card', 'yr-card', 'ret-card', 'mt-card', 'my-dock-t', 'my-hold'].forEach(i => { n[i] = 0; new MutationObserver(() => { n[i]++; }).observe(at(i), { childList: true }); }));
+    const look = () => { if (at('pg-title') && getComputedStyle(document.querySelector('main')).visibility === 'visible') { T.add(at('pg-title').textContent); if (at('ret-card') && at('ret-card').offsetHeight) H.add([document.documentElement.scrollHeight, at('my-ret').offsetHeight, at('my-dock').offsetHeight].join()); } requestAnimationFrame(look); }; requestAnimationFrame(look); };
+  const P = await open(srv, w, 'journal.html', { cut, hold, query: '?x=1', init: EYE, store: { jkey: 'x' }, width: 393, height: 760, ctx: { isMobile: true, hasTouch: true } }), { p } = P, step = stepOf(log, P);
+  const done = ms => wait(p, () => typeof VIEW !== 'undefined' && !VIEW.hold && VIEW.ok, null, ms || 6000), ret = () => p.$eval('#my-ret', e => e.innerText.replace(/\s+/g, ' ')), dock = () => p.$eval('#my-dock-t', e => e.innerText), pill = () => p.evaluate(() => (document.getElementById('pg-pill') || {}).textContent || '');
+  const move = () => { srv.net.up += .2; srv.st.CacheService.getScriptCache()._m.clear(); };   // 시세가 바뀜(서버가 기억해 둔 것도 버림)
+  const gate = async () => { let go; const g = new Promise(z => { go = z; }); ['?live', '?px', '?hold', '?', 'load'].forEach(k => { hold[k] = g; }); w.bad = Object.fromEntries(['ledger', 'trades', 'bench', 'bars'].map(f => ['tools/learn/result/' + f + '.json', async () => { await g; }])); await p.reload({ waitUntil: 'commit' }); return () => { for (const k in hold) delete hold[k]; w.bad = {}; go(); }; };
+  await step('내 일지 새로고침: 처음(저장한 것 없음)은 글 한 줄 → 다 오면 한 번에', async () => { await p.evaluate(() => { VIEW.ok = false; localStorage.removeItem('jview'); sessionStorage.setItem('jtabs', 'ret'); }); const go = await gate(); await p.waitForSelector('#my-dock', { state: 'attached' }); go(); if (!await done()) return '안 바뀜 ' + await p.evaluate(() => myGot(myOpen(myCalc()))); await P.idle();
+    eq(await p.evaluate(() => [__n['ret-card'], __n['cum-card'], __n['my-dock-t'], __h.size, [...__t].pop()]), [1, 0, 1, 1, '수익률'], '[월별 그래프·누적 그래프·보유 창을 그린 수, 높이 가짓수, 제목]'); });
+  let was, bar; await step('내 일지 새로고침: 자료가 하나도 안 와도 보던 값이 바로 보이고 다른 탭 모양은 안 비침', async () => { was = await ret(); bar = await dock(); move(); const go = await gate(); if (!await wait(p, () => document.querySelector('#rc'), null, 4000)) return '안 보임'; eq([await ret(), await dock(), await p.evaluate(() => [DATA, [...__t].join()])], [was, bar, [null, '수익률']], '[표, 보유 창, [자료, 제목]]');
+    await p.click('#ret-yrs [data-ry="2025"]'); await p.click('.mt-tabs [data-k="ks"]'); eq(await p.evaluate(() => [document.querySelector('#ret-card .rc-t').innerText.slice(0, 5), document.querySelector('.mt-tabs .on').textContent, document.querySelectorAll('.mt-tb tr').length > 1]), ['2025년', '코스피', true], '기다리는 동안 누른 [해, 표, 줄]');
+    await p.evaluate(() => { document.querySelector('.my-rts').scrollLeft = 90; for (const k in __n) __n[k] = 0; scrollTo(0, 200); }); go(); });
+  await step('내 일지 새로고침: 다 오면 한 번만 바뀌고 높이·읽던 자리·고른 것이 그대로', async () => { if (!await done()) return '안 바뀜'; await P.idle(); const now = await ret(); if (now === was || await dock() === bar) return '새 값이 아님'; was = now;
+    eq(await p.evaluate(() => [__n['my-ret'], __n['ret-card'], __n['mt-card'], __n['cum-card'], __h.size, scrollY, document.querySelector('.my-rts').scrollLeft, document.querySelector('#ret-card .rc-t').innerText.slice(0, 5), document.querySelector('.mt-tabs .on').textContent]), [1, 1, 1, 0, 1, 200, 90, '2025년', '코스피'], '[표·월별·월별 표·누적을 그린 수, 높이 가짓수, 자리, 표를 민 자리, 해, 표]'); });
+  await step('내 일지: 열어 둔 수익률 탭은 시세가 와도 그대로, 아래 보유 창은 따라감', async () => { const n = await p.evaluate(() => { const k = __n['ret-card'], t = document.getElementById('my-dock-t').innerText; MYLIVE['000020'] = Object.assign({}, MYLIVE['000020'], { px: 4321 }); renderMy(); return [document.getElementById('my-dock-t').innerText !== t, k]; }); await P.idle(); eq([n[0], await p.evaluate(() => __n['ret-card']) - n[1], await ret()], [true, 0, was], '[보유 창, 다시 그린 수, 표]'); });
+  await step('내 일지: 체결을 넣거나 지우면 바로 다시 셈해 적어 둠', async () => { for (const f of ['MY.push(Object.assign({}, MY[0], { id: 99, d: "2026-11-20", px: 9000 })); mySave(); renderMy()', 'myDrop([99])']) { const a = await ret(); await p.evaluate(f); await P.idle(); const b = await ret(); if (a === b) return '표가 그대로: ' + f; if (!await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.jview).M.map(m => m.r)) === JSON.stringify(VIEW.M.map(m => m.r)))) return '적어 둔 것이 다름'; } was = await ret(); });
+  await step('내 일지 새로고침: 만지는 중이거나 그래프에서 값을 보는 중이면 끝난 뒤에 바뀜', async () => { move(); const go = await gate(); if (!await wait(p, () => document.querySelector('#rc'), null, 4000)) return '안 보임'; await p.evaluate(() => document.getElementById('rc')._pgc.set(3)); go(); if (!await wait(p, () => !VIEW.hold, null, 12000)) return '안 끝남'; await p.waitForTimeout(300); eq([await ret(), await p.evaluate(() => document.getElementById('rc')._pgc.i)], [was, 3], '보는 중 [표, 고른 칸]'); await p.evaluate(() => document.getElementById('rc')._pgc.set(-1)); if (!await done(4000)) return '끝나도 안 바뀜'; if (await ret() === was) return '새 값이 아님'; was = await ret(); });
+  for (const [what, off, bars] of [['시세', ['?live', '?px']], ['보유 월봉·후보', ['?hold', '?']], ['월봉 묶음', [], 1], ['20초가 지나도 안 오는 시세', []]]) await step('내 일지 새로고침: ' + what + ' — 못 받으면 지난 값 그대로 두고 띠로 알림, 다시 열면 바뀌고 띠가 없음', async () => {
+    move(); off.forEach(k => { cut[k] = 'cut'; }); if (bars) w.bad = { 'tools/learn/result/bars.json': 503 }; let go; if (!off.length && !bars) hold['?live'] = hold['?px'] = new Promise(z => { go = z; });
+    await p.reload(); if (go) { await wait(p, () => DATA && !START_BUSY && MYREC.good, null, 9000); eq(await pill(), '', '기다리는 동안 띠'); await p.evaluate(() => viewLate()); }
+    if (!await wait(p, () => document.getElementById('pg-pill'), null, 12000)) return '띠가 없음'; await p.waitForTimeout(200); eq([await ret(), /값이에요 · 눌러서 다시/.test(await pill())], [was, true], '[표, 띠 ' + await pill() + ']'); for (const k in cut) delete cut[k]; w.bad = {};
+    if (go) { delete hold['?live']; delete hold['?px']; go(); } else await p.reload(); if (!await done()) return '안 바뀜'; await P.idle(); if (await ret() === was) return '새 값이 아님'; eq(await pill(), '', '띠'); was = await ret(); });
+  await step('내 일지: 저장한 것이 없을 때 시세를 못 받으면 온 것만으로 그림', async () => { await p.evaluate(() => { VIEW.ok = false; localStorage.removeItem('jview'); }); cut['?live'] = cut['?px'] = 'cut'; await p.reload(); if (!await wait(p, () => !VIEW.hold && document.querySelector('#rc'), null, 12000)) return '안 나옴'; eq(await p.evaluate(() => [VIEW.ok, localStorage.getItem('jview')]), [false, null], '[온전한 값인가, 적어 둔 것]'); for (const k in cut) delete cut[k]; await p.reload(); if (!await done()) return '안 바뀜'; });
+  await step('내 일지: 나가면 일반 일지에 내 값이 안 보이고, 키를 바꾸면 적어 둔 것을 지움', async () => { await p.click('#x-exit'); if (!await wait(p, () => /x=0/.test(location.search) && typeof LED !== 'undefined' && LED && DATA, null, 9000)) return '안 나감'; await P.idle(); eq(await p.evaluate(() => [document.getElementById('my-dock').offsetHeight, document.getElementById('my-ret').textContent, Object.keys(MYRM).length, !!document.querySelector('.x-open')]), [0, '', 0, false], '[보유 창, 내 표, 내 달 수, 가림]');
+    await p.goto(p.url().replace('x=0', 'x=1')); if (!await done()) return '다시 안 열림'; eq(await p.evaluate(() => { const has = !!localStorage.getItem('jview'); window.prompt = () => '남의 키'; syncSetKey(); return [has, localStorage.getItem('jview')]; }), [true, null], '[바꾸기 전, 뒤]'); await P.idle(); await p.evaluate(() => { localStorage.setItem('jkey', 'x'); SYNC.key = 'x'; }); });
+  for (const v of ['{깨짐', '{"v":1}', '{"v":1,"M":[],"led0":{"months":{}},"dock":[]}', 'null', '{"v":2}']) await step('내 일지: 적어 둔 값이 ' + v + '여도 열림', async () => { await p.evaluate(v => { VIEW.ok = false; localStorage.setItem('jview', v); }, v); await p.reload(); if (!await done()) return '안 열림'; await P.idle(); eq(await p.evaluate(() => [document.documentElement.className.includes('x-open'), document.querySelectorAll('.my-mt tr').length]), [false, 3], '[가려짐, 내 표 줄]'); });
+  w.close(); await P.close();
+}
 async function worn(log) {   // 내 일지: 기기에 남은 자료가 깨짐(하나씩 따로 연 기기와 서버에서 동시에)
   const w = await web(ROOT);
   await Promise.all([['jmy', '{깨짐'], ['jmy', '{"a":1}'], ['jmydel', '{깨짐'], ['jmycash', '글자'], ['jmybars', '['], ['jrev', 'x'], ['jsts', 'x']].map(async ([k, v]) => {
@@ -159,4 +191,4 @@ async function test(log) {   // now: 0 = 가짜 시계 안 씀(가짜 시계에�
     await p.reload(); eq((await h())[0], 0, '새로고침 때 미룸(보던 자리를 맞춰야 해서 안 함)'); });
   w.close(); await P.close();
 }
-runAll([index, book, plan, mine, worn, test, shown]);
+runAll([index, book, plan, mine, worn, test, shown, calm]);
