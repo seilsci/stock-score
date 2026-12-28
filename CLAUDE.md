@@ -58,7 +58,7 @@
 | 화면 | index.html 첫 화면 · journal.html 매매일지(내 일지 `?x=1`) · backtest.html 시험 카드 — 셈 → 그리기 → 누르기 연결, 파일 안 구역 제목(`/* ── … */`) 아래에. 따로 둔 파일: 모양 theme.css · 오른쪽 아래 ▲▼ fab.js(세 쪽 모두) · 설명 글을 문장마다 줄바꿈 tidy.js(첫 화면·일지) · 미국 종목 이름 뒤 티커 tk.js(일지) | `node tools/dev/pages.js`·`node tools/test/page_fail.js` |
 | 두 쪽이 같이 쓰는 화면 코드 | 페이지에 베끼지 않고 tools/pages/local.js의 `//@이름` 구역에: 점수 풀이·설명 나무 score · 큰 자료 잘라 쓰기 cut · 글자 txt · 이 기기에 기억하기 keep · 장부 숫자 채우기 stat · 색 css · 월봉 붓질·값 상자 bar · 새 판 확인 켜기 chk | `node tools/test/score_same.js`(서버 = 화면 = 학습 점수) |
 | 여러 저장소 공통 | apps-common/ 5개·tools/pages/common.js·훅·시험·배포 도구 — 원본은 household-ledger라 여기서 고치지 않음 | |
-| 학습·시험 / 자동 주문(멈춤) | tools/learn/(PC에서만, 새 시험은 스킬 stock-experiment) / tools/kiwoom/(notes/06) | |
+| 학습·시험 / 자동 주문(멈춤) | tools/learn/(PC에서만, 새 시험은 스킬 stock-experiment) / tools/kiwoom/(notes/06) | 사는 금액 나누기는 `node tools/test/alloc_same.js`(매매일지 = 백테스트) |
 - 배포: main push → Actions(deploy-apps-script.yml → tools/deploy/gas.js, 업무일지까지 여섯 서버 공통)가 같은 웹 앱 주소로 새 버전을 올리고 불러 확인, 안 되면 앞 판으로 되돌림. 붙여넣기·배포 안내 안 함. `gh api repos/seilsci/stock-score/actions/runs?per_page=1`로 확인. 수동: mode=check(지금 버전 번호·편집기와 비교)·pull(편집기 → 저장소)·back(주식=버전 → 그 버전으로 되돌림). 편집기에서 고친 것이 있으면 배포가 멈춤 → 먼저 pull. Secrets는 CLASPRC_JSON·SCRIPT_ID·DEPLOYMENT_ID. 웹 앱 액세스는 "모든 사용자".
 
 ## 학습·시험은 PC에서만
@@ -73,7 +73,7 @@
 - 자료 받기는 실패 때 1.5초 뒤 2번 더 + 원인·다시 불러오기 단추, 돌아오면 5분 지난 것만 새로(index getT·journal fetchJ, notes/09).
 
 ## 지금 (2026-12-27)
-- 규칙 한 줄(자세히 notes/13): 월봉 10이평 돌파 후보 → 점수 상위 4종목 균등 구매 → 한국 6이평·미국 10이평 아래 유예 2달 등으로 판매. 현실 기대 연 +10~14%. 2026-11부터 실제 구매는 tools/learn/pins.json에 고정.
+- 규칙 한 줄(자세히 notes/13): 월봉 10이평 돌파 후보 → 점수 상위 4종목 균등 구매(네 자리가 안 차면 비싼 종목도 1주만 사서 채움) → 한국 6이평·미국 10이평 아래 유예 2달 등으로 판매. 현실 기대 연 +10~14%. 2026-11부터 실제 구매는 tools/learn/pins.json에 고정.
 - 자동 주문 멈춤(방법만 notes/06 맨 아래). 시험 110~119 끝(2026-12-24 PC): 110 채택 안 함(notes/04 맨 아래), 111~119는 지금 규칙을 바로 바꿀 만큼 확실한 것 없음 — 1순위였던 '통장 셋을 석 달에 한 번씩 번갈아 사기'도 채택 안 함, 지금 규칙 그대로(2026-12-27 사용자 "지금 이 좋아", notes/15). exp_batches.txt는 다음 시험 때 바꿈. 108·109는 채택 안 함(notes/10).
 - 2026-12 리팩토링 세 번(구조변경·최적화·함수 나누기)에서 바꾼 것·속도 전후·지운 것·되돌리는 법은 household-ledger notes/리팩토링/의 '저장소별 한 일'. 시트 탭은 한국·미국·로그·내일지 4개뿐(모두 코드가 씀).
 

@@ -614,7 +614,7 @@ canvas{display:block;width:100%;height:230px}
       <div class="jf-step"><em>4</em><div><strong>후보 확정</strong><span class="nw">돌파 후 +10%·5&gt;10&gt;20 정배열을 <b>이번 달 처음</b> 채우면 후보<br>🇰🇷 한국은 외국인·기관 수급이 <b>같은 방향이면 제외</b></span></div></div>
       <div class="jf-day nx"><i>🛒</i><b>같은 날 이어서 (말일 종가)</b></div>
       <div class="jf-step nx"><em>5</em><div><strong>점수 상위 4종목 구매</strong><span>현금을 4종목에 <b>똑같이 나눠 배정</b>하고 <b>정수 주</b>만 산다(소수점 없음)</span>
-        <div class="jf-mini"><u>1주 값이 배정액보다 비싸면 → 다음 순위</u><u>후보가 4개보다 적으면 → 있는 종목끼리 나눔</u><u>살 수 있는 종목끼리 같은 금액 → 정수 주</u><u>남는 돈 → 몫에 못 미친 종목부터 1주씩, 그래도 남으면 현금으로 이월</u></div></div></div>
+        <div class="jf-mini"><u>1주 값이 몫(현금 ÷ 4)보다 비싸면 → 다음 순위</u><u>그렇게 해서 4종목이 안 차면 → 비싼 종목도 1주만 사서 채우고, 남은 돈을 나머지가 똑같이 나눔</u><u>후보가 4개보다 적으면 → 있는 종목끼리 나눔</u><u>살 수 있는 종목끼리 같은 금액 → 정수 주</u><u>남는 돈 → 몫에 못 미친 종목부터 1주씩, 그래도 남으면 현금으로 이월</u></div></div></div>
     </div>
     <div class="jf-grid">
       <div class="jf-c"><div class="jf-ic">💸</div><strong>비용·세금</strong><p>수수료(한국 0.015%, 미국 0.30%), 한국 매도 거래세(연도별), 미국 양도세(다음 해 5월 납부)는 모두 반영. 해외·채권·금 등 국내주식형이 아닌 ETF는 팔 때 매매차익 15.4%도 반영(국내주식형 ETF는 비과세). 배당은 받는 달에 세후(미국 15%·한국 15.4%)로 현금에 넣고, 배당+해외형 ETF 차익이 연 2,000만원을 넘으면 종합과세 추가분(금융소득만 있다고 가정, 기본공제 150만원)을 5월에 계산해 현금에서 냅니다(건강보험료는 제외). 미국 종목은 월말 환율로 원화 환산</p></div>
@@ -1245,7 +1245,7 @@ function calcTxt(x){ return qtyS(x.sh)+' × '+pxS(x.px,x.us)+(x.us?' × '+pgNum(
 function feeTxt(x){ return '수수료 '+won(x.fee)+' <span class="meta">('+(x.feeRate*100).toFixed(x.us?2:3)+'%)</span>'; }
 function ledDep(B,amt,name){ ledMoney(B,'dep','입금',name,'',amt); }
 function ledBuy(B,x,kind,score,a){ ledMoney(B,'buy',kind,nameUs(x),calcTxt(x)+'<br>+ '+feeTxt(x)+' = <b>'+won(x.amt)+'</b><br>점수 '+score,-x.amt,a); }      // 산 줄. score = 점수 칩과 그 설명
-function ledSkip(B,x,score,a){ ledRow(B,'skip','못 삼',nameUs(x),'1주 '+pxS(x.px,x.us)+(x.us?' (≈'+won(x.one)+')':'')+' &gt; 배정액 '+won(x.per)+' → 정수 주문 불가, 다음 점수 순위로 넘김'+score,'0원'+ledBal(B),a); }      // 1주 값이 배정액보다 커서 못 산 줄
+function ledSkip(B,x,score,a){ ledRow(B,'skip','못 삼',nameUs(x),'1주 '+pxS(x.px,x.us)+(x.us?' (≈'+won(x.one)+')':'')+' &gt; 한 종목 한도 '+won(x.per)+' → 다음 점수 순위로 넘김'+score,'0원'+ledBal(B),a); }      // 1주 값이 한 종목 한도보다 커서 못 산 줄
 function ledSell(B,x,ym,kind,px,paid){           // 판 줄: 셈 · 비용 · 수익과 까닭 · 산 기록(px = 산 가격 글, paid = 산 금액) · 산 때의 점수
   var t=tradeOf(x.y,x.buyYm), s=scoreOf(x.y,x.buyYm)??(t?rawPct(t.score):null)??'-';
   ledMoney(B,'sell',kind,nameUs(x),calcTxt(x)+'<br>− '+feeTxt(x)+(x.tax>0?' − 거래세 '+won(x.tax)+' <span class="meta">('+(x.taxRate*100).toFixed(2)+'%)</span>':'')+(x.etfTax>0?' − ETF 매매차익세 '+won(x.etfTax)+' <span class="meta">(15.4%)</span>':'')
@@ -1500,27 +1500,45 @@ function rsvNote(rsv,gain,bal){                                            // 5�
   var ex=COSTS.us.cg_exemption_krw, rt=COSTS.us.cg_tax_rate;
   return '<div class="sum-note" style="margin:6px 4px 0">🧾 이 중 <b>'+won(rsv)+'</b>은 <b>5월 말 미국 주식 양도세 몫</b>으로 남겨 둔 돈이에요. (작년 미국 실현이익 '+won(gain)+' − 공제 '+won(ex)+') × '+(rt*100).toFixed(0)+'%. 해외 주식 양도세는 다음 해 5월에 신고·납부하므로, 그 돈을 먼저 떼어 두고 나머지 돈으로만 4종목을 나눠 삽니다.'+(bal-rsv>1000?' 그 밖의 '+won(bal-rsv)+'은 정수 주로 딱 맞게 못 쓴 잔돈이에요.':'')+'</div>';
 }
-function eqOne(x,per){ return Math.floor(per*(1-x.fee)/x.pk)>=1; }      // 몫 per로 (수수료까지 내고) 1주는 살 수 있나
-function eqNot(E,S,per,cash){                    // 후보 E 가운데 안 산 것(S = 산 것)마다 까닭: dear 차례가 왔는데 1주 값이 몫보다 큼(하나도 못 샀으면 모두) · co 살 수 있지만 같은 회사를 이미 고름 · 둘 다 아니면 산 것들보다 점수가 낮아 차례가 안 옴
-  var last=-1; E.forEach(function(x,j){ if(S.indexOf(x)>=0) last=j; });
-  return E.map(function(x,j){ var ok=eqOne(x,per); return {e:x,per:S.length?per:cash,dear:!S.length||(j<last&&!ok),co:j<last&&ok}; }).filter(function(q){ return S.indexOf(q.e)<0; });
+/* ── 구매 금액 나누기: 네 자리를 되도록 다 채우고 똑같이 나눔(2026-12-04 사용자 "똑같이", 2026-12-29 사용자 "왜 4종목으로 안해?", "살수있는데 안사는건 모순이야"). 학습(7_backtest.js eqPlain)과 같은 규칙 → 고치면 두 곳을 같이, tools/test/alloc_same.js가 견줌
+   후보 E = [{r, pk 원화 주가, fee 수수료율, co 같은 회사 이름}](점수 순). ① 살 종목 고르기 eqPick ② 똑같이 나누기 eqSplit ③ 남은 돈으로 1주씩 더 eqMore ── */
+function eqCost(x){ return x.pk/(1-x.fee); }      // 1주 사는 데 드는 돈(수수료까지)
+function eqOne(x,won){ return Math.floor(won*(1-x.fee)/x.pk)>=1; }      // won원으로 1주는 살 수 있나
+function eqLeast(E,used,n){                      // 고른 회사(used)를 빼고 가장 싼 n종목을 1주씩 사는 데 드는 돈(종목이 모자라면 Infinity)
+  var sum=0, got=used.slice(); if(n<1) return 0;
+  E.slice().sort(function(a,b){ return eqCost(a)-eqCost(b); }).some(function(x){ if(got.indexOf(x.co)>=0) return false; got.push(x.co); sum+=eqCost(x); return --n<1; });
+  return n<1?sum:Infinity;
 }
-function eqAlloc(E,cash,slots){                  // 구매 금액 나누기: E=[{r,pk(원화 주가),fee,co(같은 회사 키)}] 점수 순 후보. ① 몫(현금÷n)으로 1주 이상 살 수 있는 후보를 점수 순으로 n개(최대 slots) 모을 수 있는 가장 큰 n을 고름 ② 같은 몫으로 정수 주 ③ 남은 돈은 몫에 가장 못 미친 종목부터 1주씩 더(살 수 있는 한)
-  var per=0, S=[], n, i, e, used;
-  for(n=Math.min(slots,E.length); n>=1; n--){
-    per=cash/n; S=[]; used={};
-    for(i=0; i<E.length&&S.length<n; i++){ e=E[i]; if(!eqOne(e,per)) continue; if(e.co&&used[e.co]) continue; if(e.co) used[e.co]=1; S.push(e); }
-    if(S.length>=n) break; S=[];
+function eqTry(E,cash,cap,n,slots){              // 1주 값이 한도 cap 안인 후보를 점수 순으로 n개까지(뒤 자리를 1주씩 채울 돈은 남겨 둠) → {S 살 것, no 안 산 것마다 까닭}: dear 1주 값이 쓸 수 있는 돈 per보다 큼 · co 같은 회사를 이미 고름 · 둘 다 아니면 자리가 다 차 차례가 안 옴
+  var C=E.filter(function(x){ return eqOne(x,cap); }), S=[], no=[], used=[], sum=0;
+  E.forEach(function(x){
+    var ok=C.indexOf(x)>=0, full=S.length>=n, late=full&&n>=slots, co=!late&&used.indexOf(x.co)>=0, per=!ok?cap:cash-sum-(full||cap*n<=cash?0:eqLeast(C,used.concat([x.co]),n-S.length-1));
+    if(ok&&!full&&!co&&eqCost(x)<=per+1e-6){ S.push(x); used.push(x.co); sum+=eqCost(x); } else no.push({e:x,per:per,dear:!late&&!co,co:co});
+  });
+  return {S:S,no:no};
+}
+function eqPick(E,cash,slots){                   // 살 종목: 1주 값의 한도를 현금÷4 → ÷3 → ÷2 → 현금으로 올리며 네 자리를 다 채우는 첫 한도에서 고름(낮은 한도일수록 고르게 나뉨). 넷을 채울 수 없으면 1주씩은 모두 살 수 있는 가장 많은 수 n으로(한도는 현금÷n부터)
+  var R=eqTry(E,cash,cash/slots,slots,slots), n=Math.min(slots,E.length), k; if(R.S.length>=slots) return R;
+  while(n>0&&eqLeast(E,[],n)>cash+1e-6) n--;
+  if(!n) return eqTry(E,cash,cash,0,slots);
+  for(k=n;k>=1;k--){ R=eqTry(E,cash,cash/k,n,slots); if(R.S.length>=n) break; }
+  return R;
+}
+function eqSplit(S,cash){                        // 똑같이 나눔: 1주 값이 몫보다 큰 종목은 1주만(one) 사고 남은 돈을 나머지가 똑같이, 정수 주로 → [{e, per 몫, sh 주, a 쓴 돈, one}]
+  var pool=S.slice(), left=cash, per, big;
+  do{ per=left/pool.length; big=pool.filter(function(x){ return !eqOne(x,per); }); big.forEach(function(x){ left-=eqCost(x); }); pool=pool.filter(function(x){ return big.indexOf(x)<0; }); }while(big.length&&pool.length);
+  return S.map(function(x){ var one=pool.indexOf(x)<0, sh=one?1:Math.floor(per*(1-x.fee)/x.pk); return {e:x,per:one?eqCost(x):per,sh:sh,a:sh*x.pk/(1-x.fee),one:one}; });
+}
+function eqMore(R,left){                         // 남은 돈: 몫에 가장 못 미친 종목부터 1주씩 더(살 수 있는 한). 그래도 남은 돈을 돌려줌
+  for(var g=0;g<500;g++){
+    var b=null; R.forEach(function(q){ if(left>=eqCost(q.e)&&(!b||q.per-q.a>b.per-b.a)) b=q; });
+    if(!b) break; var c=eqCost(b.e); b.sh++; b.a+=c; left-=c;
   }
-  var res=S.map(function(x){ var sh=Math.floor(per*(1-x.fee)/x.pk); return {e:x,sh:sh,a:sh*x.pk/(1-x.fee)}; }), left=cash;
-  res.forEach(function(q){ left-=q.a; });
-  for(var g=0; g<500; g++){
-    var bi=-1, bg=-Infinity;
-    res.forEach(function(q,j){ var a1=q.e.pk/(1-q.e.fee); if(left>=a1&&per-q.a>bg){ bg=per-q.a; bi=j; } });
-    if(bi<0) break; var q2=res[bi], a2=q2.e.pk/(1-q2.e.fee); q2.sh++; q2.a+=a2; left-=a2;
-  }
-  var no=eqNot(E,S,per,cash);
-  return {buys:res, skipped:no.filter(function(q){ return q.dear; }), rest:no.filter(function(q){ return !q.dear; }), left:left};      // skipped 1주 값이 비싸 못 산 것 · rest 그 밖에 안 산 것
+  return left;
+}
+function eqAlloc(E,cash,slots){                  // 셋을 이어서 → {buys 산 것, skipped 1주 값이 커서 못 산 것, rest 그 밖에 안 산 것, left 남은 돈}
+  var P=eqPick(E,cash,slots), R=eqSplit(P.S,cash), left=eqMore(R,R.reduce(function(m,q){ return m-q.a; },cash));
+  return {buys:R, skipped:P.no.filter(function(q){ return q.dear; }), rest:P.no.filter(function(q){ return !q.dear; }), left:left};
 }
 /* ── 매매 셈: 구매·판매 예정(planCore)과 시작 시점 바꾸기(simulateFrom)가 같이 쓰는 규칙. 시뮬레이션(7_backtest.js)과 같음 ── */
 function feeOf(us){ return us?COSTS.us.commission+COSTS.us.fx_spread:COSTS.kr.commission; }      // 사거나 팔 때 한 번에 드는 비용(미국은 환전까지)
@@ -1535,9 +1553,9 @@ function exitStep(st,cs,i,y,up){                 // 한 달치 판매 판단. st
 }
 function buyRow(r,sh,amt,fx){ var fee=feeOf(r.us); return {y:r.y,name:r.name,us:r.us,sh:sh,px:r.px,fxUsed:r.us?fx:null,gross:amt*(1-fee),fee:amt*fee,feeRate:fee,amt:amt,score:r.score}; }      // 산 줄. amt = 수수료까지 쓴 돈
 function skipRow(r,fx,per,cash){ return {y:r.y,name:r.name,us:r.us,px:r.px,one:r.px*(r.us?fx:1),per:Math.min(per,cash)}; }      // 못 산 줄. one = 1주 값, per = 한 종목에 쓸 수 있던 돈
-function buyUp(cands,cash,slots,fx){             // 점수 순 후보를 현금으로 나눠 삼(eqAlloc) → {buys 산 줄, of 산 줄마다 그 후보, skipped 1주도 못 산 줄, rest 그 밖에 안 산 줄(co 같은 회사), left 남은 돈}
+function buyUp(cands,cash,slots,fx){             // 점수 순 후보를 현금으로 나눠 삼(eqAlloc) → {buys 산 줄(only1 = 1주 값이 몫보다 커서 1주만), of 산 줄마다 그 후보, skipped 1주 값이 커서 못 산 줄, rest 그 밖에 안 산 줄(co 같은 회사), left 남은 돈}
   var A=eqAlloc(cands.map(function(r){ return {r:r,pk:r.px*(r.us?fx:1),fee:feeOf(r.us),co:coKeyN(r.name,r.y)}; }),cash,slots), row=function(q){ return skipRow(q.e.r,fx,q.per,cash); };
-  return {buys:A.buys.map(function(q){ return buyRow(q.e.r,q.sh,q.a,fx); }),of:A.buys.map(function(q){ return q.e.r; }),skipped:A.skipped.map(row),rest:A.rest.map(function(q){ return Object.assign(row(q),{co:q.co}); }),left:A.left};
+  return {buys:A.buys.map(function(q){ var x=buyRow(q.e.r,q.sh,q.a,fx); if(q.one) x.only1=true; return x; }),of:A.buys.map(function(q){ return q.e.r; }),skipped:A.skipped.map(row),rest:A.rest.map(function(q){ return Object.assign(row(q),{co:q.co}); }),left:A.left};
 }
 function sellRow(h,n,q,k,why){                   // 보유 h를 n주 판 줄(일부만 팔면 산 값도 그만큼). q = {px, us, etf}, k = {fx, ym, etfTax ETF 차익세를 떼나}, why = 까닭
   var gross=n*q.px*(q.us?k.fx:1), fee=feeOf(q.us), tax=sellTax(q.us,q.etf,k.ym), net=gross*(1-fee-tax), basis=n<h.sh?h.basis*(n/h.sh):h.basis, etfTx=q.us||!k.etfTax?0:etfGainTax(h.name,q.etf,net,basis), got=net-etfTx;
@@ -2340,13 +2358,13 @@ function myRecSells(L,R){                    // 보유 쪽: 이달 말 판매 �
 function myRecNot(L,R,t,X,why){              // 안 사는 후보 한 묶음: 제목과 종목마다 까닭 why(x)
   return X.length?recHead('k',t)+X.map(function(x){ return myRecCand(L,R,x,{sub:why(x)}); }).join(''):'';
 }
-function myRecBuys(L,R){                     // 사는 쪽: 쓸 수 있는 돈 → 살 후보 → 안 사는 후보(1주도 못 삼 · 차례가 안 옴). 셋을 더하면 제목의 후보 수(2026-12-29 사용자 "후보가 7개인데 화면에 보이는건 5개야")
+function myRecBuys(L,R){                     // 사는 쪽: 쓸 수 있는 돈 → 살 후보 → 안 사는 후보(1주 값이 큼 · 차례가 안 옴). 셋을 더하면 제목의 후보 수(2026-12-29 사용자 "후보가 7개인데 화면에 보이는건 5개야")
   var cash=R.P.cash1, B=R.P2, pct=function(a){ return (a/cash*100).toFixed(1)+'%'; };
   var h=recHead('b',fmt(R.ym).slice(5)+'월 말일 구매 추천 (잠정 · 후보 '+R.nc.length+'개)')+'<div class="rc-r"><div>구매에 쓸 수 있는 돈<small>내 현금 + 판매 추천 수령액</small></div><div class="rc-rt">'+(cash>0&&B.buys.length?'<span class="rc-pct">구매 '+pct(sumAmt(B.buys))+'</span>':'')+'<b>'+won(cash)+'</b></div></div>';
   if(cash<=0) return h+recNote('구매에 쓸 돈이 없어서 구매 추천은 하지 않아요<small>내 현금이 0 이하예요(판매 추천 수령액을 더해도 부족해요)</small>');
-  return h+(B.buys.map(function(x){ return myRecCand(L,R,x,{pct:pct(x.amt),right:won(x.amt),sub:x.sh+'주 × '+pxS(x.px,x.us)+(x.us?' (환율 '+pgNum(Math.round(x.fxUsed||0))+') · 1주당 ≈ '+won(x.px*(x.fxUsed||0)):'')+' · 수수료 '+won(x.fee)}); }).join('')
+  return h+(B.buys.map(function(x){ return myRecCand(L,R,x,{pct:pct(x.amt),right:won(x.amt),sub:x.sh+'주 × '+pxS(x.px,x.us)+(x.us?' (환율 '+pgNum(Math.round(x.fxUsed||0))+') · 1주당 ≈ '+won(x.px*(x.fxUsed||0)):'')+' · 수수료 '+won(x.fee)+(x.only1?' · 1주 값이 몫보다 커서 1주만':'')}); }).join('')
       ||recNote(R.nc.length?'지금 돈으로 살 수 있는 후보가 없어요':'이번 달 확정 후보가 아직 없어요(월말에 정해져요)'))
-    +myRecNot(L,R,'1주도 못 사서 건너뜀',B.skipped,function(x){ return '1주 '+won(x.one)+' > 배정액 '+won(x.per); })
+    +myRecNot(L,R,'1주 값이 커서 건너뜀',B.skipped,function(x){ return '1주 '+won(x.one)+' > 한 종목 한도 '+won(x.per); })
     +myRecNot(L,R,'차례가 안 온 후보',B.rest,function(x){ return '1주 '+won(x.one)+' · '+(x.co?'같은 회사를 이미 골랐어요(한 회사는 하나만)':'점수가 더 높은 '+B.buys.length+'종목에 돈을 다 나눴어요'); });
 }
 function myRecBind(host,L){                  // 누르기: 줄 → 월봉 그래프, 점수 칩 → 점수 나무
@@ -2742,6 +2760,6 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 </script>
 <script defer src="tk.js?v=5"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='b657905d';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='33146dac';verOn(PB)})();</script>
 </body>
 </html>
