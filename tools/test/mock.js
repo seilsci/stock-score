@@ -2,7 +2,7 @@
 // - 서버 코드: gsFiles(폴더)가 .gs를 파일마다 따로 읽힘(진짜처럼 이름을 함께 쓰는 한 공간, 옆에 apps-common/이 있으면 그 5개도). server(폴더, 시트, 속성, 옵션) → 함수를 그대로 부를 수 있는 ctx
 // - 시트 = data/export_all.json(HH_DATA로 바꿈), 없으면 make_sample.js가 만든 가짜(날짜는 날짜 부분만 → 한국 자정 일련번호), 시트·스크립트 시간대 모두 Asia/Seoul
 // - Sheets API: 값 batchGet/get(UNFORMATTED+SERIAL, FORMULA)·batchUpdate(RAW·USER_ENTERED)·batchClear — 실제처럼 줄 끝 빈칸·끝 빈 줄을 뺀 들쭉날쭉한 줄로, 없는 탭이 섞이면 통째로 실패
-//   시트 batchUpdate(updateCells·repeatCell 서식·copyPaste·deleteDimension 줄·updateDimensionProperties 폭·sortRange) — 실제처럼 하나라도 틀리면 아무것도 안 바뀜, 모르는 요청·빠진 칸은 오류. apiLost = 켠 뒤 n번째 시트 batchUpdate는 다 하고도 답을 못 받은 것처럼 오류(한 번)
+//   시트 batchUpdate(updateCells·repeatCell 서식·copyPaste·cutPaste 칸 옮기기·insertDimension 빈 열·deleteDimension 줄·열·updateDimensionProperties 폭·sortRange) — 실제처럼 하나라도 틀리면 아무것도 안 바뀜, 모르는 요청·빠진 칸은 오류. apiLost = 켠 뒤 n번째 시트 batchUpdate는 다 하고도 답을 못 받은 것처럼 오류(한 번)
 // - SpreadsheetApp: 시트 줄·열 밖을 읽고 쓰거나 0줄을 달라고 하면 실제처럼 오류. 탭 이름은 실제처럼 대소문자를 안 가림. 필터·숨긴 열은 ctx.__view에 남음
 // - 링크가 걸린 글자 칸 = LC(글, 주소, 글자 일부에만 걸린 조각들) → getRichTextValues·칸 자료 읽기(get + includeGridData, 달라고 한 칸 항목만 줌). opt.look = true면 칸 모양(맞춤·굵게·줄 높이·열 너비·고정 줄)도 ctx.__view에 남음
 // - 캐시·속성은 실제처럼 값을 기억(캐시 한 칸 100KB 넘으면 오류), 호출 횟수를 셈(속성 setProperties 1번 = 쓰기 1번). post(ctx, 함수, …)는 화면처럼 doPost로 부름
@@ -219,8 +219,20 @@ function mk(code, sheets, PROPS, opt) {
       order(n, r0, r1, c0, c1, o.sortSpecs.map(z => z.dimensionIndex));
     },
     appendDimension: (o, q) => { only(o, ['sheetId', 'dimension', 'length'], q); const n = byId(o.sheetId, q); if (o.dimension !== 'ROWS' || !(o.length > 0)) throw new Error('Invalid requests[' + q + '].appendDimension'); grid[n] += o.length; },
+    insertDimension: (o, q) => {   // 빈 열 넣기(줄 넣기는 쓰는 곳이 없음)
+      only(o, ['range', 'inheritFromBefore'], q); const g = only(o.range, ['sheetId', 'dimension', 'startIndex', 'endIndex'], q), n = byId(g.sheetId, q), k = g.endIndex - g.startIndex; if (g.dimension !== 'COLUMNS' || !(g.startIndex >= 0) || !(k > 0) || g.startIndex > cols[n]) throw new Error('Invalid requests[' + q + '].insertDimension: ' + JSON.stringify(g));
+      sheets[n].forEach(w => { if (w && w.length > g.startIndex) w.splice(g.startIndex, 0, ...Array(k).fill('')); }); cols[n] += k;
+    },
+    cutPaste: (o, q) => {   // 칸을 잘라 옮김: 있던 자리는 빈칸, 붙인 자리에 있던 것은 없어짐
+      only(o, ['source', 'destination', 'pasteType'], q); if (o.pasteType !== 'PASTE_NORMAL') throw new Error('Invalid requests[' + q + ']: pasteType'); const [n, r0, r1, c0, c1] = boxOf(o.source, q), d = only(o.destination, ['sheetId', 'rowIndex', 'columnIndex'], q);
+      const [m, r2, , c2] = boxOf({ sheetId: d.sheetId, startRowIndex: d.rowIndex, endRowIndex: d.rowIndex + r1 - r0, startColumnIndex: d.columnIndex, endColumnIndex: d.columnIndex + c1 - c0 }, q), took = [];
+      for (let r = r0; r < r1; r++) { const w = row(sheets[n], r + 1); took.push(Array.from({ length: c1 - c0 }, (_, j) => { const x = w[c0 + j]; if (x !== undefined) w[c0 + j] = ''; return x === undefined ? '' : x; })); }
+      took.forEach((a, i) => { const w = row(sheets[m], r2 + 1 + i); while (w.length < c2) w.push(''); a.forEach((x, j) => { w[c2 + j] = x; }); });
+    },
     deleteDimension: (o, q) => {
-      only(o, ['range'], q); const g = only(o.range, ['sheetId', 'dimension', 'startIndex', 'endIndex'], q), n = byId(g.sheetId, q); if (g.dimension !== 'ROWS' || !(g.startIndex >= 0) || !(g.endIndex > g.startIndex)) throw new Error('Invalid requests[' + q + ']: 지울 줄 ' + JSON.stringify(g));
+      only(o, ['range'], q); const g = only(o.range, ['sheetId', 'dimension', 'startIndex', 'endIndex'], q), n = byId(g.sheetId, q);
+      if (g.dimension === 'COLUMNS') { if (!(g.startIndex >= 0) || !(g.endIndex > g.startIndex) || g.endIndex > cols[n]) throw new Error('Invalid requests[' + q + '].deleteDimension: 지울 열 ' + JSON.stringify(g)); sheets[n].forEach(w => { if (w) w.splice(g.startIndex, g.endIndex - g.startIndex); }); cols[n] -= g.endIndex - g.startIndex; return; }
+      if (g.dimension !== 'ROWS' || !(g.startIndex >= 0) || !(g.endIndex > g.startIndex)) throw new Error('Invalid requests[' + q + ']: 지울 줄 ' + JSON.stringify(g));
       if (g.endIndex > grid[n]) throw new Error('Invalid requests[' + q + "].deleteDimension: Cannot delete a row that doesn't exist. Tried to delete row index " + (g.endIndex - 1) + ' but there are only ' + grid[n] + ' rows.');
       sheets[n].splice(g.startIndex, g.endIndex - g.startIndex); grid[n] -= g.endIndex - g.startIndex;
     }
