@@ -1352,7 +1352,7 @@ function renderMonthTable(){                 // 연도(세로) × 월(가로) �
   var card=$('mt-card'); if(!rcShow(card,LED)) return;
   var NAMES={st:'현재 전략',my:'내 수익률',nq:'나스닥100',sp:'S&P500',ks:'코스피'}, my=XMODE?Object.keys(MYRM).sort():[], keys=Object.keys(NAMES).filter(function(k){ return k==='st'||(k==='my'?my.length:BENCH); });
   if(keys.indexOf(MT_KEY)<0) MT_KEY='st';
-  if(my.length&&!MT_PICKED&&!Object.keys(RET).length) MT_KEY='my';              // 전략 기록이 없으면(이번 달 시작 등) 내 수익률을 먼저 보여 줌
+  if(my.length&&!MT_PICKED) MT_KEY='my';                                        // 내 일지는 단추를 누르기 전까지 내 수익률 먼저
   var ks=ymsOf(LED), y0=+ks[0].slice(0,4), y1=+ks.pop().slice(0,4), rows='', mine=MT_KEY==='my'; if(my.length){ y0=Math.min(y0,+my[0].slice(0,4)); y1=Math.max(y1,+String(myThisYm()).slice(0,4)); }
   for(var y=y0;y<=y1;y++) rows+=mtYear(y);
   var old=MT_KEY==='st'&&XMODE&&LED!==LED0?' 시작 시점('+fmt(START_YM)+')까지는 '+fmt(FIRST_YM)+'부터 투자한 기본 일지의 수익률.':'';
@@ -1394,9 +1394,9 @@ function retDraw(cv,o){                      // 월별·연도별 수익률 꺾�
     return retInfo(o.title(i),[[o.name,c.fg,o.v[i]]].concat(BENCH?BK.map(function(k){ return [BN[k],BC[k],o.b[k][i],o.sub?o.sub(k,i):'']; }):[]),o.note?o.note(i):'',['수익률']);
   }});
 }
-function renderRetChart(){                   // 월별 수익률: 고른 해(따로 고른 해 RETY가 먼저). 전략 기록이 없는 해는 내 수익률을 보여 줌
+function renderRetChart(){                   // 월별 수익률: 고른 해(따로 고른 해 RETY가 먼저). 내 일지에서 내 기록이 있는 해는 늘 내 수익률, 그 밖에는 전략(전략 기록은 시작 시점 뒤 몇 달뿐이라, 있으면 그것을 그리게 하면 내 열두 달이 전략 한 칸으로 바뀜. 2026-12-29 사용자가 정함)
   var card=$('ret-card'); if(!rcShow(card,LED&&SEL_YM)) return;
-  var sel=String(SEL_YM), yrs=retYears(XMODE?Object.assign({},RET,MYRM):RET), Y=RETY&&RETY_SEL===sel&&yrs.indexOf(RETY)>=0?RETY:sel.slice(0,4), mine=XMODE&&!monthsOf(Y,'st').n&&monthsOf(Y,'my').n>0;
+  var sel=String(SEL_YM), yrs=retYears(XMODE?Object.assign({},RET,MYRM):RET), Y=RETY&&RETY_SEL===sel&&yrs.indexOf(RETY)>=0?RETY:sel.slice(0,4), mine=XMODE&&monthsOf(Y,'my').n>0;
   var a=monthsOf(Y,mine?'my':'st'), b=eachB(function(k){ return monthsOf(Y,k,mine?'my':'st'); }), lab=function(i){ return (i+1)+'월'; };
   card.innerHTML='<div class="yr-row" id="ret-yrs">'+yrs.map(function(y){ return '<button type="button" class="yr-btn'+(y===Y?' sel':'')+'" data-ry="'+y+'">'+y+'</button>'; }).join('')+'</div>'
     +rcHead(Y+'년 월별 수익률'+(mine?' <span style="font-weight:400;color:var(--mut);font-size:12px">(내 수익률)</span>':''),yrRet(a))+'<canvas id="rc"></canvas>'+benchLegend(Y+'년 지수 수익률',eachB(function(k){ return yrRet(b[k]); }))
@@ -2740,8 +2740,8 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
   sync();
 })();
 </script>
-<script defer src="tk.js?v=4"></script>
+<script defer src="tk.js?v=5"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='8c599c26';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='b657905d';verOn(PB)})();</script>
 </body>
 </html>
