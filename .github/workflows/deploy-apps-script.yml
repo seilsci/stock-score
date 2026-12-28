@@ -7,7 +7,7 @@ name: Apps Script 배포
 on:
   push:
     branches: [main]
-    paths: ['apps-*/**', 'tools/pages/common.js', 'tools/pages/common-end.html', '*.gs', 'appsscript.json', '.clasp.json']   # 뒤의 셋 = 업무일지(맨 위 폴더)
+    paths: ['apps-*/**', 'sheet-*/**', 'tools/pages/common.js', 'tools/pages/common-end.html', '*.gs', 'appsscript.json', '.clasp.json']   # sheet-* = 웹 앱 없는 시트 코드(건틀릿·카헌트), 뒤의 셋 = 업무일지(맨 위 폴더)
   workflow_dispatch:
     inputs:
       mode:
@@ -42,6 +42,9 @@ jobs:
           FL_SCRIPT_ID: ${{ secrets.FL_SCRIPT_ID }}
           FL_DEPLOYMENT_ID: ${{ secrets.FL_DEPLOYMENT_ID }}
           FL_KEY: ${{ secrets.FL_KEY }}
+          GT_SCRIPT_ID: ${{ secrets.GT_SCRIPT_ID }}
+          FU_SCRIPT_ID: ${{ secrets.FU_SCRIPT_ID }}
+          CH_SCRIPT_ID: ${{ secrets.CH_SCRIPT_ID }}
         run: node tools/deploy/gas.js "$MODE" $SERVER
       - name: 가져온 코드 커밋
         if: env.MODE == 'pull'
