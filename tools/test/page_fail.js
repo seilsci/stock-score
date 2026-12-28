@@ -2,7 +2,7 @@
 //   화면 오류가 없는지, 지난 자료·까닭·다시 불러오기 단추가 보이는지, 내 일지(?x=1)의 체결이 사라지거나 두 번 들어가거나 지운 것이 되살아나지 않는지 봄
 // 언제 썼나: 2026-12-22 사용자 "두 곳에서 동시에 저장, 중간에 끊김, 구글이나 외부 사이트가 응답하지 않을 때"
 // 쓰는 법: node tools/test/page_fail.js   (저장소 파일을 작은 http 서버로 열고 서버·시세는 모두 가짜 — cases/stock.js. 실제 시트·바깥에는 아무것도 안 감, 글꼴도 안 받음: 늦게 오면 높이가 달라짐)
-// 통과 기준: 마지막 줄 '모두 통과', 종료 코드 0(약 20초, 묶음 여섯을 동시에). 실제 서버로 여는 점검은 tools/dev/pages.js
+// 통과 기준: 마지막 줄 '모두 통과', 종료 코드 0(약 20초, 묶음 일곱을 동시에). 실제 서버로 여는 점검은 tools/dev/pages.js
 /* global SYNC */   // 화면 안에서 도는 함수가 쓰는 화면의 이름(파일 점검 filecheck용)
 const path = require('path'), M = require('./mock'), K = require('./cases/stock'), { openPage, servers, web, wait, eq, stepOf, runAll } = require('./page'), ROOT = path.join(__dirname, '..', '..');
 // 가짜 시세로 하루 갱신까지 마친 서버. o = {up: 값 곱하기, off: 안 되는 곳}
@@ -66,6 +66,9 @@ async function plan(log) {   // 매매일지의 다음 달 예정
   const srv = stock(), w = await web(ROOT), cut = {}, failFn = {}, P = await open(srv, w, 'journal.html', { cut, failFn }), { p, calls } = P, step = stepOf(log, P), main = () => p.$eval('main', e => e.innerText);
   const show = async () => { calls.length = 0; await p.reload(); await P.idle(); await p.evaluate(() => { SEL_YM = PLAN_YM; renderAll(); }); return wait(p, () => PLAN || PLAN_ERR, null, 9000); }, why = async () => /예정 주문을 만들지 못했어요/.test(await main()) ? undefined : '까닭이 안 보임';
   await step('예정: 계산해서 보임', async () => { if (!await show()) return '계산이 안 끝남'; eq(await p.evaluate(() => [!!PLAN, PLAN_ERR]), [true, null], '[계산, 오류]'); });
+  await step('예정: 이달 말에 살 종목은 저장된 월봉이 옛 값이어도 구매예정·수익률 0', async () => eq(await p.evaluate(() => {   // 2026-12-29 사용자 "12월 구매예정인데 이미 수익률이 마이너스야"
+    const x = PLAN.buys[0]; BARS_U[x.y] = unpackBars([+PLAN_YM, x.px, x.px, x.px * .9, x.px * .9, 1], 6); renderHoldings(planOver(PLAN)); const t = [...document.querySelectorAll('#hold-list .h-wrap')].map(e => e.innerText).filter(t => t.includes(x.name) && t.includes(fmt(PLAN_YM))).pop() || '없음'; return [/구매예정/.test(t), (t.match(/[+-][\d.]+%/) || [])[0]];
+  }), [true, '+0.0%'], '[구매예정 글, 수익률]'));
   await step('예정: 자료를 두 번 못 받아도 다시 물어 나옴', async () => { failFn['?'] = 2; if (!await show()) return '계산이 안 끝남'; eq([await p.evaluate(() => PLAN_ERR), failFn['?']], [null, 0], '[오류, 남은 끊김]'); });
   await step('예정: 끝내 못 받으면 까닭(세 번만 물음)', async () => { cut['?'] = 'html'; if (!await show()) return '계산 중에서 안 끝남'; await P.idle(); delete cut['?']; eq(calls.filter(c => c.endsWith(')?')).length, 3, '물은 수'); return why(); });
   await step('예정: 월봉·비용 파일이 없으면 까닭', async () => { w.bad = { 'tools/learn/result/bars.json': 404, 'tools/learn/costs.json': '<html>' }; if (!await show()) return '계산 중에서 안 끝남'; w.bad = {}; return why(); });
@@ -109,6 +112,22 @@ async function mine(log) {   // 내 일지(?x=1): 두 기기 + 서버
   if (B.errs.length) log('✖ 다른 기기의 화면 오류 — ' + B.errs.join(' | '));
   w.close(); await A.close(); await B.close();
 }
+async function shown(log) {   // 내 일지에 보이는 것(2026-12-29 사용자가 폰에서 짚은 것). 시세·후보는 여기서 만든 값
+  const book = Array.from({ length: 44 }, (_, i) => T(i + 1, i % 2 ? 'S' : 'B', 5, 1000 + i, { d: '2026-' + String(1 + (i >> 2)).padStart(2, '0') + '-1' + i % 4 })).concat(T(90, 'B', 7, 1000, { d: '2026-11-20' }));
+  const srv = stock({ 내일지: [['내일지', 5], [JSON.stringify({ v: 1, trades: book, del: [], init: null, dep: null, cash: 1000000, start: null, sts: 5 })]] }), w = await web(ROOT), P = await open(srv, w, 'journal.html', { query: '?x=1', store: { jkey: 'x' }, width: 393, height: 760, ctx: { isMobile: true, hasTouch: true } }), { p } = P, step = stepOf(log, P);
+  await step('내 일지: 후보마다 사거나 안 사는 까닭이 보임(더하면 제목의 후보 수)', async () => { if (!await wait(p, () => MYREC.api && MYCASH === 1e6 && document.querySelector('#my-rec-b .rc-g'), null, 12000)) return '추천이 안 나옴'; await P.idle();   // "후보가 7개인데 화면에 보이는건 5개야"
+    eq(await p.evaluate(() => { const row = (n, px, sc, i) => ({ 시장: 'KOSPI', 코드: '99000' + i, 이름: n, 신호: '확인', 점수: sc, 최근종가: px }); MYREC.busy = true; MYREC.api = { rateUp: false, rows: [['비쌈', 9e5, 90], ['다라', 1e4, 80], ['다라우', 9e3, 70], ['덜 비쌈', 7e5, 60], ['마', 2e4, 50], ['바', 3e4, 40], ['사', 5e3, 30], ['아', 1e3, 20]].map((a, i) => row(...a, i)) }; showPane('rec'); renderMy();
+      const a = [...document.querySelectorAll('#my-rec-b > *')], at = a.findIndex(e => /구매 추천/.test(e.textContent)); return a.slice(at).filter(e => e.querySelector && e.querySelector('.rc-nm')).map(e => [e.querySelector('.rc-nm').textContent, +(e.querySelector('.lr-sc') || {}).textContent, /[\d,]+주 ×/.test(e.textContent) ? '삼' : /> 배정액/.test(e.textContent) ? '비쌈' : /같은 회사/.test(e.textContent) ? '같은 회사' : /4종목에 돈을 다/.test(e.textContent) ? '차례' : e.textContent]).concat(a[at].textContent.match(/후보 \d+개/)); }),
+    [['다라', 80, '삼'], ['마', 50, '삼'], ['바', 40, '삼'], ['사', 30, '삼'], ['비쌈', 90, '비쌈'], ['덜 비쌈', 60, '비쌈'], ['다라우', 70, '같은 회사'], ['아', 20, '차례'], '후보 8개'], '[이름, 점수, 까닭]'); });
+  await step('내 일지: 월별 표의 현재 전략이 비지 않고(시작 시점 앞은 기본 일지) 다섯 단추가 한 줄', async () => { await p.evaluate(() => { showPane('ret'); document.querySelector('.mt-tabs [data-k="st"]').click(); });   // "현재 전략은 아에 안보이는데", "글자를 줄여서 한줄로"
+    const [got, want] = await p.evaluate(() => { const m = LED0.months, val = x => x.cash + x.holdVal; return [[...document.querySelectorAll('.mt-tb tr')].filter(r => /^2026/.test(r.innerText)).map(r => [...r.cells].slice(1, 12).map(c => c.textContent)).pop() || [], Array.from({ length: 11 }, (_, i) => ((val(m[202601 + i]) - LED0.meta.dep) / val(m[i ? 202600 + i : 202512]) * 100 - 100).toFixed(1))]; }); eq(got, want, '2026년 1~11월'); const bad = [];
+    for (const W of [320, 360, 393, 430]) { await p.setViewportSize({ width: W, height: 760 }); await P.idle(); const r = await p.evaluate(() => { const t = document.querySelector('.mt-tabs'), b = [...t.children]; return [b.length, new Set(b.map(e => Math.round(e.getBoundingClientRect().top))).size, t.scrollWidth <= t.clientWidth]; }); if (r.join() !== '5,1,true') bad.push(W + ': ' + r); } await p.setViewportSize({ width: 393, height: 760 }); eq(bad, [], '폭: [단추, 줄, 안 넘침]'); });
+  await step('내 일지: 시세가 와도 보던 자리·체결 카드·열어 둔 그래프가 그대로', async () => { const bad = [];   // "이 화면에서 놔두면 자동으로 스크롤이 올라가"
+    for (const up of [0, 60, 250, 700, 1500]) { const r = await p.evaluate(async up => { const next = () => new Promise(z => requestAnimationFrame(() => requestAnimationFrame(z))); showPane('log'); renderMy(); const card = document.querySelector('#my-list .lr'), box = card.querySelector('.lr-c'); if (!box.classList.contains('open')) card.querySelector('.my-cn').click(); await new Promise(z => setTimeout(z, 1100)); scrollTo(0, document.documentElement.scrollHeight); await next(); scrollBy(0, -up); await next(); let n = 0; const y = scrollY, eye = new MutationObserver(r => { n += r.length; }); eye.observe(document.getElementById('my-list'), { childList: true, attributes: true, subtree: true });
+      for (let i = 1; i <= 4; i++) { MYLIVE['000020'] = { px: 1000 + i, prev: 1000, chg: i, pct: i / 10, src: 'naver', t: Date.now() }; renderMy(); await next(); } return [Math.round(scrollY - y), n + eye.takeRecords().length, document.querySelector('#my-list .lr') === card, box.classList.contains('open')]; }, up); if (r.join() !== '0,0,true,true') bad.push(up + ': ' + r); } eq(bad, [], '맨 아래에서 올린 만큼: [움직인 자리, 체결 목록을 건드린 수(카드를 벌렸다 붙이면 폰에서 자리가 밀림), 같은 카드, 그래프 열림]'); });
+  await step('매매일지: 시작 시점을 바꾸면 못 산 줄은 정말 1주 값이 배정액보다 큰 것만', async () => eq(await p.evaluate(async () => { await new Promise(z => loadBars(z)); await new Promise(z => loadCosts(z)); const r = simulateFrom(FIRST_YM).months, bad = []; let n = 0; Object.keys(r).forEach(ym => r[ym].skipped.forEach(x => { n++; if (x.per >= x.one / (1 - feeOf(x.us))) bad.push(ym + ' ' + x.name); })); return [n > 0, bad.slice(0, 5)]; }), [true, []], '[못 산 줄이 있음, 틀린 줄]'));   // 후보에 두 번 오른 종목이 산 줄과 못 산 줄에 다 나오던 것
+  w.close(); await P.close();
+}
 async function worn(log) {   // 내 일지: 기기에 남은 자료가 깨짐(하나씩 따로 연 기기와 서버에서 동시에)
   const w = await web(ROOT);
   await Promise.all([['jmy', '{깨짐'], ['jmy', '{"a":1}'], ['jmydel', '{깨짐'], ['jmycash', '글자'], ['jmybars', '['], ['jrev', 'x'], ['jsts', 'x']].map(async ([k, v]) => {
@@ -125,4 +144,4 @@ async function test(log) {   // now: 0 = 가짜 시계 안 씀(가짜 시계에�
     await p.reload(); eq((await h())[0], 0, '새로고침 때 미룸(보던 자리를 맞춰야 해서 안 함)'); });
   w.close(); await P.close();
 }
-runAll([index, book, plan, mine, worn, test]);
+runAll([index, book, plan, mine, worn, test, shown]);

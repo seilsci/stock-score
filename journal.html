@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,tap,chart,score,cut,txt,keep,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,fit,num,esc,tap,chart,score,cut,txt,keep,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
@@ -13,6 +13,7 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
     if(!/^[0-9a-f]{8}$/.test(t)||t===o.ver)return;
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
     if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
+function pgFit(e,step,min,over,each){var f=parseFloat(getComputedStyle(e).fontSize);while(f>min&&(over?over():e.scrollWidth>e.clientWidth)){f-=step;e.style.fontSize=f+'px';if(each)each(f);}return f;}
 function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
 function pgEsc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 function $(id){return document.getElementById(id);}
@@ -397,7 +398,7 @@ canvas{display:block;width:100%;height:230px}
 .fold-bar{display:flex;justify-content:flex-end;align-items:center;padding:0 0 4px}.fold-bar.has-tg{justify-content:space-between}.fold-bar .tgb{display:flex;gap:5px;flex-wrap:wrap}.fold-bar.has-tg{align-items:flex-start;gap:8px}.fold-bar .tgb button{min-width:28px;padding:2px 0;text-align:center;opacity:.55;text-decoration:line-through;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}.fold-bar .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.fold-bar .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.fold-bar .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}
 .h-row.sel{background:var(--chip)}
 .h-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.h-nm{min-width:0}.h-bd{font-size:10px;color:var(--mut);margin-top:1px}
+.h-nm{min-width:0}.h-bd{font-size:10px;color:var(--mut);margin-top:1px;word-break:keep-all}
 @media(max-width:600px){.kw{display:none}}   /* 폰: 미국 종목의 1주당 원화 가격은 숨김(달러만) */
 @media(max-width:600px){.my-dock-b{max-height:66vh;padding:4px 8px 6px}.my-dock-h{padding:8px 12px;font-size:12px;gap:6px}.my-dock .my-sum{gap:1px 10px;margin:0 0 4px}.my-dock .my-sum div{font-size:11px}.my-dock .my-tb{font-size:11.5px;margin-bottom:2px}.my-dock .my-tb th:nth-child(3),.my-dock .my-tb td:nth-child(3){display:none}.my-dock .my-tb td{padding-top:3px;padding-bottom:3px}.my-dock .my-tb td:first-child{white-space:normal;line-height:1.25}.my-dock .my-tb th{padding-top:2px;padding-bottom:2px}.my-dock .amt-note{font-size:10px;margin:0 0 2px!important;line-height:1.3}.my-dock .my-lv{font-size:10.5px}}   /* 폰: 내 보유 종목 창을 줄여 스크롤 없이 보이게(평균단가 열 숨김·글자·여백 축소) */
 .h-px{font-size:11px;color:var(--mut);text-align:right}
@@ -453,8 +454,8 @@ canvas{display:block;width:100%;height:230px}
 .rc-y{font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
 .rc-s{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--mut);margin-top:6px}
 .rc-s b{color:var(--fg)}
-.mt-tabs{display:flex;gap:6px;margin:6px 0 8px;flex-wrap:wrap}
-.mt-tabs button{border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:14px;padding:3px 10px;font-size:12px}
+.mt-tabs{display:flex;gap:.5em;margin:6px 0 8px;font-size:12px}
+.mt-tabs button{border:1px solid var(--line);background:var(--chip);color:var(--fg);border-radius:14px;padding:3px .8333em;font-size:1em;white-space:nowrap}
 .mt-tabs button.on{background:color-mix(in srgb,var(--acc) 14%,var(--card));color:var(--acc);border-color:var(--acc)}
 .mt-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 
@@ -725,7 +726,7 @@ function px(v){ return v!=null ? pgNum(v) : '-'; }
 function pn(v){ return v>=0?'p':'n'; }            // 글자색 이름: 오르면(0 이상) p, 내리면 n
 function maTxt(us,v){ return us?'10이평 $'+v.toFixed(2):'6이평 '+pgNum(Math.round(v))+'원'; }      // 판매 기준 이평 글(미국 10이평·달러, 한국 6이평·원)
 function featList(f){ return f?Object.keys(f).map(function(k){ return [k,f[k]]; }):[]; }      // 지표 묶음 {이름:값} → 점수 나무에 넣는 [[이름,값]…]
-function putHtml(el,h){ if(el._h===h) return false; el._h=h; el.innerHTML=h; return true; }      // 글이 전과 같으면 다시 그리지 않음(5초마다 시세가 와도 열어 둔 그래프가 닫히지 않게) → 새로 그렸나
+function putHtml(el,h){ if(el._h===h) return false; el._h=h; el.innerHTML=h; return true; }      // 글이 전과 같으면 다시 그리지 않음(시세가 5초마다 와도 화면이 흔들리거나 열어 둔 그래프가 닫히지 않게) → 새로 그렸나. 내 일지에서 시세가 올 때마다 그리는 것은 모두 이것으로
 function foldBox(cls){ return '<div class="'+(cls||'lr-c')+'"><div class="fold-bar"><button type="button" class="fold-b">그래프 접기</button></div><canvas></canvas></div>'; }      // 줄 아래 접혀 있는 그래프 자리
 // 산 달부터 판 달까지 몇 달인지
 function holdMonths(buyYm, sellYm){
@@ -809,7 +810,7 @@ function holdScore(h){                           // 보유 줄의 점수: 산 �
   return scoreOf(h.y,h.buyYm)??(h.row?localScore(h.y,h.row):null)??h.sc100??rawPct(h.score)??(h.brk?scoreFromBars(h.y,h.brk,isUSy(h.y)):null);
 }
 function holdHtml(h,i,ym,over,fx){               // 보유 목록 한 줄: 이름·산 달 | 매수·평가·단가 | 이평·수익률·지금 가격 | 열기·점수, 그 아래 접힌 그래프
-  var us=isUSy(h.y), sc=holdScore(h), ma=hMaN(h,ym,over,us?10:6), soon=h.buyYm&&+h.buyYm>myThisYm(), cost=h.basis?Math.round(h.basis):null, val=h.sh&&h.curPx?Math.round(h.sh*h.curPx*(us?fx:1)):null;
+  var us=isUSy(h.y), sc=holdScore(h), ma=hMaN(h,ym,over,us?10:6), soon=h.soon||h.buyYm&&+h.buyYm>myThisYm(), cost=h.basis?Math.round(h.basis):null, val=h.sh&&h.curPx?Math.round(h.sh*h.curPx*(us?fx:1)):null;
   var one=function(v,krw){ return us?'$'+usd2(+v)+(krw!=null?'<span class="kw"> ('+pgNum(Math.round(krw))+'원)</span>':''):pgNum(Math.round(v))+'원'; };      // 1주 가격(미국은 달러와 원화)
   var now=h.curPx?one(h.curPx,h.curPx*fx):'', was=h.buyPx?one(h.buyPx,cost&&h.sh>=1?cost/h.sh:null):'', ret='h-ret '+pn(h.ret)+'">'+pc(h.ret);      // was = 1주당 구매 단가(미국은 수수료 포함 원화)
   return '<div class="h-wrap"><div class="h-row'+(SEL_HOLD&&SEL_HOLD.y===h.y?' sel':'')+'" data-i="'+i+'">'
@@ -905,15 +906,14 @@ function bindChart(cv){                      // 마우스·터치로 월을 가�
   cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
   cv.addEventListener('pointerleave',function(ev){ if(ev.pointerType==='mouse' && !down) hideTip(); });
 }
-function tightenCards(root){                       // 모바일: 카드 제목줄과 설명 사이를 붙이되, 설명 글자가 오른쪽 잔액과 겹치는 카드는 그대로 둠
-  if(!root) return; var cards=root.querySelectorAll('.lr.div,.lr.buy,.lr.sell');
-  cards.forEach(function(c){ c.classList.remove('tight'); });
-  if(window.innerWidth>560) return;
-  var ck=[];
+function tightenCards(root){                       // 모바일: 카드 제목줄과 설명 사이를 붙이되, 설명 글자가 오른쪽 잔액과 겹치는 카드는 그대로 둠. 내 일지 카드(#my-list)는 날짜 줄이 짧아 처음부터 붙은 채로 그림(myCardsHtml)
+  if(!root) return; var wide=window.innerWidth>560, ck=[], cards=[].filter.call(root.querySelectorAll('.lr.div,.lr.buy,.lr.sell'),function(c){ return !c.closest('#my-list'); });
+  cards.forEach(function(c){ c.classList.remove('tight'); });                                              // 폭은 떼기 전에 읽음: 떼고 나서 읽으면 브라우저가 벌어진 카드로 자리를 한 번 더 잡아, 폰에서 보던 자리가 위로 밀림(2026-12-29 사용자 "놔두면 자동으로 스크롤이 올라가")
+  if(wide) return;
   cards.forEach(function(c){
     var d=c.querySelector('.lr-d'), bal=c.querySelector('.lr-a .lr-b'); if(!d||!bal) return;
-    var my=c.closest('#my-list'), pn=!my&&c.closest('#pane-log,#pane-ret'); if(pn&&pn.hidden) return;      // 숨겨진 탭에서 그릴 때는 겹침을 잴 수 없음 → 붙이지 않고, 그 탭을 열 때(showPane) 다시 잼
-    c.classList.add('tight'); if(!my) ck.push([c,d,bal]);                                                  // 내 일지 카드: 날짜 줄이 짧아서 겹침 검사 없이 항상 붙임(신규 카드만 줄바꿈이 달라지던 문제)
+    var pn=c.closest('#pane-log,#pane-ret'); if(pn&&pn.hidden) return;                                     // 숨겨진 탭에서 그릴 때는 겹침을 잴 수 없음 → 붙이지 않고, 그 탭을 열 때(showPane) 다시 잼
+    c.classList.add('tight'); ck.push([c,d,bal]);
   });
   ck.filter(function(x){                                                                                   // 모두 붙인 뒤 한 번에 재고, 겹치는 것만 한 번에 되돌림(카드마다 고치고 재면 그때마다 자리를 다시 잡아 느림)
     var br=x[2].getBoundingClientRect(), rg=document.createRange(); rg.selectNodeContents(x[1]);
@@ -1313,20 +1313,17 @@ function benchLegend(prefix, vals){                                          // 
   return '<div class="rc-b">'+BK.map(function(k){ var v=vals&&vals[k]; return '<span><i style="background:'+BC[k]+'"></i>'+BN[k]+(v!=null?' <b class="'+pn(v)+'">'+pc(v)+'</b>':'')+'</span>'; }).join('')+'<span class="mut">'+prefix+'</span></div>';
 }
 /* ── 월별 수익률 그래프 (선택한 연도 12개월, 막대를 누르면 그 달로 이동) ── */
-var RET = {};
-// 달마다 수익률을 장부에서 셈
-function calcRets(){
-  RET = {}; if(!LED) return;
-  var ks=ymsOf(LED), dep=LED.meta.dep;
-  for(var i=1;i<ks.length;i++){
-    var a=LED.months[ks[i]], b=LED.months[ks[i-1]];
-    RET[ks[i]] = (a.cash+a.holdVal-dep)/(b.cash+b.holdVal)-1;
-  }
+var RET = {}, RET0 = {};      // 달마다 수익률 {연월: …}: RET 지금 장부(고른 시작 시점부터) · RET0 원래 장부(처음부터)
+function retsOf(L){                          // 장부 L의 달마다 수익률(입금 빼고, 전달 말과 견줌 → 첫 달은 없음)
+  var R={}, ks=ymsOf(L), dep=L.meta.dep;
+  for(var i=1;i<ks.length;i++){ var a=L.months[ks[i]], b=L.months[ks[i-1]]; R[ks[i]]=(a.cash+a.holdVal-dep)/(b.cash+b.holdVal)-1; }
+  return R;
 }
+function calcRets(){ RET=LED?retsOf(LED):{}; RET0=LED0?retsOf(LED0):{}; }      // 장부가 바뀔 때마다 다시 셈
 var MT_KEY='st';
-/* 수익률 그래프(월별·누적·연도별)와 표가 같이 쓰는 셈: 누구의(st 전략 · my 내 것 · ks·sp·nq 지수) 어느 해 */
+/* 수익률 그래프(월별·누적·연도별)와 표가 같이 쓰는 셈: 누구의(st 전략 · sa 전략 전체 · my 내 것 · ks·sp·nq 지수) 어느 해 */
 function ymIn(y,m){ return y+(m<10?'0':'')+m; }      // 해와 달 → '202611'
-function retOf(k,ym){ return k==='st'?RET[ym]:k==='my'?MYRM[ym]:benchRet(k,ym); }      // k의 그 달 수익률(없으면 null이나 undefined)
+function retOf(k,ym){ return k==='st'?RET[ym]:k==='sa'?RET[ym]??RET0[ym]:k==='my'?MYRM[ym]:benchRet(k,ym); }      // k의 그 달 수익률(없으면 null이나 undefined). sa = 전략인데, 고른 시작 시점에 기록이 없는 달은 원래 장부 것
 function monthsOf(y,k,by){                   // 한 해 열두 달 {v 달마다 수익률(없으면 null), n 있는 달 수, p 그 해에 몇 배가 됐나(복리)}. by를 주면 by에 기록이 있는 달만(같은 기간끼리 견주려고)
   var v=[], n=0, p=1; for(var m=1;m<=12;m++){ var ym=ymIn(y,m), r=by&&retOf(by,ym)==null?null:retOf(k,ym); if(r==null) r=null; else { n++; p*=1+r; } v.push(r); }
   return {v:v,n:n,p:p};
@@ -1348,7 +1345,7 @@ function mtRow(name,a,cls){                  // 표 한 줄: 이름 · 열두 �
     +'<td class="y" style="'+ink(a.p-1)+'">'+txt(a.p-1)+'</td></tr>';
 }
 function mtYear(y){                          // 한 해 줄. 내 수익률 표에는 같은 달들의 코스피·S&P500·나스닥100도 아래에 붙여 비교
-  var a=monthsOf(y,MT_KEY); if(!a.n) return '';
+  var a=monthsOf(y,MT_KEY==='st'&&XMODE?'sa':MT_KEY); if(!a.n) return '';      // 내 일지는 시작 시점이 요즘이라 전략 기록이 한두 달뿐 → 앞달은 원래 장부로(2026-12-29 사용자 "현재 전략은 아에 안보이는데")
   return mtRow(y+(a.n<12?'*':''),a)+(MT_KEY==='my'&&BENCH?BK.map(function(k){ var b=monthsOf(y,k,'my'); return b.n?mtRow(BN[k],b,'mt-cmp'):''; }).join(''):'');
 }
 function renderMonthTable(){                 // 연도(세로) × 월(가로) 월별 수익률 표: 현재 전략 / 나스닥100 / S&P500 / 코스피
@@ -1358,11 +1355,13 @@ function renderMonthTable(){                 // 연도(세로) × 월(가로) �
   if(my.length&&!MT_PICKED&&!Object.keys(RET).length) MT_KEY='my';              // 전략 기록이 없으면(이번 달 시작 등) 내 수익률을 먼저 보여 줌
   var ks=ymsOf(LED), y0=+ks[0].slice(0,4), y1=+ks.pop().slice(0,4), rows='', mine=MT_KEY==='my'; if(my.length){ y0=Math.min(y0,+my[0].slice(0,4)); y1=Math.max(y1,+String(myThisYm()).slice(0,4)); }
   for(var y=y0;y<=y1;y++) rows+=mtYear(y);
+  var old=MT_KEY==='st'&&XMODE&&LED!==LED0?' 시작 시점('+fmt(START_YM)+')까지는 '+fmt(FIRST_YM)+'부터 투자한 기본 일지의 수익률.':'';
   card.innerHTML=rcHead('월별 수익률 표 (%)')+'<div class="mt-tabs">'+keys.map(function(k){ return '<button class="'+(k===MT_KEY?'on':'')+'" data-k="'+k+'">'+NAMES[k]+'</button>'; }).join('')+'</div>'
     +'<div class="mt-wrap"><table class="mt-tb'+(mine?' mt-my':'')+'"><tr><th>연도</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(m){ return '<th>'+m+'월</th>'; }).join('')+'<th>연간</th></tr>'+rows+'</table></div>'
-    +'<div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+(MT_KEY==='st'?'':mine?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+'</div>';
-  onTap(card,'.mt-tabs button',function(b){ MT_KEY=b.dataset.k; MT_PICKED=true; renderMonthTable(); });
+    +'<div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+old+(MT_KEY==='st'?'':mine?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+'</div>';
+  onTap(card,'.mt-tabs button',function(b){ MT_KEY=b.dataset.k; MT_PICKED=true; renderMonthTable(); }); mtFit();
 }
+function mtFit(){ var t=document.querySelector('.mt-tabs'); if(t){ t.style.fontSize=''; pgFit(t,.5,8.5); } }      // 표 고르기 단추가 칸을 넘으면 글자를 줄여 한 줄로(여백도 글자 크기를 따라감, 2026-12-29 사용자 "글자를 줄여서 한줄로")
 var RETY=null, RETY_SEL=null;                                                      // 월별 수익률 그래프에서 따로 고른 연도(다른 곳에서 월·연도를 고르면 그쪽을 따름)
 
 /* 수익률 꺾은선 그리기 */
@@ -1453,7 +1452,7 @@ function renderYearChart(){
   retDraw($('yc'),{v:v,b:eachB(function(k){ return b[k].map(yrRet); }),name:'전략',fs:10.5,lab:function(i){ return "'"+years[i].slice(2)+(short(i)?'*':''); },on:function(i){ return years[i]===String(SEL_YM).slice(0,4); },title:function(i){ return years[i]+'년 수익률'; },
     sub:function(k,i){ var m=b[k][i].n; return m&&m<12?m+'개월':''; },note:function(i){ return short(i)?'12개월이 안 되는 해('+st[i].n+'개월)':''; },open:function(i){ goYear(years[i]); }});
 }
-window.addEventListener('resize',function(){ if(LED&&SEL_YM){ renderRetChart(); renderCumChart(); renderYearChart(); } });
+window.addEventListener('resize',function(){ if(LED&&SEL_YM){ renderRetChart(); renderCumChart(); renderYearChart(); mtFit(); } });
 
 
 /* ── 이번 달(아직 구매 전) 예정 주문: 지금 사면 어떻게 사는지 ── */
@@ -1501,11 +1500,16 @@ function rsvNote(rsv,gain,bal){                                            // 5�
   var ex=COSTS.us.cg_exemption_krw, rt=COSTS.us.cg_tax_rate;
   return '<div class="sum-note" style="margin:6px 4px 0">🧾 이 중 <b>'+won(rsv)+'</b>은 <b>5월 말 미국 주식 양도세 몫</b>으로 남겨 둔 돈이에요. (작년 미국 실현이익 '+won(gain)+' − 공제 '+won(ex)+') × '+(rt*100).toFixed(0)+'%. 해외 주식 양도세는 다음 해 5월에 신고·납부하므로, 그 돈을 먼저 떼어 두고 나머지 돈으로만 4종목을 나눠 삽니다.'+(bal-rsv>1000?' 그 밖의 '+won(bal-rsv)+'은 정수 주로 딱 맞게 못 쓴 잔돈이에요.':'')+'</div>';
 }
+function eqOne(x,per){ return Math.floor(per*(1-x.fee)/x.pk)>=1; }      // 몫 per로 (수수료까지 내고) 1주는 살 수 있나
+function eqNot(E,S,per,cash){                    // 후보 E 가운데 안 산 것(S = 산 것)마다 까닭: dear 차례가 왔는데 1주 값이 몫보다 큼(하나도 못 샀으면 모두) · co 살 수 있지만 같은 회사를 이미 고름 · 둘 다 아니면 산 것들보다 점수가 낮아 차례가 안 옴
+  var last=-1; E.forEach(function(x,j){ if(S.indexOf(x)>=0) last=j; });
+  return E.map(function(x,j){ var ok=eqOne(x,per); return {e:x,per:S.length?per:cash,dear:!S.length||(j<last&&!ok),co:j<last&&ok}; }).filter(function(q){ return S.indexOf(q.e)<0; });
+}
 function eqAlloc(E,cash,slots){                  // 구매 금액 나누기: E=[{r,pk(원화 주가),fee,co(같은 회사 키)}] 점수 순 후보. ① 몫(현금÷n)으로 1주 이상 살 수 있는 후보를 점수 순으로 n개(최대 slots) 모을 수 있는 가장 큰 n을 고름 ② 같은 몫으로 정수 주 ③ 남은 돈은 몫에 가장 못 미친 종목부터 1주씩 더(살 수 있는 한)
   var per=0, S=[], n, i, e, used;
   for(n=Math.min(slots,E.length); n>=1; n--){
     per=cash/n; S=[]; used={};
-    for(i=0; i<E.length&&S.length<n; i++){ e=E[i]; if(Math.floor(per*(1-e.fee)/e.pk)<1) continue; if(e.co&&used[e.co]) continue; if(e.co) used[e.co]=1; S.push(e); }
+    for(i=0; i<E.length&&S.length<n; i++){ e=E[i]; if(!eqOne(e,per)) continue; if(e.co&&used[e.co]) continue; if(e.co) used[e.co]=1; S.push(e); }
     if(S.length>=n) break; S=[];
   }
   var res=S.map(function(x){ var sh=Math.floor(per*(1-x.fee)/x.pk); return {e:x,sh:sh,a:sh*x.pk/(1-x.fee)}; }), left=cash;
@@ -1515,9 +1519,8 @@ function eqAlloc(E,cash,slots){                  // 구매 금액 나누기: E=[
     res.forEach(function(q,j){ var a1=q.e.pk/(1-q.e.fee); if(left>=a1&&per-q.a>bg){ bg=per-q.a; bi=j; } });
     if(bi<0) break; var q2=res[bi], a2=q2.e.pk/(1-q2.e.fee); q2.sh++; q2.a+=a2; left-=a2;
   }
-  var last=-1; E.forEach(function(x,j){ if(S.indexOf(x)>=0) last=j; });
-  var skipped=S.length?E.filter(function(x,j){ return j<last&&S.indexOf(x)<0; }):E.slice();
-  return {buys:res, skipped:skipped.map(function(x){ return {e:x,per:S.length?per:cash}; }), left:left};
+  var no=eqNot(E,S,per,cash);
+  return {buys:res, skipped:no.filter(function(q){ return q.dear; }), rest:no.filter(function(q){ return !q.dear; }), left:left};      // skipped 1주 값이 비싸 못 산 것 · rest 그 밖에 안 산 것
 }
 /* ── 매매 셈: 구매·판매 예정(planCore)과 시작 시점 바꾸기(simulateFrom)가 같이 쓰는 규칙. 시뮬레이션(7_backtest.js)과 같음 ── */
 function feeOf(us){ return us?COSTS.us.commission+COSTS.us.fx_spread:COSTS.kr.commission; }      // 사거나 팔 때 한 번에 드는 비용(미국은 환전까지)
@@ -1532,9 +1535,9 @@ function exitStep(st,cs,i,y,up){                 // 한 달치 판매 판단. st
 }
 function buyRow(r,sh,amt,fx){ var fee=feeOf(r.us); return {y:r.y,name:r.name,us:r.us,sh:sh,px:r.px,fxUsed:r.us?fx:null,gross:amt*(1-fee),fee:amt*fee,feeRate:fee,amt:amt,score:r.score}; }      // 산 줄. amt = 수수료까지 쓴 돈
 function skipRow(r,fx,per,cash){ return {y:r.y,name:r.name,us:r.us,px:r.px,one:r.px*(r.us?fx:1),per:Math.min(per,cash)}; }      // 못 산 줄. one = 1주 값, per = 한 종목에 쓸 수 있던 돈
-function buyUp(cands,cash,slots,fx){             // 점수 순 후보를 현금으로 나눠 삼(eqAlloc) → {buys 산 줄, of 산 줄마다 그 후보, skipped 1주도 못 산 줄, left 남은 돈}
-  var A=eqAlloc(cands.map(function(r){ return {r:r,pk:r.px*(r.us?fx:1),fee:feeOf(r.us),co:coKeyN(r.name,r.y)}; }),cash,slots);
-  return {buys:A.buys.map(function(q){ return buyRow(q.e.r,q.sh,q.a,fx); }),of:A.buys.map(function(q){ return q.e.r; }),skipped:A.skipped.map(function(q){ return skipRow(q.e.r,fx,q.per,cash); }),left:A.left};
+function buyUp(cands,cash,slots,fx){             // 점수 순 후보를 현금으로 나눠 삼(eqAlloc) → {buys 산 줄, of 산 줄마다 그 후보, skipped 1주도 못 산 줄, rest 그 밖에 안 산 줄(co 같은 회사), left 남은 돈}
+  var A=eqAlloc(cands.map(function(r){ return {r:r,pk:r.px*(r.us?fx:1),fee:feeOf(r.us),co:coKeyN(r.name,r.y)}; }),cash,slots), row=function(q){ return skipRow(q.e.r,fx,q.per,cash); };
+  return {buys:A.buys.map(function(q){ return buyRow(q.e.r,q.sh,q.a,fx); }),of:A.buys.map(function(q){ return q.e.r; }),skipped:A.skipped.map(row),rest:A.rest.map(function(q){ return Object.assign(row(q),{co:q.co}); }),left:A.left};
 }
 function sellRow(h,n,q,k,why){                   // 보유 h를 n주 판 줄(일부만 팔면 산 값도 그만큼). q = {px, us, etf}, k = {fx, ym, etfTax ETF 차익세를 떼나}, why = 까닭
   var gross=n*q.px*(q.us?k.fx:1), fee=feeOf(q.us), tax=sellTax(q.us,q.etf,k.ym), net=gross*(1-fee-tax), basis=n<h.sh?h.basis*(n/h.sh):h.basis, etfTx=q.us||!k.etfTax?0:etfGainTax(h.name,q.etf,net,basis), got=net-etfTx;
@@ -1560,7 +1563,7 @@ function planBuy(o,L,held,cash,N,key){           // 아직 안 가진 후보만 
 }
 function planFirst(o,N,rsv){                     // 첫날 구매: 이번 달 첫날에 지난달 말 확정 후보를 지난달 말 현금으로 이미 샀다고 봄(가격은 첫날 종가). rsv = 5월이면 먼저 떼어 둘 세금
   var A=planBuy(o,o.cands,coSet(o.holds),o.cash-rsv,N,'brk');
-  return {buys:A.buys,skipped:A.skipped,cash:A.left+rsv,holds:o.holds.concat(A.buys.map(function(x){ return {y:x.y,name:x.name,buyYm:+o.nowYm,buyPx:x.px,curPx:x.px,sh:x.sh,basis:x.amt,score:x.score}; }))};
+  return {buys:A.buys,skipped:A.skipped,rest:A.rest,cash:A.left+rsv,holds:o.holds.concat(A.buys.map(function(x){ return {y:x.y,name:x.name,buyYm:+o.nowYm,buyPx:x.px,curPx:x.px,sh:x.sh,basis:x.amt,score:x.score}; }))};
 }
 function planSold(R,h,x){ x.buyPx=h.buyPx; R.sells.push(x); R.cash+=x.amt; }      // 판 것 적기
 function planSells(o,R){                         // 보유마다 팔지·유예인지: 산 달부터(월말 구매면 다음 달부터) 지난달까지 되짚고 이번 달 가격으로 판단
@@ -1588,7 +1591,7 @@ function planCore(o){
     var keep=pre?taxHold(left,due):0, held=coSet(o.holds); R.sells.forEach(function(x){ delete held[coKeyN(x.name,x.y)]; });
     B=planBuy(o,o.picks,held,cash1-keep,N,'row'); end=B.left+keep;
   }
-  return {sells:R.sells,watch:R.watch,buys:B.buys,skipped:B.skipped,tax:tax,cash0:o.cash,cashAfterSell:left,cash1:cash1,cashEnd:end,fdRsv:rsv,fdGain:o.fd?o.usGainPrev||0:0};
+  return {sells:R.sells,watch:R.watch,buys:B.buys,skipped:B.skipped,rest:B.rest,tax:tax,cash0:o.cash,cashAfterSell:left,cash1:cash1,cashEnd:end,fdRsv:rsv,fdGain:o.fd?o.usGainPrev||0:0};
 }
 
 var DIVS={};                                                               // 종목별 월별 주당 배당(그 종목 통화) — divs.json(7_backtest.js가 만듦). 시작 시점을 바꿔 다시 계산할 때 보유 종목의 배당을 구함
@@ -1683,7 +1686,7 @@ function planHoldings(P){                    // 예상 보유 = 지난달 보유
   });
   P.buys.forEach(function(x){
     if(P.fd&&sold[x.y+'|'+nowYm]) return;                                  // 첫날 구매 방식: 산 달 말에 판매 예정이면 보유에서 뺌
-    out.push(asHold(x,nowYm,doneClose(x.y,nowYm),{row:x.row,apiScore:x.score,brk:x.brk,raw:chartRaw(x.row,x.px)}));
+    out.push(asHold(x,nowYm,P.fd?doneClose(x.y,nowYm):null,{row:x.row,apiScore:x.score,brk:x.brk,raw:chartRaw(x.row,x.px),soon:!P.fd}));      // 이달 말에 살 종목(soon)은 아직 안 샀으니 '구매예정', 지금 값 = 살 값(수익률 0). 저장된 월봉은 며칠 전 값이라 쓰면 사기도 전에 −가 나옴(2026-12-29 사용자 "구매예정인데 이미 수익률이 마이너스야")
   });
   return out;
 }
@@ -2324,7 +2327,7 @@ function myRecHold(L,R,x,sell,o){            // 보유 종목 한 줄: 구매 �
 }
 function myRecCand(L,R,x,o){                 // 후보 한 줄: 돌파한 달 시점 점수, 시트에서 받은 월봉
   var c=R.nc.filter(function(n){ return n.y===x.y; }).pop(), r=c&&c.row, f=r?featsForRow(x.y,r):null;
-  return myRecLine(L,Object.assign({name:x.name,us:x.us,score:x.score,g:r?{y:x.y,end:R.ym,buy:R.ym,sell:null,raw:chartRaw(r,x.px)}:null,
+  return myRecLine(L,Object.assign({name:x.name,us:x.us,score:c?c.score:x.score,g:r?{y:x.y,end:R.ym,buy:R.ym,sell:null,raw:chartRaw(r,x.px)}:null,
     sc:f?{y:x.y,buyYm:+R.dnx,name:x.name,feats:f,label:' 구매 추천, ',note:'이 점수는 후보가 <b>돌파한 달 시점 지표</b>를 최신 모델로 계산한 값으로, 사이트 점수와 같은 방식입니다. 시장 지수 관련 3개 항목은 0으로 처리됩니다.'}:null},o));
 }
 function myRecSells(L,R){                    // 보유 쪽: 이달 말 판매 → 유예 중 → 계속 보유 → 판단 못 함
@@ -2334,13 +2337,17 @@ function myRecSells(L,R){                    // 보유 쪽: 이달 말 판매 �
     +(R.keep.length?recHead('k','계속 보유 ('+R.keep.length+'종목)')+rows(R.keep,false,function(){ return {sub:'이번 판단에서는 팔지 않아요'}; }):'')
     +(R.nobars.length?recHead('k','판단 못 함 (월봉 자료 없음)')+recNote(R.nobars.map(function(p){ return esc(p.name||p.code)+noSc(myNoScoreText(p.code)); }).join('<br>')+'<small>종목 이름을 검색해서 고르면 코드가 자동으로 채워져요</small>'):'');
 }
-function myRecBuys(L,R){                     // 사는 쪽: 쓸 수 있는 돈 → 살 후보 → 1주도 못 산 후보
+function myRecNot(L,R,t,X,why){              // 안 사는 후보 한 묶음: 제목과 종목마다 까닭 why(x)
+  return X.length?recHead('k',t)+X.map(function(x){ return myRecCand(L,R,x,{sub:why(x)}); }).join(''):'';
+}
+function myRecBuys(L,R){                     // 사는 쪽: 쓸 수 있는 돈 → 살 후보 → 안 사는 후보(1주도 못 삼 · 차례가 안 옴). 셋을 더하면 제목의 후보 수(2026-12-29 사용자 "후보가 7개인데 화면에 보이는건 5개야")
   var cash=R.P.cash1, B=R.P2, pct=function(a){ return (a/cash*100).toFixed(1)+'%'; };
   var h=recHead('b',fmt(R.ym).slice(5)+'월 말일 구매 추천 (잠정 · 후보 '+R.nc.length+'개)')+'<div class="rc-r"><div>구매에 쓸 수 있는 돈<small>내 현금 + 판매 추천 수령액</small></div><div class="rc-rt">'+(cash>0&&B.buys.length?'<span class="rc-pct">구매 '+pct(sumAmt(B.buys))+'</span>':'')+'<b>'+won(cash)+'</b></div></div>';
   if(cash<=0) return h+recNote('구매에 쓸 돈이 없어서 구매 추천은 하지 않아요<small>내 현금이 0 이하예요(판매 추천 수령액을 더해도 부족해요)</small>');
   return h+(B.buys.map(function(x){ return myRecCand(L,R,x,{pct:pct(x.amt),right:won(x.amt),sub:x.sh+'주 × '+pxS(x.px,x.us)+(x.us?' (환율 '+pgNum(Math.round(x.fxUsed||0))+') · 1주당 ≈ '+won(x.px*(x.fxUsed||0)):'')+' · 수수료 '+won(x.fee)}); }).join('')
       ||recNote(R.nc.length?'지금 돈으로 살 수 있는 후보가 없어요':'이번 달 확정 후보가 아직 없어요(월말에 정해져요)'))
-    +(B.skipped.length?recHead('k','1주도 못 사서 건너뜀')+B.skipped.map(function(x){ return myRecCand(L,R,x,{sub:'1주 '+won(x.one)+' > 배정액 '+won(x.per)}); }).join(''):'');
+    +myRecNot(L,R,'1주도 못 사서 건너뜀',B.skipped,function(x){ return '1주 '+won(x.one)+' > 배정액 '+won(x.per); })
+    +myRecNot(L,R,'차례가 안 온 후보',B.rest,function(x){ return '1주 '+won(x.one)+' · '+(x.co?'같은 회사를 이미 골랐어요(한 회사는 하나만)':'점수가 더 높은 '+B.buys.length+'종목에 돈을 다 나눴어요'); });
 }
 function myRecBind(host,L){                  // 누르기: 줄 → 월봉 그래프, 점수 칩 → 점수 나무
   host.querySelectorAll('.rc-r[data-g]').forEach(function(r){ var a=L[+r.dataset.g].g; foldRow(r,r.nextElementSibling,a,MYREC.open,[a.y,a.buy,a.sell||''].join('|')); });
@@ -2392,7 +2399,7 @@ function myDock(show, n, val, unrl, cost){       // 내 보유 종목: 화면 �
   d.hidden=!show;
   if(show){
     var pct=cost>0?(unrl/cost*100):0, c=pn(unrl);
-    document.getElementById('my-dock-t').innerHTML=n>0?'보유 '+n+'개 · 평가 '+won(val)+' · <b class="'+c+'">'+(unrl>=0?'+':'−')+won(Math.abs(unrl))+'('+(pct>=0?'+':'')+pct.toFixed(1)+'%)</b>':'보유 종목 없음';      // 현금은 구매추천 탭에서만 쓰므로 여기엔 안 보임
+    putHtml(document.getElementById('my-dock-t'),n>0?'보유 '+n+'개 · 평가 '+won(val)+' · <b class="'+c+'">'+(unrl>=0?'+':'−')+won(Math.abs(unrl))+'('+(pct>=0?'+':'')+pct.toFixed(1)+'%)</b>':'보유 종목 없음');      // 현금은 구매추천 탭에서만 쓰므로 여기엔 안 보임
     if(!d._w){ d._w=1; d.classList.toggle('c',lsGet('jdock')==='c');
       document.getElementById('my-dock-h').onclick=function(){ var c2=!d.classList.contains('c'); d.classList.toggle('c',c2); lsPut({jdock:c2?'c':''}); myDockPad(); if(window._fabPlace) window._fabPlace(); };
       window.addEventListener('resize',myDockPad); }
@@ -2488,7 +2495,7 @@ function myCardsHtml(T,noHead){                  // 카드 보기: 매매일지 
       if(t.side==='B'){ cls='buy'; kind='구매'; right='−'+pgNum(Math.round(a+fee))+'원'; sub=inf.qty?'보유 '+pgNum(inf.qty.toFixed(4))+'주 · 평단 '+pgNum(Math.round(inf.avg))+'원':''; det=esc(t.d)+'<br>'+calc; }
       else { cls='sell'; kind='판매'; right='+'+pgNum(Math.round(a-fee-tax))+'원'; var pl=inf.pl; sub=pl==null?'':'<span class="'+pn(pl)+'">실현 '+signWon(pl)+' ('+pc(inf.ret)+')</span>'; det=esc(t.d)+'<br>'+calc+(inf.avg?'<br>평균 매입가 '+pgNum(Math.round(inf.avg))+'원 → 판매 '+myPxS(t):''); }
     }
-    h+='<div class="lr '+cls+'" data-tid="'+t.id+'"><div class="lr-h"><span class="lr-k">'+kind+'</span><div style="min-width:0"><div class="lr-n my-cn">'+nm+'</div></div><div class="lr-a">'+right+(sub?'<div class="lr-b">'+sub+'</div>':'')+'</div></div><div class="lr-s lr-d">'+det+' '+del+'</div>'+(t.side==='D'?'':'<div class="lr-c"><div class="fold-bar"><button type="button" class="fold-b">그래프 접기</button></div><canvas></canvas></div>')+'</div>';
+    h+='<div class="lr '+cls+(sub?' tight':'')+'" data-tid="'+t.id+'"><div class="lr-h"><span class="lr-k">'+kind+'</span><div style="min-width:0"><div class="lr-n my-cn">'+nm+'</div></div><div class="lr-a">'+right+(sub?'<div class="lr-b">'+sub+'</div>':'')+'</div></div><div class="lr-s lr-d">'+det+' '+del+'</div>'+(t.side==='D'?'':'<div class="lr-c"><div class="fold-bar"><button type="button" class="fold-b">그래프 접기</button></div><canvas></canvas></div>')+'</div>';
   });
   return h;
 }
@@ -2574,10 +2581,9 @@ function myHoldBind(L){                          // 보유 종목 누르기: 줄
     if(ids.length&&confirm('이 종목의 체결 '+ids.length+'건을 모두 지울까요?')) myDrop(ids); });
   onTap(host,'.lr-sc[data-hs]',function(c,ev){ myTree(ev,L[+c.dataset.hs].s); });
 }
-function myList(){                               // 체결 목록(오래된 순): 보기 단추·건수 → 연월 이동 줄 → 카드나 목록
+function myList(){                               // 체결 목록(오래된 순): 보기 단추·건수 → 연월 이동 줄 → 카드나 목록. 시세가 올 때마다 불리므로 체결이 그대로면 손대지 않음
   var el=$('my-list'), T=MY.slice().sort(byDayId), div=T.filter(function(t){ return t.side==='D'; }).length;
-  el.innerHTML='<div class="my-vt">'+[['card','카드'],['list','목록']].map(function(v){ return '<button type="button" data-v="'+v[0]+'"'+(MY_VIEW===v[0]?' class="on"':'')+'>'+v[1]+'</button>'; }).join('')+'<span class="my-vn">체결 '+(T.length-div)+'건'+(div?' · 분배금 '+div+'건':'')+'</span></div>'+myJumpHtml(T)+(MY_VIEW==='card'?myCardsHtml(T):myRowsHtml(T));
-  tightenCards(el); myListBind(el);
+  if(putHtml(el,'<div class="my-vt">'+[['card','카드'],['list','목록']].map(function(v){ return '<button type="button" data-v="'+v[0]+'"'+(MY_VIEW===v[0]?' class="on"':'')+'>'+v[1]+'</button>'; }).join('')+'<span class="my-vn">체결 '+(T.length-div)+'건'+(div?' · 분배금 '+div+'건':'')+'</span></div>'+myJumpHtml(T)+(MY_VIEW==='card'?myCardsHtml(T):myRowsHtml(T)))) myListBind(el);
 }
 function myListBind(el){                         // 체결 목록 누르기: 종목 이름 → 월봉 그래프(내 구매 빨간 점선·판매 파란 점선), 연·월 이동, 보기 바꾸기, 체결 지우기
   el.querySelectorAll('.lr[data-tid]').forEach(function(card){ var nm=card.querySelector('.my-cn'), box=card.querySelector('.lr-c'); if(!nm||!box) return;
@@ -2594,8 +2600,8 @@ function renderMy(){                             // 내 일지(?x=1)를 통째�
   card.style.display=XMODE?'block':'none'; if(!XMODE){ myDock(false); return; }
   var fx=myFxLive(), R=myCalc(), open=R.pos.filter(function(p){ return p.qty>0; }); myAsk(open);
   var net=mySellNet(open,R,fx), L=open.map(function(p){ return myHold(p,net[p.key],fx); }), cost=0, val=0; L.forEach(function(h){ cost+=h.p.cost; val+=h.v!=null?h.v:h.p.cost; });
-  $('my-cnt').textContent=MY.length+'건'; $('my-sum').innerHTML=MY.length?mySumHtml(cost,val,R.realized):'';
-  $('my-hold').innerHTML=L.length?'<div class="hh"><span>가격(등락)</span><span>수량</span><span>평가금</span><span>평가손익</span></div><table class="my-tb my-tb2">'+L.map(myHoldHtml).join('')+'</table><p class="amt-note" style="margin:0 0 8px">'+myBasis(L)+'</p>':'';
+  $('my-cnt').textContent=MY.length+'건'; putHtml($('my-sum'),MY.length?mySumHtml(cost,val,R.realized):'');
+  putHtml($('my-hold'),L.length?'<div class="hh"><span>가격(등락)</span><span>수량</span><span>평가금</span><span>평가손익</span></div><table class="my-tb my-tb2">'+L.map(myHoldHtml).join('')+'</table><p class="amt-note" style="margin:0 0 8px">'+myBasis(L)+'</p>':'');
   myDock(open.length>0||MYCASH!==0||MY.length>0,open.length,val,val-cost,cost); myTween(); mySellPick(); myHoldBind(L);
   myList(); myRetRender(); myRecRender(open);
   try{ var sold=$('view-sold'); if(sold&&!sold.hidden) renderMySold(); }catch(e){}
@@ -2734,17 +2740,8 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
   sync();
 })();
 </script>
-<script>
-(function(){                                      // 값이 안 바뀌었으면 목록·보유 표를 다시 그리지 않음(시세를 받을 때마다 통째로 다시 그려서 화면이 혼자 움직이던 것을 막음)
-  var d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML'); if(!d||!d.set) return;
-  Object.defineProperty(Element.prototype,'innerHTML',{configurable:true,enumerable:d.enumerable,get:d.get,set:function(v){
-    if(this._same){ var h=String(v); if(this._lastH===h&&this.firstChild) return; this._lastH=h; }
-    d.set.call(this,v); }});
-  ['my-list','my-hold','my-sum','my-dock-t'].forEach(function(id){ var e=document.getElementById(id); if(e) e._same=true; });
-})();
-</script>
 <script defer src="tk.js?v=4"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='e5d3ab51';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='8c599c26';verOn(PB)})();</script>
 </body>
 </html>
