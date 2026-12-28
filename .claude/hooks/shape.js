@@ -48,9 +48,9 @@ const nearNote = (code, notes, a, b, has) => notes.some(n => has.test(n.value) &
 function aboveOf(code, notes, at) { let s = at; notes.slice().reverse().forEach(n => { if (n.end <= s && /^[ \t]*\r?\n?[ \t]*$/.test(code.slice(n.end, s))) s = n.start; }); return s; }
 const stmtOf = (F, f) => F.body.find(n => n.start <= f.node.start && n.end >= f.node.end) || f.node, topOf = f => { while (f.up) f = f.up; return f; };
 
-// ①② 서버 하나(한 폴더의 .gs + 옆 apps-common/)를 통째로: 부른 함수가 또 시트를 부르는지까지 따라감
+// ①② 서버 하나(한 폴더의 .gs + 옆 apps-common/, 시트 코드 sheet-…는 sheet-common/)를 통째로: 부른 함수가 또 시트를 부르는지까지 따라감
 function server(dir, text, out) {
-  const gs = d => [...text.keys()].filter(f => f.endsWith('.gs') && path.posix.dirname(f) === d), own = gs(dir), lib = path.posix.basename(dir) === 'apps-common' ? [] : gs(path.posix.join(path.posix.dirname(dir), 'apps-common'));
+  const gs = d => [...text.keys()].filter(f => f.endsWith('.gs') && path.posix.dirname(f) === d), own = gs(dir), base = path.posix.basename(dir), lib = /-common$/.test(base) ? [] : gs(path.posix.join(path.posix.dirname(dir), /^sheet-/.test(base) ? 'sheet-common' : 'apps-common'));
   const all = [], globals = new Map();
   own.concat(own.length > 1 ? lib : []).forEach(file => { const code = text.get(file), F = funcs(code); if (F) F.list.forEach(f => { Object.assign(f, { file, code, F }); all.push(f); if (!f.up) globals.set(f.name, f); }); });
   const find = (f, name) => { for (let u = f; u; u = u.up) { const g = all.find(x => x.up === u && x.name === name); if (g) return g; } return globals.get(name); };

@@ -2,12 +2,12 @@
 // Apps Script(.gs) 점검 — 파일을 역할별로 나누고 공통 파일(apps-common/)을 같이 쓸 때 생기는 실수를 올리기 전에 잡음
 // 언제 썼나: 2026-12-22 사용자 "업무일지의 utils.gs와 precheck.gs parser.gs같은 공통 함수로 묶는 작업을 다른 저장소에 … 전체적으로 적용". Apps Script는 파일이 모두 한 이름 공간이라
 //           같은 이름이 두 파일에 있으면 조용히 하나가 사라지고, 없는 이름을 불러도 그 함수를 쓸 때까지 모름 → 배포 전에 여기서 막음
-// 쓰는 법: node tools/test/gs_check.js [폴더 …]   (안 주면 이 저장소의 apps-* 폴더 전부, 없으면 맨 위 폴더(업무일지). 공통 폴더 apps-common/은 서버마다 같이 넣어 봄)
+// 쓰는 법: node tools/test/gs_check.js [폴더 …]   (안 주면 이 저장소의 apps-*·sheet-* 폴더 전부, 없으면 맨 위 폴더(업무일지). 공통 폴더 apps-common/(시트 코드는 sheet-common/)은 서버마다 같이 넣어 봄)
 // 보는 것: ① 문법 ② 같은 이름이 두 번 ③ 맨 위 변수가 다른 파일 이름을 씀(파일이 읽히는 순서에 따라 깨짐) ④ 어디에도 없는 함수·변수 ⑤ api_() 목록 ⑥ 안 쓰는 함수·변수 ⑦ 머리말 FILE 이름 ⑧ 문서 잠금 ⑨ 시트를 두 번 읽는데 까닭이 안 적힌 함수
 // 통과 기준: '문제 0', 종료 코드 0. 고치면 push 전 훅(.claude/hooks/precheck.js)이 저절로 돌림
 // 이 파일은 공통(원본 household-ledger, 나머지는 tools/dev/common_sync.py --apply가 복사) — 다른 저장소에서는 고치지 않음
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const ROOT = path.join(__dirname, '..', '..'), COMMON = 'apps-common';
+const ROOT = path.join(__dirname, '..', '..'), isCommon = d => /-common$/.test(path.basename(d)), commonOf = d => path.join(path.dirname(d), /^sheet-/.test(path.basename(d)) ? 'sheet-common' : 'apps-common');
 const KEY = new Set('break case catch continue debugger default delete do else false finally for function if in instanceof new null return switch this throw true try typeof var void while with let const class extends super of async await yield static get set arguments undefined'.split(' '));
 const GAS = new Set('SpreadsheetApp Sheets PropertiesService CacheService LockService ScriptApp Utilities Session Logger UrlFetchApp HtmlService ContentService MailApp GmailApp DriveApp CalendarApp XmlService Browser console'.split(' '));
 const JS = new Set(Object.getOwnPropertyNames(globalThis).concat(vm.runInNewContext('Object.getOwnPropertyNames(globalThis)')));
@@ -63,7 +63,7 @@ function locals(w) {
 const service = name => new Proxy(function () {}, { get: () => { throw new Error('맨 위에서 ' + name + '을(를) 부름'); } });
 function check(dir) {
   const bad = [], list = d => fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.gs')).sort().map(f => path.join(d, f)) : [];
-  const own = list(dir), common = path.basename(dir) === COMMON ? [] : list(path.join(path.dirname(dir), COMMON)).filter(() => own.length > 1);   // 파일이 하나뿐인 서버(디코더)는 공통 파일을 안 씀
+  const own = list(dir), common = isCommon(dir) ? [] : list(commonOf(dir)).filter(() => own.length > 1);   // 파일이 하나뿐인 서버(디코더)는 공통 파일을 안 씀
   const F = common.concat(own).map(p => ({ p, n: path.relative(ROOT, p), src: fs.readFileSync(p, 'utf8'), common: common.includes(p) })), where = {};
   if (!own.length) bad.push('볼 .gs 파일이 없음(폴더 이름이 바뀌었거나 비었음)');   // 아무것도 안 보고 통과하지 않게
   const names = new Set(), P = (f, msg) => bad.push(f.n + (msg.line ? ':' + msg.line : '') + '  ' + (msg.t || msg));
@@ -96,7 +96,7 @@ function check(dir) {
   // 안 쓰는 이름: 서버 전체에서 낱말로 한 번(정의한 곳)만 나옴. 글자 속 이름(메뉴·트리거)도 쓰는 것으로 봄. 공통 파일은 다른 서버가 쓸 수 있어 뺌
   const all = {}; F.forEach(f => (f.src.replace(/^\s*\/\/.*$/gm, '').match(/[A-Za-z_$][\w$]*/g) || []).forEach(k => { all[k] = (all[k] || 0) + 1; }));
   const html = own.length ? fs.readdirSync(dir).filter(x => x.endsWith('.html')).map(x => fs.readFileSync(path.join(dir, x), 'utf8')).join('\n') : '';
-  F.filter(f => !f.common && f.top && path.basename(dir) !== COMMON).forEach(f => f.top.forEach(k => { if (all[k] === 1 && !ENTRY.has(k) && !new RegExp('\\b' + k.replace(/\$/g, '\\$') + '\\b').test(html) && !new RegExp('^function ' + k + '\\b.*편집기', 'm').test(f.src) && !editorOnly(f.src, k)) P(f, '안 쓰는 이름: ' + k); }));
+  F.filter(f => !f.common && f.top && !isCommon(dir)).forEach(f => f.top.forEach(k => { if (all[k] === 1 && !ENTRY.has(k) && !new RegExp('\\b' + k.replace(/\$/g, '\\$') + '\\b').test(html) && !new RegExp('^function ' + k + '\\b.*편집기', 'm').test(f.src) && !editorOnly(f.src, k)) P(f, '안 쓰는 이름: ' + k); }));
   if (names.has('api_') && !bad.length) {
     const box = {}; GAS.forEach(g => { box[g] = {}; }); vm.createContext(box); F.forEach(f => vm.runInContext(f.src, box));
     try { const A = box.api_(); for (const k in A) if (typeof A[k] !== 'function') bad.push('api_() 목록에 함수가 아닌 것: ' + k); } catch (e) { bad.push('api_() 목록에 없는 함수: ' + e.message); }
@@ -106,7 +106,7 @@ function check(dir) {
 function editorOnly(src, k) { const i = src.search(new RegExp('^function ' + k + '\\b', 'm')), L = src.slice(0, i).split('\n').slice(-4).join('\n'); return i >= 0 && /편집기에서/.test(L); }   // 바로 위 주석에 '편집기에서 …'라고 적은 손으로 돌리는 함수
 module.exports = { check, words };
 if (require.main === module) {
-  const a = process.argv.slice(2), dirs = a.length ? a.map(x => path.resolve(x)) : fs.readdirSync(ROOT).filter(d => /^apps-/.test(d) && d !== COMMON && fs.statSync(path.join(ROOT, d)).isDirectory()).map(d => path.join(ROOT, d));
+  const a = process.argv.slice(2), dirs = a.length ? a.map(x => path.resolve(x)) : fs.readdirSync(ROOT).filter(d => /^(apps|sheet)-/.test(d) && !isCommon(d) && fs.statSync(path.join(ROOT, d)).isDirectory()).map(d => path.join(ROOT, d));
   if (!dirs.length) dirs.push(ROOT);
   let n = 0;
   dirs.forEach(d => { const r = check(d); n += r.bad.length; console.log((r.bad.length ? '✖ ' : '✔ ') + path.relative(ROOT, d) + ': 파일 ' + r.n + '개(공통 포함), 이름 ' + r.names + '개, 문제 ' + r.bad.length); r.bad.forEach(x => console.log('   ' + x)); });

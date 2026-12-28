@@ -21,13 +21,13 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto'), { 
 const E = process.env, ROOT = E.GITHUB_WORKSPACE || process.cwd(), G = E.GAS_TEST;   // GAS_TEST = 시험용 가짜 구글 주소
 const API = (G || 'https://script.googleapis.com') + '/v1/projects/', LOGIN = (G || 'https://oauth2.googleapis.com') + '/token', WEB = (G || 'https://script.google.com') + '/macros/s/';
 // same = 앞 판과 답을 견줄 읽기 [함수, 인자…](get 서버는 주소 뒤에 붙이는 말). 시트에 쓰거나 바깥에 묻는 함수는 넣지 않음
-// 저장소 → 서버 이름 → dir 서버 폴더, id·dep·key = Secrets 이름, call = 확인으로 부를 읽기 함수(키로 doPost), get = 키 없는 서버는 이 주소로 GET(want = 기대하는 답, 답이 JSON이면 b = 판 번호), html = 화면 파일 이름과 만드는 도구, also = 이 파일들이 바뀌어도 배포, clasp = 스크립트 ID가 Secrets 대신 저장소의 .clasp.json에 있음, alone = apps-common/을 안 쓰는 시트 코드(건틀릿 두 시트는 같은 폴더). 폴더가 아직 없으면 '전부'에서 빠지고, 이름을 적어 pull하면 폴더를 만들어 설정 파일까지 가져옴
+// 저장소 → 서버 이름 → dir 서버 폴더, id·dep·key = Secrets 이름, call = 확인으로 부를 읽기 함수(키로 doPost), get = 키 없는 서버는 이 주소로 GET(want = 기대하는 답, 답이 JSON이면 b = 판 번호), html = 화면 파일 이름과 만드는 도구, also = 이 파일들이 바뀌어도 배포, clasp = 스크립트 ID가 Secrets 대신 저장소의 .clasp.json에 있음, lib = apps-common/ 말고 함께 올리는 공통 폴더(시트 코드 셋은 sheet-common/, 건틀릿 두 시트는 같은 폴더). 폴더가 아직 저장소에 없으면 '전부'에서 빠지고, 이름을 적어 pull하면 설정 파일까지 모두 가져와 만듦
 const YM = n => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)).toISOString().slice(0, 7); };
 const TARGETS = {
   'household-ledger': {
     가계부: { dir: 'apps-script', id: 'SCRIPT_ID', dep: 'DEPLOYMENT_ID', key: 'HH_KEY', call: 'homeBoot', same: [['homeBoot'], ['homeLoan'], ['homeFc'], ['todoHh'], ['homeTxns', YM(-13), YM(1), ''], ['txChunks']], html: ['Index', 'tools/pages/build.py'], also: /^tools\/pages\/(common\.js|common-end\.html)$/ },
     할일: { dir: 'apps-todo', id: 'TD_SCRIPT_ID', dep: 'TD_DEPLOYMENT_ID', key: 'TD_KEY', call: 'tdBoot', same: [['tdBoot']] },
-    건틀릿: { dir: 'sheet-gauntlet', id: 'GT_SCRIPT_ID', alone: true }, 퓨리: { dir: 'sheet-gauntlet', id: 'FU_SCRIPT_ID', alone: true }, 카헌트: { dir: 'sheet-carhunt', id: 'CH_SCRIPT_ID', alone: true }
+    건틀릿: { dir: 'sheet-gauntlet', id: 'GT_SCRIPT_ID', lib: 'sheet-common' }, 퓨리: { dir: 'sheet-gauntlet', id: 'FU_SCRIPT_ID', lib: 'sheet-common' }, 카헌트: { dir: 'sheet-carhunt', id: 'CH_SCRIPT_ID', lib: 'sheet-common' }
   },
   'flight-tracker': { 항공권: { dir: 'apps-flight', id: 'FL_SCRIPT_ID', dep: 'FL_DEPLOYMENT_ID', key: 'FL_KEY', call: 'flightBoot', same: [['flightBoot']] } },
   'stock-score': { 주식: { dir: 'apps-script', id: 'SCRIPT_ID', dep: 'DEPLOYMENT_ID', get: '?lite=1', same: ['?lite=1', '?ch=1', '?pre=1', '?all=1', ''], want: t => Array.isArray(JSON.parse(t).rows) } },
@@ -62,8 +62,9 @@ async function api(method, url, body) {   // 구글이 잠깐 바쁘면(429·5xx
 }
 
 // ---------- 저장소 파일 → 편집기 파일 ----------
+const libOf = t => t.lib || 'apps-common';   // 그 서버와 함께 올리는 공통 폴더(없는 저장소면 건너뜀)
 function local(t, manifest, root = ROOT) {
-  const files = [], add = (name, type, source) => files.push({ name, type, source }), dirs = (t.alone ? [t.dir] : ['apps-common', t.dir]).map(d => path.join(root, d)).filter(d => fs.existsSync(d));
+  const files = [], add = (name, type, source) => files.push({ name, type, source }), dirs = [libOf(t), t.dir].map(d => path.join(root, d)).filter(d => fs.existsSync(d));
   const own = path.join(root, t.dir, 'appsscript.json'); add('appsscript', 'JSON', fs.existsSync(own) ? fs.readFileSync(own, 'utf8') : manifest);   // 없으면 편집기 설정 그대로
   dirs.forEach(d => fs.readdirSync(d).filter(f => /\.gs$/.test(f) || (/\.html$/.test(f) && !t.html)).sort().forEach(f => add(f.replace(/\.\w+$/, ''), /\.gs$/.test(f) ? 'SERVER_JS' : 'HTML', fs.readFileSync(path.join(d, f), 'utf8'))));
   if (t.html) { const out = path.join(require('os').tmpdir(), 'gas-' + process.pid + '.html'); execFileSync('python3', [t.html[1], '--gas=' + out], { cwd: root }); add(t.html[0], 'HTML', fs.readFileSync(out, 'utf8')); fs.unlinkSync(out); }
@@ -204,13 +205,13 @@ async function diff(nm, t, n) {   // 적어 둔 버전과 지금 웹 앱의 답 
   if (!await trial(n, async u => { await live(t, u, '', 6); say('버전 ' + n + '과 지금(버전 ' + ver + ')의 답(실제 자료): ' + compare(t, await answers(t, u), await answers(t, url))); return true; })) throw new Error('견주지 못했어요.');
 }
 async function check(nm, t, pull) {
-  const { say, files: old, ver, about, hand, manifest } = await open(nm, t), first = pull && t.alone && !here(t), nw = first ? { files: [] } : local(t, manifest), W = ['편집기에만', '다름', '저장소에만'];
+  const { say, files: old, ver, about, hand, manifest } = await open(nm, t), first = pull && !here(t), nw = first ? { files: [] } : local(t, manifest), W = ['편집기에만', '다름', '저장소에만'];
   say(!t.dep ? '웹 앱 없음(시트 메뉴가 편집기 코드를 바로 씀)' : '지금 배포된 버전 ' + (ver || '없음') + (about ? '(' + about + ')' : '') + ' · ' + (hand ? '⚠ 그 뒤 편집기에서 고침 — ' + hand : '편집기 = 그 버전'));
   say('편집기 파일 ' + old.length + '개 · ' + (changes(nw.files, old, W) || '저장소와 모두 같음')); if (!pull) return;
   if (first) fs.mkdirSync(path.join(ROOT, t.dir), { recursive: true });
   old.forEach(f => {
     const x = f.name + (EXT[f.type] || ''), mine = nw.files.find(z => z.name === f.name); if ((f.type === 'JSON' && !first && !fs.existsSync(path.join(ROOT, t.dir, x))) || (mine && !changes([mine], [f], W))) return;   // 설정 파일은 저장소에 있을 때만
-    if (!t.alone && fs.existsSync(path.join(ROOT, 'apps-common', x))) return say('⚠ 공통 파일 ' + x + '은 안 가져옴 — household-ledger/apps-common에서 고치세요');
+    if (!first && fs.existsSync(path.join(ROOT, libOf(t), x))) return say('⚠ 공통 파일 ' + x + '은 안 가져옴 — household-ledger/' + libOf(t) + '에서 고치세요');
     if (f.type === 'HTML' && t.html) return say('⚠ ' + x + '은 공통 화면 코드를 넣어 만든 것이라 안 가져옴');
     fs.writeFileSync(path.join(ROOT, t.dir, x), f.source.replace(BUILD_RE, '$1dev$2').replace(/\r?\n/g, mine && /\r\n/.test(mine.source) ? '\r\n' : '\n')); say('가져옴 ' + x);
   });
@@ -219,8 +220,8 @@ async function check(nm, t, pull) {
 const here = t => fs.existsSync(path.join(ROOT, t.dir)), made = all => Object.keys(all).filter(k => here(all[k]));
 // 앞 커밋(BEFORE)부터 바뀐 파일 → 배포할 서버. 앞 커밋을 못 받으면 전부
 function touched(all) {
-  const b = prev(); if (!b) return made(all); const L = String(git('diff', '--name-only', b, 'HEAD')).split('\n').filter(Boolean), own = fs.existsSync(path.join(ROOT, 'apps-common'));
-  return made(all).filter(k => L.some(f => f.startsWith(all[k].dir + '/') || (own && !all[k].alone && f.startsWith('apps-common/')) || (all[k].also && all[k].also.test(f))));
+  const b = prev(); if (!b) return made(all); const L = String(git('diff', '--name-only', b, 'HEAD')).split('\n').filter(Boolean);
+  return made(all).filter(k => L.some(f => f.startsWith(all[k].dir + '/') || f.startsWith(libOf(all[k]) + '/') || (all[k].also && all[k].also.test(f))));
 }
 const servers = () => TARGETS[(E.GITHUB_REPOSITORY || path.basename(ROOT)).split('/').pop().toLowerCase()];   // 이 저장소의 서버들
 module.exports = { all: servers, open, local, sleep };   // bench.js가 씀

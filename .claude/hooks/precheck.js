@@ -14,7 +14,8 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 // 저장소 → [바뀐 파일 정규식, 점검 명령(bash), 이름, 필요한 것(playwright · php · 파이썬 꾸러미 '불러올 이름[:설치 이름]')]. 통과 기준은 그 시험 파일 머리에.
 // 새 시험을 만들면 여기에 넣음 — 안 넣으면 훅도 PR 점검도 그 시험을 안 돌리고 통과함(2026-12-23)
-const GS = /^(apps-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run|same_result|gs_check|make_sample)\.js))/;   // 서버 코드와 그 시험 도구
+const GS = /^((apps|sheet)-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run|same_result|gs_check|make_sample)\.js))/;   // 서버 코드와 그 시험 도구
+const SHEET = /^(sheet-[a-z]+\/.*\.gs$|tools\/test\/(cases\/(gauntlet|carhunt)|(mock|case_run|same_result|sheet_kit)\.js))/;   // 웹 앱 없는 시트 코드(건틀릿·카헌트)와 그 시험
 const PAGE = /^(apps-script\/Index\.html|apps-common\/|tools\/pages\/(?!ship)|tools\/test\/(mock|page|make_sample|smoke|page_fail|page_open)\.js)/;
 const MAKE = [/^(apps-script\/Index\.html$|tools\/(pages\/|test\/build_test))/, 'node tools/test/build_test.js', '화면 만들기·올리기 도구와 만든 화면의 이름(build_test)'];
 const PW = 'playwright';
@@ -28,7 +29,8 @@ const RULES = {
     [GS, 'node tools/test/gs_check.js', '서버 파일끼리 이름 겹침(gs_check)'],
     [GS, 'node tools/test/same_result.js - household', '가계부 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
     [GS, 'node tools/test/same_result.js - todo', '할 일 서버가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
-    [/^(tools\/deploy\/|\.github\/workflows\/deploy|apps-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run)\.js))/, 'node tools/deploy/gas_test.js', '배포 도구 시험(gas_test, 진짜 서버 코드를 고쳐 보며 시험)'],
+    [SHEET, 'node tools/test/same_result.js - gauntlet && node tools/test/same_result.js - carhunt', '건틀릿·카헌트 시트 코드가 저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],
+    [/^(tools\/deploy\/|\.github\/workflows\/deploy|(apps|sheet)-[a-z]+\/.*\.gs$|tools\/test\/(cases\/|(mock|case_run)\.js))/, 'node tools/deploy/gas_test.js', '배포 도구 시험(gas_test, 진짜 서버 코드를 고쳐 보며 시험)'],
     [/^tools\/(queue\/|test\/queue_test)/, 'node tools/test/queue_test.js', '큐 시험(queue_test)'],
     [/^\.claude\/hooks\/(precheck|notecheck)|hook_test/, 'node tools/test/hook_test.js', '훅 시험(hook_test)'],
     [/^\.claude\/hooks\/(filecheck|names|shape)|filecheck_test/, 'node tools/test/filecheck_test.js', '파일 점검 시험(filecheck_test)'],
