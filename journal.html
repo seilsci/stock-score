@@ -466,6 +466,7 @@ canvas{display:block;width:100%;height:230px}
 .mt-tb th:first-child,.mt-tb td:first-child{position:sticky;left:0;background:var(--card);text-align:left;font-weight:600;padding-left:2px;z-index:1}
 .mt-tb td.y{font-weight:700}
 .mt-note{font-size:11px;color:var(--mut);margin-top:6px}
+.mt-all{display:grid}.mt-all>div{grid-area:1/1;min-width:0;visibility:hidden}.mt-all>.on{visibility:visible}      /* 그린 표를 한 자리에 겹쳐 두고 고른 것만 보임 → 높이가 그린 것 가운데 가장 긴 표라 단추를 눌러도 화면이 안 밀림(2026-12-29 사용자 "내 수익률하고 다른탭의 키를 맞춰줘") */
 #rc,#yc,#cc{height:190px;cursor:pointer;touch-action:manipulation}
 /* 월 요약 */
 #sum-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
@@ -1320,7 +1321,7 @@ function retsOf(L){                          // 장부 L의 달마다 수익률(
   return R;
 }
 function calcRets(){ RET=LED?retsOf(LED):{}; RET0=LED0?retsOf(LED0):{}; }      // 장부가 바뀔 때마다 다시 셈
-var MT_KEY='st';
+var MT_KEY='st', MT_SEEN={my:1};               // 고른 표 · 그려 둔 표(다시 그릴 때도 같이 그려야 높이가 그대로. 내 수익률은 지수 셋이 붙어 길어서 늘)
 /* 수익률 그래프(월별·누적·연도별)와 표가 같이 쓰는 셈: 누구의(st 전략 · sa 전략 전체 · my 내 것 · ks·sp·nq 지수) 어느 해 */
 function ymIn(y,m){ return y+(m<10?'0':'')+m; }      // 해와 달 → '202611'
 function retOf(k,ym){ return k==='st'?RET[ym]:k==='sa'?RET[ym]??RET0[ym]:k==='my'?MYRM[ym]:benchRet(k,ym); }      // k의 그 달 수익률(없으면 null이나 undefined). sa = 전략인데, 고른 시작 시점에 기록이 없는 달은 원래 장부 것
@@ -1344,22 +1345,27 @@ function mtRow(name,a,cls){                  // 표 한 줄: 이름 · 열두 �
   return '<tr'+(cls?' class="'+cls+'"':'')+'><td>'+name+'</td>'+a.v.map(function(v){ return v==null?'<td style=""></td>':'<td style="background:rgba('+(v>=0?'214,64,64,':'50,100,220,')+(Math.min(Math.abs(v)/0.15,1)*0.5).toFixed(2)+');'+ink(v)+'">'+txt(v)+'</td>'; }).join('')
     +'<td class="y" style="'+ink(a.p-1)+'">'+txt(a.p-1)+'</td></tr>';
 }
-function mtYear(y){                          // 한 해 줄. 내 수익률 표에는 같은 달들의 코스피·S&P500·나스닥100도 아래에 붙여 비교
-  var a=monthsOf(y,MT_KEY==='st'&&XMODE?'sa':MT_KEY); if(!a.n) return '';      // 내 일지는 시작 시점이 요즘이라 전략 기록이 한두 달뿐 → 앞달은 원래 장부로(2026-12-29 사용자 "현재 전략은 아에 안보이는데")
-  return mtRow(y+(a.n<12?'*':''),a)+(MT_KEY==='my'&&BENCH?BK.map(function(k){ var b=monthsOf(y,k,'my'); return b.n?mtRow(BN[k],b,'mt-cmp'):''; }).join(''):'');
+function mtYear(y,k){                        // 표 k의 한 해 줄. 내 수익률 표에는 같은 달들의 코스피·S&P500·나스닥100도 아래에 붙여 비교
+  var a=monthsOf(y,k==='st'&&XMODE?'sa':k); if(!a.n) return '';      // 내 일지는 시작 시점이 요즘이라 전략 기록이 한두 달뿐 → 앞달은 원래 장부로(2026-12-29 사용자 "현재 전략은 아에 안보이는데")
+  return mtRow(y+(a.n<12?'*':''),a)+(k==='my'&&BENCH?BK.map(function(i){ var b=monthsOf(y,i,'my'); return b.n?mtRow(BN[i],b,'mt-cmp'):''; }).join(''):'');
 }
-function renderMonthTable(){                 // 연도(세로) × 월(가로) 월별 수익률 표: 현재 전략 / 나스닥100 / S&P500 / 코스피
+function mtBody(k,y0,y1){                    // 표 k 하나(y0~y1년)와 그 아래 설명
+  var rows='', mine=k==='my', old=k==='st'&&XMODE&&LED!==LED0?' 시작 시점('+fmt(START_YM)+')까지는 '+fmt(FIRST_YM)+'부터 투자한 기본 일지의 수익률.':''; for(var y=y0;y<=y1;y++) rows+=mtYear(y,k);
+  return '<div data-k="'+k+'"><div class="mt-wrap"><table class="mt-tb'+(mine?' mt-my':'')+'"><tr><th>연도</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(m){ return '<th>'+m+'월</th>'; }).join('')+'<th>연간</th></tr>'+rows+'</table></div>'
+    +'<div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+old+(k==='st'?'':mine?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+'</div></div>';
+}
+function mtShow(){ document.querySelectorAll('#mt-card [data-k]').forEach(function(e){ e.classList.toggle('on',e.dataset.k===MT_KEY); }); }      // 고른 단추와 표만 켬
+function renderMonthTable(){                 // 연도(세로) × 월(가로) 월별 수익률 표: 현재 전략 / 내 수익률 / 나스닥100 / S&P500 / 코스피
   var card=$('mt-card'); if(!rcShow(card,LED)) return;
   var NAMES={st:'현재 전략',my:'내 수익률',nq:'나스닥100',sp:'S&P500',ks:'코스피'}, my=XMODE?Object.keys(MYRM).sort():[], keys=Object.keys(NAMES).filter(function(k){ return k==='st'||(k==='my'?my.length:BENCH); });
   if(keys.indexOf(MT_KEY)<0) MT_KEY='st';
   if(my.length&&!MT_PICKED) MT_KEY='my';                                        // 내 일지는 단추를 누르기 전까지 내 수익률 먼저
-  var ks=ymsOf(LED), y0=+ks[0].slice(0,4), y1=+ks.pop().slice(0,4), rows='', mine=MT_KEY==='my'; if(my.length){ y0=Math.min(y0,+my[0].slice(0,4)); y1=Math.max(y1,+String(myThisYm()).slice(0,4)); }
-  for(var y=y0;y<=y1;y++) rows+=mtYear(y);
-  var old=MT_KEY==='st'&&XMODE&&LED!==LED0?' 시작 시점('+fmt(START_YM)+')까지는 '+fmt(FIRST_YM)+'부터 투자한 기본 일지의 수익률.':'';
-  card.innerHTML=rcHead('월별 수익률 표 (%)')+'<div class="mt-tabs">'+keys.map(function(k){ return '<button class="'+(k===MT_KEY?'on':'')+'" data-k="'+k+'">'+NAMES[k]+'</button>'; }).join('')+'</div>'
-    +'<div class="mt-wrap"><table class="mt-tb'+(mine?' mt-my':'')+'"><tr><th>연도</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(m){ return '<th>'+m+'월</th>'; }).join('')+'<th>연간</th></tr>'+rows+'</table></div>'
-    +'<div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+old+(MT_KEY==='st'?'':mine?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+'</div>';
-  onTap(card,'.mt-tabs button',function(b){ MT_KEY=b.dataset.k; MT_PICKED=true; renderMonthTable(); }); mtFit();
+  var ks=ymsOf(LED), y0=+ks[0].slice(0,4), y1=+ks.pop().slice(0,4); if(my.length){ y0=Math.min(y0,+my[0].slice(0,4)); y1=Math.max(y1,+String(myThisYm()).slice(0,4)); }
+  MT_SEEN[MT_KEY]=1;
+  card.innerHTML=rcHead('월별 수익률 표 (%)')+'<div class="mt-tabs">'+keys.map(function(k){ return '<button data-k="'+k+'">'+NAMES[k]+'</button>'; }).join('')+'</div><div class="mt-all">'+keys.map(function(k){ return MT_SEEN[k]?mtBody(k,y0,y1):''; }).join('')+'</div>';
+  onTap(card,'.mt-tabs button',function(b){                                     // 처음 누른 표만 그때 그려 더함(한꺼번에 그리면 22년 표가 폰에서 17 → 57ms)
+    var k=MT_KEY=b.dataset.k; MT_PICKED=true; if(!MT_SEEN[k]){ MT_SEEN[k]=1; card.querySelector('.mt-all').insertAdjacentHTML('beforeend',mtBody(k,y0,y1)); } mtShow();
+  }); mtShow(); mtFit();
 }
 function mtFit(){ var t=document.querySelector('.mt-tabs'); if(t){ t.style.fontSize=''; pgFit(t,.5,8.5); } }      // 표 고르기 단추가 칸을 넘으면 글자를 줄여 한 줄로(여백도 글자 크기를 따라감, 2026-12-29 사용자 "글자를 줄여서 한줄로")
 var RETY=null, RETY_SEL=null;                                                      // 월별 수익률 그래프에서 따로 고른 연도(다른 곳에서 월·연도를 고르면 그쪽을 따름)
@@ -2760,6 +2766,6 @@ document.addEventListener('visibilitychange',function(){ if(XMODE&&document.visi
 </script>
 <script defer src="tk.js?v=5"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='33146dac';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='af26aa44';verOn(PB)})();</script>
 </body>
 </html>

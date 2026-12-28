@@ -66,6 +66,16 @@ function saveNow(j){if(SAVE.begin)SAVE.begin();if(j.close!==false&&SAVE.close)SA
 function pgRest(go){clearTimeout(pgRest.t);pgRest.go=go;pgRest.t=setTimeout(function(){pgRest.t=0;go();},3000);}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&pgRest.t){clearTimeout(pgRest.t);pgRest.t=0;pgRest.go(1);}});
 
+//@ns 뉴스킨 구매내역 목록(2026-12-29 사용자 "뉴스킨도 검색에 나와야해"): 가계부 뉴스킨 탭과 할 일 검색이 같이 씀. 두 쪽은 같은 주소라 기기에 둔 것(hh_ns)도 하나
+// pgNsList(ask, draw) = 목록 {d: {v 지문, rows 줄들} 아직 없으면 null, err 못 받은 까닭, n 저장을 시작하고 끝낼 때마다 +1}. 줄 = [날짜, 제품, 수량, 가격, 정가, 메모, 시트 행](시트 차례). ask(지문, ok, fail) = 그 쪽의 서버 부르기, draw() = 바뀌면 다시 그리기
+// .load(now) = 시트와 지문만 견주어 다르면 새로 받음: 10초 안에 물었으면 그만(now면 바로), 받는 사이에 저장이 끼었으면 그 답은 옛것이라 버림(저장의 답이 새 목록을 줌). .set(답) = 서버가 준 목록으로 바꾸고 기기에도 둠(못 두면 옛것을 남기지 않음)
+function pgNsList(ask,draw){var at=0,L={d:null,err:'',n:0};try{L.d=JSON.parse(localStorage.getItem('hh_ns')||'null');}catch(e){}
+  L.set=function(r){L.d={v:r.v,rows:r.rows};L.err='';try{localStorage.setItem('hh_ns',JSON.stringify(L.d));}catch(e){try{localStorage.removeItem('hh_ns');}catch(z){}}draw();};
+  L.load=function(now){if(!now&&Date.now()-at<1e4)return;at=Date.now();var n=L.n;
+    ask(L.d?L.d.v:'',function(r){if(n!==L.n)return;if(!r.same)L.set(r);else if(L.err){L.err='';draw();}},function(e){at=0;if(n!==L.n)return;L.err=String(e&&e.message||e);draw();});};
+  return L;}
+function pgNsKey(s){return String(s).normalize('NFKC').toLowerCase().replace(/(\d)\s*[도°]/g,'$1').replace(/엠플|앱플/g,'앰플').replace(/\s/g,'');}   // 이름 찾기용 글: 띄어쓰기는 안 보고, 180도·180°, 앰플·엠플·앱플은 같은 말로
+
 //@chart 그래프 고르기(2026-12-23 사용자 "그래프 있는건 한 함수로 똑같이 반응했으면 좋겠는데"): 마우스에 반응하는 그래프를 새로 만들거나 고칠 때 이것을 부름.
 // 이미 같은 모양으로 반응하던 것(주식점수 월봉·백테스트 꺾은선, 가계부 수입·지출 막대)과 순위컷은 사용자가 그대로 두라고 해서 제 코드를 씀.
 // 마우스를 올리거나, 누르거나, 손가락으로 누르고 옆으로 밀면 가장 가까운 칸에 회색 세로 띠를 치고 그 칸의 값을 그래프 아래 상자에 보임.
