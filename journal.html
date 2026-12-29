@@ -293,15 +293,16 @@ function keptPut(u,t,tag,old){
   return keptBox().then(function(b){ if(!b) throw 0; return b.put(u,new Response(t,{headers:{'Content-Type':'application/json',ETag:tag}})).catch(function(e){ return b.delete(u).then(function(){ throw e; }); }); })
     .catch(function(){ return old&&fetch(u,{cache:'reload'}).then(function(r){ return r.text(); }); });
 }
-// 받아 둔 것이 지금 서버의 것과 글까지 같은지 확인하고, 바뀌었으면 상자에 넣고 한 번 새로고침. 판(etag)은 사이트를 올릴 때마다 바뀌어 글까지 견줌. 못 받으면 그대로 두고, 적는 중이면 끝난 뒤에. 받아 둔 것으로 그리다 멈췄을 때도 부름(안 부르면 다시 열어도 같은 것이 나와 계속 안 열렸음, 2026-12-30 Duet)
+// 받아 둔 것이 지금 서버의 것과 글까지 같은지 확인하고, 바뀌었으면 상자에 넣고 한 번 새로고침. 판(etag)은 사이트를 올릴 때마다 바뀌어 글까지 견줌. 다섯 파일이 한 벌이라 모두 받은 뒤에 한꺼번에 바꾸고(장부만 새것이면 옛 거래와 섞여 보였음, 2026-12-30 Duet), 하나라도 못 받으면 모두 그대로 두고, 적는 중이면 끝난 뒤에. 받아 둔 것으로 그리다 멈췄을 때도 부름(안 부르면 다시 열어도 같은 것이 나와 계속 안 열렸음, 2026-12-30 Duet)
 function keptChk(){
   var K=KEPT; KEPT={};
-  Promise.all(Object.keys(K).map(function(u){ var k=K[u]; if(k.at==='new') return keptPut(u,k.t,k.tag).then(function(){ return ''; });
+  Promise.all(Object.keys(K).map(function(u){ var k=K[u], put=function(t,tag,old){ return {u:u,t:t,tag:tag,old:old,key:t===k.t?'':u+tag+t.length}; }; if(k.at==='new') return put(k.t,k.tag);
     return fetch(u,{cache:'no-store',headers:k.tag?{'If-None-Match':k.tag}:{}}).then(function(r){      // no-store = 브라우저 캐시를 안 건드림. 판이 같으면 서버가 304
-      if(r.status===304) return k.at==='box'?'':keptPut(u,k.t,k.tag).then(function(){ return ''; });
-      if(!r.ok) return '';
-      return r.text().then(function(t){ JSON.parse(t); var tag=r.headers.get('etag')||''; return keptPut(u,t,tag,true).then(function(){ return t===k.t?'':u+tag+t.length; }); });
-    }).catch(function(){ return ''; }); })).then(function(L){ var key=L.join(''); if(!key) return;
+      if(r.status===304) return k.at==='box'?null:put(k.t,k.tag);
+      if(r.status===404) return null; if(!r.ok) throw 0;      // 404 = 없어진 자료라 나머지는 바꿔도 됨
+      return r.text().then(function(t){ JSON.parse(t); return put(t,r.headers.get('etag')||'',true); });
+    }); })).then(function(L){ L=L.filter(Boolean);
+    return Promise.all(L.map(function(x){ return keptPut(x.u,x.t,x.tag,x.old); })).then(function(){ return L.map(function(x){ return x.key; }).join(''); }); }).then(function(key){ if(!key) return;
     try{ if(sessionStorage.getItem('jkept')===key) return; sessionStorage.setItem('jkept',key); }catch(e){ return; }      // 같은 것으로는 한 번만(끝없이 새로고침하지 않게)
     pgSoon(pgBusy,function(){ location.reload(); }); }).catch(function(){});
 }
@@ -2872,6 +2873,6 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 </script>
 <script defer src="tk.js?v=5"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='f6e94e32';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='81127bfb';verOn(PB)})();</script>
 </body>
 </html>
