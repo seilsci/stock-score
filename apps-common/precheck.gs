@@ -22,6 +22,9 @@ function needAmt_(v, msg) {
   return n;
 }
 function needText_(v, msg, max) { var s = txt_(v); if (!s || (max && s.length > max)) throw new Error(msg); return s; }   // 빈칸·max자 넘으면 거절
+// 안 적어도 되는 글 칸: 앞뒤 빈칸을 뗌. max자를 넘으면 말없이 자르지 않고 멈춤(name = 화면에 보일 칸 이름)
+function mayText_(v, name, max) { var s = txt_(v); if (s.length > max) throw new Error(name + ' 칸에는 ' + max + '자까지 적을 수 있어요(지금 ' + s.length + '자).'); return s; }
+function mayAmt_(v, msg) { return blank_(v) ? '' : Math.round(needAmt_(v, msg)); }   // 안 적어도 되는 금액 칸: 빈칸이면 빈 값, 적었으면 숫자여야 함
 function needOne_(v, list, msg) { if (list.indexOf(v) < 0) throw new Error(msg); return v; }
 function needList_(a, max, msg) { if (!Array.isArray(a) || !a.length || a.length > max) throw new Error(msg); return a; }
 // 줄 번호로 고치거나 지울 때: 그 줄이 화면에서 본 줄과 같은지(그 사이 줄이 밀렸으면 거절)

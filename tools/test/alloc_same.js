@@ -9,7 +9,7 @@ function pull(src, heads) {
 }
 const page = vm.createContext({}), learn = vm.createContext({});
 vm.runInContext(pull(read('journal.html'), ['function eqCost(', 'function eqOne(', 'function eqLeast(', 'function eqTry(', 'function eqPick(', 'function eqSplit(', 'function eqMore(', 'function eqAlloc(']), page);
-vm.runInContext(pull(read('tools/learn/7_backtest.js'), ['const eqPlain = ']) + '\nthis.eqPlain = eqPlain;', learn);
+vm.runInContext(pull(read('tools/learn/7_backtest.js'), ['const eqKey = ', 'const eqLeast = ', 'const eqTry = ', 'const eqPick = ', 'const eqSplit = ', 'const eqPlain = ']) + '\nthis.eqPlain = eqPlain;', learn);
 // 백테스트가 사는 셈(doBuys0): 고른 종목마다 몫만큼 정수 주 → 남은 돈은 몫에 가장 못 미친 종목부터 1주씩
 function buy(E, cash, slots) {
   const Q = learn.eqPlain(E, cash, slots), sh = new Map(), basis = new Map();

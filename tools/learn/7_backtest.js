@@ -297,15 +297,24 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   // 구매 금액 나누기(2026-12-04 사용자 지시 "3주 3주 4주지, 남은 돈을 다시 비율에 따라 배분"): 예전에는 순위대로 사면서 '남은 현금÷남은 후보 수'로 나눠, 앞 종목이 1주 값 때문에 적게 사면 뒤 종목(점수 낮음)이 큰 몫을 가져갔음(13%·40%·45%).
   // 지금(2026-12-29 사용자 "왜 4종목으로 안해?", "살수있는데 안사는건 모순이야"): 네 자리를 되도록 다 채움. ① 1주 값의 한도를 현금÷slots → … → ÷2 → 현금까지 차례로 올리며, 자리를 다 채우는 첫 한도에서 점수 순으로(같은 회사는 하나, 뒤 자리를 채울 돈은 남겨 둠). 다 채울 수 없으면 1주씩은 모두 살 수 있는 가장 많은 수 n으로(한도는 현금÷n부터)
   // ② 똑같은 몫으로 정수 주, 1주 값이 몫보다 큰 종목은 1주만 사고 남은 돈을 나머지가 똑같이 ③ 남은 돈은 몫에 가장 못 미친 종목부터 1주씩 더(살 수 있는 한). journal.html eqAlloc과 같은 규칙 → 고치면 두 곳을 같이, node tools/test/alloc_same.js로 견줌
+  const eqKey = e => (e.co === undefined ? e : e.co), eqCost = e => e.pk / (1 - e.fee), eqOne = (e, won) => Math.floor(won * (1 - e.fee) / e.pk) >= 1, EQ_EPS = 1e-6;      // 같은 회사 열쇠 · 1주 사는 데 드는 돈 · won으로 1주 이상 사지나
+  const eqLeast = (C, used, n) => { const got = new Set(used); let sum = 0; if (n < 1) return 0; for (const e of [...C].sort((a, b) => eqCost(a) - eqCost(b))) { if (got.has(eqKey(e))) continue; got.add(eqKey(e)); sum += eqCost(e); if (--n < 1) return sum; } return Infinity; };      // 고른 회사(used)를 빼고 가장 싼 n종목을 1주씩 사는 데 드는 돈
+  const eqTry = (E, cash, cap, n) => { const C = E.filter(e => eqOne(e, cap)), S = [], used = new Set(); let sum = 0; for (const e of C) { if (S.length >= n) break; if (used.has(eqKey(e))) continue; if (eqCost(e) > cash - sum - (cap * n <= cash ? 0 : eqLeast(C, [...used, eqKey(e)], n - S.length - 1)) + EQ_EPS) continue; S.push(e); used.add(eqKey(e)); sum += eqCost(e); } return S; };      // 한도 cap 안에서 점수 순으로 n개까지
+  // ① 살 종목 고르기 → 고른 후보들(점수 순). 1주도 살 수 없으면 null
+  const eqPick = (E, cash, slots) => {
+    let S = eqTry(E, cash, cash / slots, slots);
+    if (S.length < slots) { let n = Math.min(slots, E.length); while (n > 0 && eqLeast(E, [], n) > cash + EQ_EPS) n--; if (!n) return null; for (let d = n; d >= 1; d--) { S = eqTry(E, cash, cash / d, n); if (S.length >= n) break; } }
+    return S;
+  };
+  // ② 고른 종목 S에 돈 나누기: S의 줄마다 amt(쓸 돈)·top을 적음
+  const eqSplit = (S, cash) => {
+    let pool = S, left = cash, per, big; do { per = left / pool.length; big = pool.filter(e => !eqOne(e, per)); for (const e of big) left -= eqCost(e); pool = pool.filter(e => !big.includes(e)); } while (big.length && pool.length);
+    for (const e of S) { e.amt = pool.includes(e) ? per : eqCost(e) * (1 + 1e-9); e.top = Infinity; }      // 1e-9 = 1주만 살 돈을 다시 주 수로 바꿀 때의 나눗셈 오차
+  };
+  // 고르기 → 나누기를 이어서 → {set 종목마다 몫, per 몫, held 남겨 둘 돈}
   const eqPlain = (E, cash, slots) => {
-    const key = e => (e.co === undefined ? e : e.co), cost = e => e.pk / (1 - e.fee), one = (e, won) => Math.floor(won * (1 - e.fee) / e.pk) >= 1, EPS = 1e-6;
-    const least = (C, used, n) => { const got = new Set(used); let sum = 0; if (n < 1) return 0; for (const e of [...C].sort((a, b) => cost(a) - cost(b))) { if (got.has(key(e))) continue; got.add(key(e)); sum += cost(e); if (--n < 1) return sum; } return Infinity; };      // 고른 회사(used)를 빼고 가장 싼 n종목을 1주씩 사는 데 드는 돈
-    const pick = (cap, n) => { const C = E.filter(e => one(e, cap)), S = [], used = new Set(); let sum = 0; for (const e of C) { if (S.length >= n) break; if (used.has(key(e))) continue; if (cost(e) > cash - sum - (cap * n <= cash ? 0 : least(C, [...used, key(e)], n - S.length - 1)) + EPS) continue; S.push(e); used.add(key(e)); sum += cost(e); } return S; };      // 한도 cap 안에서 점수 순으로 n개까지
-    let S = pick(cash / slots, slots);
-    if (S.length < slots) { let n = Math.min(slots, E.length); while (n > 0 && least(E, [], n) > cash + EPS) n--; if (!n) return { set: new Map(), per: 0, held: 0 }; for (let d = n; d >= 1; d--) { S = pick(cash / d, n); if (S.length >= n) break; } }
-    let pool = S, left = cash, per, big; do { per = left / pool.length; big = pool.filter(e => !one(e, per)); for (const e of big) left -= cost(e); pool = pool.filter(e => !big.includes(e)); } while (big.length && pool.length);
-    for (const e of S) { e.amt = pool.includes(e) ? per : cost(e) * (1 + 1e-9); e.top = Infinity; }      // 1e-9 = 1주만 살 돈을 다시 주 수로 바꿀 때의 나눗셈 오차
-    return { set: new Map(S.map(e => [e.y, e])), per: cash / S.length, held: 0 };
+    const S = eqPick(E, cash, slots); if (!S) return { set: new Map(), per: 0, held: 0 };
+    eqSplit(S, cash); return { set: new Map(S.map(e => [e.y, e])), per: cash / S.length, held: 0 };
   };
   // 시험용 한도가 있으면(아래 셋) 자리 채우기 없이 옛 방식(몫으로 1주 이상 살 수 있는 후보가 n개인 가장 큰 n): e.cap = 그 종목만의 한도(원, opt.capFn — 넘는 몫은 한도가 남은 종목으로, 그래도 남으면 현금) · e.mul = 몫의 배수(opt.mulFn, 0.5면 절반만 사고 나머지는 현금) · lim = 한 종목 한도(opt.buyCap). e.amt = 그 종목에 쓸 돈, e.top = 남은 돈으로 1주씩 더 살 때의 한도, held = 배수로 줄여 현금으로 남길 돈
   const eqSelect = (E, cash, slots, lim) => {               // lim: 한 종목 한도(없으면 무한대)
