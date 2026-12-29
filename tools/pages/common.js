@@ -103,7 +103,7 @@ function pgFindPc(ws,rows){var of=function(r){return [r[1],r[4]?'지금 쓰는 �
 function pgTxAdd(t){return !t[11]?0:(t[1]==='지출'?-1:t[1]==='수입'?1:0)*(+t[3]||0);}   // 합계에 더할 금액: 확정한 수입 +, 지출 −
 // 거래 목록(검색용): 거래 탭을 1000줄 묶음으로 기기에 둠. 'm' = {h:[묶음 지문…]}, 'c0'… = {h, rows}. 서버의 지문과 다른 묶음만 txChunks로 받음 → 검색은 기기 안에서 바로(서버를 안 부름)
 // L = {rows 최신부터, hay 줄마다 찾을 글, full 다 받았나, lp 여는 중인 일, busy 받는 중, load(), sync(force)}
-function pgTxList(o){var C=null,M=null,again=0,L={rows:[],hay:[],full:false,lp:null,busy:false};
+function pgTxList(o){var C=null,M=null,again=0,run=null,more=null,L={rows:[],hay:[],full:false,lp:null,busy:false};
   // 받아 둔 묶음을 이어 검색할 글(소문자)까지 만들어 둠
   function build(){var R=[],i,j;for(i=0;i<C.length;i++){var c=C[i];if(c&&c.rows)for(j=0;j<c.rows.length;j++)R.push(c.rows[j]);}
     R.sort(function(a,b){return a[0]<b[0]?1:a[0]>b[0]?-1:b[10]-a[10];});   // 최신 날짜 먼저
@@ -121,8 +121,11 @@ function pgTxList(o){var C=null,M=null,again=0,L={rows:[],hay:[],full:false,lp:n
         for(var j=r.v.length;j<old;j++)drop.push('c'+j);
         M={h:h};put.m=M;o.put(r.v);if(C){C.length=r.v.length;build();}pgDbPut(put,drop).catch(function(){});
         if(r.v.some(function(x,k){return h[k]!==x;})&&again++<3)return step(r.v,force);});});}   // 받는 사이 또 바뀌면 다시
-  L.sync=function(force){if(L.lp)return L.lp;if(L.busy)return Promise.resolve();L.busy=true;again=0;var v=o.v();
-    return (Array.isArray(v)?Promise.resolve(v):o.call('txChunks',[[]]).then(function(r){o.put(r.v);return r.v;})).then(function(v){return step(v,force||!!C);}).then(function(){L.busy=false;},function(){L.busy=false;});};
+  // 시트와 맞추기. 받는 중에 또 부르면(그 사이 다른 저장이 끝남) 끝난 뒤 그때의 지문으로 한 번 더 — 그냥 돌아가면 뒤의 저장이 옛 값으로 남음(2026-12-29 Duet이 찾음)
+  L.sync=function(force){if(L.lp)return L.lp;if(L.busy){more={v:o.v()};return run;}run=go(o.v(),force);return run;};
+  function go(v,force){L.busy=true;again=0;more=null;
+    var end=function(){L.busy=false;if(!more)return;var m=more;o.draw();return go(m.v,force);};
+    return (Array.isArray(v)?Promise.resolve(v):o.call('txChunks',[[]]).then(function(r){o.put(r.v);return r.v;})).then(function(v){return step(v,force||!!C);}).then(end,end);}
   // 검색을 처음 열 때: 기기에 받아 둔 묶음을 읽고(지문을 모르면 적어 둔 만큼), 바뀐 묶음은 받음
   L.load=function(){if(C)return Promise.resolve();if(L.lp)return L.lp;var v=o.v(),n=0;
     L.lp=(Array.isArray(v)?Promise.resolve(v):pgDbGet(['m']).then(function(x){return x.m?x.m.h:[];})).then(function(v){n=v.length;return pgDbGet(['m'].concat(v.map(function(x,i){return 'c'+i;})));})
