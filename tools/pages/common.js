@@ -76,6 +76,87 @@ function pgNsList(ask,draw){var at=0,L={d:null,err:'',n:0};try{L.d=JSON.parse(lo
   return L;}
 function pgNsKey(s){return String(s).normalize('NFKC').toLowerCase().replace(/(\d)\s*[도°]/g,'$1').replace(/엠플|앱플/g,'앰플').replace(/\s/g,'');}   // 이름 찾기용 글: 띄어쓰기는 안 보고, 180도·180°, 앰플·엠플·앱플은 같은 말로
 
+//@find 검색 창(2026-12-29 사용자 "가계부도 검색과 새로고침 똑같이 만들어줘"): 할 일과 가계부의 🔍가 같이 씀. 두 쪽은 같은 주소라 기기에 받아 둔 거래 목록(IndexedDB 'tdsx')도 하나. 쓰는 구역: num, esc, ns
+// pgFind(o) = 검색 창: .open() · .hide() · .on() 떠 있나 · .draw() 떠 있으면 다시 그림 · .sync() 거래 목록을 시트와 맞춤 · .q 찾는 글 · .ns 뉴스킨을 보일 줄 수 · .shown 지금 보이는 거래들
+// o = {hint 칸의 안내, empty 아직 안 적었을 때의 글, parts(ws) = 거래 앞에 보일 결과들의 HTML, pick(id) = 결과를 눌렀을 때, load() = 열 때 따로 받을 것, call(함수, 인수) = 서버 부르기(Promise), v() = 서버의 거래 묶음 지문들(모르면 null → 물어봄), put(지문들) = 새로 안 지문을 적어 둠}
+var PGDB=null;
+function pgDb(){if(PGDB)return PGDB;PGDB=new Promise(function(res,rej){try{var q=indexedDB.open('tdsx',1);q.onupgradeneeded=function(){q.result.createObjectStore('c');};q.onsuccess=function(){res(q.result);};q.onerror=function(){rej(q.error);};q.onblocked=function(){rej(new Error('blocked'));};}catch(e){rej(e);}});return PGDB;}   // 기기 저장소(IndexedDB) 열기
+function pgDbGet(keys){return pgDb().then(function(db){return new Promise(function(res,rej){var t=db.transaction('c','readonly'),st=t.objectStore('c'),out={};keys.forEach(function(k){var r=st.get(k);r.onsuccess=function(){if(r.result!==undefined)out[k]=r.result;};});t.oncomplete=function(){res(out);};t.onerror=function(){rej(t.error);};});});}   // 기기 저장소에서 읽기 → {열쇠: 값}
+function pgDbPut(put,del){return pgDb().then(function(db){return new Promise(function(res,rej){var t=db.transaction('c','readwrite'),st=t.objectStore('c');Object.keys(put).forEach(function(k){st.put(put[k],k);});(del||[]).forEach(function(k){st.delete(k);});t.oncomplete=function(){res();};t.onerror=function(){rej(t.error);};});});}   // 기기 저장소에 넣고(put) 지우기(del)
+function pgWords(q){return String(q||'').toLowerCase().split(/\s+/).filter(function(x){return x;});}   // 찾을 말을 띄어쓰기로 나눔(모두 들어 있어야 찾음)
+function pgHit(ws,parts){var h=parts.join(' ').toLowerCase();return ws.every(function(w){return h.indexOf(w)>=0;});}   // 찾을 말이 모두 들어 있는지
+function pgMark(s,ws){s=pgEsc(s==null?'':s);ws.forEach(function(w){var e=pgEsc(w).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');if(e)s=s.replace(new RegExp('('+e+')','ig'),'<mark>$1</mark>');});return s;}   // 찾은 말에 노란 표시
+function pgItem(id,tt,sub,rt,rb,ng){return '<div class="si" data-sq="'+id+'"><div class="l"><div class="tt">'+tt+'</div>'+(sub?'<small>'+sub+'</small>':'')+'</div><div class="rt">'+(rb!=null?'<b'+(ng?' class="ng"':'')+'>'+rb+'</b>':'')+(rt||'')+'</div></div>';}   // 검색 결과 한 줄(rb = 굵은 오른쪽 글, ng = 빨간 글)
+function pgGroup(title,L){return L.length?'<div class="sg">'+title+' '+L.length+'</div>'+L.join(''):'';}   // 갈래 하나(없으면 빈 글)
+function pgSay(title,t){return '<div class="sg">'+title+'</div><div class="em">'+t+'</div>';}   // 아직 못 찾은 갈래의 알림
+function pgHead(title,n,m,more){return '<div class="sg">'+title+' '+pgNum(n)+'건'+(n>m?' (최근 '+m+'건)':'')+more+'</div>';}   // 많을 수 있는 갈래의 이름 줄: 건수(다 안 보이면 보이는 수) · 덧붙일 글
+function pgMore(id,on,t){return on?'<a class="more" data-sq="'+id+'">'+t+'</a>':'';}   // 더 보기 단추
+function pgWon(v){return pgNum(Math.round(+v||0));}   // 원 단위 글
+// 뉴스킨 구매내역 K(pgNsList): 이름은 뉴스킨 탭의 찾기와 같게(띄어쓰기·180도·엠플), 날짜·값·메모와 '뉴스킨'이라는 말로도 찾음. 최근부터 max줄
+function pgFindNs(ws,K,max){if(!K.d)return pgSay('뉴스킨 구매',K.err?'못 찾았어요: '+pgEsc(K.err):'불러오는 중…');
+  var L=K.d.rows.filter(function(r){var k=pgNsKey(r[1]);return ws.every(function(w){return k.indexOf(pgNsKey(w))>=0||pgHit([w],['뉴스킨',r[0],r[3],pgWon(r[3]),r[4],pgWon(r[4]),r[5]]);});}).sort(function(a,b){return a[0]<b[0]?1:a[0]>b[0]?-1:b[6]-a[6];}),S=L.slice(0,max);
+  return !L.length?'':pgHead('뉴스킨 구매',L.length,S.length,' · 합계 '+pgWon(L.reduce(function(a,r){return a+(+r[3]||0);},0)))+S.map(function(r){return pgItem('ns:'+r[6],pgMark(r[1],ws)+(r[2]>1?' ×'+r[2]:''),[r[4]?'정가 '+pgWon(r[4]):'',r[5]].filter(Boolean).map(function(x){return pgMark(x,ws);}).join(' · '),pgEsc(r[0]),pgWon(r[3]));}).join('')+pgMore('nsmore',L.length>S.length,'모두 보기');}
+// 컴퓨터 부품(가계부 시트 '컴퓨터' 탭의 줄들): 종류·제품·산 날·값·누구 것·메모와 '컴퓨터 부품'이라는 말로 찾음. 최근 산 것부터
+function pgFindPc(ws,rows){var of=function(r){return [r[1],r[4]?'지금 쓰는 부품':'',r[5],r[6]].filter(Boolean);};
+  return pgGroup('컴퓨터 부품',rows.filter(function(r){return pgHit(ws,['컴퓨터 부품',r[0],r[2],r[3],pgWon(r[3])].concat(of(r)));}).sort(function(a,b){return a[0]<b[0]?1:a[0]>b[0]?-1:a[7]-b[7];}).map(function(r){
+    return pgItem('pc:'+r[7],pgMark(r[2],ws),of(r).map(function(x){return pgMark(x,ws);}).join(' · '),pgEsc(r[0]),pgWon(r[3]));}));}
+function pgTxAdd(t){return !t[11]?0:(t[1]==='지출'?-1:t[1]==='수입'?1:0)*(+t[3]||0);}   // 합계에 더할 금액: 확정한 수입 +, 지출 −
+// 거래 목록(검색용): 거래 탭을 1000줄 묶음으로 기기에 둠. 'm' = {h:[묶음 지문…]}, 'c0'… = {h, rows}. 서버의 지문과 다른 묶음만 txChunks로 받음 → 검색은 기기 안에서 바로(서버를 안 부름)
+// L = {rows 최신부터, hay 줄마다 찾을 글, full 다 받았나, lp 여는 중인 일, busy 받는 중, load(), sync(force)}
+function pgTxList(o){var C=null,M=null,again=0,L={rows:[],hay:[],full:false,lp:null,busy:false};
+  // 받아 둔 묶음을 이어 검색할 글(소문자)까지 만들어 둠
+  function build(){var R=[],i,j;for(i=0;i<C.length;i++){var c=C[i];if(c&&c.rows)for(j=0;j<c.rows.length;j++)R.push(c.rows[j]);}
+    R.sort(function(a,b){return a[0]<b[0]?1:a[0]>b[0]?-1:b[10]-a[10];});   // 최신 날짜 먼저
+    L.rows=R;L.hay=R.map(function(t){return (t[0]+' '+t[1]+' '+t[2]+' '+t[3]+' '+pgWon(t[3])+' '+t[4]+' '+t[5]+' '+t[6]+' '+t[7]+' '+t[12]).toLowerCase();});
+    L.full=C.length>0;for(i=0;i<C.length;i++)if(!C[i])L.full=false;}
+  // 지문 v와 다른 묶음만 받아 넣음. force = 기기 저장소를 못 써도(검색 중) 받음
+  function step(v,force){var meta=M?Promise.resolve(M):pgDbGet(['m']).then(function(x){return x.m||{h:[]};},function(){return null;});
+    return meta.then(function(m){if(m===null&&!force&&!C)return;
+      M=m||M||{h:[]};var need=[],drop=[],old=Math.max(M.h.length,C?C.length:0);
+      v.forEach(function(h,i){if((C?(C[i]&&C[i].h):M.h[i])!==h)need.push(i);});
+      for(var i=v.length;i<old;i++)drop.push('c'+i);
+      if(!need.length){if(drop.length){M={h:M.h.slice(0,v.length)};if(C){C.length=v.length;build();}pgDbPut({m:M},drop).catch(function(){});}return;}
+      return o.call('txChunks',[need]).then(function(r){var put={},h=M.h.slice(0,r.v.length);
+        need.forEach(function(i){if(i>=r.v.length)return;var c={h:r.v[i],rows:r.c[i]||[]};put['c'+i]=c;h[i]=r.v[i];if(C)C[i]=c;});
+        for(var j=r.v.length;j<old;j++)drop.push('c'+j);
+        M={h:h};put.m=M;o.put(r.v);if(C){C.length=r.v.length;build();}pgDbPut(put,drop).catch(function(){});
+        if(r.v.some(function(x,k){return h[k]!==x;})&&again++<3)return step(r.v,force);});});}   // 받는 사이 또 바뀌면 다시
+  L.sync=function(force){if(L.lp)return L.lp;if(L.busy)return Promise.resolve();L.busy=true;again=0;var v=o.v();
+    return (Array.isArray(v)?Promise.resolve(v):o.call('txChunks',[[]]).then(function(r){o.put(r.v);return r.v;})).then(function(v){return step(v,force||!!C);}).then(function(){L.busy=false;},function(){L.busy=false;});};
+  // 검색을 처음 열 때: 기기에 받아 둔 묶음을 읽고(지문을 모르면 적어 둔 만큼), 바뀐 묶음은 받음
+  L.load=function(){if(C)return Promise.resolve();if(L.lp)return L.lp;var v=o.v(),n=0;
+    L.lp=(Array.isArray(v)?Promise.resolve(v):pgDbGet(['m']).then(function(x){return x.m?x.m.h:[];})).then(function(v){n=v.length;return pgDbGet(['m'].concat(v.map(function(x,i){return 'c'+i;})));})
+      .then(function(x){M=x.m||M||{h:[]};C=[];C.length=n;for(var i=0;i<n;i++)if(x['c'+i])C[i]=x['c'+i];build();},function(){C=[];C.length=n;})
+      .then(function(){L.lp=null;o.draw();return L.sync(true);}).then(o.draw,function(){L.lp=null;o.draw();});
+    return L.lp;};
+  L.ready=function(){return !!C;};
+  return L;}
+// 받아 둔 거래에서 바로 찾기(줄은 lim개까지, 합계는 모두)
+function pgTxFind(L,ws,lim){var out=[],n=0,sum=0;L.hay.forEach(function(h,i){if(!ws.every(function(w){return h.indexOf(w)>=0;}))return;n++;sum+=pgTxAdd(L.rows[i]);if(out.length<lim)out.push(L.rows[i]);});return {n:n,rows:out,sum:sum};}
+// 거래 갈래: X = 찾은 것 {n, rows, sum}('busy' 찾는 중, err 못 찾음), L = 거래 목록
+function pgFindTx(ws,X,L){if(X==null||X==='busy')return pgSay('가계부 거래',L.lp?'기기에 받아 둔 거래 목록을 여는 중…':'거래 탭 전체에서 찾는 중…');
+  if(X.err)return pgSay('가계부 거래','못 찾았어요: '+pgEsc(X.err));
+  var sum=X.sum!=null?X.sum:X.rows.reduce(function(a,t){return a+pgTxAdd(t);},0);
+  return pgHead('가계부 거래',X.n,X.rows.length,(X.n?' · 확정 합계 '+pgWon(sum):'')+(L.full&&L.busy?' · 최신으로 맞추는 중':''))+
+    (X.rows.length?X.rows.map(function(t,i){return pgItem('tx:'+i,pgMark(t[2],ws),pgEsc([t[1],t[4],t[5]].filter(Boolean).join(' · '))+(t[11]?'':' · <b>확정 안 함</b>')+(t[12]?'<br>'+pgMark(t[12],ws):''),pgEsc(t[0]),(t[1]==='지출'?'-':'')+pgWon(t[3]),t[1]==='지출');}).join(''):'<div class="em">거래 없음</div>')+
+    pgMore('more',X.n>X.rows.length,'더 보기 (+500건)');}
+var PGFCSS='<style>#sq{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}#sq .sb{position:sticky;top:0;background:var(--bg);padding:10px 12px 8px;display:flex;gap:8px;z-index:2}#sq input{flex:1;font-size:16px;padding:10px 12px;border:1px solid var(--grid);border-radius:12px;background:var(--s);color:var(--t1);min-width:0}#sq .sb button{border:0;background:none;font-size:15px;font-weight:600;color:var(--t2);padding:0 6px}#sq .sr{padding:0 12px 40px}#sq .sg{font-size:12px;color:var(--t2);font-weight:600;margin:14px 4px 4px}#sq .si{background:var(--s);border-radius:12px;padding:10px 12px;margin:6px 0;display:flex;gap:10px;align-items:flex-start;cursor:pointer}#sq .si .l{flex:1;min-width:0}#sq .si .tt{font-size:15px;color:var(--t1);word-break:break-all}#sq .si small{display:block;font-size:12px;color:var(--t2);margin-top:2px;word-break:break-all}#sq .si .rt{text-align:right;font-size:12px;color:var(--t2);white-space:nowrap}#sq .si .rt b{display:block;font-size:14px;color:var(--t1)}#sq .si .rt b.ng{color:var(--neg)}#sq mark{background:#ffe58a;color:inherit;border-radius:3px}#sq .em{color:var(--t2);font-size:14px;padding:20px 4px;text-align:center}#sq .more{display:block;text-align:center;font-size:13px;color:var(--t2);padding:8px}</style>';
+function pgFind(o){var S={q:'',ns:30,shown:[]},w=null,tx=null,asked='',tm=0,seq=0,lim=200,L=pgTxList({v:o.v,put:o.put,call:o.call,draw:function(){S.draw();}});
+  function paint(){var r=$('sq_r'),ws=pgWords(S.q),X=L.full?pgTxFind(L,ws,lim):tx;S.shown=X&&X.rows||[];r.innerHTML=ws.length?o.parts(ws)+pgFindTx(ws,X,L):'<div class="em">'+o.empty+'</div>';}   // 결과 그리기: 그 쪽의 갈래들 → 거래
+  // 서버에서 거래 찾기(기기에 목록이 없을 때)
+  function ask(q){var key=q+'|'+lim,my;if(asked===key)return;asked=key;my=++seq;tx='busy';paint();o.call('txSearch',[q,lim]).then(function(r){if(my===seq){tx=r;S.draw();}},function(e){if(my===seq){tx={err:e.message};S.draw();}});}
+  // 검색 칸에 칠 때마다(조금 기다렸다 찾음). 기기에 받아 둔 목록이 있으면 서버를 안 부름
+  function type(q){S.q=q;lim=200;S.ns=30;clearTimeout(tm);if(L.full){tm=setTimeout(paint,60);return;}
+    paint();if(pgWords(q).length)tm=setTimeout(function(){(L.lp||Promise.resolve()).then(function(){if(S.q!==q)return;if(L.full)paint();else ask(q);});},450);else{seq++;tx=null;asked='';}}
+  // 창 안을 눌렀을 때
+  function hit(e){var b=e.target.closest('[data-sq]');if(!b)return;e.stopPropagation();var v=b.dataset.sq;
+    if(v==='x')S.hide();else if(v==='more'){lim+=500;if(L.full)paint();else{asked='';ask(S.q);}}else if(v==='nsmore'){S.ns=1e9;paint();}else o.pick(v);}
+  function make(){w=document.createElement('div');w.id='sq';w.innerHTML=PGFCSS+'<div class="sb"><input id="sq_i" type="search" placeholder="'+o.hint+'" autocomplete="off"><button data-sq="x">닫기</button></div><div class="sr" id="sq_r"></div>';document.body.appendChild(w);$('sq_i').addEventListener('input',function(){type(this.value);});w.addEventListener('click',hit);}   // 창 만들기(처음 한 번)
+  S.on=function(){return !!w&&w.style.display!=='none';};S.draw=function(){if(S.on())paint();};S.hide=function(){w.style.display='none';document.body.style.overflow='';};
+  S.sync=function(){return L.sync().then(S.draw);};
+  S.open=function(){if(!w)make();w.style.display='block';document.body.style.overflow='hidden';$('sq_i').value=S.q;if(L.ready())S.sync();else L.load();if(o.load)o.load();paint();setTimeout(function(){$('sq_i').focus();},50);};
+  return S;}
+
 //@chart 그래프 고르기(2026-12-23 사용자 "그래프 있는건 한 함수로 똑같이 반응했으면 좋겠는데"): 마우스에 반응하는 그래프를 새로 만들거나 고칠 때 이것을 부름.
 // 이미 같은 모양으로 반응하던 것(주식점수 월봉·백테스트 꺾은선, 가계부 수입·지출 막대)과 순위컷은 사용자가 그대로 두라고 해서 제 코드를 씀.
 // 마우스를 올리거나, 누르거나, 손가락으로 누르고 옆으로 밀면 가장 가까운 칸에 회색 세로 띠를 치고 그 칸의 값을 그래프 아래 상자에 보임.

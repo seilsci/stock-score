@@ -2197,7 +2197,7 @@ function myAutoFee(){                          // 수수료·세금 자동 계�
   put('my-f','my-fa',amt*feeOf(us)); put('my-t2','my-ta',MY_SIDE==='S'?amt*sellTax(us,COSTS.kr.etf_exempt&&myEtf($('my-n').value),ymOfDay($('my-d').value)||202601):null);
 }
 var MYPRE={on:lsGet('jpre')==='1',rows:null,rateBack:null,t:0,busy:false,codes:null,flow:{},flowKey:'',flowT:0,flowBusy:false};
-var MYAT=0;                                  // 시세를 마지막으로 받은 때(맨 위의 '기준')
+var MYAT=0;                                  // 시세를 마지막으로 정말 받은 때(맨 위의 '기준'). 못 받은 때에는 그대로(2026-12-29 Duet이 찾음)
 var MYLIVE={}, MYLIVE_BUSY=false, MYLIVE_TIMER=null, MYLIVE_CODES='', MYSHOWN={};
 function myLiveDelay(){                       // 장이 열려 있으면 5초, 아니면 60초마다 받음(국내 09:00~15:30 KST, 미국 09:30~16:00 뉴욕, 평일)
   var codes=MYLIVE_CODES.split(',').filter(String); if(!codes.length) return 60000;
@@ -2216,7 +2216,7 @@ function myLivePoll(){                        // 현재가를 받음: 국내=네
   MYLIVE_BUSY=true; MYLIVE_N++;
   var codes=MYLIVE_CODES.split(',').filter(function(c){ return c&&(/^\d{6}$/.test(c)||MYLIVE_HOLD[c]||MYLIVE_N%4===1); }), asks=[];
   for(var i=0;i<codes.length;i+=25) asks.push(pxAsk('live',codes.slice(i,i+25)).catch(function(){ return null; }));
-  Promise.all(asks).then(function(rs){ MYLIVE=Object.assign.apply(null,[{},MYLIVE].concat(rs)); MYLIVE_BUSY=false; MYAT=Date.now(); renderMy(); myLiveSchedule(); }).catch(function(){ MYLIVE_BUSY=false; myLiveSchedule(); });
+  Promise.all(asks).then(function(rs){ MYLIVE=Object.assign.apply(null,[{},MYLIVE].concat(rs)); MYLIVE_BUSY=false; if(rs.length&&rs.every(function(r){ return r&&Object.keys(r).length; })) MYAT=Date.now(); renderMy(); myLiveSchedule(); }).catch(function(){ MYLIVE_BUSY=false; myLiveSchedule(); });
 }
 function myLiveStart(codes){                  // 보유 종목이 바뀌면 바로 한 번 받고, 이후 장 시간에는 5초마다 이어서 받음(마감 직전 모드면 후보·근접 종목도 같이)
   MYLIVE_HOLD={}; codes.forEach(function(c){ MYLIVE_HOLD[c]=1; });
@@ -2845,6 +2845,6 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 </script>
 <script defer src="tk.js?v=5"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='a382728e';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='a6760e71';verOn(PB)})();</script>
 </body>
 </html>
