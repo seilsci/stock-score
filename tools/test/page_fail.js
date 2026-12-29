@@ -2,7 +2,7 @@
 //   화면 오류가 없는지, 지난 자료·까닭·다시 불러오기 단추가 보이는지, 내 일지(?x=1)의 체결이 사라지거나 두 번 들어가거나 지운 것이 되살아나지 않는지 봄
 // 언제 썼나: 2026-12-22 사용자 "두 곳에서 동시에 저장, 중간에 끊김, 구글이나 외부 사이트가 응답하지 않을 때"
 // 쓰는 법: node tools/test/page_fail.js   (저장소 파일을 작은 http 서버로 열고 서버·시세는 모두 가짜 — cases/stock.js. 실제 시트·바깥에는 아무것도 안 감, 글꼴도 안 받음: 늦게 오면 높이가 달라짐)
-// 통과 기준: 마지막 줄 '모두 통과', 종료 코드 0(약 25초, 묶음 여덟을 동시에). 실제 서버로 여는 점검은 tools/dev/pages.js
+// 통과 기준: 마지막 줄 '모두 통과', 종료 코드 0(약 25초, 묶음 아홉을 동시에). 실제 서버로 여는 점검은 tools/dev/pages.js
 /* global SYNC, VIEW, DATA, START_BUSY, MYREC, viewLate, myDrop */   // 화면 안에서 도는 함수가 쓰는 화면의 이름(파일 점검 filecheck용)
 const path = require('path'), M = require('./mock'), K = require('./cases/stock'), { openPage, servers, web, wait, eq, stepOf, runAll } = require('./page'), ROOT = path.join(__dirname, '..', '..');
 // 가짜 시세로 하루 갱신까지 마친 서버. o = {up: 값 곱하기, off: 안 되는 곳}
@@ -36,7 +36,7 @@ async function index(log) {
 async function book(log) {   // 매매일지(모두 보는 화면)
   const srv = stock(), w = await web(ROOT), cut = {}, P = await open(srv, w, 'journal.html', { cut }), { p, calls } = P, step = stepOf(log, P), main = () => p.$eval('main', e => e.innerText), again = async () => { calls.length = 0; await p.reload(); };
   const drawn = () => wait(p, () => document.querySelector('.tk') && typeof LED !== 'undefined' && LED, null, 9000);
-  await step('매매일지: 처음 열기', async () => { if (!await drawn()) return '장부가 안 그려짐'; });
+  await step('매매일지: 처음 열기(가계부·할 일 단추는 안 보임 — 내 일지에서만)', async () => { if (!await drawn()) return '장부가 안 그려짐'; eq(await p.$eval('#jump', e => e.offsetHeight), 0, '맨 위 단추 줄'); });
   for (const f of ['ledger.json', 'trades.json']) await step('매매일지: ' + f + '을 못 받으면 까닭과 단추, 다음엔 열림', async () => { w.bad = { ['tools/learn/result/' + f]: 503 }; await again(); if (!await wait(p, () => /불러오지 못했어요/.test(document.querySelector('main').innerText), null, 9000)) return '알림이 없음: ' + (await main()).slice(0, 160); const t = await main(); if (!t.includes(f)) return '까닭에 파일 이름이 없음: ' + t.slice(0, 200); w.bad = {}; await p.click('main button'); if (!await drawn()) return '다시 불러오기를 눌러도 안 나옴'; });
   await step('매매일지: 곁 자료(배당·지수·점수 모델)가 없거나 깨져도 열림', async () => { for (const x of [404, '<html>', '{"a":']) { w.bad = Object.fromEntries(['divs', 'bench', 'weights'].map(f => ['tools/learn/result/' + f + '.json', x])); await again(); if (!await drawn()) return x + ' 때 안 열림'; await P.idle(); } w.bad = {}; });
   await step('매매일지: 점수 모델이 늦게 오면 그때 점수가 나옴', async () => { let go; const gate = new Promise(z => { go = z; }), f = async r => { await gate; await r.continue(); }, sc = () => p.$$eval('.h-sc', a => a.filter(e => /\d점/.test(e.textContent)).length); await p.route(/weights\.json/, f); await again(); await drawn(); const a = await sc(); go(); if (!await wait(p, () => [...document.querySelectorAll('.h-sc')].some(e => /\d점/.test(e.textContent)), null, 4000)) return '점수가 안 나옴'; eq(a, 0, '오기 전 점수 줄'); await p.unroute(/weights\.json/, f); });
@@ -191,4 +191,10 @@ async function test(log) {   // now: 0 = 가짜 시계 안 씀(가짜 시계에�
     await p.reload(); eq((await h())[0], 0, '새로고침 때 미룸(보던 자리를 맞춰야 해서 안 함)'); });
   w.close(); await P.close();
 }
-runAll([index, book, plan, mine, worn, test, shown, calm]);
+// 내 일지(?x=1) 맨 위의 날짜와 가계부·할 일 단추(2026-12-29 사용자 "매매일지 위에는 이 모드에서만 나오게 해줘"). 모두 보는 화면에 안 나오는 것은 book의 첫 걸음에서
+async function jump(log) {
+  const srv = stock({ 내일지: BOOK() }), w = await web(ROOT), P = await open(srv, w, 'journal.html', { query: '?x=1', store: { jkey: 'x' } }), { p } = P, step = stepOf(log, P);
+  await step('내 일지: 맨 위에 날짜와 가계부·할 일 단추, 폰 폭에서도 한 줄', async () => { for (const width of [320, 393, 1200]) { await p.setViewportSize({ width, height: 800 }); eq(await p.$eval('#jump', e => { const a = [...e.children].map(x => x.getBoundingClientRect()), b = document.getElementById('topbar').getBoundingClientRect(); return [e.children[0].textContent, [...e.querySelectorAll('a')].map(x => x.getAttribute('href')), a.every(r => r.left >= 0 && r.right <= innerWidth && Math.abs((r.top + r.bottom) / 2 - (a[0].top + a[0].bottom) / 2) < 2), Math.max(...a.map(r => r.bottom)) <= b.top + 1 || scrollY > 0]; }), ['12월 22일 (화) · KST', ['/household/', '/todo/'], true, true], '폭 ' + width); } });
+  w.close(); await P.close();
+}
+runAll([index, book, plan, mine, jump, worn, test, shown, calm]);

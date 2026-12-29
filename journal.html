@@ -580,6 +580,7 @@ canvas{display:block;width:100%;height:230px}
 .amt-note{grid-column:1/-1;margin:0;font-size:11px;color:var(--mut);line-height:1.5}
 .nw{white-space:nowrap}#my-sync-t{white-space:pre-line}.my-stop{margin:4px 16px 8px;padding:8px 12px;border:1px solid var(--buy);border-radius:10px;color:var(--buy);font-size:12.5px;line-height:1.55;word-break:keep-all}
 #topbar{position:sticky;top:0;z-index:40;background:var(--bg);margin:-16px -16px 12px}#topbar .navtabs{position:static !important;margin:0 !important}#topbar ~ h1{margin-top:-2px !important;padding-bottom:13px !important}#topbar .x-exit{margin:8px auto 2px}
+.jump{display:flex;align-items:center;justify-content:flex-end;margin:-6px 0 20px;font-size:11px;color:var(--mut)}.jump[hidden]{display:none}.jump a{margin-left:6px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--acc);font-size:11.5px;font-weight:600;text-decoration:none;white-space:nowrap}
 .x-exit{display:flex;width:fit-content;align-items:center;gap:6px;margin:6px auto 4px;padding:5px 11px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--mut);font-size:12px;text-decoration:none}.x-exit b{color:var(--acc);font-weight:700}.x-exit[hidden]{display:none}
 #amt-note{text-align:left}.amt-tb{border:none;border-collapse:collapse;margin:0 auto}.amt-tb td{border:none;padding:0;text-align:left;font-size:11.5px;line-height:1.7;color:var(--mut)}
 </style>
@@ -591,6 +592,7 @@ canvas{display:block;width:100%;height:230px}
 </head>
 <body><script>if(myMode()&&lsGet('jview')){ document.documentElement.classList.add('x-open'); setTimeout(function(){ document.documentElement.classList.remove('x-open'); },3000); }      // 내 일지: 저장해 둔 값으로 그릴 때까지(viewOpen, 0.1~0.3초) 일반 일지의 첫 모양이 비치지 않게. 화면 코드가 고장 나도 3초 뒤엔 보임</script>
 <main>
+  <div id="jump" class="jump" hidden><span id="jump-day"></span><a href="/household/">📒 가계부</a><a href="/todo/">✅ 할 일</a></div>
   <div id="topbar">
   <a id="x-exit" class="x-exit" href="journal.html?x=0" hidden>👤 내 일지 보는 중 <b>나가기 ✕</b></a>
   <div class="navtabs"><a class="ntab" href="index.html">📈 종목</a><a class="ntab on" href="#" data-p="log">📒 매매일지</a><a class="ntab" href="#" data-p="ret">📊 수익률</a><a class="ntab" href="backtest.html">🧪 백테스트</a></div>
@@ -1775,10 +1777,15 @@ function renderPlanView(){
    매달 무엇을 사는지(점수 상위 4)와 언제 파는지는 현금과 무관하게 정해지므로, 현금·수량·세금만 다시 계산한다. */
 var XMODE=myMode();         // ?x=1: 내 일지 — 시작 시점을 기억하고, 처음 들어가면 2026-11부터 시작으로 열림
 function setNavH(){ var t=document.getElementById('topbar'); if(t) document.documentElement.style.setProperty('--navh',t.offsetHeight+'px'); }
+// 내 일지의 맨 위: 오늘 날짜(KST)와 가계부·할 일로 가는 단추(2026-12-29 사용자 "매매일지 위에는 이 모드에서만 나오게 해줘"). 켜 둔 채 날이 바뀌어도 맞게 화면으로 돌아올 때마다 날짜를 다시 적음
+function jumpOn(){
+  var put=function(){ var d=new Date(Date.now()+9*36e5); $('jump-day').textContent=(d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 ('+'일월화수목금토'[d.getUTCDay()]+') · KST'; };
+  put(); $('jump').hidden=false; document.addEventListener('visibilitychange',put);
+}
 // 내 일지 화면으로: 자동 계산(시작 시점·금액·월별 시뮬레이션)을 숨기고 내 체결만. 위쪽 '종목' 탭은 구매추천으로 바꾸고 '백테스트' 탭은 빼고, 나가기 단추를 보임
 function xmodeOn(){
   var nav=document.querySelector('.navtabs'), rec=nav.querySelector('a[href="index.html"]'), out=$('x-exit');
-  document.body.classList.add('xmode');
+  document.body.classList.add('xmode'); jumpOn();
   rec.href='#'; rec.setAttribute('data-p','rec'); rec.textContent='💡 구매추천'; nav.querySelector('a[href="backtest.html"]').remove();
   out.hidden=false; setNavH(); window.addEventListener('resize',setNavH); setTimeout(setNavH,300);
   out.addEventListener('click',function(ev){ ev.preventDefault(); lsPut({jx:null}); location.href='journal.html?x=0'+location.hash; });      // 나가기: 기억한 모드를 지우고 일반 일지로
@@ -2838,6 +2845,6 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 </script>
 <script defer src="tk.js?v=5"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='465b3d6a';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c1469154';verOn(PB)})();</script>
 </body>
 </html>
