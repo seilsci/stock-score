@@ -279,21 +279,31 @@ function fetchJ(u){                              // 꼭 있어야 하는 자료:
   return pgTry(function(i){ return fetch(u,i>1?{cache:'reload'}:undefined).then(function(r){ if(!r.ok) throw new Error(u.split('/').pop()+' '+r.status); return r.json(); }); });
 }
 // 장부 파일은 브라우저가 받아 둔 것이 있으면 오래됐어도 그것으로 바로 그림(가계부·커밋 기록처럼 지난번 것 먼저, 2026-12-30 사용자 "우리가 가진 사이트 교차해서도 봐줘"). 전에는 10분이 지나면 열 때마다 서버의 확인을 기다렸음. 새것인지는 다 그린 뒤 keptChk가 봄
-var KEPT={};                                     // {주소: 받아 둔 글과 그 판(etag)}. keptChk가 보고 나면 비움
-function keptTag(r){ return (r.headers.get('etag')||'').replace(/^W\//,''); }
-function keptJ(u,soft){                          // 처음엔 받아 둔 것(없으면 서버), 실패하거나 깨졌으면 새로 받기 — 모두 세 번(공통 pgTry). 새로 받은 것은 방금 것이라 keptChk가 다시 묻지 않음. soft = 없어도 되는 자료: 기다리지 않고 한 번만 더
-  var ask=function(i){ return fetch(u,{cache:i>1?'reload':'force-cache'}).then(function(r){ if(!r.ok) throw new Error(u.split('/').pop()+' '+r.status); var tag=keptTag(r); return r.text().then(function(t){ var d=JSON.parse(t); if(i<2) KEPT[u]={t:t,tag:tag}; return d; }); }); };
+// 보관은 이 쪽의 상자(Cache Storage 'jkept')에: 브라우저 캐시에 맡기고 no-cache로 확인했더니, 확인하는 중에 닫거나 서버가 503을 주면 받아 둔 것까지 버려졌음(2026-12-30 Duet). 상자는 새것을 끝까지 받은 뒤에만 바꿈
+var KEPT={};                                     // {주소: t 글, tag 판(etag), at 어디서 왔나('box' 상자 · 'web' 브라우저 캐시나 서버 · 'new' 방금 새로 받음)}. keptChk가 보고 나면 비움
+function keptBox(){ try{ return window.caches?caches.open('jkept').catch(function(){ return null; }):Promise.resolve(null); }catch(e){ return Promise.resolve(null); } }      // 저장이 막힌 브라우저면 null
+function keptJ(u,soft){                          // 처음엔 받아 둔 것(없으면 서버), 실패하거나 깨졌으면 새로 받기 — 모두 세 번(공통 pgTry). soft = 없어도 되는 자료: 기다리지 않고 한 번만 더
+  var read=function(r,at){ if(!r.ok) throw new Error(u.split('/').pop()+' '+r.status); return r.text().then(function(t){ var d=JSON.parse(t); KEPT[u]={t:t,tag:r.headers.get('etag')||'',at:at}; return d; }); };
+  var ask=function(i){ return i>1?fetch(u,{cache:'reload'}).then(function(r){ return read(r,'new'); })
+    :keptBox().then(function(b){ return b&&b.match(u); }).catch(function(){ return null; }).then(function(r){ return r?read(r,'box'):fetch(u,{cache:'force-cache'}).then(function(q){ return read(q,'web'); }); }); };
   return soft?ask(1).catch(function(){ return ask(2); }):pgTry(ask);
 }
-// 받아 둔 것이 지금 서버의 것과 글까지 같은지 확인하고, 바뀌었으면 한 번 새로고침(그때는 방금 받은 것이 열림). 판(etag)은 사이트를 올릴 때마다 바뀌어 글까지 견줌. 못 받으면 그대로 두고, 적는 중이면 끝난 뒤에. 받아 둔 것으로 그리다 멈췄을 때도 부름(안 부르면 다시 열어도 같은 것이 나와 계속 안 열렸음, 2026-12-30 Duet)
+// 상자에 넣음(다 넣기 전에는 전 것이 그대로). 상자를 못 쓰는데 받아 둔 것이 옛것이면(old) 브라우저 캐시를 새것으로
+function keptPut(u,t,tag,old){
+  return keptBox().then(function(b){ if(!b) throw 0; return b.put(u,new Response(t,{headers:{'Content-Type':'application/json',ETag:tag}})).catch(function(e){ return b.delete(u).then(function(){ throw e; }); }); })
+    .catch(function(){ return old&&fetch(u,{cache:'reload'}).then(function(r){ return r.text(); }); });
+}
+// 받아 둔 것이 지금 서버의 것과 글까지 같은지 확인하고, 바뀌었으면 상자에 넣고 한 번 새로고침. 판(etag)은 사이트를 올릴 때마다 바뀌어 글까지 견줌. 못 받으면 그대로 두고, 적는 중이면 끝난 뒤에. 받아 둔 것으로 그리다 멈췄을 때도 부름(안 부르면 다시 열어도 같은 것이 나와 계속 안 열렸음, 2026-12-30 Duet)
 function keptChk(){
   var K=KEPT; KEPT={};
-  Promise.all(Object.keys(K).map(function(u){ return fetch(u,{cache:'no-cache'}).then(function(r){
-    if(!r.ok||(K[u].tag&&keptTag(r)===K[u].tag)){ if(r.body) r.body.cancel(); return ''; }
-    return r.text().then(function(t){ JSON.parse(t); return t===K[u].t?'':u+keptTag(r)+t.length; });
-  }).catch(function(){ return ''; }); })).then(function(L){ var key=L.join(''); if(!key) return;
+  Promise.all(Object.keys(K).map(function(u){ var k=K[u]; if(k.at==='new') return keptPut(u,k.t,k.tag).then(function(){ return ''; });
+    return fetch(u,{cache:'no-store',headers:k.tag?{'If-None-Match':k.tag}:{}}).then(function(r){      // no-store = 브라우저 캐시를 안 건드림. 판이 같으면 서버가 304
+      if(r.status===304) return k.at==='box'?'':keptPut(u,k.t,k.tag).then(function(){ return ''; });
+      if(!r.ok) return '';
+      return r.text().then(function(t){ JSON.parse(t); var tag=r.headers.get('etag')||''; return keptPut(u,t,tag,true).then(function(){ return t===k.t?'':u+tag+t.length; }); });
+    }).catch(function(){ return ''; }); })).then(function(L){ var key=L.join(''); if(!key) return;
     try{ if(sessionStorage.getItem('jkept')===key) return; sessionStorage.setItem('jkept',key); }catch(e){ return; }      // 같은 것으로는 한 번만(끝없이 새로고침하지 않게)
-    pgSoon(pgBusy,function(){ location.reload(); }); });
+    pgSoon(pgBusy,function(){ location.reload(); }); }).catch(function(){});
 }
 var P_LED=keptJ('tools/learn/result/ledger.json'), P_DIV=keptJ('tools/learn/result/divs.json',true), P_TRD=keptJ('tools/learn/result/trades.json');
 window.GBM_ON=false; /* 트리 모델(gbm.json) 채택하면 true */
@@ -2862,6 +2872,6 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 </script>
 <script defer src="tk.js?v=5"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='21e75abe';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='f6e94e32';verOn(PB)})();</script>
 </body>
 </html>
