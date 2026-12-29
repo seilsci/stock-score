@@ -3,8 +3,8 @@
 // 언제 썼나: 2026-12-22 사용자 "두 곳에서 동시에 저장, 중간에 끊김, 구글이나 외부 사이트가 응답하지 않을 때"
 // 쓰는 법: node tools/test/page_fail.js   (저장소 파일을 작은 http 서버로 열고 서버·시세는 모두 가짜 — cases/stock.js. 실제 시트·바깥에는 아무것도 안 감, 글꼴도 안 받음: 늦게 오면 높이가 달라짐)
 // 통과 기준: 마지막 줄 '모두 통과', 종료 코드 0(약 25초, 묶음 아홉을 동시에). 실제 서버로 여는 점검은 tools/dev/pages.js
-/* global SYNC, VIEW, DATA, START_BUSY, MYREC, viewLate, myDrop */   // 화면 안에서 도는 함수가 쓰는 화면의 이름(파일 점검 filecheck용)
-const path = require('path'), M = require('./mock'), K = require('./cases/stock'), { openPage, servers, web, wait, eq, stepOf, runAll } = require('./page'), ROOT = path.join(__dirname, '..', '..');
+/* global SYNC, VIEW, DATA, START_BUSY, MYREC, KEPT, LED0, viewLate, myDrop */   // 화면 안에서 도는 함수가 쓰는 화면의 이름(파일 점검 filecheck용)
+const path = require('path'), fs = require('fs'), M = require('./mock'), K = require('./cases/stock'), { openPage, servers, web, wait, eq, stepOf, runAll } = require('./page'), ROOT = path.join(__dirname, '..', '..');
 // 가짜 시세로 하루 갱신까지 마친 서버. o = {up: 값 곱하기, off: 안 되는 곳}
 function stock(sheets) { const o = { now: () => K.now, net: { up: 1, log: [], rate: 'wave' } }, srv = servers({ st: Object.assign(K.sheets(M), sheets) }, { now: o.now, spare: 990, fetch: K.fake(o) }); srv.net = o.net; srv.st.updateAll(); return srv; }
 const open = (srv, w, page, o) => openPage({ st: srv.st }, Object.assign({ url: w.url + page, now: K.now, flow: true, quick: true }, o)).then(P => { P.p.setDefaultTimeout(8000); return P; });
@@ -60,6 +60,18 @@ async function book(log) {   // 매매일지(모두 보는 화면)
       const want = got[2][1].match(/^(\d{4})년(?: (\d+)월)?/); await p.mouse.down(); await p.mouse.up(); await P.idle(); const ym = await p.evaluate(() => String(SEL_YM)); if (!ym.startsWith(want[1] + (want[2] || '').padStart(want[2] ? 2 : 0, '0'))) return id + '에서 ' + got[2][1] + '을 눌렀는데 ' + ym;
     }
   });
+  w.close(); await P.close();
+}
+// 매매일지는 브라우저가 받아 둔 장부로 바로 열고 뒤에서 확인함(keptJ·keptChk). openPage가 막아 둔 길(route)이 있으면 브라우저 캐시가 꺼져서 이 묶음은 그것을 풀고 봄(바깥은 없는 프록시라 그래도 안 나감)
+async function kept(log) {
+  const srv = stock(), w = await web(ROOT), P = await open(srv, w, 'journal.html'), { p } = P, step = stepOf(log, P), U = 'tools/learn/result/ledger.json', now = fs.readFileSync(path.join(ROOT, U), 'utf8'), other = now.replace(/}\s*$/, ',"가짜":1}');
+  const seen = [], st = { tag: 'a', body: now, hold: null }, rest = w.srv.listeners('request')[0]; let opens = 0; p.on('load', () => { opens++; }); await p.unrouteAll({ behavior: 'ignoreErrors' });
+  w.srv.removeAllListeners('request'); w.srv.on('request', async (q, r) => { if (!q.url.startsWith('/' + U)) return rest(q, r); const same = q.headers['if-none-match'] === '"' + st.tag + '"'; seen.push(q.headers['if-none-match'] ? (same ? '같음' : '다름') : '새로'); if (st.hold) await st.hold; r.writeHead(same ? 304 : 200, { ETag: '"' + st.tag + '"', 'Cache-Control': 'max-age=0', 'Content-Type': 'application/json' }); r.end(same ? undefined : st.body); });
+  const drawn = () => wait(p, () => document.querySelector('.tk') && typeof LED !== 'undefined' && LED, null, 9000), go = async (n, ms) => { seen.length = 0; opens = 0; await p.goto(w.url + 'journal.html?n=' + n); if (!await drawn()) return ['안 열림']; await wait(p, () => !Object.keys(KEPT).length); await p.waitForTimeout(ms || 700); return [opens, seen.join()]; };
+  await step('매매일지: 받아 둔 장부로 바로 열림(서버의 확인이 안 와도)', async () => { eq((await go(1))[0], 1, '처음 연 횟수'); let free; st.hold = new Promise(z => { free = z; }); await p.goto(w.url + 'journal.html?n=2'); const quick = await drawn(); free(); st.hold = null; eq(quick, true, '확인이 오기 전에 그려짐'); });
+  await step('매매일지: 사이트만 새로 올라가 글이 같으면 그대로', async () => { st.tag = 'b'; eq(await go(3), [1, '다름'], '[연 횟수, 물은 것]'); });
+  await step('매매일지: 장부가 바뀌었으면 한 번만 새로고침해 새 장부', async () => { st.tag = 'c'; st.body = other; const a = await go(4, 2500); await drawn(); eq([a[0], await p.evaluate(() => LED0['가짜'])], [2, 1], '[연 횟수, 새 장부]'); eq(await go(5), [1, '같음'], '그다음'); });
+  await step('매매일지: 적는 중이면 끝난 뒤에 새로고침', async () => { st.tag = 'd'; st.body = now; let free; st.hold = new Promise(z => { free = z; }); opens = 0; await p.goto(w.url + 'journal.html?n=6'); await drawn(); await p.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<input id="zz" style="position:fixed;top:0">'); document.getElementById('zz').focus(); }); free(); st.hold = null; await p.waitForTimeout(2500); const a = opens; await p.evaluate(() => document.getElementById('zz').blur()); if (!await wait(p, () => LED0 && !LED0['가짜'], null, 6000)) return '새 장부가 안 옴'; eq(a, 1, '적는 동안 연 횟수'); });
   w.close(); await P.close();
 }
 async function plan(log) {   // 매매일지의 다음 달 예정
@@ -202,4 +214,4 @@ async function jump(log) {
     await go(good, T(17, 40)); await go(() => Promise.reject(new Error('끊김')), T(18, 20)); await go(() => Promise.resolve({}), T(18, 30)); await go(good, T(18, 40)); pxAsk = old; Date.now = now; return out; }), ['17:40', '17:40', '17:40', '18:40'], '[받음, 끊김, 빈 답, 다시 받음]'));
   w.close(); await P.close();
 }
-runAll([index, book, plan, mine, jump, worn, test, shown, calm]);
+runAll([index, book, kept, plan, mine, jump, worn, test, shown, calm]);

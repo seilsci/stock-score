@@ -234,10 +234,10 @@ function barTip(cv, head, v, prev, m6, m10, us) {
     (m6 != null ? row('6이평', px(m6), than(m6)) : '') + (m10 != null ? row('10이평', px(m10), than(m10)) : '') + '</div>';
   cv._info.style.display = 'block';
 }
+function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open'); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림). 매매일지의 장부 확인(keptChk)도 씀
 function verOn(pb) {
   var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
-  function busy() { return pgTyping() || !!document.querySelector('#sc-modal.open'); }
-  function chk() { pgVer({ ver: pb, file: f, key: 'ssBuild' + f, busy: busy }); }
+  function chk() { pgVer({ ver: pb, file: f, key: 'ssBuild' + f, busy: pgBusy }); }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') chk(); });
   addEventListener('pageshow', function (e) { if (e.persisted) { pgVer.t = 0; chk(); } }); setTimeout(chk, 3000);
 }
@@ -781,6 +781,6 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script>siteStats();</script>
 <script defer src="tidy.js"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ab99c0d2';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ed4bf1e8';verOn(PB)})();</script>
 </body>
 </html>
