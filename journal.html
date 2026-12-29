@@ -580,7 +580,7 @@ canvas{display:block;width:100%;height:230px}
 .amt-note{grid-column:1/-1;margin:0;font-size:11px;color:var(--mut);line-height:1.5}
 .nw{white-space:nowrap}#my-sync-t{white-space:pre-line}.my-stop{margin:4px 16px 8px;padding:8px 12px;border:1px solid var(--buy);border-radius:10px;color:var(--buy);font-size:12.5px;line-height:1.55;word-break:keep-all}
 #topbar{position:sticky;top:0;z-index:40;background:var(--bg);margin:-16px -16px 12px}#topbar .navtabs{position:static !important;margin:0 !important}#topbar ~ h1{margin-top:-2px !important;padding-bottom:13px !important}#topbar .x-exit{margin:8px auto 2px}
-.jump{display:flex;align-items:center;justify-content:flex-end;margin:-6px 0 20px;font-size:11px;color:var(--mut)}.jump[hidden]{display:none}.jump a{margin-left:6px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--acc);font-size:11.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.jump{display:flex;align-items:center;justify-content:flex-end;margin:-6px 0 20px;font-size:11px;color:var(--mut)}.jump #jump-day{line-height:1.25;text-align:right}.jump #jump-day span{display:inline-block;white-space:nowrap}.jump[hidden]{display:none}.jump a{margin-left:6px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--acc);font-size:11.5px;font-weight:600;text-decoration:none;white-space:nowrap}
 .x-exit{display:flex;width:fit-content;align-items:center;gap:6px;margin:6px auto 4px;padding:5px 11px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--mut);font-size:12px;text-decoration:none}.x-exit b{color:var(--acc);font-weight:700}.x-exit[hidden]{display:none}
 #amt-note{text-align:left}.amt-tb{border:none;border-collapse:collapse;margin:0 auto}.amt-tb td{border:none;padding:0;text-align:left;font-size:11.5px;line-height:1.7;color:var(--mut)}
 </style>
@@ -1777,11 +1777,10 @@ function renderPlanView(){
    매달 무엇을 사는지(점수 상위 4)와 언제 파는지는 현금과 무관하게 정해지므로, 현금·수량·세금만 다시 계산한다. */
 var XMODE=myMode();         // ?x=1: 내 일지 — 시작 시점을 기억하고, 처음 들어가면 2026-11부터 시작으로 열림
 function setNavH(){ var t=document.getElementById('topbar'); if(t) document.documentElement.style.setProperty('--navh',t.offsetHeight+'px'); }
-// 내 일지의 맨 위: 오늘 날짜(KST)와 가계부·할 일로 가는 단추(2026-12-29 사용자 "매매일지 위에는 이 모드에서만 나오게 해줘"). 켜 둔 채 날이 바뀌어도 맞게 화면으로 돌아올 때마다 날짜를 다시 적음
-function jumpOn(){
-  var put=function(){ var d=new Date(Date.now()+9*36e5); $('jump-day').textContent=(d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 ('+'일월화수목금토'[d.getUTCDay()]+') · KST'; };
-  put(); $('jump').hidden=false; document.addEventListener('visibilitychange',put);
-}
+// 내 일지의 맨 위: 자료 시각과 가계부·할 일로 가는 단추(2026-12-29 사용자 "매매일지 위에는 이 모드에서만 나오게 해줘", "이런식으로 상단을 통일 시켜줘")
+// ms = 보이는 값을 받은 때(저장해 둔 값이면 그때, 새로 받았으면 시세를 받은 때)
+function jumpAt(ms){ var s=new Date(ms+9*36e5).toISOString(); $('jump-day').innerHTML='<span>'+s.slice(0,10)+'</span> <span>'+s.slice(11,16)+' 기준 KST</span>'; }
+function jumpOn(){ $('jump').hidden=false; }
 // 내 일지 화면으로: 자동 계산(시작 시점·금액·월별 시뮬레이션)을 숨기고 내 체결만. 위쪽 '종목' 탭은 구매추천으로 바꾸고 '백테스트' 탭은 빼고, 나가기 단추를 보임
 function xmodeOn(){
   var nav=document.querySelector('.navtabs'), rec=nav.querySelector('a[href="index.html"]'), out=$('x-exit');
@@ -2198,6 +2197,7 @@ function myAutoFee(){                          // 수수료·세금 자동 계�
   put('my-f','my-fa',amt*feeOf(us)); put('my-t2','my-ta',MY_SIDE==='S'?amt*sellTax(us,COSTS.kr.etf_exempt&&myEtf($('my-n').value),ymOfDay($('my-d').value)||202601):null);
 }
 var MYPRE={on:lsGet('jpre')==='1',rows:null,rateBack:null,t:0,busy:false,codes:null,flow:{},flowKey:'',flowT:0,flowBusy:false};
+var MYAT=0;                                  // 시세를 마지막으로 받은 때(맨 위의 '기준')
 var MYLIVE={}, MYLIVE_BUSY=false, MYLIVE_TIMER=null, MYLIVE_CODES='', MYSHOWN={};
 function myLiveDelay(){                       // 장이 열려 있으면 5초, 아니면 60초마다 받음(국내 09:00~15:30 KST, 미국 09:30~16:00 뉴욕, 평일)
   var codes=MYLIVE_CODES.split(',').filter(String); if(!codes.length) return 60000;
@@ -2216,7 +2216,7 @@ function myLivePoll(){                        // 현재가를 받음: 국내=네
   MYLIVE_BUSY=true; MYLIVE_N++;
   var codes=MYLIVE_CODES.split(',').filter(function(c){ return c&&(/^\d{6}$/.test(c)||MYLIVE_HOLD[c]||MYLIVE_N%4===1); }), asks=[];
   for(var i=0;i<codes.length;i+=25) asks.push(pxAsk('live',codes.slice(i,i+25)).catch(function(){ return null; }));
-  Promise.all(asks).then(function(rs){ MYLIVE=Object.assign.apply(null,[{},MYLIVE].concat(rs)); MYLIVE_BUSY=false; renderMy(); myLiveSchedule(); }).catch(function(){ MYLIVE_BUSY=false; myLiveSchedule(); });
+  Promise.all(asks).then(function(rs){ MYLIVE=Object.assign.apply(null,[{},MYLIVE].concat(rs)); MYLIVE_BUSY=false; MYAT=Date.now(); renderMy(); myLiveSchedule(); }).catch(function(){ MYLIVE_BUSY=false; myLiveSchedule(); });
 }
 function myLiveStart(codes){                  // 보유 종목이 바뀌면 바로 한 번 받고, 이후 장 시간에는 5초마다 이어서 받음(마감 직전 모드면 후보·근접 종목도 같이)
   MYLIVE_HOLD={}; codes.forEach(function(c){ MYLIVE_HOLD[c]=1; });
@@ -2450,7 +2450,7 @@ function viewOpen(){                         // 저장해 둔 값으로 바로 �
   setTimeout(viewLate,20000); ['touchstart','touchend','touchcancel'].forEach(function(t){ document.addEventListener(t,function(e){ VIEW.touch=e.touches.length>0; },{passive:true}); });
   try{
     var s=JSON.parse(lsGet('jview')); if(!s||s.v!==1||!MY.length) return;
-    LED0=s.led0; LED=s.led||LED0; SEL_YM=s.sel; START_YM=s.start; FIRST_YM=ymsOf(LED0)[0]; if(s.bench) benchSet(s.bench); calcRets(); retSet(s.M); VIEW.t=s.t; VIEW.old=true;
+    LED0=s.led0; LED=s.led||LED0; SEL_YM=s.sel; START_YM=s.start; FIRST_YM=ymsOf(LED0)[0]; if(s.bench) benchSet(s.bench); calcRets(); retSet(s.M); VIEW.t=s.t; VIEW.old=true; jumpAt(s.t);
     VIEW_DOCK.forEach(function(i,k){ putHtml($(i),s.dock[k]); }); myDock(true);
     if(paneNow()==='ret'){ history.scrollRestoration='manual'; showPane('ret'); }
   }catch(e){ LED=LED0=SEL_YM=START_YM=FIRST_YM=BENCH=null; calcRets(); retSet([]); VIEW.old=false; lsPut({jview:null}); }
@@ -2472,7 +2472,7 @@ function viewTurn(got){                      // 새 값으로 바꿔도 되나: 
   viewFree(); return true;
 }
 function viewFree(){ if(VIEW.old) pgPill(''); VIEW.hold=VIEW.old=false; }      // 저장해 둔 값에서 벗어남(다 왔거나, 내가 체결을 고쳤거나)
-function viewStale(){ pgPill('↻ '+new Date(VIEW.t+324e5).toISOString().slice(5,16).replace('T',' ')+' 값이에요 · 눌러서 다시',true); $('pg-pill').style.top=$('topbar')?$('topbar').offsetHeight+8+'px':''; }      // 최신을 못 받아 지난 값을 보이는 중(한국 시각). 위쪽 '나가기'와 탭을 안 가리게 그 아래에
+function viewStale(){ pgPill('↻ '+new Date(VIEW.t+324e5).toISOString().slice(5,16).replace('T',' ')+' 값이에요 · 눌러서 다시',true); var e=$('pg-pill'), bar=$('topbar'); if(!bar) return; e.style.position='absolute'; e.style.top='calc(100% + 8px)'; bar.appendChild(e); }      // 최신을 못 받아 지난 값을 보이는 중(한국 시각). '나가기'와 탭을 안 가리게 붙어 다니는 탭 줄 안에 넣어, 맨 위(날짜 줄이 보일 때)에서도 내린 뒤에도 늘 그 바로 아래
 function viewLate(){ if(!VIEW.hold) return; VIEW.late=true; if(DATA&&!START_BUSY) renderMy(); else if(VIEW.old) viewStale(); }      // 20초가 지나도 안 오면 못 받은 것으로 봄
 function retBusy(){ return VIEW.touch||!!(pgChart.on&&pgChart.on.i>=0&&pgChart.on.el.isConnected); }      // 손을 대고 있거나 그래프에서 고른 칸의 값을 보는 중
 function myRetRender(got){                   // 수익률 탭을 새 값으로: 처음 한 번, 그 뒤로는 체결·고른 달·장부가 바뀐 때만(시세만 바뀐 것은 그냥 둠). 못 받은 것이 있는 채로 그렸으면 다 왔을 때 한 번 더
@@ -2694,7 +2694,7 @@ function renderMy(){                             // 내 일지(?x=1)를 통째�
   card.style.display=XMODE?'block':'none'; if(!XMODE){ myDock(false); return; }
   var R=myCalc(), open=myOpen(R); myAsk(open);
   $('my-cnt').textContent=MY.length+'건'; mySellPick(); myList(); myRecRender(open);
-  var got=myGot(open); if(viewTurn(got)){ myHoldShow(open,R); myRetRender(got); }
+  var got=myGot(open); if(viewTurn(got)){ if(got==='ok') jumpAt(MYAT||(MYAT=Date.now())); myHoldShow(open,R); myRetRender(got); }
   try{ var sold=$('view-sold'); if(sold&&!sold.hidden) renderMySold(); }catch(e){}
 }
 function myHoldShow(open,R){                     // 아래 보유 창: 합계 · 종목 표 · 제목 줄
@@ -2845,6 +2845,6 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 </script>
 <script defer src="tk.js?v=5"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c1469154';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='a382728e';verOn(PB)})();</script>
 </body>
 </html>
