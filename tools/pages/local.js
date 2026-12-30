@@ -223,10 +223,11 @@ function myMode() {
 //@font 글꼴이 갈아 끼워지며 글자 자리가 흔들리지 않게(2026-12-30 사용자 "지금도 새로고침하면 자료가 흔들렸다가 제자리로와"): 기기 글꼴로 먼저 그렸다가 웹 글꼴이 읽히면 이름·점수 자리가 몇 픽셀씩 밀렸음.
 // 글꼴 표(css)를 이 기기에 두고 → 다음부터는 머리에서 바로 넣고(fontUse) → 글꼴까지 갖춘 뒤에 보임(fontShow). 처음 온 기기는 전처럼 먼저 보이고 나중에 바뀜. 가리는 모양은 theme.css의 .x-open
 var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
+var FONT_LATE=false;                         // 3초가 지나 먼저 보였나(그 뒤에는 자리를 다시 맞추지 않음)
 var FONT_HOLD=null, FONT_END=null;           // 그리기를 막아 두는 것 둘: 글꼴 css(fontHold) · 쪽 끝까지 읽기(#page-end)
 function fontOpen(late){                     // 가린 것과 글꼴 막음을 풀어 보임. late = 3초가 지나도 못 보인 때(setTimeout에서): js 파일 하나가 늦으면 쪽 끝을 못 읽어 #page-end가 안 풀리므로 그것도 치움(2026-12-30 Duet: 6초 늦으면 화면도 6초 늦었음)
   // 보통 때는 #page-end를 그냥 둠: 미리 치우면 브라우저가 보던 자리로 되돌리기 전에 한 번 칠해 다른 자리가 비침(2026-12-30 Duet, 종목 미국 탭)
-  document.documentElement.classList.remove('x-open'); if(FONT_HOLD) FONT_HOLD.remove(); if(late===true&&FONT_END) FONT_END.remove();
+  document.documentElement.classList.remove('x-open'); if(FONT_HOLD) FONT_HOLD.remove(); if(late===true){ FONT_LATE=true; if(FONT_END) FONT_END.remove(); }
 }
 function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U = 주소들)이 다 올 때까지 그리기를 막음 → 그동안 새로고침 전 화면이 그대로 남음. 내용을 숨기고 기다리면(visibility·display) 숨긴 만큼 빈 화면이 나옴(2026-12-30 사용자 "빈 화면 갔다가 그려짐")
   // 브라우저가 기다려 주는 것은 '다 못 받은 css'뿐이라, 그 파일들을 부르는 css를 둠(글꼴은 css가 아니라 버려지고, 받는 것은 위 fontPre와 같은 파일이라 한 번). 글꼴 쪽이 먼저 끝나게 작은 css 몇 개를 거쳐 조금 늦게 부름
@@ -270,6 +271,9 @@ function seatPut(name,k){                    // 맨 아래면 그렇게 적어, 
 }
 function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 {k, y, end}, 아니면 null(링크로 새로 열면 처음 자리)
   try{ var s=JSON.parse(sessionStorage.getItem(name)), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s; }catch(e){ return null; }
+}
+function seatId(){                           // 이 방문의 이름(뒤로 가기 목록의 자리마다 하나): 같은 쪽을 두 번 들렀어도 자리를 따로 기억(2026-12-30 Duet). 적을 수 없는 브라우저면 null → 자리는 브라우저에 맡김
+  try{ sessionStorage.setItem('seat-t','1'); var h=history.state||{}; if(!h.seat) history.replaceState(Object.assign({},h,{seat:Math.random().toString(36).slice(2,9)}),''); history.scrollRestoration='manual'; return history.state.seat; }catch(e){ history.scrollRestoration='auto'; return null; }      // 전에 'manual'로 둔 것이 새로고침 뒤에도 남아 있어 되돌려 놓음
 }
 function seatGo(s){ window.scrollTo(0,s.end?document.documentElement.scrollHeight:s.y); }
 

@@ -209,9 +209,10 @@ function myMode() {
   return on;
 }
 var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
+var FONT_LATE=false;                         // 3초가 지나 먼저 보였나(그 뒤에는 자리를 다시 맞추지 않음)
 var FONT_HOLD=null, FONT_END=null;           // 그리기를 막아 두는 것 둘: 글꼴 css(fontHold) · 쪽 끝까지 읽기(#page-end)
 function fontOpen(late){                     // 가린 것과 글꼴 막음을 풀어 보임. late = 3초가 지나도 못 보인 때(setTimeout에서): js 파일 하나가 늦으면 쪽 끝을 못 읽어 #page-end가 안 풀리므로 그것도 치움(2026-12-30 Duet: 6초 늦으면 화면도 6초 늦었음)
-  document.documentElement.classList.remove('x-open'); if(FONT_HOLD) FONT_HOLD.remove(); if(late===true&&FONT_END) FONT_END.remove();
+  document.documentElement.classList.remove('x-open'); if(FONT_HOLD) FONT_HOLD.remove(); if(late===true){ FONT_LATE=true; if(FONT_END) FONT_END.remove(); }
 }
 function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U = 주소들)이 다 올 때까지 그리기를 막음 → 그동안 새로고침 전 화면이 그대로 남음. 내용을 숨기고 기다리면(visibility·display) 숨긴 만큼 빈 화면이 나옴(2026-12-30 사용자 "빈 화면 갔다가 그려짐")
   if(!U.length) return;
@@ -251,6 +252,9 @@ function seatPut(name,k){                    // 맨 아래면 그렇게 적어, 
 }
 function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 {k, y, end}, 아니면 null(링크로 새로 열면 처음 자리)
   try{ var s=JSON.parse(sessionStorage.getItem(name)), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s; }catch(e){ return null; }
+}
+function seatId(){                           // 이 방문의 이름(뒤로 가기 목록의 자리마다 하나): 같은 쪽을 두 번 들렀어도 자리를 따로 기억(2026-12-30 Duet). 적을 수 없는 브라우저면 null → 자리는 브라우저에 맡김
+  try{ sessionStorage.setItem('seat-t','1'); var h=history.state||{}; if(!h.seat) history.replaceState(Object.assign({},h,{seat:Math.random().toString(36).slice(2,9)}),''); history.scrollRestoration='manual'; return history.state.seat; }catch(e){ history.scrollRestoration='auto'; return null; }      // 전에 'manual'로 둔 것이 새로고침 뒤에도 남아 있어 되돌려 놓음
 }
 function seatGo(s){ window.scrollTo(0,s.end?document.documentElement.scrollHeight:s.y); }
 function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
@@ -707,11 +711,12 @@ $('cv').addEventListener('pointerleave', function (ev) { if (ev.pointerType === 
 document.addEventListener('pointerdown', function (e) { if (e.target.tagName !== 'CANVAS' && e.pointerType !== 'touch') hideTip(); });
 // 기간 단추: 월봉 3년(36)·10년(120)·2003년부터 전체
 // 새로고침해도 보던 종목과 그래프 기간 그대로(2026-12-30 사용자 "어디서 새로고침하던 마지막 화면이 나와야해"): 고른 종목은 이 탭에서만, 기간은 이 기기에
-var SEAT_WAIT = false;                    // 자료가 없어 자리를 못 되돌림 → 처음 그린 뒤에
-function seatBack() {                     // 새로고침이나 뒤로 가기면 보던 자리로(그 사이 옮겼으면 그대로 둠)
-  SEAT_WAIT = !DATA; var s = DATA && seatGet('iseat', ''); if (s && !window.scrollY) seatGo(s);
+var SEAT_ID = seatId(), SEAT_WAIT = false, SEAT_HAND = false;      // WAIT 자료가 없어 자리를 못 되돌림 → 처음 그린 뒤와 그래프가 온 뒤에 · HAND 화면에 손을 댐(그 뒤로는 자리를 안 건드림)
+function seatBack() {                     // 새로고침이나 뒤로 가기면 보던 자리로
+  if (!DATA) SEAT_WAIT = true; var s = DATA && !SEAT_HAND && SEAT_ID && seatGet('iseat-' + SEAT_ID, ''); if (s) seatGo(s);
 }
-history.scrollRestoration = 'manual'; document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') seatPut('iseat', ''); });
+['touchstart', 'pointerdown', 'wheel', 'keydown'].forEach(function (t) { addEventListener(t, function () { SEAT_HAND = true; }, { passive: true, once: true }); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && SEAT_ID) seatPut('iseat-' + SEAT_ID, ''); });
 function selLast() { try { return sessionStorage.getItem('sel'); } catch (e) { return null; } }
 var RNG = +lsGet('rng') || 36; rngShow();
 function rngShow() {      // 기간 단추와 그래프 아래 글
@@ -789,13 +794,13 @@ function loadCharts(p) {
   CH_LOADING = true;
   (p || getT(API + '?ch=1', chOf)).then(function (c) {
     if (!c || !c.charts) throw 0;
-    CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); drawChart();
+    CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); drawChart(); if (SEAT_WAIT) seatBack();
     var mo = document.getElementById('sc-modal');
     if (SC_WAIT && mo.classList.contains('open')) showScore(SC_WAIT);
     if (!lsPut({ dataCh: c.t, dataChU: CHU })) lsPut({ dataCh: null, dataChU: null });   // 저장 공간이 모자라면 다음에 다시 받음
   }).catch(function () { CH_LOADING = false; drawChart(); if (SC_WAIT) { var w = SC_WAIT; SC_WAIT = null; showScore(w); } });
 }
-render();
+render(); seatBack();                                                                               // 뒤의 js 파일이 늦어도 보일 때부터 보던 자리(2026-12-30 Duet)
 if (CH_P) loadCharts(CH_P);
 if (cached) document.getElementById('upd').textContent += ' · 새 데이터 확인 중…';
 // 목록 받기. 받은 글자가 지금 그린 것과 같으면 다시 그리지 않고 '확인 중' 글만 지움(2026-12-14, 순위컷과 같음)
@@ -839,8 +844,8 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script>siteStats();</script>
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
-<script>fontShow(seatBack);</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='7aff06cf';verOn(PB)})();</script>
+<script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ea11f358';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
