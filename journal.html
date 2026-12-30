@@ -2524,7 +2524,7 @@ function myCarryEnd(ym){                     // 지난달에 못 산 추천을 �
 function myBoughtFor(ym){                    // ym의 말일 구매로 산 종목들의 이름: 그달 20일부터 산 것과, 새 달 초(다섯째 평일까지)에 산 것(미국을 판 돈으로 사거나 늦게 체결된 것)
   var nx=+nextYmOf(ym), end=myCarryEnd(nx), K={}; MY.forEach(function(t){ var m=ymOfDay(t.d); if(t.side==='B'&&(m===ym&&+String(t.d).slice(8,10)>=20||m===nx&&t.d<=end)) K[myKey(t)]=t.name||t.code; }); return Object.keys(K).map(function(k){ return K[k]; });
 }
-function myPlan(o){ return planCore(Object.assign({dep:0,fx:myFxNow(),picks:[],N:MYREC_N,fd:true},o)); }      // 예정 셈(planCore)을 내 일지 꼴로
+function myPlan(o){ return planCore(Object.assign({dep:0,fx:Math.round(myFxLive()),picks:[],N:MYREC_N,fd:true},o)); }      // 예정 셈(planCore)을 내 일지 꼴로. 환율은 지금 것(2026-12-30 사용자 "지금 환율 쓰게"), 1원 단위라 5초마다 숫자가 흔들리지 않음
 function myNotIn(L){ return function(h){ return !L.some(function(x){ return x.y===h.y; }); }; }
 function myDecide(o){                        // 한 달의 추천 {ym, holds, cash, rateUp, nc 후보}: 판매(P) → 남은 보유와 받을 돈으로 남은 자리만 구매(P2)
   var done=myBoughtFor(o.ym), left=Math.max(0,MYREC_N-done.length), dnx=nextYmOf(o.ym);      // 남은 자리만(2026-12-30 사용자 "추천이 잘못됐는데 3종목 추천하는데": 둘을 사고 넣었더니 셋을 새로 골랐음)
@@ -2882,9 +2882,9 @@ function myHashImport(){                         // 주소 뒤에 #addmy=<글자
   }catch(e){ alert('주소로 가져올 수 없는 글이에요.'); }
 }
 /* ── 내 일지 화면을 다시 그리는 차례(renderMy): 시세 받기 myAsk → 보유 종목마다 값 myHold → 글(한 줄 myHoldHtml · 합계 mySumHtml · 시세 출처 myBasis) → 누르기 myHoldBind(여기까지 myHoldShow) · 체결 목록 myList · 추천 · 내 수익률 myRetRender ── */
-function myAsk(open){                            // 보유 종목의 시세(달러 종목이 있으면 환율도)와 종목 목록을 받기 시작. 오면 다시 그림
+function myAsk(open){                            // 보유 종목의 시세(추천 셈에도 쓰는 환율까지)와 종목 목록을 받기 시작. 오면 다시 그림
   var codes=open.map(function(p){ return (p.code||'').toUpperCase(); }).filter(function(c){ return c; });
-  myFetchPx(codes); myLiveStart(uniq(codes.concat(open.some(function(p){ return p.cur==='USD'; })?['KRW=X']:[],MYCARRY))); if(!SYM) loadSym(function(){ renderMy(); });
+  myFetchPx(codes); myLiveStart(uniq(codes.concat(myRecNone(open)?[]:['KRW=X'],MYCARRY))); if(!SYM) loadSym(function(){ renderMy(); });
 }
 function myFxLive(){ var q=myLv('KRW=X'); return q&&q.px>0?q.px:myFxNow(); }      // 지금 환율(실시간, 없으면 장부의 마지막 달)
 function myHold(p,sl,fxBase){                    // 보유 종목 하나의 값 {p, i 시세, us 달러로 산 것, v 평가금(지금 팔면 받을 돈 sl, 시세가 없으면 null), pl 평가손익, au 평단(미국 달러·한국 원), part 손익 나눔, g 그래프에 넣을 것, s 산 때의 점수}
@@ -3149,7 +3149,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='3fb8f39f';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='19fb5a25';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
