@@ -430,7 +430,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-lv{font-size:11px;font-weight:700}
 .my-n{display:inline-block;border-radius:4px;font-variant-numeric:tabular-nums}.my-n.tk-up{animation:tkup 1s ease-out}.my-n.tk-dn{animation:tkdn 1s ease-out}
 @keyframes tkup{from{background:color-mix(in srgb,var(--buy) 40%,transparent)}to{background:transparent}}@keyframes tkdn{from{background:color-mix(in srgb,var(--sell) 40%,transparent)}to{background:transparent}}.my-lv.p{color:var(--buy)}.my-lv.n{color:var(--sell)}
-.xrec .my-card>*:not(#my-rec){display:none !important}.xrec #subtabs{display:none !important}.xmode:not(.xrec) #my-rec{display:none}.xrec #my-rec .my-h{margin-top:0 !important}
+.pg-sr{position:absolute;width:1px;height:1px;margin:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.xrec .my-card{border:none !important;margin-top:0;padding-top:0}.xrec #my-rec{border-top:none !important;margin-top:0 !important;padding-top:0 !important}.xrec .my-card>*:not(#my-rec){display:none !important}.xrec #subtabs{display:none !important}.xmode:not(.xrec) #my-rec{display:none}.xrec #my-rec .my-h{margin-top:0 !important}
 .xmode #start-card,.xmode #amt-card,.xmode .nav,.xmode #sum-card,.xmode #led-label,.xmode #led,.xmode #hold-sec,.xmode #hold-panel,.xmode .sub{display:none !important}
 .mt-tb tr.mt-cmp td{opacity:.9}.mt-tb tr.mt-cmp td:first-child{color:var(--mut);font-weight:600;padding-left:2px;white-space:nowrap}
 .pchips{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:2px 0 4px}.pchips .tgb{display:flex;gap:5px}.pchips .tgb button{min-width:28px;padding:3px 0;text-align:center;opacity:.55;text-decoration:line-through}.pchips .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.pchips .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.pchips .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}.pchips button{padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.pchips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -448,7 +448,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .rc-rt{display:flex;align-items:baseline;gap:10px;white-space:nowrap}.rc-pct{font-size:11.5px;font-weight:700;color:var(--acc)}
 .rc-r.clk{cursor:pointer}.rc-nm{font-weight:600}.my-rec .lr-c{padding:6px 0 10px}
 .rc-g{font-size:12px;font-weight:700;margin:10px 0 4px}.rc-g.s{color:var(--sell)}.rc-g.b{color:var(--buy)}.rc-g.w{color:var(--ma)}.rc-g.k{color:var(--mut)}
-.rc-r{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}.rc-r small{display:block;color:var(--mut);font-size:11.5px}.rc-r b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rc-r{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}.rc-r small{display:block;color:var(--mut);font-size:11.5px}.rc-r>div:first-child{flex:1 1 0;min-width:0}.rc-r>small{flex:0 0 100%}.rc-r .rc-one{display:flex}.rc-one>span:first-child{flex:0 1 auto}.rc-fee{flex:1 1 0;min-width:0;height:1.6em;overflow:hidden}.rc-fee::before{content:'';display:inline-block;width:1px}.rc-fee>span{display:inline-block;white-space:nowrap}.rc-r b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .my-auto{font-style:normal;font-size:10.5px;font-weight:700;color:var(--acc);margin-left:6px}.my-form label>em.my-auto{position:absolute;right:2px;top:0}.my-form label{position:relative}
 .my-form.h{display:none}.my-sbt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.my-sync button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-sync{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--mut);margin:-2px 0 10px}.my-sync button{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap}
@@ -669,9 +669,9 @@ canvas{display:block;width:100%;height:230px}
 .amt-kor{font-style:normal;font-size:12.5px;font-weight:700;color:var(--acc);text-align:right;min-height:1.2em}
 .amt-note{grid-column:1/-1;margin:0;font-size:11px;color:var(--mut);line-height:1.5}
 .nw{white-space:nowrap}#my-sync-t{white-space:pre-line}.my-stop{margin:4px 16px 8px;padding:8px 12px;border:1px solid var(--buy);border-radius:10px;color:var(--buy);font-size:12.5px;line-height:1.55;word-break:keep-all}
-#topbar{position:sticky;top:0;z-index:40;background:var(--bg);margin:-16px -16px 12px}#topbar .navtabs{position:static !important;margin:0 !important}#topbar ~ h1{margin-top:-2px !important;padding-bottom:13px !important}#topbar .x-exit{margin:8px auto 2px}
+#topbar{position:sticky;top:0;z-index:40;background:var(--bg);margin:-16px -16px 12px}#topbar .navtabs{position:static !important;margin:0 !important}#topbar ~ h1{margin-top:-2px !important;padding-bottom:13px !important}.jump .x-exit{margin:0 auto 0 0}@media (max-width:350px){#jump{font-size:10px}#jump a{margin-left:4px;padding:3px 5px;font-size:10.5px}#jump .x-exit{margin:0 auto 0 0}}
 .jump{display:flex;align-items:center;justify-content:flex-end;margin:-6px 0 20px;font-size:11px;color:var(--mut)}.jump #jump-day{line-height:1.25;text-align:right}.jump #jump-day span{display:inline-block;white-space:nowrap}.jump[hidden]{display:none}.jump a{margin-left:6px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--acc);font-size:11.5px;font-weight:600;text-decoration:none;white-space:nowrap}
-.x-exit{display:flex;width:fit-content;align-items:center;gap:6px;margin:6px auto 4px;padding:5px 11px;border-radius:999px;background:var(--chip);border:1px solid var(--line);color:var(--mut);font-size:12px;text-decoration:none}.x-exit b{color:var(--acc);font-weight:700}.x-exit[hidden]{display:none}
+.x-exit[hidden]{display:none}
 #amt-note{text-align:left}.amt-tb{border:none;border-collapse:collapse;margin:0 auto}.amt-tb td{border:none;padding:0;text-align:left;font-size:11.5px;line-height:1.7;color:var(--mut)}
 </style>
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
@@ -682,13 +682,12 @@ canvas{display:block;width:100%;height:230px}
 </head>
 <body><script>if(!myMode()||lsGet('jview')){ document.documentElement.classList.add('x-open'); setTimeout(fontOpen,3000,true); }      // 일반 일지는 늘(다른 탭을 보다 새로고침하면 틀에 든 매매일지가 비쳤음, 2026-12-30 사용자), 내 일지: 저장해 둔 값으로 그릴 때까지(viewOpen, 0.1~0.3초) 일반 일지의 첫 모양이 비치지 않게. 화면 코드가 고장 나도 3초 뒤엔 보임</script>
 <main>
-  <div id="jump" class="jump" hidden><span id="jump-day"></span><a href="/household/">📒 가계부</a><a href="/todo/">✅ 할 일</a></div>
+  <div id="jump" class="jump" hidden><a id="x-exit" class="x-exit" href="journal.html?x=0" hidden>내 일지 나가기 ✕</a><span id="jump-day"></span><a href="/household/">📒 가계부</a><a href="/todo/">✅ 할 일</a></div>
   <div id="topbar">
-  <a id="x-exit" class="x-exit" href="journal.html?x=0" hidden>👤 내 일지 보는 중 <b>나가기 ✕</b></a>
   <div class="navtabs"><a class="ntab" href="index.html">📈 종목</a><a class="ntab on" href="#" data-p="log">📒 매매일지</a><a class="ntab" href="#" data-p="ret">📊 수익률</a><a class="ntab" href="backtest.html">🧪 백테스트</a></div>
   <div id="my-stop" class="my-stop" role="alert" hidden></div>
   </div>
-  <h1 id="pg-title">매매일지</h1>
+  <h1 id="pg-title" class="pg-sr">매매일지</h1><!-- 위 탭과 같은 글이라 화면에는 안 보임(2026-12-31 사용자), 화면 읽어 주는 기능용 -->
   <div class="sub"><div><span id="dep-label">첫달 100만원 · 월 100만원</span><span id="sell-label" style="display:none"> · 매수 10이평 돌파 · 매도 한국 6이평·미국 10이평 이탈 · tp2x트레일 · 국채10년 금리 유예2달</span> ·</div><div><span id="strat-label">10이평 돌파 후 +10% 이상 + 5&gt;10&gt;20 정배열 매수(외국인·기관 같은 방향인 한국 종목 제외) · tp2x트레일 · 한국 6이평/미국 10이평 이탈 금리유예2달 · 말일 종가에 판매·구매(같은 날)</span> · 비용·세금 반영</div></div>
 
   <div class="subtabs" id="subtabs"><button type="button" data-v="how">📖 매매방법</button><button type="button" data-v="hist" class="on">🧾 거래내역 보기</button><button type="button" data-v="sold">💰 매도 거래 내역</button></div>
@@ -2572,7 +2571,7 @@ function myCarryHtml(L,R){                   // 지난달에서 이어지는 칸
   var m=(R.ym%100)+'월', S=R.P.sells; return (S.length?recHead('s',m+' 말일 판매 · 아직 안 판 '+S.length+'종목')+S.map(function(x){ return myRecHold(L,R,x,true,mySellSay(x)); }).join(''):'')+(R.buy?myRecBuys(L,R):'');
 }
 function myRecBuyRow(L,R,x,cash){            // 살 종목 한 줄
-  return myRecCand(L,R,x,{pct:(x.amt/cash*100).toFixed(1)+'%',right:won(x.amt),sub:x.sh+'주 × '+pxS(x.px,x.us)+(x.us?' (환율 '+pgNum(Math.round(x.fxUsed||0))+') · 1주당 ≈ '+won(x.px*(x.fxUsed||0)):'')+' · 수수료 '+won(x.fee)+(x.only1?' · 1주 값이 몫보다 커서 1주만':'')});
+  return myRecCand(L,R,x,{pct:(x.amt/cash*100).toFixed(1)+'%',right:won(x.amt),sub:x.sh+'주 × '+pxS(x.px,x.us)+(x.us?' (환율 '+pgNum(Math.round(x.fxUsed||0))+') · 1주당 ≈ '+won(x.px*(x.fxUsed||0)):'')+(x.only1?' · 1주 값이 몫보다 커서 1주만':''),fee:'수수료 '+won(x.fee)});
 }
 function myRecBuyTitle(R,n){                 // 구매 칸의 제목: 이번 달은 '잠정', 이어지는 것은 언제까지인지
   var m=(R.ym%100)+'월 말일 구매'; if(!R.left) return m+' 추천 (잠정 · 끝)';
@@ -2580,8 +2579,8 @@ function myRecBuyTitle(R,n){                 // 구매 칸의 제목: 이번 달
 }
 function myRecBuys(L,R){                     // 사는 쪽: 쓸 수 있는 돈 → 살 후보(지금 · 미국을 판 뒤) → 안 사는 후보(1주 값이 큼 · 차례가 안 옴). 셋을 더하면 제목의 후보 수(2026-12-29 사용자 "후보가 7개인데 화면에 보이는건 5개야")
   var cash=R.P.cash1, B=R.P2, n=B.buys.length+B.skipped.length+B.rest.length, m=R.ym%100, now=B.buys.filter(function(x){ return !x.later; }), late=B.buys.filter(function(x){ return x.later; }), rows=function(X){ return X.map(function(x){ return myRecBuyRow(L,R,x,cash); }).join(''); };
-  var h=recHead('b',myRecBuyTitle(R,n))+(R.done.length?recNote((R.until?m+'월 몫으로':'이번 달에')+' 산 '+R.done.length+'종목: '+R.done.map(esc).join(' · ')+'<small>한 달에 '+MYREC_N+'종목까지라 '+(R.left?R.left+'종목만 더 골라요':'이번 달 구매는 끝났어요')+'</small>'):'')
-    +'<div class="rc-r"><div>구매에 쓸 수 있는 돈<small>내 현금 + 판매 추천 수령액'+(B.usCash?' · 이 가운데 '+won(B.usCash)+'은 미국 주식을 판 뒤에':'')+'</small></div><div class="rc-rt">'+(cash>0&&B.buys.length?'<span class="rc-pct">구매 '+(sumAmt(B.buys)/cash*100).toFixed(1)+'%</span>':'')+'<b>'+won(cash)+'</b></div></div>';
+  var h=recHead('b',myRecBuyTitle(R,n))+(R.done.length?recNote((R.until?m+'월 몫으로':'이번 달에')+' 산 '+R.done.length+'종목: '+R.done.map(esc).join(' · ')):'')
+    +'<div class="rc-r"><div>구매에 쓸 수 있는 돈</div><div class="rc-rt">'+(cash>0&&B.buys.length?'<span class="rc-pct">구매 '+(sumAmt(B.buys)/cash*100).toFixed(1)+'%</span>':'')+'<b>'+won(cash)+'</b></div><small>내 현금 + 판매 추천 수령액 + 배당금'+(B.usCash?' · 이 가운데 '+won(B.usCash)+'은 미국 주식을 판 뒤에':'')+'</small></div>';
   if(!R.left) return h; if(cash<=0) return h+recNote('구매에 쓸 돈이 없어서 구매 추천은 하지 않아요<small>내 현금이 0 이하예요(판매 추천 수령액을 더해도 부족해요)</small>');
   return h+(rows(now)+(late.length?recHead('b','미국 주식을 판 뒤 '+(R.until?'':(m%12+1)+'월 첫 거래일에 ')+'살 것')+rows(late):'')
       ||recNote(R.nc.length?'지금 돈으로 살 수 있는 후보가 없어요':'이번 달 확정 후보가 아직 없어요(월말에 정해져요)'))
@@ -2602,8 +2601,8 @@ function recFold(id,cls,t,h){                 // 접어 두는 묶음: 제목 t�
 function recHead(cls,t){ return '<div class="rc-g '+cls+'">'+t+'</div>'; }
 function myRecLine(L,o){                     // 한 줄: 이름 · 점수 칩 · 설명 · 오른쪽 금액, 그 아래 접힌 그래프. o = {name, us, score, no 점수가 없을 때 까닭, sub, pct, right, g 그래프(drawRow의 a), sc 점수 나무(myTree의 a)}
   var i=L.push(o)-1;
-  return '<div class="rc-r'+(o.g?' clk" data-g="'+i:'')+'"><div><span class="rc-nm">'+esc(o.name)+'</span>'+usIn(o.us)+(o.score!=null?' <span class="lr-sc" data-rs="'+i+'">'+o.score+'</span>':o.no?noSc(o.no):'')+(o.sub?'<small>'+o.sub+'</small>':'')+'</div>'
-    +(o.right?'<div class="rc-rt">'+(o.pct?'<span class="rc-pct">'+o.pct+'</span>':'')+'<b>'+o.right+'</b></div>':'')+'</div>'+(o.g?foldBox():'');
+  return '<div class="rc-r'+(o.g?' clk" data-g="'+i:'')+'"><div><span class="rc-nm">'+esc(o.name)+'</span>'+usIn(o.us)+(o.score!=null?' <span class="lr-sc" data-rs="'+i+'">'+o.score+'</span>':o.no?noSc(o.no):'')+'</div>'
+    +(o.right?'<div class="rc-rt">'+(o.pct?'<span class="rc-pct">'+o.pct+'</span>':'')+'<b>'+o.right+'</b></div>':'')+(o.sub?'<small'+(o.fee?' class="rc-one"><span>'+o.sub+'</span><span class="rc-fee"><span>&nbsp;· '+o.fee+'</span></span>':'>'+o.sub)+'</small>':'')+'</div>'+(o.g?foldBox():'');      // 설명은 오른쪽 금액 밑까지 줄 전체를 씀. fee(수수료)는 한 줄에 안 들어가면 숨김(2026-12-31 사용자 "만일 넘어가면 수수료를 빼")
 }
 function myRecHold(L,R,x,sell,o){            // 보유 종목 한 줄: 구매 당시 점수, 산 달부터의 월봉(sell이면 이달에 판다고 표시)
   var b=myBought(x.y,+x.buyYm,x.name); return myRecLine(L,Object.assign({name:x.name||x.y,us:isUSy(x.y),score:b?b.score:null,no:noScWhy(),sc:b,g:{y:x.y,end:R.ym,buy:+x.buyYm,sell:sell?R.ym:null}},o));
@@ -2616,7 +2615,7 @@ function myRecCand(L,R,x,o){                 // 후보 한 줄: 돌파한 달 �
 function mySellSay(x){ return {sub:esc(REASON[x.reason]||x.reason)+' · 내 원가 대비 '+pc(x.ret),right:won(x.amt)}; }      // 팔 종목의 까닭과 받을 돈
 function myRecSells(L,R){                    // 보유 쪽: 이달 말 판매 → 유예 중 → 계속 보유 → 판단 못 함
   var P=R.P, rows=function(X,sell,o){ return X.map(function(x){ return myRecHold(L,R,x,sell,o(x)); }).join(''); };
-  return recHead('s','판매 추천 (이달 말 종가 기준 · '+P.sells.length+'종목)')+(rows(P.sells,true,mySellSay)||recNote('이달 말에 팔 종목이 없어요'))
+  return recHead('s','판매 추천 (이달 말 종가 기준 · '+P.sells.length+'종목)')+rows(P.sells,true,mySellSay)      // 없으면 제목의 0종목으로만 알림(2026-12-31 사용자)
     +(P.watch.length?recHead('w','유예 중 (다음 달에도 판매 기준 이평 아래면 매도)')+rows(P.watch,false,function(){ return {sub:'지금 판매 기준 이평 아래 · 이번 달 말 종가에 따라 달라져요'}; }):'')
     +(R.keep.length?recFold('my-rec-b','k','계속 보유 ('+R.keep.length+'종목)',rows(R.keep,false,function(){ return {sub:'이번 판단에서는 팔지 않아요'}; })):'')
     +(R.nobars.length?recHead('k','판단 못 함 (월봉 자료 없음)')+recNote(R.nobars.map(function(p){ return esc(p.name||p.code)+noSc(myNoScoreText(p.code)); }).join('<br>')+'<small>종목 이름을 검색해서 고르면 코드가 자동으로 채워져요</small>'):'');
@@ -2639,7 +2638,7 @@ function myRecRender(open,turn){             // 구매추천 탭 그리기: 마�
   var R=none||!turn||!DATA?null:myRecCompute(open); VIEW.rec=none||!!R; if(none||R) when.textContent=R?(R.ym%100)+'월 말일 판단 · 같은 날 판매·구매':'';      // 해를 빼서 폰에서도 마감 직전 모드 버튼과 한 줄로(2026-12-31 사용자)
  
   if(!R) putHtml(host,'<p class="amt-note">'+(none?'보유 종목을 입력하거나 내 현금을 넣으면 이번 달 판매·구매 추천이 나와요.':LOST?'추천에 드는 자료를 못 받았어요. 위의 띠(↻)를 누르면 다시 받아요.':'추천을 계산하는 중… (후보·월봉을 불러오는 중이에요)')+'</p>');
-  else if(putHtml(host,(R.prev?myCarryHtml(L,R.prev):'')+myRecSells(L,R)+myRecBuys(L,R)+'<p class="amt-note" style="margin:8px 0 0">잠정 추천이에요. 이달 말 종가가 확정되면 바뀔 수 있고, 후보는 점수 순으로 정해요. 종목 이름을 누르면 월봉 그래프, 점수를 누르면 점수 근거가 나와요. 매매 실행은 직접 하세요(이 화면은 추천만 해요).</p>')) myRecBind(host,L);
+  else if(putHtml(host,(R.prev?myCarryHtml(L,R.prev):'')+myRecSells(L,R)+myRecBuys(L,R))) myRecBind(host,L);
 }
 var MYRM={}, MT_PICKED=null;                 // MT_PICKED 월별 표에서 누른 단추. MYRM = 내 체결로 계산한 월별 수익률 {YYYYMM: 수익률} (월별 수익률 그래프·표에서도 씀)
 function myMonthlyRet(){                       // 내 체결로 만든 월별 수익률: 월말 보유 평가금(월봉 종가·환율)과 그달 매수·매도로 계산 — 수익 = (월말 평가금 + 판 돈 + 그달 배당 − 월초 평가금 − 산 돈) ÷ (월초 평가금 + 산 돈)
@@ -3053,7 +3052,7 @@ function myFormTrade(){                      // 입력칸 → 체결 하나(배�
   return {id:Date.now(),d:$('my-d').value,side:MY_SIDE,name:txt('my-n'),code:txt('my-k').toUpperCase(),qty:num('my-q'),px:num('my-p'),cur:$('my-c2').value,fx:$('my-c2').value==='USD'?num('my-fx'):1,fee:num('my-f'),tax:num('my-t2')};
 }
 function pgDraft(){                           // 아직 넣지 않은 체결이나 배당을 적어 두었나(pgBusy가 부름): 커서만 빼도 새 판이나 새 장부로 새로고침되며 적던 것이 사라졌음(2026-12-30 교차 검증)
-  return XMODE&&['my-n','my-k','my-q','my-p','my-am','dv-in'].some(function(id){ var e=$(id); return !!e&&e.value!==''; });
+  return XMODE&&['my-n','my-k','my-q','my-p','my-am','dv-in'].some(function(id){ var e=$(id); return !!e&&e.value!==''&&e.value!==e.dataset.done; });      // done = 넣은 뒤 이어서 넣으라고 남겨 둔 종목 이름과 코드(적는 중이 아님, 2026-12-31 Duet)
 }
 function myTradeBad(t){                      // 넣을 수 없는 까닭(괜찮으면 '')
   if(!t.d) return '날짜를 넣어 주세요.';
@@ -3066,7 +3065,7 @@ function myTradeBad(t){                      // 넣을 수 없는 까닭(괜찮�
 }
 function myAdd(){                            // 체결 추가: 칸 읽기 → 검사 → 저장 → 칸 비우기
   var t=myFormTrade(), bad=myTradeBad(t); $('my-msg').textContent=bad; if(bad) return;
-  var v=myPush([t]); ['my-q','my-p','my-f','my-t2','my-am'].forEach(function(id){ $(id).value=''; $(id).dataset.man=''; }); $('my-fx').dataset.man=''; myFxFill(); myAutoFee(); $('my-msg').textContent=myCashSay(v);
+  var v=myPush([t]); ['my-q','my-p','my-f','my-t2','my-am'].forEach(function(id){ $(id).value=''; $(id).dataset.man=''; }); $('my-fx').dataset.man=''; ['my-n','my-k'].forEach(function(id){ $(id).dataset.done=$(id).value; }); myFxFill(); myAutoFee(); $('my-msg').textContent=myCashSay(v);
 }
 function myPaste(ok,run,help){               // 백업 칸에 붙여 넣은 체결 목록을 읽어 run. 꼴이 틀리면(ok가 아니면) 알림
   try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)||!ok(a)) throw 0; run(a); }catch(e){ alert('불러올 수 없는 글이에요. '+help); }
@@ -3187,7 +3186,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='80400b31';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='b7dc489f';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
