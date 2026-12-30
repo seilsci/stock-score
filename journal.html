@@ -2989,10 +2989,13 @@ function wireMyCash(){                       // 내 현금 칸과 부호 단추
   $('my-cash-s').onclick=function(ev){ ev.stopPropagation(); var r=this.getBoundingClientRect(); if(ev.detail>0&&(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)) return;     // 버튼 위를 누른 경우에만 부호를 바꿈(다른 곳을 눌러 대신 눌린 클릭은 무시)
     CASHSIGN=-CASHSIGN; cashSignSave(); myCashHand(CASHSIGN*Math.abs(MYCASH)); };      // 저장된 금액의 부호만(칸의 숫자로 하면 만원 아래가 사라졌음)
   capAmt(el);
-  var typed=false, same=function(){ if(typed&&el.value!==''&&(+el.value<0?-1:CASHSIGN)*man()===Math.trunc(MYCASH/10000)){ typed=false; myCashHand(MYCASH); } };      // 같은 금액을 다시 쳐도 '이 금액이 맞다'는 뜻(값이 같으면 change가 안 일어남). 만원 아래는 그대로
-  el.addEventListener('keydown',function(ev){ if(ev.key==='Enter') same(); }); el.addEventListener('blur',same);
+  var typed=false, same=function(){      // 화면의 만원 값과 같은 금액을 쳤으면 '이 금액이 맞다'는 뜻: 만원 아래까지 그대로 두고 맞춘 것으로 → 그랬으면 true
+    var now=Math.trunc(MYCASH/10000); if(el.value===''||(+el.value<0?-1:CASHSIGN)*man()!==now) return false; typed=false; myCashHand(MYCASH); return true;
+  }, again=function(){ if(typed) same(); };      // 글이 그대로면 change가 안 일어나 엔터와 벗어날 때 따로 봄
+  el.addEventListener('keydown',function(ev){ if(ev.key==='Enter') again(); }); el.addEventListener('blur',again);
   el.addEventListener('input',function(){ typed=true; var v=(+el.value<0?-1:CASHSIGN)*man(); $('my-cash-k').textContent=v!==0?korSigned(v):''; });
-  el.addEventListener('change',function(){ typed=false; if(+el.value<0){ CASHSIGN=-1; cashSignSave(); } myCashSet(man()); });
+  el.addEventListener('change',function(){ typed=false; if(el.validity.badInput){ myCashShow(true); return; } if(same()) return;      // '-'만 친 것처럼 숫자가 아니면 원래 금액으로
+    if(+el.value<0){ CASHSIGN=-1; cashSignSave(); } myCashSet(man()); });
 }
 function wireMyName(){                       // 종목명 칸: 치면 찾기, 엔터는 맨 위 것, 칸을 떠나면 목록 닫기(누를 틈 0.25초)
   var el=$('my-n'), box=$('my-ac');
@@ -3147,7 +3150,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='20c1f439';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ae04aff8';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
