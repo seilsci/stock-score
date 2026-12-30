@@ -2112,7 +2112,7 @@ function getState(){ return {v:1,trades:MY,del:MYDEL,init:AMT.init,dep:AMT.dep,c
 function mergeState(a,b){                     // a=이 기기, b=서버: 체결은 합치고(지운 것은 계속 지움), 금액·시작 시점은 더 늦게 바꾼 쪽을 따름
   var del={}; (a.del||[]).concat(b.del||[]).forEach(function(i){ del[i]=1; });
   var seen={}, tr=[]; (a.trades||[]).concat(b.trades||[]).forEach(function(t){ if(del[t.id]||seen[t.id]) return; seen[t.id]=1; tr.push(t); });
-  var S=(a.sts||0)>=(b.sts||0)?a:b, cash=(S.cash||0)-myDivCash(S.trades||[])+myDivCash(tr);      // 현금은 늦게 고친 쪽 것에, 다른 기기에서 체크한 배당만큼을 더하거나 뺌(체결처럼 합쳐지게, 2026-12-30 Duet)
+  var S=(a.sts||0)>=(b.sts||0)?a:b, cash=(S.cash||0)-myCashFlow(S.trades||[])+myCashFlow(tr);      // 현금은 늦게 고친 쪽 것에, 다른 기기에서 넣은 체결·배당만큼을 더하거나 뺌(체결처럼 합쳐지게, 2026-12-30 Duet)
   return {v:1,trades:tr,del:Object.keys(del).map(Number),init:S.init==null?null:S.init,dep:S.dep==null?null:S.dep,cash:cash,start:S.start||null,sts:Math.max(a.sts||0,b.sts||0)};
 }
 function sameState(a,b){ return JSON.stringify(a)===JSON.stringify(b); }
@@ -2300,10 +2300,19 @@ function myDivBind(box,L){                    // 누르기: 네모(칸 열기 ·
   var ok=$('dv-ok'); if(!ok) return; $('dv-no').onclick=function(){ turn(''); };
   var save=function(){ var v=$('dv-in').value; if(v===''||!(+v>=0)){ $('dv-in').focus(); return; } var e=of(MYDIV_OPEN); MYDIV_OPEN=''; myDivPay(e,+v,myDay()); }; ok.onclick=save; $('dv-in').onkeydown=function(ev){ if(ev.key==='Enter') save(); };
 }
-function myDivPay(e,amt,day){ MY.push({id:Date.now(),d:day,side:'D',name:e.name,code:e.code||'',qty:0,px:0,cur:'KRW',fx:1,fee:0,tax:0,amt:Math.round(amt),ex:e.ex,c:1}); mySave(); myCashPut(MYCASH+Math.round(amt)); }      // 받은 것으로 저장하고 내 현금에 더함(c = 현금에 더했다는 표시, 2026-12-30 사용자 "배당 체크하면 그 금액을 100만원에 자동으로 더해지게")
-function myDivCash(L){                       // 체결 L 가운데 내 현금에 더해 둔 배당(c)의 합. 두 기기에서 같은 배당을 넣었으면 나중 것 하나만
-  var M={}; L.forEach(function(t){ if(t.side==='D'&&t.c&&(!M[t.ex]||t.id>M[t.ex].id)) M[t.ex]=t; }); return Object.keys(M).reduce(function(s,k){ return s+(+M[k].amt||0); },0);
+function myDivPay(e,amt,day){ myPush([{id:Date.now(),d:day,side:'D',name:e.name,code:e.code||'',qty:0,px:0,cur:'KRW',fx:1,fee:0,tax:0,amt:Math.round(amt),ex:e.ex}]); }      // 받은 것으로 저장하고 내 현금에 더함(2026-12-30 사용자 "배당 체크하면 그 금액을 100만원에 자동으로 더해지게")
+/* 체결과 내 현금(2026-12-30 사용자 "사면 빠지고 팔면 더해지게"): 현금에 더하거나 뺀 체결에는 표시 c를 붙여, 지우거나 다른 기기와 합칠 때 그만큼 되돌림. 표시가 없는 것(전에 넣은 것·열흘 넘은 것·백업에서 가져온 것)은 현금을 안 건드림 */
+function myCashOf(t){                         // 체결 하나로 내 현금이 달라지는 금액(원): 산 것은 −(값+수수료), 판 것은 값−수수료−세금, 배당은 입금액
+  if(t.side==='D') return +t.amt||0; var a=myAmt(t), f=t.fee||0; return Math.round(t.side==='B'?-(a+f):a-f-(t.tax||0));
 }
+function myCashFlow(L){                       // 표시 c가 있는 체결들이 내 현금을 바꾼 합. 두 기기에서 같은 배당(ex)을 넣었으면 나중 것 하나만
+  var M={}; L.forEach(function(t){ if(!t.c) return; var k=t.side==='D'&&t.ex||'#'+t.id; if(!M[k]||t.id>M[k].id) M[k]=t; }); return Object.keys(M).reduce(function(s,k){ return s+myCashOf(M[k]); },0);
+}
+function myRecent(t){ return t.d>=myDay(10); }      // 요즘 체결인가(옛날 것을 뒤늦게 적을 때는 이미 현금에 들어 있음)
+function myPush(L){                           // 체결을 더하고 요즘 것이면 내 현금에도 → 현금이 달라진 금액
+  L.forEach(function(t){ delete t.c; if(myRecent(t)) t.c=1; MY.push(t); }); var v=myCashFlow(L); mySave(); if(v) myCashPut(MYCASH+v); else renderMy(); return v;
+}
+function myCashSay(v){ return v?'내 현금'+(v<0?'에서 '+won(-v)+'을 뺐어요.':'에 '+won(v)+'을 더했어요.'):''; }      // 현금이 달라졌다는 글
 function myDivTrades(){                       // 체결 목록에 넣을 배당 줄(받은 날, 아직이면 배당락일에). est = 아직 안 받은 예상
   return myDivList().map(function(e,i){ return e.got?Object.assign({},e.got,{dv:e.ex?e:null}):{id:-1-i,d:e.d,side:'D',name:e.name,code:e.code,amt:e.est,est:true,dv:e}; });
 }
@@ -2503,18 +2512,59 @@ function myRecCands(rows,nobars){            // 이달 말에 살 후보(점수 
   return (C?C.nc:nextRows(rows).map(function(r){ return candOf(r,localScore(rowKey(r),r)??+r['점수']); })).filter(function(c){ return !held[coKeyN(c.name,c.y)]; });
 }
 var MYREC_N=4;                               // 한 달에 사는 종목 수(규칙, notes/13)
-function myBoughtNow(ym){                    // 이번 달 말일 구매로 이미 산 종목들의 이름. 20일부터 산 것만(달 초에 적힌 것은 지난달 말일 주문이 늦게 체결된 것)
-  var K={}; MY.forEach(function(t){ if(t.side==='B'&&ymOfDay(t.d)===ym&&+String(t.d).slice(8,10)>=20) K[myKey(t)]=t.name||t.code; }); return Object.keys(K).map(function(k){ return K[k]; });
+function myCarryEnd(ym){                     // 지난달에 못 산 추천을 보여 주는 마지막 날: 새 달 ym의 다섯째 평일(1월 1일은 빼고, 2026-12-30 사용자가 정함) → 'yyyy-mm-dd'
+  var y=Math.floor(ym/100), m=ym%100, n=0; for(var d=1;d<=12;d++){ var w=new Date(Date.UTC(y,m-1,d)).getUTCDay(); if(w&&w<6&&!(m===1&&d===1)&&++n===5) break; } return y+'-'+(m<10?'0':'')+m+'-'+(d<10?'0':'')+d;
 }
-function myRecCompute(open){                 // 이번 달 추천 셈: 보유로 이달 말 판매(P) → 남은 보유와 받을 현금으로 구매(P2). 후보·비용을 아직 못 받았으면 null
-  var api=MYREC.api, ym=myThisYm(), dnx=nextYmOf(ym), fx=myFxNow(), nobars=[], holds=[], done=myBoughtNow(ym), left=Math.max(0,MYREC_N-done.length); if(!api||!COSTS||!api.rows) return null;      // left = 이번 달에 더 살 자리(2026-12-30 사용자 "추천이 잘못됐는데 3종목 추천하는데": 둘을 사고 넣었더니 셋을 새로 골랐음)
-  var plan=function(o){ return planCore(Object.assign({dep:0,fx:fx,picks:[],N:left||MYREC_N,fd:true},o)); }, notIn=function(L){ return function(h){ return !L.some(function(x){ return x.y===h.y; }); }; };
+function myBoughtFor(ym){                    // ym의 말일 구매로 산 종목들의 이름: 그달 20일부터 산 것과, 새 달 초(다섯째 평일까지)에 산 것(미국을 판 돈으로 사거나 늦게 체결된 것)
+  var nx=+nextYmOf(ym), end=myCarryEnd(nx), K={}; MY.forEach(function(t){ var m=ymOfDay(t.d); if(t.side==='B'&&(m===ym&&+String(t.d).slice(8,10)>=20||m===nx&&t.d<=end)) K[myKey(t)]=t.name||t.code; }); return Object.keys(K).map(function(k){ return K[k]; });
+}
+function myPlan(o){ return planCore(Object.assign({dep:0,fx:myFxNow(),picks:[],N:MYREC_N,fd:true},o)); }      // 예정 셈(planCore)을 내 일지 꼴로
+function myNotIn(L){ return function(h){ return !L.some(function(x){ return x.y===h.y; }); }; }
+function myDecide(o){                        // 한 달의 추천 {ym, holds, cash, rateUp, nc 후보}: 판매(P) → 남은 보유와 받을 돈으로 남은 자리만 구매(P2)
+  var done=myBoughtFor(o.ym), left=Math.max(0,MYREC_N-done.length), dnx=nextYmOf(o.ym);      // 남은 자리만(2026-12-30 사용자 "추천이 잘못됐는데 3종목 추천하는데": 둘을 사고 넣었더니 셋을 새로 골랐음)
+  var P=myPlan({nowYm:o.ym,lastYm:myPrevYm(o.ym),holds:o.holds.filter(function(h){ return h.buyYm<=o.ym; }),cash:o.cash,rateUp:o.rateUp,cands:[]}), rest=o.holds.filter(myNotIn(P.sells));
+  var P2=myPlan({nowYm:dnx,lastYm:o.ym,holds:rest,cash:P.cash1,rateUp:false,cands:left?o.nc:[],N:left||MYREC_N}); myLater(P,P2);
+  return {ym:o.ym,dnx:dnx,P:P,P2:P2,keep:rest.filter(myNotIn(P.watch)),rest:rest,nc:o.nc,done:done,left:left};
+}
+function myLater(P,P2){                      // 미국을 팔아야 살 수 있는 한국 종목에 later 표시: 한국 말일 장(15:20)은 미국 장이 끝나기 전이라, 지금 있는 돈과 한국을 판 돈으로 점수 순으로 되는 데까지만 그날 사고 나머지는 새 달 첫 거래일에(빚은 안 씀, 2026-12-30 사용자)
+  var us=0, now=P.cash0; P.sells.forEach(function(x){ if(x.us) us+=x.amt; else now+=x.amt; }); P2.usCash=us; if(!us) return;
+  P2.buys.forEach(function(x){ if(x.us) return; if(x.amt<=now) now-=x.amt; else x.later=true; });
+}
+function myCarry(holds){                     // 지난달 말일에 못 산 자리가 남았으면 그 추천(없으면 null). 후보와 차례는 서버가 적어 둔 말일 것 그대로, 값은 지금 것
+  var ym=myThisYm(), pm=myPrevYm(ym), K=(MYREC.api.picks||{})[pm]; MYCARRY=[]; if(!K||!K.rows||!K.rows.length||myDay()>myCarryEnd(ym)||myBoughtFor(pm).length>=MYREC_N) return null;
+  var now={}; MYREC.api.rows.forEach(function(r){ var k=rowKey(r); if(!now[k]||r['차트']) now[k]=r; }); MYCARRY=K.rows.map(function(r){ return String(r['코드']).toUpperCase(); });
+  var nc=K.rows.slice().sort(function(a,b){ return b['점수']-a['점수']; }).map(function(r){ var w=now[rowKey(r)], q=myLv(r['코드'])||myLv(yfCode(r['코드'])), c=candOf(Object.assign({},r,w&&w['차트']?{'차트':w['차트']}:{}),+r['점수']); c.px=q&&q.px>0?q.px:w?+w['최근종가']:c.px; return c; });
+  return Object.assign(myDecide({ym:pm,holds:holds,cash:MYCASH,rateUp:K.up===true,nc:nc}),{until:myCarryEnd(ym)});
+}
+var MYCARRY=[];                              // 이어지는 추천의 후보 코드(시세를 같이 받음, myAsk)
+function myRecCompute(open){                 // 이번 달 추천 셈(지난달 것이 남았으면 그것부터: prev). 후보·비용을 아직 못 받았으면 null
+  var api=MYREC.api, ym=myThisYm(), nobars=[], holds=[]; if(!api||!COSTS||!api.rows) return null;
   open.forEach(function(p){ var y=myBarKey(p.code); if(!y) nobars.push(p); else holds.push({y:y,name:p.name||p.code,buyYm:ymOfDay(p.open||'')||ym,buyPx:p.cost/p.qty,curPx:0,sh:p.qty,basis:p.cost,score:null}); });
   myNeedBars(nobars); myLivePatch(open);
   try {
-    var P=plan({nowYm:ym,lastYm:myPrevYm(ym),holds:holds,cash:MYCASH,rateUp:api.rateUp===true,cands:[]}), rest=holds.filter(notIn(P.sells)), nc=myRecCands(api.rows,nobars);
-    return {ym:ym,dnx:dnx,P:P,P2:plan({nowYm:dnx,lastYm:ym,holds:rest,cash:P.cash1,rateUp:false,cands:left?nc:[]}),done:done,left:left,keep:rest.filter(notIn(P.watch)),nobars:nobars,nc:nc};
+    var prev=myCarry(holds), nc=myRecCands(api.rows,nobars).filter(function(c){ var d=c.row&&c.row['기준일']; return !d||ymOfDay(d)===ym; });      // 새 달 첫 장이 끝나기 전에는 시트가 아직 지난달 후보라 이번 달 것으로 안 봄
+    return Object.assign(myDecide({ym:ym,holds:prev?prev.rest:holds,cash:prev?prev.P2.cashEnd:MYCASH,rateUp:api.rateUp===true,nc:nc}),{nobars:nobars,prev:prev});
   } finally { myLiveUnpatch(); }
+}
+function myCarryHtml(L,R){                   // 지난달에서 이어지는 칸: 아직 안 판 것 → 남은 자리에 살 것
+  var m=(R.ym%100)+'월', S=R.P.sells; return (S.length?recHead('s',m+' 말일 판매 · 아직 안 판 '+S.length+'종목')+S.map(function(x){ return myRecHold(L,R,x,true,mySellSay(x)); }).join(''):'')+myRecBuys(L,R);
+}
+function myRecBuyRow(L,R,x,cash){            // 살 종목 한 줄
+  return myRecCand(L,R,x,{pct:(x.amt/cash*100).toFixed(1)+'%',right:won(x.amt),sub:x.sh+'주 × '+pxS(x.px,x.us)+(x.us?' (환율 '+pgNum(Math.round(x.fxUsed||0))+') · 1주당 ≈ '+won(x.px*(x.fxUsed||0)):'')+' · 수수료 '+won(x.fee)+(x.only1?' · 1주 값이 몫보다 커서 1주만':'')});
+}
+function myRecBuyTitle(R,n){                 // 구매 칸의 제목: 이번 달은 '잠정', 이어지는 것은 언제까지인지
+  var m=(R.ym%100)+'월 말일 구매'; if(!R.left) return m+' 추천 (잠정 · 끝)';
+  return R.until?m+' · 남은 '+R.left+'자리 ('+ +R.until.slice(5,7)+'월 '+ +R.until.slice(8)+'일까지 · 후보 '+n+'개)':m+' 추천 (잠정 · '+(R.done.length?'남은 '+R.left+'자리 · ':'')+'후보 '+n+'개)';
+}
+function myRecBuys(L,R){                     // 사는 쪽: 쓸 수 있는 돈 → 살 후보(지금 · 미국을 판 뒤) → 안 사는 후보(1주 값이 큼 · 차례가 안 옴). 셋을 더하면 제목의 후보 수(2026-12-29 사용자 "후보가 7개인데 화면에 보이는건 5개야")
+  var cash=R.P.cash1, B=R.P2, n=B.buys.length+B.skipped.length+B.rest.length, m=R.ym%100, now=B.buys.filter(function(x){ return !x.later; }), late=B.buys.filter(function(x){ return x.later; }), rows=function(X){ return X.map(function(x){ return myRecBuyRow(L,R,x,cash); }).join(''); };
+  var h=recHead('b',myRecBuyTitle(R,n))+(R.done.length?recNote((R.until?m+'월 몫으로':'이번 달에')+' 산 '+R.done.length+'종목: '+R.done.map(esc).join(' · ')+'<small>한 달에 '+MYREC_N+'종목까지라 '+(R.left?R.left+'종목만 더 골라요':'이번 달 구매는 끝났어요')+'</small>'):'')
+    +'<div class="rc-r"><div>구매에 쓸 수 있는 돈<small>내 현금 + 판매 추천 수령액'+(B.usCash?' · 이 가운데 '+won(B.usCash)+'은 미국 주식을 판 뒤에':'')+'</small></div><div class="rc-rt">'+(cash>0&&B.buys.length?'<span class="rc-pct">구매 '+(sumAmt(B.buys)/cash*100).toFixed(1)+'%</span>':'')+'<b>'+won(cash)+'</b></div></div>';
+  if(!R.left) return h; if(cash<=0) return h+recNote('구매에 쓸 돈이 없어서 구매 추천은 하지 않아요<small>내 현금이 0 이하예요(판매 추천 수령액을 더해도 부족해요)</small>');
+  return h+(rows(now)+(late.length?recHead('b','미국 주식을 판 뒤 '+(R.until?'':(m%12+1)+'월 첫 거래일에 ')+'살 것')+rows(late):'')
+      ||recNote(R.nc.length?'지금 돈으로 살 수 있는 후보가 없어요':'이번 달 확정 후보가 아직 없어요(월말에 정해져요)'))
+    +myRecNot(L,R,'1주 값이 커서 건너뜀',B.skipped,function(x){ return '1주 '+won(x.one)+' > 한 종목 한도 '+won(x.per); })
+    +myRecNot(L,R,'차례가 안 온 후보',B.rest,function(x){ return '1주 '+won(x.one)+' · '+(x.co?'같은 회사를 이미 골랐어요(한 회사는 하나만)':'점수가 더 높은 '+B.buys.length+'종목에 돈을 다 나눴어요'); });
 }
 function myCashShow(now){                    // 내 현금 칸: 저장된 값(만원)·부호 단추·'200만원' 글. 치는 중에는 그대로 두고(5초마다 오는 시세가 치던 글을 지우지 않게), now면 바로
   var el=$('my-cash'), b=$('my-cash-s'), man=Math.trunc(MYCASH/10000); if(!now&&document.activeElement===el) return;
@@ -2522,7 +2572,6 @@ function myCashShow(now){                    // 내 현금 칸: 저장된 값(�
   el.value=MYCASH!==0?Math.abs(man):''; $('my-cash-k').textContent=MYCASH===0?'':MYCASH%10000?won(MYCASH):korSigned(man);      // 배당이 더해져 만원 아래가 있으면 원까지
   b.textContent=CASHSIGN<0?'−':'+'; b.classList.toggle('neg',CASHSIGN<0);
 }
-/* 구매추천 탭: 줄(myRecLine) → 보유 쪽(myRecSells)·사는 쪽(myRecBuys) → 누르기(myRecBind). L = 줄마다의 자료(누를 때 data-g·data-rs 번호로 찾음) */
 function noSc(why){ return ' <span class="lr-sc no">-</span> <small style="display:inline">'+why+'</small>'; }      // 점수를 못 구한 종목의 칩과 까닭
 function recNote(t){ return '<div class="rc-r"><div>'+t+'</div></div>'; }
 function recHead(cls,t){ return '<div class="rc-g '+cls+'">'+t+'</div>'; }
@@ -2539,24 +2588,16 @@ function myRecCand(L,R,x,o){                 // 후보 한 줄: 돌파한 달 �
   return myRecLine(L,Object.assign({name:x.name,us:x.us,score:c?c.score:x.score,g:r?{y:x.y,end:R.ym,buy:R.ym,sell:null,raw:chartRaw(r,x.px)}:null,
     sc:f?{y:x.y,buyYm:+R.dnx,name:x.name,feats:f,label:' 구매 추천, ',note:'이 점수는 후보가 <b>돌파한 달 시점 지표</b>를 최신 모델로 계산한 값으로, 사이트 점수와 같은 방식입니다. 시장 지수 관련 3개 항목은 0으로 처리됩니다.'}:null},o));
 }
+function mySellSay(x){ return {sub:esc(REASON[x.reason]||x.reason)+' · 내 원가 대비 '+pc(x.ret),right:won(x.amt)}; }      // 팔 종목의 까닭과 받을 돈
 function myRecSells(L,R){                    // 보유 쪽: 이달 말 판매 → 유예 중 → 계속 보유 → 판단 못 함
   var P=R.P, rows=function(X,sell,o){ return X.map(function(x){ return myRecHold(L,R,x,sell,o(x)); }).join(''); };
-  return recHead('s','판매 추천 (이달 말 종가 기준 · '+P.sells.length+'종목)')+(rows(P.sells,true,function(x){ return {sub:esc(REASON[x.reason]||x.reason)+' · 내 원가 대비 '+pc(x.ret),right:won(x.amt)}; })||recNote('이달 말에 팔 종목이 없어요'))
+  return recHead('s','판매 추천 (이달 말 종가 기준 · '+P.sells.length+'종목)')+(rows(P.sells,true,mySellSay)||recNote('이달 말에 팔 종목이 없어요'))
     +(P.watch.length?recHead('w','유예 중 (다음 달에도 판매 기준 이평 아래면 매도)')+rows(P.watch,false,function(){ return {sub:'지금 판매 기준 이평 아래 · 이번 달 말 종가에 따라 달라져요'}; }):'')
     +(R.keep.length?recHead('k','계속 보유 ('+R.keep.length+'종목)')+rows(R.keep,false,function(){ return {sub:'이번 판단에서는 팔지 않아요'}; }):'')
     +(R.nobars.length?recHead('k','판단 못 함 (월봉 자료 없음)')+recNote(R.nobars.map(function(p){ return esc(p.name||p.code)+noSc(myNoScoreText(p.code)); }).join('<br>')+'<small>종목 이름을 검색해서 고르면 코드가 자동으로 채워져요</small>'):'');
 }
 function myRecNot(L,R,t,X,why){              // 안 사는 후보 한 묶음: 제목과 종목마다 까닭 why(x)
   return X.length?recHead('k',t)+X.map(function(x){ return myRecCand(L,R,x,{sub:why(x)}); }).join(''):'';
-}
-function myRecBuys(L,R){                     // 사는 쪽: 쓸 수 있는 돈 → 살 후보 → 안 사는 후보(1주 값이 큼 · 차례가 안 옴). 셋을 더하면 제목의 후보 수(2026-12-29 사용자 "후보가 7개인데 화면에 보이는건 5개야")
-  var cash=R.P.cash1, B=R.P2, n=B.buys.length+B.skipped.length+B.rest.length, pct=function(a){ return (a/cash*100).toFixed(1)+'%'; };
-  var h=recHead('b',fmt(R.ym).slice(5)+'월 말일 구매 추천 (잠정 · '+(R.done.length&&R.left?'남은 '+R.left+'자리 · ':'')+(R.left?'후보 '+n+'개)':'끝)'))+(R.done.length?recNote('이번 달에 산 '+R.done.length+'종목: '+R.done.map(esc).join(' · ')+'<small>한 달에 '+MYREC_N+'종목까지라 '+(R.left?R.left+'종목만 더 골라요':'이번 달 구매는 끝났어요')+'</small>'):'')+'<div class="rc-r"><div>구매에 쓸 수 있는 돈<small>내 현금 + 판매 추천 수령액</small></div><div class="rc-rt">'+(cash>0&&B.buys.length?'<span class="rc-pct">구매 '+pct(sumAmt(B.buys))+'</span>':'')+'<b>'+won(cash)+'</b></div></div>';
-  if(!R.left) return h; if(cash<=0) return h+recNote('구매에 쓸 돈이 없어서 구매 추천은 하지 않아요<small>내 현금이 0 이하예요(판매 추천 수령액을 더해도 부족해요)</small>');
-  return h+(B.buys.map(function(x){ return myRecCand(L,R,x,{pct:pct(x.amt),right:won(x.amt),sub:x.sh+'주 × '+pxS(x.px,x.us)+(x.us?' (환율 '+pgNum(Math.round(x.fxUsed||0))+') · 1주당 ≈ '+won(x.px*(x.fxUsed||0)):'')+' · 수수료 '+won(x.fee)+(x.only1?' · 1주 값이 몫보다 커서 1주만':'')}); }).join('')
-      ||recNote(R.nc.length?'지금 돈으로 살 수 있는 후보가 없어요':'이번 달 확정 후보가 아직 없어요(월말에 정해져요)'))
-    +myRecNot(L,R,'1주 값이 커서 건너뜀',B.skipped,function(x){ return '1주 '+won(x.one)+' > 한 종목 한도 '+won(x.per); })
-    +myRecNot(L,R,'차례가 안 온 후보',B.rest,function(x){ return '1주 '+won(x.one)+' · '+(x.co?'같은 회사를 이미 골랐어요(한 회사는 하나만)':'점수가 더 높은 '+B.buys.length+'종목에 돈을 다 나눴어요'); });
 }
 function myRecBind(host,L){                  // 누르기: 줄 → 월봉 그래프, 점수 칩 → 점수 나무
   host.querySelectorAll('.rc-r[data-g]').forEach(function(r){ var a=L[+r.dataset.g].g; foldRow(r,r.nextElementSibling,a,MYREC.open,[a.y,a.buy,a.sell||''].join('|')); });
@@ -2571,7 +2612,7 @@ function myRecRender(open,turn){             // 구매추천 탭 그리기: 마�
   var host=$('my-rec-b'), when=$('my-rec-m'), L=[], none=myRecNone(open); myPreRender(); myCashShow(); if(!turn&&VIEW.old&&host.firstChild) return;
   var R=none||!turn||!DATA?null:myRecCompute(open); VIEW.rec=none||!!R; if(none||R) when.textContent=R?fmt(R.ym)+' 말일 판단 · 같은 날 판매·구매':'';
   if(!R) putHtml(host,'<p class="amt-note">'+(none?'보유 종목을 입력하거나 내 현금을 넣으면 이번 달 판매·구매 추천이 나와요.':LOST?'추천에 드는 자료를 못 받았어요. 위의 띠(↻)를 누르면 다시 받아요.':'추천을 계산하는 중… (후보·월봉을 불러오는 중이에요)')+'</p>');
-  else if(putHtml(host,myRecSells(L,R)+myRecBuys(L,R)+'<p class="amt-note" style="margin:8px 0 0">잠정 추천이에요. 이달 말 종가가 확정되면 바뀔 수 있고, 후보는 점수 순으로 정해요. 종목 이름을 누르면 월봉 그래프, 점수를 누르면 점수 근거가 나와요. 매매 실행은 직접 하세요(이 화면은 추천만 해요).</p>')) myRecBind(host,L);
+  else if(putHtml(host,(R.prev?myCarryHtml(L,R.prev):'')+myRecSells(L,R)+myRecBuys(L,R)+'<p class="amt-note" style="margin:8px 0 0">잠정 추천이에요. 이달 말 종가가 확정되면 바뀔 수 있고, 후보는 점수 순으로 정해요. 종목 이름을 누르면 월봉 그래프, 점수를 누르면 점수 근거가 나와요. 매매 실행은 직접 하세요(이 화면은 추천만 해요).</p>')) myRecBind(host,L);
 }
 var MYRM={}, MT_PICKED=null;                 // MT_PICKED 월별 표에서 누른 단추. MYRM = 내 체결로 계산한 월별 수익률 {YYYYMM: 수익률} (월별 수익률 그래프·표에서도 씀)
 function myMonthlyRet(){                       // 내 체결로 만든 월별 수익률: 월말 보유 평가금(월봉 종가·환율)과 그달 매수·매도로 계산 — 수익 = (월말 평가금 + 판 돈 + 그달 배당 − 월초 평가금 − 산 돈) ÷ (월초 평가금 + 산 돈)
@@ -2799,19 +2840,20 @@ function myCardsHtml(T,noHead){                  // 카드 보기: 매매일지 
 function myReplace(a){                            // 체결 목록을 통째로 a로 바꿈. 없어진 체결은 지운 목록(MYDEL)에 넣음 — 안 넣으면 다른 기기와 합칠 때 되살아남
   var keep={}; a.forEach(function(t){ keep[t.id]=1; });
   MYDEL=MYDEL.concat(MY.map(function(t){ return t.id; })).filter(function(d,i,all){ return !keep[d]&&all.indexOf(d)===i; });
-  MY=a; mySave(); renderMy();
+  a.forEach(function(t){ delete t.c; }); MY=a; mySave(); renderMy();      // 현금은 안 건드리므로 표시도 뗌
 }
-function myMerge(a){                              // 체결 목록 a를 지금 것에 더함(같은 번호거나 날짜·종목·종류·수량·가격·금액이 같은 건 건너뜀). 더한 건수를 돌려줌
+function myMerge(a,cash){                         // 체결 목록 a를 지금 것에 더함(cash = 링크로 받은 새 체결이라 내 현금에도, 백업에서 가져온 것은 현금을 안 건드림)(같은 번호거나 날짜·종목·종류·수량·가격·금액이 같은 건 건너뜀). 더한 건수를 돌려줌
   var sig=function(t){ return [t.d,myKey(t),t.side,t.qty,t.px,t.amt||0].join('|'); }, have={}, ids={}; MY.forEach(function(t){ have[sig(t)]=1; ids[t.id]=1; });
   var add=a.filter(function(t){ return t&&t.d&&t.side&&!ids[t.id]&&!have[sig(t)]; });
   if(!add.length){ alert('새로 더할 체결이 없어요(이미 들어 있어요).'); return 0; }
-  if(!confirm('새 체결 '+add.length+'건을 지금 '+MY.length+'건에 더할까요?')) return 0;
-  add.forEach(function(t){ MY.push(t); }); mySave(); renderMy(); return add.length;
+  var v=cash?add.filter(myRecent).reduce(function(s,t){ return s+myCashOf(t); },0):0;
+  if(!confirm('새 체결 '+add.length+'건을 지금 '+MY.length+'건에 더할까요?'+(v?'\n내 현금 '+won(Math.abs(v))+(v<0?'이 빠져요.':'이 늘어요.'):''))) return 0;
+  if(cash) myPush(add); else { add.forEach(function(t){ delete t.c; MY.push(t); }); mySave(); renderMy(); } return add.length;
 }
 function myHashImport(){                         // 주소 뒤에 #addmy=<글자로 바꾼 체결 목록>(또는 압축한 #addmyz=)이 있으면(내 일지 ?x=1) 눌러 열기만 해도 합치기 확인이 뜸
   try{
     var m=location.hash.match(/^#(addmyz?)=([A-Za-z0-9_\-=]+)$/); if(!m||!XMODE) return;
-    var b64=m[2].replace(/-/g,'+').replace(/_/g,'/'), done=function(a){ history.replaceState(null,'',location.pathname+location.search); if(Array.isArray(a)) myMerge(a); else alert('주소로 가져올 수 없는 글이에요.'); };
+    var b64=m[2].replace(/-/g,'+').replace(/_/g,'/'), done=function(a){ history.replaceState(null,'',location.pathname+location.search); if(Array.isArray(a)) myMerge(a,true); else alert('주소로 가져올 수 없는 글이에요.'); };
     if(m[1]==='addmy'){ done(JSON.parse(decodeURIComponent(escape(atob(b64))))); return; }
     var bytes=Uint8Array.from(atob(b64),function(c){ return c.charCodeAt(0); });                 // 압축한 글: 브라우저 내장 해제(DecompressionStream)
     new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text().then(function(t){ done(JSON.parse(t)); }).catch(function(){ alert('주소로 가져올 수 없는 글이에요.'); });
@@ -2820,7 +2862,7 @@ function myHashImport(){                         // 주소 뒤에 #addmy=<글자
 /* ── 내 일지 화면을 다시 그리는 차례(renderMy): 시세 받기 myAsk → 보유 종목마다 값 myHold → 글(한 줄 myHoldHtml · 합계 mySumHtml · 시세 출처 myBasis) → 누르기 myHoldBind(여기까지 myHoldShow) · 체결 목록 myList · 추천 · 내 수익률 myRetRender ── */
 function myAsk(open){                            // 보유 종목의 시세(달러 종목이 있으면 환율도)와 종목 목록을 받기 시작. 오면 다시 그림
   var codes=open.map(function(p){ return (p.code||'').toUpperCase(); }).filter(function(c){ return c; });
-  myFetchPx(codes); myLiveStart(open.some(function(p){ return p.cur==='USD'; })?codes.concat(['KRW=X']):codes); if(!SYM) loadSym(function(){ renderMy(); });
+  myFetchPx(codes); myLiveStart(uniq(codes.concat(open.some(function(p){ return p.cur==='USD'; })?['KRW=X']:[],MYCARRY))); if(!SYM) loadSym(function(){ renderMy(); });
 }
 function myFxLive(){ var q=myLv('KRW=X'); return q&&q.px>0?q.px:myFxNow(); }      // 지금 환율(실시간, 없으면 장부의 마지막 달)
 function myHold(p,sl,fxBase){                    // 보유 종목 하나의 값 {p, i 시세, us 달러로 산 것, v 평가금(지금 팔면 받을 돈 sl, 시세가 없으면 null), pl 평가손익, au 달러 평단, part 손익 나눔, g 그래프에 넣을 것, s 산 때의 점수}
@@ -2861,9 +2903,9 @@ function myBasis(L){                             // 평가금을 무슨 시세�
   return '평가금 기준: '+(n?'현재가('+(src.naver?'국내 네이버 거의 실시간':'')+(src.naver&&src.yahoo?' · ':'')+(src.yahoo?'야후, 약 15분 지연':'')+', '+new Date(t).toTimeString().slice(0,8)+' 갱신<span class="kw">, 장 시간에는 5초마다 자동</span>)'+(old||days.length?' · 일부는 직전 종가':'')
     :days.length?'직전 마감 종가('+days.join(', ')+')':'월봉 자료의 최근 종가')+(old&&days.length?' · 일부는 월봉 최근 종가':'')+(none?' · 코드를 비웠거나 시세를 못 찾은 종목('+none+')은 매입 원가로 보여요':'');
 }
-function myDrop(ids){                            // 체결 지우기: 지운 번호를 MYDEL에 적어 다른 기기에서도 지워지게. 내 현금에 더해 둔 배당이 지워졌으면 현금에서 도로 뺌
-  var was=myDivCash(MY); MY=MY.filter(function(t){ return ids.indexOf(t.id)<0; }); ids.forEach(function(d){ if(MYDEL.indexOf(d)<0) MYDEL.push(d); }); mySave();
-  var back=was-myDivCash(MY); if(back) myCashPut(MYCASH-back); else renderMy();
+function myDrop(ids){                            // 체결 지우기: 지운 번호를 MYDEL에 적어 다른 기기에서도 지워지게. 내 현금을 바꾼 체결이면 현금도 도로
+  var was=myCashFlow(MY); MY=MY.filter(function(t){ return ids.indexOf(t.id)<0; }); ids.forEach(function(d){ if(MYDEL.indexOf(d)<0) MYDEL.push(d); }); mySave();
+  var back=was-myCashFlow(MY); if(back) myCashPut(MYCASH-back); else renderMy();
 }
 function drawRow(cv,a){ drawChart(cv,a.y,a.end,a.buy,a.sell,a.raw||undefined); }      // 줄 아래 그래프 그리기. a = {y, end 어느 달까지, buy, sell, raw}
 function foldRow(row,box,a,open,k){              // 줄을 누르면(점수 칩은 빼고) 그 아래 그래프를 열고 닫음. open[k]에 적어 두어 다시 그려도 열린 채로. a = 그릴 것 {y, end, buy, sell, raw 시트에서 받은 월봉, my 내 체결만 표시할 종목}
@@ -2953,7 +2995,7 @@ function myTradeBad(t){                      // 넣을 수 없는 까닭(괜찮�
 }
 function myAdd(){                            // 체결 추가: 칸 읽기 → 검사 → 저장 → 칸 비우기
   var t=myFormTrade(), bad=myTradeBad(t); $('my-msg').textContent=bad; if(bad) return;
-  MY.push(t); mySave(); ['my-q','my-p','my-f','my-t2','my-am'].forEach(function(id){ $(id).value=''; $(id).dataset.man=''; }); myAutoFee(); renderMy();
+  var v=myPush([t]); ['my-q','my-p','my-f','my-t2','my-am'].forEach(function(id){ $(id).value=''; $(id).dataset.man=''; }); myAutoFee(); $('my-msg').textContent=myCashSay(v);
 }
 function myPaste(ok,run,help){               // 백업 칸에 붙여 넣은 체결 목록을 읽어 run. 꼴이 틀리면(ok가 아니면) 알림
   try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)||!ok(a)) throw 0; run(a); }catch(e){ alert('불러올 수 없는 글이에요. '+help); }
@@ -3074,7 +3116,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='681919b5';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='28dd9104';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
