@@ -713,7 +713,7 @@ document.addEventListener('pointerdown', function (e) { if (e.target.tagName !==
 // 기간 단추: 월봉 3년(36)·10년(120)·2003년부터 전체
 // 새로고침해도 보던 종목과 그래프 기간 그대로(2026-12-30 사용자 "어디서 새로고침하던 마지막 화면이 나와야해"): 고른 종목은 이 탭에서만, 기간은 이 기기에
 // 보던 자리: 떠날 때 저장소에(seatPut), 스크롤이 멈출 때마다 방문 기록(history.state)에 적어 둘 중 최근 것으로 되돌림. 방문 기록만으로는 새로고침 때 떠나는 순간 적은 것이 안 남고, 저장소만으로는 막힌 브라우저에서 못 적음(2026-12-30 Duet)
-var SEAT_MARKS = ['#hint', '#L'], SEAT_WAIT = false, SEAT_HAND = false, SEAT_T = 0;      // MARKS 자리의 기준이 될 칸(그래프는 스크롤을 따라 붙어 다녀 못 씀) · WAIT 목록이나 그래프가 아직 없음 → 온 뒤 한 번 더 맞춤 · HAND 사용자가 옮겼거나 다른 것을 눌렀음(그 뒤로는 안 건드림)
+var SEAT_MARKS = ['#hint', '#L', 'section.inf'], SEAT_WAIT = false, SEAT_HAND = false, SEAT_T = 0;      // MARKS 자리의 기준이 될 칸(그래프는 스크롤을 따라 붙어 다녀 못 씀) · WAIT 목록이나 그래프가 아직 없음 → 온 뒤 한 번 더 맞춤 · HAND 사용자가 옮겼거나 다른 것을 눌렀음(그 뒤로는 안 건드림)
 var SEAT = (history.state || {}).seat || { id: Math.random().toString(36).slice(2, 9) };      // 이 방문 {id 이름, pos 자리}: 같은 쪽을 두 번 들렀어도 따로
 var SEAT_POS = [SEAT.pos, seatRead('iseat-' + SEAT.id)].filter(Boolean).sort(function (a, b) { return b.t - a.t; })[0];
 function seatNote(pos) { try { SEAT.pos = pos; history.replaceState(Object.assign({}, history.state, { seat: SEAT }), ''); } catch (e) {} }
@@ -726,7 +726,7 @@ function seatHand(e) {                    // 손으로 옮겼나: 밀기 · 휠 
 history.scrollRestoration = 'manual'; seatNote(SEAT_POS);
 ['touchmove', 'wheel', 'keydown', 'pointerdown', 'click'].forEach(function (t) { addEventListener(t, seatHand, { passive: true, capture: true }); });
 addEventListener('scroll', function () { clearTimeout(SEAT_T); SEAT_T = setTimeout(function () { if (DATA) seatNote(seatNow('', SEAT_MARKS)); }, 150); }, { passive: true });
-document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && DATA) seatPut('iseat-' + SEAT.id, '', SEAT_MARKS); });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && DATA) { seatPut('iseat-' + SEAT.id, '', SEAT_MARKS); seatNote(seatNow('', SEAT_MARKS)); } });      // 저장소가 막혔어도 다른 쪽에 갔다 올 때는 방문 기록에 남음
 function selLast() { try { return sessionStorage.getItem('sel'); } catch (e) { return null; } }
 var RNG = +lsGet('rng') || 36; rngShow();
 function rngShow() {      // 기간 단추와 그래프 아래 글
@@ -855,7 +855,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='b413cbd2';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='400c1b93';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
