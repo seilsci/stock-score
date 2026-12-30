@@ -93,8 +93,7 @@ function verOn(pb) {
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
 main{max-width:680px;margin:0 auto;padding:16px 16px 48px}
 .navtabs{display:flex;gap:8px;margin:0 0 12px}.ntab{flex:1;padding:10px 4px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;font-weight:600;text-align:center;text-decoration:none;font-size:14px;white-space:nowrap}
-h1{font-size:18px;margin:0 0 2px;text-align:center}
-.bt-sub{text-align:center;font-size:12px;color:var(--mut);margin:6px 0 16px}
+.bt-sub{text-align:center;font-size:12px;color:var(--mut);margin:0 0 16px}
 .bt-h{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:700;margin:28px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--fg)}
 .bt-h em{font-style:normal;font-weight:400;font-size:12px;color:var(--mut);margin-left:auto}
 .bt-h .dot{width:10px;height:10px;border-radius:50%;flex:none}
@@ -111,6 +110,23 @@ h1{font-size:18px;margin:0 0 2px;text-align:center}
 .bt-bar i.ok{background:var(--ok)}.bt-bar i.ix{background:#9aa1ab}.bt-bar i.no{background:var(--no)}
 .bt-bar b{text-align:right;font-variant-numeric:tabular-nums}
 .bt-note{font-size:11.5px;color:var(--mut);line-height:1.7;margin:8px 0 0}
+/* 인포그래픽(2026-12-31 사용자 "글이 많은게 많은데 그런것들 웬만하면 다 인포그래픽으로"): mb 이름·막대·값 · if-c 그림 칸 · wf 몇 가운데 몇 · ct 나라마다 두 막대 · bf 연평균과 낙폭 · rg 범위 · bt-d 접어 둔 원문. 색은 o 우리(초록) · x 견줄 것(회색) · n 손실(빨강) */
+.mb{display:grid;gap:4px;margin:7px 0 2px}.mb>div{display:grid;grid-template-columns:var(--l,60px) minmax(0,1fr) auto;gap:6px;align-items:center;line-height:1.35}
+.mb>div>span,.bt-x .mb span,.bt-k .mb span{display:inline;margin:0;font-size:11px;color:var(--mut);white-space:nowrap;letter-spacing:-.3px}.mb i{display:block;height:8px;width:0}
+.bt-k .mb b,.bt-x .mb b,.lg-c .mb b,.mb b{display:block;font-size:11.5px;font-weight:700;color:var(--fg);letter-spacing:0;text-align:right;min-width:42px;font-variant-numeric:tabular-nums;white-space:nowrap}.mb b span{font:inherit !important;color:inherit !important}
+i.o{background:var(--ok)}i.x{background:#9aa1ab}i.n{background:var(--no)}
+.if-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.if-c{border:1px solid var(--line);padding:9px 10px}.if-c>strong{display:block;font-size:12.5px;line-height:1.4}.if-c em{font-style:normal;font-weight:400;font-size:11px;color:var(--mut)}
+.if-c p,.if-w{margin:5px 0 0;font-size:11px;line-height:1.5;color:var(--mut)}.if-n{font-size:18px;font-weight:800;letter-spacing:-.5px;color:var(--ok);margin:5px 0 0;line-height:1.3}.if-n.n{color:var(--no)}.if-n.z{color:var(--mut)}
+.if-c ul,.lg-c ul{margin:6px 0 0;padding:0;list-style:none;font-size:11.5px;line-height:1.6;color:var(--mut)}.if-c li,.lg-c li{padding-left:9px;text-indent:-9px}.if-c li:before,.lg-c li:before{content:'· '}
+.if-s{background:var(--chip);margin-top:10px;padding:8px 10px;font-size:12px;font-weight:700;text-align:center;line-height:1.5}.if-h{font-size:12.5px;margin:14px 0 6px}
+.wf{display:flex;flex-wrap:wrap;gap:3px;margin:7px 0 2px}.wf i{width:10px;height:10px;border-radius:50%;background:var(--line)}.wf i.o{background:var(--ok)}.wf i.n{background:var(--no)}
+.lgd{font-size:11px;color:var(--mut);margin-top:6px}.lgd i{display:inline-block;width:10px;height:6px;margin:0 4px 1px 0}.lgd i+i,.lgd i.x{margin-left:12px}
+.ct{display:grid;gap:5px;margin-top:4px}.ct>div{display:grid;grid-template-columns:76px minmax(0,1fr) 46px 42px;gap:6px;align-items:center;font-size:11.5px;line-height:1.3}.ct p{margin:0}.ct p i{display:block;height:7px}.ct p i.x{height:4px;margin-top:1px}.ct b,.ct u{text-align:right;text-decoration:none;font-variant-numeric:tabular-nums}.ct u{font-size:11px;color:var(--mut)}
+.bf{display:grid;gap:4px;font-size:11.5px}.bf>div{display:grid;grid-template-columns:66px minmax(0,1fr) 44px minmax(0,1fr) 46px;gap:6px;align-items:center}.bf i{display:block;height:8px}.bf b{text-align:right;font-variant-numeric:tabular-nums;font-size:11px}.bf .h{color:var(--mut);font-size:11px;grid-template-columns:66px minmax(0,1fr) minmax(0,1fr)}.bf .h em{font-style:normal}.bf .now{background:var(--chip);font-weight:700;padding:3px 0}
+.rg{position:relative;height:8px;background:var(--line);margin:10px 0 20px}.rg i{position:absolute;top:0;height:100%;background:var(--acc)}.rg u{position:absolute;top:10px;font-size:10px;color:var(--mut);text-decoration:none;transform:translateX(-50%)}.rg u:nth-of-type(1){transform:none}.rg u:last-child{transform:translateX(-100%)}
+.fx{position:relative;display:block;height:8px;margin:5px 0 3px;background:linear-gradient(var(--mut),var(--mut)) 50% 0/1px 100% no-repeat,var(--chip)}.fx i{position:absolute;top:0;height:100%;min-width:3px}
+.bt-d{margin-top:8px;font-size:11px;color:var(--mut)}.bt-d summary{cursor:pointer;list-style:none;text-align:right}.bt-d summary::-webkit-details-marker{display:none}.bt-d summary:after{content:' ▾'}.bt-d[open] summary:after{content:' ▴'}.bt-d span{font-size:11.5px}
+@media(max-width:340px){.if-g{grid-template-columns:minmax(0,1fr)}}
 /* 채택 타임라인 */
 /* 탈락 묶음 */
 .bt-grp{margin:0 0 14px}
@@ -185,7 +201,7 @@ h1{font-size:18px;margin:0 0 2px;text-align:center}
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
 <script>fontUse()</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="fontCss(this)"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="theme.css?v=1231">
+<link rel="stylesheet" href="theme.css?v=1231b">
 <style>.bt-nx,.nx-s div,.lg-c,.bt-y9,.y9-c,.bt-k,.bt-bars,.bt-x{border-radius:0}</style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 <style>.cv .bt-x,.cv .lg-c{content-visibility:auto;contain-intrinsic-size:auto 110px}</style>
@@ -195,15 +211,14 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
 <body>
 <main>
   <div class="navtabs"><a class="ntab" href="index.html">📈 종목</a><a class="ntab" href="journal.html#log">📒 매매일지</a><a class="ntab" href="journal.html#ret">📊 수익률</a><a class="ntab on" href="backtest.html">🧪 백테스트</a></div>
-  <h1>백테스트 일지</h1>
   <div class="bt-sub">2026년 12월 24일까지 · 시험 119번 · <b style="color:var(--ok)">채택 14</b> · <b style="color:var(--no)">탈락 56</b> · 기록·점검 48<br>카드를 누르면 자세한 기록 · 월 100만원 적립 시뮬레이션(비용·세금 반영)</div>
 
   <div class="bt-h"><span class="dot" style="background:var(--fg)"></span>한눈에 보기</div>
   <div class="bt-kpi">
-    <div class="bt-k"><span>백테스트 연평균(2005~2025)</span><b data-st="cagr21">+23.2%</b><small>처음 보는 2006~2011 약 <span data-st="cagr0611">+2.9%</span>(2005는 2월 시작 워밍업) · 규칙을 고른 2012~2025 <span data-st="cagr1225">+28.8%</span>. 2024년 한 해(<span data-st="y2024">+151%</span>)에 크게 기댐(2024 빼면 <span data-st="ex2024">+18.9%</span>, 2020·2024 빼면 <span data-st="ex2020_24">+15.0%</span>)</small></div>
-    <div class="bt-k"><span>처음 보는 기간(2006~2011)</span><b>약 <span data-st="cagr0611" style="font-size:inherit;color:inherit">+2.9%</span></b><small>코스피 TR 약 +6% · S&amp;P500 약 +2% · 나스닥100 약 +6% · 2005년(2월 시작, <span data-st="y2005">+97%</span>)은 넣은 돈이 적던 첫해라 뺌(넣으면 <span data-st="cagr0511">+12.9%</span>)</small></div>
-    <div class="bt-k"><span>현실 기대치</span><b style="color:var(--acc)">연 +10~14%</b><small>설정 고른 효과·운을 뺀 어림값</small></div>
-    <div class="bt-k"><span>최대 낙폭(2007~2009 포함)</span><b data-st="mdd">−46%</b><small><span data-st="mddTrough">2009년 2월</span> 저점 · 3~5년 손실 구간도 실제로 있었음</small></div>
+    <div class="bt-k"><span>백테스트 연평균(2005~2025)</span><b data-st="cagr21">+23.2%</b><div class="mb" style="--l:66px"><div><span>06~11년</span><i class="x"></i><b><span data-st="cagr0611">+2.9%</span></b></div><div><span>12~25년</span><i class="o"></i><b><span data-st="cagr1225">+28.8%</span></b></div><div><span>24년 빼면</span><i class="o"></i><b><span data-st="ex2024">+18.9%</span></b></div><div><span>2020·24 빼면</span><i class="o"></i><b><span data-st="ex2020_24">+15.0%</span></b></div></div><p class="if-w">06~11은 처음 보는 기간, 12~25는 규칙을 고른 기간<br>⚠️ 2024년 한 해(<span data-st="y2024">+151%</span>)에 크게 기댐</p><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">처음 보는 2006~2011 약 <span data-st="cagr0611">+2.9%</span>(2005는 2월 시작 워밍업) · 규칙을 고른 2012~2025 <span data-st="cagr1225">+28.8%</span>. 2024년 한 해(<span data-st="y2024">+151%</span>)에 크게 기댐(2024 빼면 <span data-st="ex2024">+18.9%</span>, 2020·2024 빼면 <span data-st="ex2020_24">+15.0%</span>)</p></details></div>
+    <div class="bt-k"><span>처음 보는 기간(2006~2011)</span><b>약 <span data-st="cagr0611" style="font-size:inherit;color:inherit">+2.9%</span></b><div class="mb" style="--l:62px"><div><span>우리</span><i class="o"></i><b><span data-st="cagr0611">+2.9%</span></b></div><div><span>코스피 TR</span><i class="x"></i><b>약 +6%</b></div><div><span>S&amp;P500</span><i class="x"></i><b>약 +2%</b></div><div><span>나스닥100</span><i class="x"></i><b>약 +6%</b></div></div><p class="if-w">첫해 2005년(<span data-st="y2005">+97%</span>) 넣으면 <span data-st="cagr0511">+12.9%</span></p><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">코스피 TR 약 +6% · S&amp;P500 약 +2% · 나스닥100 약 +6% · 2005년(2월 시작, <span data-st="y2005">+97%</span>)은 넣은 돈이 적던 첫해라 뺌(넣으면 <span data-st="cagr0511">+12.9%</span>)</p></details></div>
+    <div class="bt-k"><span>현실 기대치</span><b style="color:var(--acc)">연 +10~14%</b><div class="rg" role="img" aria-label="0에서 30% 가운데 10~14%"><i style="left:33.3%;width:13.4%"></i><u style="left:0">0</u><u style="left:33.3%">10</u><u style="left:46.7%">14</u><u style="left:100%">30%</u></div><p class="if-w">설정 고른 효과·운을 뺀 어림값</p></div>
+    <div class="bt-k"><span>최대 낙폭(2007~2009 포함)</span><b data-st="mdd">−46%</b><div class="mb" style="--l:48px" data-max="100"><div><span>잃은 몫</span><i class="n"></i><b><span data-st="mdd">−46%</span></b></div></div><p class="if-w">저점 <span data-st="mddTrough">2009년 2월</span> · 3~5년 손실 구간도 있었음</p></div>
   </div>
 
   <div class="bt-h"><span class="dot" style="background:var(--acc)"></span>수익은 어디서 나오나<em>거래마다 100만원, 연평균</em></div>
@@ -212,47 +227,21 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     <div class="bt-bar"><span>같은 날짜에 지수</span><i class="ix" data-stw="bwIx" style="width:91%"></i><b data-st="bIx">+13.6%</b></div>
     <div class="bt-bar"><span>후보 전부 사기</span><i data-stw="bwAll" style="width:75%"></i><b data-st="bAll">+11.3%</b></div>
     <div class="bt-bar"><span>무작위 4개</span><i class="no" data-stw="bwRand" style="width:76%"></i><b data-st="bRand">+11.4%</b></div>
-    <p class="bt-note">이 막대는 거래마다 100만원으로 잰 값이에요. 점수는 대박을 더 잘 찾는 게 아니라(무작위의 <span data-st="bigX">1.3배</span>, 거래 몇 건 차이) <b>−20% 이하 큰 손실을 <span data-st="lossX">0.50배</span>로 피해요.</b> 다만 지금 규칙으로 포트폴리오를 돌려 순위만 무작위로 600번 섞어 본 최근 확인에서는 연평균이 무작위와 구분되지 않았고(무작위 중앙 +26.2% 대 점수 +26.6%, 무작위 45%가 점수 이상) 낙폭만 −20.4% 대 −28.1%로 작았어요(무작위 600번 중 이만큼 작은 건 2%). 수익은 점수보다 후보 규칙과 소수의 대박에서, 점수의 몫은 손실·낙폭 줄이기예요. (PC 결과, 거래마다 100만원·비용·양도세 반영·배당 제외, 지수도 가격 기준)</p>
+    <div class="if-g"><div class="if-c"><strong>🛡️ −20% 넘는 큰 손실</strong><div class="mb" style="--l:66px"><div><span>점수 상위 4</span><i class="o"></i><b><span data-st="lossX">0.50배</span></b></div><div><span>무작위 4</span><i class="x"></i><b>1배</b></div></div><p>절반만 겪음</p></div><div class="if-c"><strong>🎰 대박 찾기</strong><div class="mb" style="--l:66px"><div><span>점수 상위 4</span><i class="o"></i><b><span data-st="bigX">1.3배</span></b></div><div><span>무작위 4</span><i class="x"></i><b>1배</b></div></div><p>거래 몇 건 차이</p></div><div class="if-c"><strong>📈 연평균 · 600번 섞기</strong><div class="mb" style="--l:66px"><div><span>점수</span><i class="o"></i><b>+26.6%</b></div><div><span>무작위 중앙</span><i class="x"></i><b>+26.2%</b></div></div><p>차이 없음(무작위 45%가 점수 이상)</p></div><div class="if-c"><strong>📉 최대 낙폭 · 600번 섞기</strong><div class="mb" style="--l:66px"><div><span>점수</span><i class="o"></i><b>−20.4%</b></div><div><span>무작위 중앙</span><i class="n"></i><b>−28.1%</b></div></div><p>덜 빠짐(이만큼 작은 무작위는 2%)</p></div></div><div class="if-s">수익 = 후보 규칙 + 몇 번의 대박 &nbsp;·&nbsp; 점수의 몫 = 손실·낙폭 줄이기</div><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">이 막대는 거래마다 100만원으로 잰 값이에요. 점수는 대박을 더 잘 찾는 게 아니라(무작위의 <span data-st="bigX">1.3배</span>, 거래 몇 건 차이) <b>−20% 이하 큰 손실을 <span data-st="lossX">0.50배</span>로 피해요.</b> 다만 지금 규칙으로 포트폴리오를 돌려 순위만 무작위로 600번 섞어 본 최근 확인에서는 연평균이 무작위와 구분되지 않았고(무작위 중앙 +26.2% 대 점수 +26.6%, 무작위 45%가 점수 이상) 낙폭만 −20.4% 대 −28.1%로 작았어요(무작위 600번 중 이만큼 작은 건 2%). 수익은 점수보다 후보 규칙과 소수의 대박에서, 점수의 몫은 손실·낙폭 줄이기예요. (PC 결과, 거래마다 100만원·비용·양도세 반영·배당 제외, 지수도 가격 기준)</p></details>
   </div>
 
   <div class="bt-h"><span class="dot" style="background:var(--acc)"></span>시장이 좋을 때와 나쁠 때<em>산 때의 시장별 · 지수와 비교</em></div>
   <div class="bt-bars">
-    <div class="bt-bar"><span>시장 강함 · 우리 추천</span><i class="ok" data-stw="rgSr" style="width:42%"></i><b data-st="rgSr">+10.8%</b></div>
-    <div class="bt-bar"><span>시장 강함 · 지수</span><i class="ix" data-stw="rgSi" style="width:46%"></i><b data-st="rgSi">+11.5%</b></div>
-    <div class="bt-bar"><span>시장 약함 · 우리 추천</span><i class="ok" data-stw="rgWr" style="width:100%"></i><b data-st="rgWr">+25.7%</b></div>
-    <div class="bt-bar"><span>시장 약함 · 지수</span><i class="ix" data-stw="rgWi" style="width:32%"></i><b data-st="rgWi">+8.3%</b></div>
-    <p class="bt-note">시장이 강할 때(산 달의 지수가 10개월 이평 위, <span data-st="rgSn">806건</span>)는 지수와 거의 같고(<b data-st="rgSx">−0.7%p</b>, 한국만 보면 <span data-st="rgSKx">+3.2%p</span>), 시장이 약할 때(<span data-st="rgWn">194건</span>)는 <b data-st="rgWx">+17.4%p</b> 앞서요(한국 <span data-st="rgWKx">+30.2%p</span>). 전체로는 지수보다 <b data-st="rgAx">+2.8%p</b>. 약한 시장에서도 조건을 채운 종목은 시장보다 먼저 오르는 주도주인 경우가 많아요. 약한 시장 표본은 몇 번의 반등기(2009·2020·2022 등)에 몰려 있어요. (거래 수익은 수수료·세금 반영, 지수는 가격 지수라 배당·비용 없음)</p>
+<div class="if-g"><div class="if-c"><strong>☀️ 시장 강함 <em data-st="rgSn">806건</em></strong><div class="mb" style="--l:34px" data-g="rg"><div><span>우리</span><i class="o"></i><b data-st="rgSr">+10.8%</b></div><div><span>지수</span><i class="x"></i><b data-st="rgSi">+11.5%</b></div></div><div class="if-n z" data-st="rgSx">−0.7%p</div><p>지수와 거의 같음 · 한국만 <span data-st="rgSKx">+3.2%p</span></p></div><div class="if-c"><strong>🌧️ 시장 약함 <em data-st="rgWn">194건</em></strong><div class="mb" style="--l:34px" data-g="rg"><div><span>우리</span><i class="o"></i><b data-st="rgWr">+25.7%</b></div><div><span>지수</span><i class="x"></i><b data-st="rgWi">+8.3%</b></div></div><div class="if-n" data-st="rgWx">+17.4%p</div><p>지수보다 앞섬 · 한국만 <span data-st="rgWKx">+30.2%p</span></p></div></div><div class="if-s">전체로는 지수보다 <span data-st="rgAx">+2.8%p</span> &nbsp;·&nbsp; 약한 시장에선 주도주가 먼저 오름</div><div class="bt-chips"><span>⚠️ 약한 시장 표본은 2009·2020·2022 등 반등기에 몰림</span><span>거래는 수수료·세금 반영, 지수는 배당·비용 없음</span></div><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">시장이 강할 때(산 달의 지수가 10개월 이평 위, <span data-st="rgSn">806건</span>)는 지수와 거의 같고(<b data-st="rgSx">−0.7%p</b>, 한국만 보면 <span data-st="rgSKx">+3.2%p</span>), 시장이 약할 때(<span data-st="rgWn">194건</span>)는 <b data-st="rgWx">+17.4%p</b> 앞서요(한국 <span data-st="rgWKx">+30.2%p</span>). 전체로는 지수보다 <b data-st="rgAx">+2.8%p</b>. 약한 시장에서도 조건을 채운 종목은 시장보다 먼저 오르는 주도주인 경우가 많아요. 약한 시장 표본은 몇 번의 반등기(2009·2020·2022 등)에 몰려 있어요. (거래 수익은 수수료·세금 반영, 지수는 가격 지수라 배당·비용 없음)</p></details>
   </div>
 
-  <div class="bt-h"><span class="dot" style="background:var(--no)"></span>종목 범위를 넓혀 봤더니<em>코스피·코스닥·미국 인정 개수를 함께 10%~100% 늘렸을 때 연평균(2026-12-07)</em></div>
+  <div class="bt-h"><span class="dot" style="background:var(--no)"></span>종목 범위를 넓혀 봤더니<em>10~100% 늘렸을 때 · 12-07</em></div>
   <div class="bt-bars">
-    <div class="bt-bar"><span>기본 300·200·500</span><i class="ix" style="width:97%"></i><b>+24.3%</b></div>
-    <div class="bt-bar"><span>+10% (330·220·550) ← 지금</span><i class="ok" style="width:91%"></i><b>+22.8%</b></div>
-    <div class="bt-bar"><span>+20%</span><i class="ix" style="width:100%"></i><b>+25.1%</b></div>
-    <div class="bt-bar"><span>+30%</span><i class="ix" style="width:94%"></i><b>+23.6%</b></div>
-    <div class="bt-bar"><span>+40%</span><i class="ix" style="width:98%"></i><b>+24.6%</b></div>
-    <div class="bt-bar"><span>+50%</span><i class="ix" style="width:95%"></i><b>+23.9%</b></div>
-    <div class="bt-bar"><span>+60%</span><i class="ix" style="width:90%"></i><b>+22.5%</b></div>
-    <div class="bt-bar"><span>+70%</span><i class="ix" style="width:87%"></i><b>+21.9%</b></div>
-    <div class="bt-bar"><span>+80%</span><i class="ix" style="width:84%"></i><b>+21.2%</b></div>
-    <div class="bt-bar"><span>+90%</span><i class="ix" style="width:94%"></i><b>+23.5%</b></div>
-    <div class="bt-bar"><span>+100% (600·400·1000)</span><i class="ix" style="width:100%"></i><b>+25.0%</b></div>
-    <div class="bt-h" style="margin:14px 0 4px;font-size:13px"><span class="dot" style="background:var(--no)"></span>최대 낙폭<em>같은 11가지, 한국6·미국10 · 막대가 짧을수록 좋음</em></div>
-    <div class="bt-bar"><span>기본 300·200·500</span><i class="ix" style="width:69%"></i><b>−18.7%</b></div>
-    <div class="bt-bar"><span>+10% (330·220·550) ← 지금</span><i class="ok" style="width:67%"></i><b>−18.1%</b></div>
-    <div class="bt-bar"><span>+20%</span><i class="ix" style="width:77%"></i><b>−20.9%</b></div>
-    <div class="bt-bar"><span>+30%</span><i class="ix" style="width:70%"></i><b>−19.0%</b></div>
-    <div class="bt-bar"><span>+40%</span><i class="ix" style="width:75%"></i><b>−20.3%</b></div>
-    <div class="bt-bar"><span>+50%</span><i class="ix" style="width:79%"></i><b>−21.2%</b></div>
-    <div class="bt-bar"><span>+60%</span><i class="ix" style="width:86%"></i><b>−23.3%</b></div>
-    <div class="bt-bar"><span>+70%</span><i class="ix" style="width:79%"></i><b>−21.2%</b></div>
-    <div class="bt-bar"><span>+80%</span><i class="ix" style="width:77%"></i><b>−20.9%</b></div>
-    <div class="bt-bar"><span>+90%</span><i class="no" style="width:94%"></i><b>−25.4%</b></div>
-    <div class="bt-bar"><span>+100% (600·400·1000)</span><i class="no" style="width:100%"></i><b>−27.0%</b></div>
-    <p class="bt-note">범위를 넓혀도 수익률이 일정하게 오르거나 내리지 않았어요(연 <b>+21~25%</b> 안에서 오르내림, 모두 같은 판매 규칙·같은 자료). 범위를 넓힐수록 최대 낙폭은 대체로 커졌어요(<b>+60% 이상</b> −21~−32%, 특히 <b>+90% 이상</b> −25~−32%, 기본은 −19%). 같은 범위(기본)도 실행 시점에 따라 +18%↔+24%로 움직여서, 범위 크기 때문이 아니라 <b>경계 근처 종목이 들어왔다 빠지는 정도의 흔들림</b>이 더 컸어요. 그래서 범위는 코스피 330·코스닥 220·미국 550으로 두고 더 바꾸지 않아요. (판매 규칙 효과는 범위와 상관없이 같은 방향: 한국 6이평은 11가지 모두 +1.7~+3.1%p.) 이 숫자는 설정을 같은 자료로 고른 값이라 실제 기대는 연 +10~14%로 봐요.</p>
+<div class="bf"><div class="h"><span>늘린 폭</span><em>연평균</em><em>최대 낙폭(짧을수록 좋음)</em></div><div><span>기본</span><i class="o" style="width:97%"></i><b>+24.3%</b><i class="n" style="width:69%"></i><b>−18.7%</b></div><div class=now><span>+10% 지금</span><i class="o" style="width:91%"></i><b>+22.8%</b><i class="n" style="width:67%"></i><b>−18.1%</b></div><div><span>+20%</span><i class="o" style="width:100%"></i><b>+25.1%</b><i class="n" style="width:77%"></i><b>−20.9%</b></div><div><span>+30%</span><i class="o" style="width:94%"></i><b>+23.6%</b><i class="n" style="width:70%"></i><b>−19.0%</b></div><div><span>+40%</span><i class="o" style="width:98%"></i><b>+24.6%</b><i class="n" style="width:75%"></i><b>−20.3%</b></div><div><span>+50%</span><i class="o" style="width:95%"></i><b>+23.9%</b><i class="n" style="width:79%"></i><b>−21.2%</b></div><div><span>+60%</span><i class="o" style="width:90%"></i><b>+22.5%</b><i class="n" style="width:86%"></i><b>−23.3%</b></div><div><span>+70%</span><i class="o" style="width:87%"></i><b>+21.9%</b><i class="n" style="width:79%"></i><b>−21.2%</b></div><div><span>+80%</span><i class="o" style="width:84%"></i><b>+21.2%</b><i class="n" style="width:77%"></i><b>−20.9%</b></div><div><span>+90%</span><i class="o" style="width:94%"></i><b>+23.5%</b><i class="n" style="width:94%"></i><b>−25.4%</b></div><div><span>+100%</span><i class="o" style="width:100%"></i><b>+25.0%</b><i class="n" style="width:100%"></i><b>−27.0%</b></div></div><div class="if-g"><div class="if-c"><strong>📈 연평균은 오르내릴 뿐</strong><div class="if-n">+21~25%</div><p>넓혀도 한 방향이 없음</p></div><div class="if-c"><strong>📉 낙폭은 넓힐수록 커짐</strong><div class="if-n n">−19 → −27%</div><p>기본 → 두 배로 넓힘</p></div><div class="if-c"><strong>🎲 같은 범위도 흔들림</strong><div class="mb" style="--l:46px"><div><span>낮을 때</span><i class="x"></i><b>+18%</b></div><div><span>높을 때</span><i class="x"></i><b>+24%</b></div></div><p>경계 근처 종목이 드나드는 탓</p></div><div class="if-c"><strong>🇰🇷 판매 6이평의 효과</strong><div class="wf" role="img" aria-label="11 가운데 11"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div><p>11가지 모두 +1.7~+3.1%p</p></div></div><div class="if-s">그래서 코스피 330 · 코스닥 220 · 미국 550 그대로</div><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">범위를 넓혀도 수익률이 일정하게 오르거나 내리지 않았어요(연 <b>+21~25%</b> 안에서 오르내림, 모두 같은 판매 규칙·같은 자료). 범위를 넓힐수록 최대 낙폭은 대체로 커졌어요(<b>+60% 이상</b> −21~−32%, 특히 <b>+90% 이상</b> −25~−32%, 기본은 −19%). 같은 범위(기본)도 실행 시점에 따라 +18%↔+24%로 움직여서, 범위 크기 때문이 아니라 <b>경계 근처 종목이 들어왔다 빠지는 정도의 흔들림</b>이 더 컸어요. 그래서 범위는 코스피 330·코스닥 220·미국 550으로 두고 더 바꾸지 않아요. (판매 규칙 효과는 범위와 상관없이 같은 방향: 한국 6이평은 11가지 모두 +1.7~+3.1%p.) 이 숫자는 설정을 같은 자료로 고른 값이라 실제 기대는 연 +10~14%로 봐요.</p></details>
   </div>
 
   <div class="bt-h"><span class="dot" style="background:var(--ok)"></span>채택한 것<em>시험한 순서 번호 · 지금 규칙에 들어간 변경</em></div>
+  <p class="if-w" style="margin:-4px 0 8px;text-align:right">막대 = 아래 적힌 효과 · 가운데 0 · 양 끝 ±20%p</p>
   <div class="bt-grp"><h2>매수 쪽</h2><div class="bt-grid">
     <div class="bt-x ok" data-k="a1"><strong><i class="bt-n">12</i>돌파 후 +10%·정배열에 산다</strong><span>11-25 · 돌파 다음 달 시가보다 +10%, 5>10>20 정배열이 될 때 월말 확정</span><b>두 범위 모두 우위</b></div>
     <div class="bt-x ok" data-k="a12"><strong><i class="bt-n">74</i>이미 10이평의 2배 이상이면 사지 않는다</strong><span>12-01 · 익절 구간 종목이 매수 대상이 되는 모순 정리</span><b>±0%p</b></div>
@@ -277,6 +266,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
   </div></div>
 
   <div class="bt-h"><span class="dot" style="background:var(--no)"></span>탈락한 것<em>시험한 순서 번호 · 다시 하지 않음</em></div>
+  <p class="if-w" style="margin:-4px 0 8px;text-align:right">막대 = 아래 적힌 효과 · 가운데 0 · 양 끝 ±20%p</p>
   <div class="bt-grp"><h2>매수 쪽</h2><div class="bt-grid">
     <div class="bt-x" data-k="x5"><strong><i class="bt-n">2</i>지수가 약하면 쉬기</strong><span>11-25 · 코스피·S&amp;P500 이평 아래면 신규 매수 쉼</span><b>−10~15%p</b></div>
     <div class="bt-x"><strong><i class="bt-n">13</i>후보 순위 바꾸기</strong><span>11-25 · 순위 · 모멘텀·변동성·거래대금 증가·정배열 간격 순은 점수 순보다 크게 낮음</span><b>−10~18%p</b></div>
@@ -326,7 +316,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     <div class="bt-x" data-k="a11"><strong><i class="bt-n">65</i>현금이 자산의 10%를 넘으면 그 위를 채권·금에</strong><span>11-28 · 위기 구간에만 효과 · 운용 방식이라 사이트 규칙으로 안 넣음</span><b>채택 안 함</b></div>
     <div class="bt-x same" data-k="x41"><strong><i class="bt-n">66</i>금융소득종합과세 · 연봉 가정</strong><span>11-28 · 수익 영향 미미</span><b>−0.1%p</b></div>
     <div class="bt-x same" data-k="x61"><strong><i class="bt-n">86</i>종목 범위 넓히기(+10~+100%)</strong><span>12-07 · 수익 방향 없음, +60% 이상은 낙폭이 커지는 편(+90% 이상 확실) · 330·220·550 유지</span><b>±2%p</b></div>
-    <div class="bt-x"><strong><i class="bt-n">110</i>한 종목을 새로 살 때 자산의 15~30%까지</strong><span>12-24 · 최대 낙폭 −46.2% → 30% 한도 −48.9 · 25% −50.3 · 20% −46.6 · 15% −42.6%(연 −0.7%p) · 2008년 12월 한 번만 달라짐</span><b>채택 안 함</b></div>
+    <div class="bt-x"><strong><i class="bt-n">110</i>한 종목을 새로 살 때 자산의 15~30%까지</strong><span>12-24</span><div class="mb" style="--l:50px"><div><span>지금</span><i class="x"></i><b>−46.2%</b></div><div><span>30% 한도</span><i class="n"></i><b>−48.9%</b></div><div><span>25%</span><i class="n"></i><b>−50.3%</b></div><div><span>20%</span><i class="n"></i><b>−46.6%</b></div><div><span>15%</span><i class="o"></i><b>−42.6%</b></div></div><span>최대 낙폭 · 15%는 연 −0.7%p</span><details class="bt-d"><summary>자세한 글</summary><span>12-24 · 최대 낙폭 −46.2% → 30% 한도 −48.9 · 25% −50.3 · 20% −46.6 · 15% −42.6%(연 −0.7%p) · 2008년 12월 한 번만 달라짐</span></details><b>채택 안 함</b></div>
   </div></div>
   <div class="bt-grp"><h2>자료 시험</h2><div class="bt-grid">
     <div class="bt-x" data-k="x15"><strong><i class="bt-n">28</i>미국 공매도(FINRA)</strong><span>11-26 · 미국 공매도 · 규칙마다 방향이 갈림</span><b>−5~+4%p</b></div>
@@ -345,7 +335,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
   <div class="bt-h"><span class="dot" style="background:var(--mut)"></span>기록·점검한 것<em>시험한 순서 번호 · 규칙 변경 없음</em></div>
   <div class="bt-grp"><div class="bt-grid">
     <div class="bt-x info"><strong><i class="bt-n">1</i>점수 재학습 28가지</strong><span>11-24 · 채택 후보(★) 없음 · 점수 모델은 기준 그대로</span><b>채택 안 함</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">8</i>걸어가며 고르기 594가지</strong><span>11-25 · 지금 전략 고정 +18.7% vs 걸어가며 고름 +9~14% · 설정 선택 편향 확인</span><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">8</i>걸어가며 고르기 594가지</strong><span>11-25</span><div class="mb" style="--l:54px"><div><span>지금 고정</span><i class="o"></i><b>+18.7%</b></div><div><span>걸어가며</span><i class="x"></i><b>+9~14%</b></div></div><details class="bt-d"><summary>자세한 글</summary><span>11-25 · 지금 전략 고정 +18.7% vs 걸어가며 고름 +9~14% · 설정 선택 편향 확인</span></details><b>기록</b></div>
     <div class="bt-x info"><strong><i class="bt-n">10</i>설정 재검증·절반 되풀이</strong><span>11-25 · 종목 범위가 설정 효과를 좌우 · 규칙 그대로</span><b>채택 안 함</b></div>
     <div class="bt-x info"><strong><i class="bt-n">17</i>자금·비용·세금</strong><span>11-25 · 초기 시험 · 별도 카드 없음</span><b>기록</b></div>
     <div class="bt-x info"><strong><i class="bt-n">20</i>검증</strong><span>11-25 · 초기 시험 · 별도 카드 없음</span><b>기록</b></div>
@@ -371,27 +361,27 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     <div class="bt-x info"><strong><i class="bt-n">89</i>4~14단계 켬/끔 비교</strong><span>12-07 · 결과가 같음 → run.sh 기본 끔(287초 → 86초)</span><b>점검</b></div>
     <div class="bt-x info"><strong><i class="bt-n">90</i>4~14단계 저장 파일 비교</strong><span>12-07 · 만든 시각만 다르고 내용은 같음</span><b>점검</b></div>
     <div class="bt-x info"><strong><i class="bt-n">94</i>대조: 상관 건너뛰기·재무 앞에 두기</strong><span>12-08 · 진짜 효과가 아니라 몰아 사기 효과로 판명</span><b>채택 안 함</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">96</i>점수 고정(2011~2020 말)</strong><span>12-08 · 고정 +26.1~26.7% vs 해마다 학습 +26.8% · 다시 학습 안 해도 거의 같음</span><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">96</i>점수 고정(2011~2020 말)</strong><span>12-08</span><div class="mb" style="--l:62px"><div><span>점수 고정</span><i class="o"></i><b>+26.1~26.7%</b></div><div><span>해마다 학습</span><i class="x"></i><b>+26.8%</b></div></div><span>거의 같음</span><details class="bt-d"><summary>자세한 글</summary><span>12-08 · 고정 +26.1~26.7% vs 해마다 학습 +26.8% · 다시 학습 안 해도 거의 같음</span></details><b>기록</b></div>
     <div class="bt-x info"><strong><i class="bt-n">97</i>한국 지분 변동·자사주·무상증자·감자</strong><span>12-08 · 임원·5% 주주·자사주·무상증자·감자 모두 ±0.7%p 안</span><b>채택 안 함</b></div>
     <div class="bt-x info"><strong><i class="bt-n">98</i>처음 보는 시장(일본·영국·유럽)</strong><span>12-08 · 아래 '처음 보는 시장'에 정리</span><b>기록</b></div>
     <div class="bt-x info"><strong><i class="bt-n">99</i>미국 1995~2004(닷컴 거품·붕괴)</strong><span>12-08 · 규칙·점수 변경 없음 · 아래 '처음 보는 기간'에 정리</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">100</i>무작위 순위 대조</strong><span>12-08 · 같은 후보에서 순위만 무작위 60번 vs 점수 순 · 점수 순위는 대부분 무작위와 구분 안 됨</span><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">100</i>무작위 순위 대조</strong><span>12-08</span><div class="if-n">≈ 무작위</div><span>순위만 60번 섞어 견줌</span><details class="bt-d"><summary>자세한 글</summary><span>12-08 · 같은 후보에서 순위만 무작위 60번 vs 점수 순 · 점수 순위는 대부분 무작위와 구분 안 됨</span></details><b>기록</b></div>
     <div class="bt-x info"><strong><i class="bt-n">101</i>가능한 나라 전부</strong><span>12-08 · 아래 '처음 보는 시장'에 정리(22곳 중 17곳 지수보다 높음)</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">102</i>한국·미국을 같은 조건으로</strong><span>12-08 · 한국 +14.4%·미국 +15.2%·우리 전략 +14.8% (현지 통화·배당 제외, 지수 보유 +7.3·+12.6%)</span><b>지수 이김</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">103</i>인도 ETF를 강제로 넣어 보기</strong><span>12-08 · 미국·한국 인도 ETF 15개를 시총 문턱 없이 포함 · 후보가 된 달 12개월(179개월 중), 점수 상위 4는 4번 · 인도 ETF만 후보면 연 +3.4%(기준 +21.0%), 낙폭 −19.8%</span><b>기록(규칙 그대로)</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">104</i>점수 순위 vs 무작위 60번 (단계별)</strong><span>12-09 · 연평균은 무작위와 구분 안 됨(S2 +26.6 vs +26.0%, 무작위가 이상 21/60) · 낙폭만 항상 작음(−20.4 vs −28.9%)</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">105</i>후보 12개 이상인 달만: 순위 구간별</strong><span>12-09 · 1~4위 +12.5%(낙폭 −16.6) · 5~8위 +8.1 · 9~12위 +9.8 · 꼴찌 4 +4.6(−44.0) · 무작위 +8.1(3/60) · 효과는 2017~21에 집중, 2022~25는 없음</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">106</i>알려진 자산배분·지수 전략과 비교(2005~)</strong><span>12-10 · 우리 +20.7%(낙폭 −46.0) · 나스닥100 보유 +15.8(−28.5) · 가속 모멘텀 +14.6(−24.0) · 듀얼 모멘텀 +14.4(−40.9) · S&P500 +11.9 · 60/40 +9.1 · 올웨더 +8.1 · 수익은 우리가 높고 낙폭은 더 큼 · 2005~11은 우리가 뒤(+11.2)</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">107</i>무작위 대조 숫자 하나로 (600번)</strong><span>12-14 · 시험 100·104 씨앗 다시 + 새 씨앗 = 무작위 600번 · 연평균 점수 +26.6 vs 무작위 중앙 +26.2%(10~90% +21.6~+29.9), 무작위 45%가 이상 → 구분 안 됨 · 낙폭 −20.4 vs −28.1%(무작위 2%만 이만큼) → 낙폭은 줄임 · 60번씩 묶음 중앙은 +25.9~+27.6%로 흔들려 카드마다 숫자가 달랐던 것</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">108</i>미국 판매를 월말 1~3거래일 앞당기기</strong><span>12-15 · 1일 앞당김 +29.7%(기준 +29.2%) · 2일 +28.2 · 3일 +26.6 · 하루는 차이 없음, 2~3일은 2017~21에서 손해</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">109</i>일 단위 수급(20일 중 N일·5일 연속·수급 강도)</strong><span>12-15 · 기준 +29.2% · 어느 것도 못 넘음(기관 8일 +29.2 · 5일 강도 하위 30% 제외 +27.8 · 외국인 N일 +16~21) · 월 수급 규칙 유지</span><b>채택 안 함</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">111</i>큰돈이 한꺼번에 들어가는 달 줄이기</strong><span>12-24 · 37가지 · 한 달에 쓰는 돈 합 20·25·35%까지가 낙폭 −32~−42%(지금 −45.7%) · 아무 달이나 쉰 대조도 5번 중 2번 통과해 우연일 수 있음</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">112</i>잃을 돈을 먼저 정해 살 금액 맞추기</strong><span>12-24 · 25가지 · 변동폭·최악의 달·잃는 돈 합 기준 5가지 통과(낙폭 −31~−39%, 연 +1.1~−1.3%p)</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">114</i>계좌가 잃고 있을 때 줄이기</strong><span>12-24 · 26가지 · 바닥 지키기는 낙폭을 반으로 줄이지만 연 −3.5~−6.2%p · 올해 손실 한도는 낙폭도 커짐</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">115</i>시장 경보가 켜지면 쉼·절반·정리</strong><span>12-24 · 42가지 · 실업률·최고점 대비 절반이 통과했지만 닷컴 붕괴 때는 오히려 커짐 · 무작위 대조도 10번 중 3번 통과</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">116</i>인버스·채권·금·통장 나누기</strong><span>12-24 · 29가지 · <b style="font-size:inherit;color:inherit">통장 셋을 석 달에 한 번씩 번갈아</b> 사면 낙폭 −45.7 → −34.9%, 연 +0.6%p · 채권·금 20~30%는 낙폭 −23~−31%·연 −1.6~−4.1%p</span><b>결정 대기</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">118</i>통과한 것 모아 앞뒤 확인·합치기</strong><span>12-24 · 앞(~2015)에서 낙폭을 줄인 121개가 뒤(2016~)에서는 줄어든 것 40 · 커진 것 76 · 효과가 거의 2008~09년 한 번에서 나옴</span><b>기록</b></div>
-    <div class="bt-x info"><strong><i class="bt-n">119</i>미국 1995년부터의 옛 자료로 다시</strong><span>12-24 · 통과 24개 중 18개가 낙폭을 줄임 · 통장 셋 −74.9 → −45.9%, 대신 2012년 뒤 연 −3.5%p</span><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">102</i>한국·미국을 같은 조건으로</strong><span>12-08</span><div class="mb" style="--l:48px"><div><span>한국</span><i class="o"></i><b>+14.4%</b></div><div><span>코스피</span><i class="x"></i><b>+7.3%</b></div><div><span>미국</span><i class="o"></i><b>+15.2%</b></div><div><span>S&amp;P500</span><i class="x"></i><b>+12.6%</b></div><div><span>우리</span><i class="o"></i><b>+14.8%</b></div></div><details class="bt-d"><summary>자세한 글</summary><span>12-08 · 한국 +14.4%·미국 +15.2%·우리 전략 +14.8% (현지 통화·배당 제외, 지수 보유 +7.3·+12.6%)</span></details><b>지수 이김</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">103</i>인도 ETF를 강제로 넣어 보기</strong><span>12-08</span><div class="mb" style="--l:58px"><div><span>기준</span><i class="x"></i><b>+21.0%</b></div><div><span>인도 ETF만</span><i class="o"></i><b>+3.4%</b></div></div><span>낙폭 −19.8% · 15개를 문턱 없이 넣음</span><details class="bt-d"><summary>자세한 글</summary><span>12-08 · 미국·한국 인도 ETF 15개를 시총 문턱 없이 포함 · 후보가 된 달 12개월(179개월 중), 점수 상위 4는 4번 · 인도 ETF만 후보면 연 +3.4%(기준 +21.0%), 낙폭 −19.8%</span></details><b>기록(규칙 그대로)</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">104</i>점수 순위 vs 무작위 60번 (단계별)</strong><span>12-09</span><div class="mb" style="--l:42px"><div><span>점수</span><i class="o"></i><b>+26.6%</b></div><div><span>무작위</span><i class="x"></i><b>+26.0%</b></div></div><div class="mb" style="--l:42px"><div><span>낙폭</span><i class="o"></i><b>−20.4%</b></div><div><span>무작위</span><i class="n"></i><b>−28.9%</b></div></div><details class="bt-d"><summary>자세한 글</summary><span>12-09 · 연평균은 무작위와 구분 안 됨(S2 +26.6 vs +26.0%, 무작위가 이상 21/60) · 낙폭만 항상 작음(−20.4 vs −28.9%)</span></details><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">105</i>후보 12개 이상인 달만: 순위 구간별</strong><span>12-09</span><div class="mb" style="--l:46px"><div><span>1~4위</span><i class="o"></i><b>+12.5%</b></div><div><span>5~8위</span><i class="x"></i><b>+8.1%</b></div><div><span>9~12위</span><i class="x"></i><b>+9.8%</b></div><div><span>꼴찌 4</span><i class="x"></i><b>+4.6%</b></div><div><span>무작위</span><i class="x"></i><b>+8.1%</b></div></div><span>2017~21에 집중, 2022~25는 없음</span><details class="bt-d"><summary>자세한 글</summary><span>12-09 · 1~4위 +12.5%(낙폭 −16.6) · 5~8위 +8.1 · 9~12위 +9.8 · 꼴찌 4 +4.6(−44.0) · 무작위 +8.1(3/60) · 효과는 2017~21에 집중, 2022~25는 없음</span></details><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">106</i>알려진 자산배분·지수 전략과 비교(2005~)</strong><span>12-10</span><div class="mb" style="--l:62px"><div><span>우리</span><i class="o"></i><b>+20.7%</b></div><div><span>나스닥100</span><i class="x"></i><b>+15.8%</b></div><div><span>가속 모멘텀</span><i class="x"></i><b>+14.6%</b></div><div><span>듀얼 모멘텀</span><i class="x"></i><b>+14.4%</b></div><div><span>S&amp;P500</span><i class="x"></i><b>+11.9%</b></div><div><span>60/40</span><i class="x"></i><b>+9.1%</b></div><div><span>올웨더</span><i class="x"></i><b>+8.1%</b></div></div><span>대신 낙폭은 더 큼(−46.0%)</span><details class="bt-d"><summary>자세한 글</summary><span>12-10 · 우리 +20.7%(낙폭 −46.0) · 나스닥100 보유 +15.8(−28.5) · 가속 모멘텀 +14.6(−24.0) · 듀얼 모멘텀 +14.4(−40.9) · S&P500 +11.9 · 60/40 +9.1 · 올웨더 +8.1 · 수익은 우리가 높고 낙폭은 더 큼 · 2005~11은 우리가 뒤(+11.2)</span></details><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">107</i>무작위 대조 숫자 하나로 (600번)</strong><span>12-14</span><div class="mb" style="--l:42px"><div><span>점수</span><i class="o"></i><b>+26.6%</b></div><div><span>무작위</span><i class="x"></i><b>+26.2%</b></div></div><div class="mb" style="--l:42px"><div><span>낙폭</span><i class="o"></i><b>−20.4%</b></div><div><span>무작위</span><i class="n"></i><b>−28.1%</b></div></div><span>연평균은 비슷, 낙폭은 줄임</span><details class="bt-d"><summary>자세한 글</summary><span>12-14 · 시험 100·104 씨앗 다시 + 새 씨앗 = 무작위 600번 · 연평균 점수 +26.6 vs 무작위 중앙 +26.2%(10~90% +21.6~+29.9), 무작위 45%가 이상 → 구분 안 됨 · 낙폭 −20.4 vs −28.1%(무작위 2%만 이만큼) → 낙폭은 줄임 · 60번씩 묶음 중앙은 +25.9~+27.6%로 흔들려 카드마다 숫자가 달랐던 것</span></details><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">108</i>미국 판매를 월말 1~3거래일 앞당기기</strong><span>12-15</span><div class="mb" style="--l:42px"><div><span>기준</span><i class="x"></i><b>+29.2%</b></div><div><span>1일 앞</span><i class="o"></i><b>+29.7%</b></div><div><span>2일 앞</span><i class="o"></i><b>+28.2%</b></div><div><span>3일 앞</span><i class="o"></i><b>+26.6%</b></div></div><details class="bt-d"><summary>자세한 글</summary><span>12-15 · 1일 앞당김 +29.7%(기준 +29.2%) · 2일 +28.2 · 3일 +26.6 · 하루는 차이 없음, 2~3일은 2017~21에서 손해</span></details><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">109</i>일 단위 수급(20일 중 N일·5일 연속·수급 강도)</strong><span>12-15</span><div class="mb" style="--l:58px"><div><span>기준</span><i class="x"></i><b>+29.2%</b></div><div><span>기관 8일</span><i class="o"></i><b>+29.2%</b></div><div><span>5일 강도</span><i class="o"></i><b>+27.8%</b></div><div><span>외국인 N일</span><i class="o"></i><b>+16~21%</b></div></div><details class="bt-d"><summary>자세한 글</summary><span>12-15 · 기준 +29.2% · 어느 것도 못 넘음(기관 8일 +29.2 · 5일 강도 하위 30% 제외 +27.8 · 외국인 N일 +16~21) · 월 수급 규칙 유지</span></details><b>채택 안 함</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">111</i>큰돈이 한꺼번에 들어가는 달 줄이기</strong><span>12-24</span><div class="mb" style="--l:50px"><div><span>지금</span><i class="x"></i><b>−45.7%</b></div><div><span>한도 두면</span><i class="o"></i><b>−32~−42%</b></div></div><span>최대 낙폭 · 우연일 수 있음(대조 5번 중 2번 통과)</span><details class="bt-d"><summary>자세한 글</summary><span>12-24 · 37가지 · 한 달에 쓰는 돈 합 20·25·35%까지가 낙폭 −32~−42%(지금 −45.7%) · 아무 달이나 쉰 대조도 5번 중 2번 통과해 우연일 수 있음</span></details><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">112</i>잃을 돈을 먼저 정해 살 금액 맞추기</strong><span>12-24</span><div class="wf" role="img" aria-label="25 가운데 5"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span>25가지 중 5가지 통과 · 낙폭 −31~−39%</span><details class="bt-d"><summary>자세한 글</summary><span>12-24 · 25가지 · 변동폭·최악의 달·잃는 돈 합 기준 5가지 통과(낙폭 −31~−39%, 연 +1.1~−1.3%p)</span></details><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">114</i>계좌가 잃고 있을 때 줄이기</strong><span>12-24</span><div class="if-n">📉 ½ &nbsp;↔&nbsp; 💸</div><span>바닥 지키기: 낙폭은 반, 대신 연 −3.5~−6.2%p</span><details class="bt-d"><summary>자세한 글</summary><span>12-24 · 26가지 · 바닥 지키기는 낙폭을 반으로 줄이지만 연 −3.5~−6.2%p · 올해 손실 한도는 낙폭도 커짐</span></details><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">115</i>시장 경보가 켜지면 쉼·절반·정리</strong><span>12-24</span><div class="wf" role="img" aria-label="10 가운데 3"><i class="n"></i><i class="n"></i><i class="n"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span>무작위 대조도 10번 중 3번 통과 · 닷컴 붕괴 때는 커짐</span><details class="bt-d"><summary>자세한 글</summary><span>12-24 · 42가지 · 실업률·최고점 대비 절반이 통과했지만 닷컴 붕괴 때는 오히려 커짐 · 무작위 대조도 10번 중 3번 통과</span></details><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">116</i>인버스·채권·금·통장 나누기</strong><span>12-24</span><div class="mb" style="--l:48px"><div><span>지금</span><i class="x"></i><b>−45.7%</b></div><div><span>통장 셋</span><i class="o"></i><b>−34.9%</b></div><div><span>채권·금</span><i class="o"></i><b>−23~−31%</b></div></div><span>최대 낙폭 · 연 수익은 통장 셋 +0.6%p, 채권·금 −1.6~−4.1%p</span><details class="bt-d"><summary>자세한 글</summary><span>12-24 · 29가지 · <b style="font-size:inherit;color:inherit">통장 셋을 석 달에 한 번씩 번갈아</b> 사면 낙폭 −45.7 → −34.9%, 연 +0.6%p · 채권·금 20~30%는 낙폭 −23~−31%·연 −1.6~−4.1%p</span></details><b>결정 대기</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">118</i>통과한 것 모아 앞뒤 확인·합치기</strong><span>12-24</span><div class="mb" style="--l:42px"><div><span>줄어듦</span><i class="o"></i><b>40</b></div><div><span>커짐</span><i class="n"></i><b>76</b></div></div><span>앞에서 낙폭을 줄인 121개의 뒤(2016~) 결과</span><details class="bt-d"><summary>자세한 글</summary><span>12-24 · 앞(~2015)에서 낙폭을 줄인 121개가 뒤(2016~)에서는 줄어든 것 40 · 커진 것 76 · 효과가 거의 2008~09년 한 번에서 나옴</span></details><b>기록</b></div>
+    <div class="bt-x info"><strong><i class="bt-n">119</i>미국 1995년부터의 옛 자료로 다시</strong><span>12-24</span><div class="wf" role="img" aria-label="24 가운데 18"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="mb" style="--l:42px"><div><span>그대로</span><i class="x"></i><b>−74.9%</b></div><div><span>통장 셋</span><i class="o"></i><b>−45.9%</b></div></div><span>24개 중 18개가 낙폭을 줄임 · 2012년 뒤 연 −3.5%p</span><details class="bt-d"><summary>자세한 글</summary><span>12-24 · 통과 24개 중 18개가 낙폭을 줄임 · 통장 셋 −74.9 → −45.9%, 대신 2012년 뒤 연 −3.5%p</span></details><b>기록</b></div>
   </div></div>
 
   <div class="bt-h"><span class="dot" style="background:var(--sell)"></span>처음 보는 기간 시험<em>규칙을 고를 때 쓴 적 없는 2005~2011</em></div>
@@ -408,7 +398,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
   <div class="bt-chips">
     <span><b>2008</b> 덜 빠짐</span><span><b>2009</b> 반등 놓침</span><span><b>2006~11</b> 연 <span data-st="cagr0611">+2.9%</span></span>
   </div>
-  <p class="bt-note">월 100만원 적립 IRR: 2005~2011 연 <span data-st="irr0511">+8.3%</span>, 2005~2026 연 <span data-st="irrAll">+23.9%</span>(대박 해에 큰 돈이 들어가 있어 높게 나옴). 전략은 세후 배당·5월 양도세 반영, 지수는 배당 포함(TR; 코스피는 2009년 3월부터 KODEX 200 TR, 그 전은 가격 지수) · 그 기간은 수급 자료가 없어 수급 규칙은 적용 안 됨 · 2005년(2월 시작, <span data-st="y2005">+97%</span>)은 넣은 돈이 적던 첫해.</p>
+  <div class="if-c" style="margin-top:8px"><strong>💰 월 100만원 적립의 연 수익률(IRR)</strong><div class="mb" style="--l:70px"><div><span>2005~2011</span><i class="x"></i><b><span data-st="irr0511">+8.3%</span></b></div><div><span>2005~2026</span><i class="o"></i><b><span data-st="irrAll">+23.9%</span></b></div></div><p>대박 해에 큰돈이 들어가 있어 높게 나옴</p></div><div class="bt-chips"><span>✅ 우리: 세후 배당·5월 양도세 반영</span><span>✅ 지수: 배당 포함(TR)</span><span>➖ 이 기간은 수급 규칙 없음</span><span>⚠️ 2005년 <span data-st="y2005">+97%</span>은 넣은 돈이 적던 첫해</span></div><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">월 100만원 적립 IRR: 2005~2011 연 <span data-st="irr0511">+8.3%</span>, 2005~2026 연 <span data-st="irrAll">+23.9%</span>(대박 해에 큰 돈이 들어가 있어 높게 나옴). 전략은 세후 배당·5월 양도세 반영, 지수는 배당 포함(TR; 코스피는 2009년 3월부터 KODEX 200 TR, 그 전은 가격 지수) · 그 기간은 수급 자료가 없어 수급 규칙은 적용 안 됨 · 2005년(2월 시작, <span data-st="y2005">+97%</span>)은 넣은 돈이 적던 첫해.</p></details>
   <div class="bt-y9">
     <div class="y9-h">🐎 2009년은 왜 −6.9%였나 <em>지수는 +26~56%</em></div>
     <div class="y9-cols">
@@ -419,73 +409,19 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     </div>
     <div class="y9-cap">▲ 달마다 현금 비중</div>
     <div class="y9-g">
-      <div class="y9-c"><div class="y9-n">−68%</div><strong>① 가짜 반등에 먼저 탐</strong><p>2008.12~2009.1에 산 반짝 반등 종목이 다시 꺾임 (프리티 −68%, 퍼스트 뱅코프 −55%)</p></div>
-      <div class="y9-c"><div class="y9-n">−9.4 vs −16.8%</div><strong>② 금리 규칙은 오히려 덜 잃게 함</strong><p>2009년 매도 21건 중 17건이 금리 상승 즉시 판매. 그래도 이 규칙을 끄면 −16.8%로 더 나쁨(시험 안 비교, 장부 −6.9%와 약간 다름)</p></div>
+      <div class="y9-c"><strong>① 가짜 반등에 먼저 탐</strong><div class="mb" style="--l:70px" data-max="100"><div><span>프리티</span><i class="n"></i><b>−68%</b></div><div><span>퍼스트 뱅코프</span><i class="n"></i><b>−55%</b></div></div><p>2008.12~2009.1에 산 종목이 다시 꺾임</p></div>
+      <div class="y9-c"><strong>② 금리 규칙은 덜 잃게 함</strong><div class="mb" style="--l:32px"><div><span>켜면</span><i class="o"></i><b>−9.4%</b></div><div><span>끄면</span><i class="n"></i><b>−16.8%</b></div></div><div class="wf" role="img" aria-label="21 가운데 17"><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i class="n"></i><i></i><i></i><i></i><i></i></div><p>2009년 매도 21건 중 17건이 금리 즉시 판매 (시험 안 비교, 장부 −6.9%와 약간 다름)</p></div>
     </div>
-    <div class="y9-f">🐎 방향이 바뀌는 해엔 조금씩 잃고, 추세가 긴 해에 크게 번다 · 금리 규칙은 처음 보는 기간에서도 도움<br>(같은 시험에서 2005~2011 연 +9.4% vs 끄면 +6.7%) → 그대로</div>
+    <div class="if-c" style="margin-top:8px"><strong>🏦 금리 규칙, 처음 보는 기간에서도 도움 (2005~2011 연)</strong><div class="mb" style="--l:32px"><div><span>켜면</span><i class="o"></i><b>+9.4%</b></div><div><span>끄면</span><i class="x"></i><b>+6.7%</b></div></div></div>
+    <div class="if-s">🐎 방향이 바뀌는 해엔 조금씩 잃고, 추세가 긴 해에 크게 번다</div>
   </div>
 </div>
 
-  <div class="bt-h" style="white-space:nowrap"><span class="dot" style="background:var(--sell)"></span>처음 보는 시장 시험<em>지수 있는 22곳 · 2012~2026 연평균</em></div>
+  <div class="bt-h" style="white-space:nowrap"><span class="dot" style="background:var(--sell)"></span>처음 보는 시장 시험<em>22곳 · 2012~2026 연평균</em></div>
   <div class="bt-bars">
-    <div style="font-size:12px;font-weight:700;opacity:.75;margin:14px 0 4px">▼ 지수보다 높은 17곳 (전략 수익 높은 순)</div>
-    <div class="bt-bar"><span>인도 전략</span><i class="ok" style="width:96%"></i><b>+28.7%</b></div>
-    <div class="bt-bar"><span>인도 지수 보유</span><i class="ix" style="width:41%"></i><b>+12.3%</b></div>
-    <div class="bt-bar"><span>튀르키예 전략</span><i class="ok" style="width:77%"></i><b>+23.0%</b></div>
-    <div class="bt-bar"><span>튀르키예 지수 보유</span><i class="ix" style="width:76%"></i><b>+22.8%</b></div>
-    <div class="bt-bar"><span>홍콩 전략</span><i class="ok" style="width:73%"></i><b>+21.8%</b></div>
-    <div class="bt-bar"><span>홍콩 지수 보유</span><i class="ix" style="width:5%"></i><b>+1.5%</b></div>
-    <div class="bt-bar"><span>캐나다 전략</span><i class="ok" style="width:60%"></i><b>+18.1%</b></div>
-    <div class="bt-bar"><span>캐나다 지수 보유</span><i class="ix" style="width:25%"></i><b>+7.5%</b></div>
-    <div class="bt-bar"><span>노르웨이 전략</span><i class="ok" style="width:59%"></i><b>+17.6%</b></div>
-    <div class="bt-bar"><span>노르웨이 지수 보유</span><i class="ix" style="width:38%"></i><b>+11.5%</b></div>
-    <div class="bt-bar"><span>일본 전략</span><i class="ok" style="width:58%"></i><b>+17.4%</b></div>
-    <div class="bt-bar"><span>일본 지수 보유</span><i class="ix" style="width:47%"></i><b>+14.0%</b></div>
-    <div class="bt-bar"><span>이스라엘 전략</span><i class="ok" style="width:56%"></i><b>+16.7%</b></div>
-    <div class="bt-bar"><span>이스라엘 지수 보유</span><i class="ix" style="width:32%"></i><b>+9.7%</b></div>
-    <div class="bt-bar"><span>대만 전략</span><i class="ok" style="width:51%"></i><b>+15.2%</b></div>
-    <div class="bt-bar"><span>대만 지수 보유</span><i class="ix" style="width:42%"></i><b>+12.5%</b></div>
-    <div class="bt-bar"><span>이탈리아 전략</span><i class="ok" style="width:50%"></i><b>+15.1%</b></div>
-    <div class="bt-bar"><span>이탈리아 지수 보유</span><i class="ix" style="width:28%"></i><b>+8.3%</b></div>
-    <div class="bt-bar"><span>독일 전략</span><i class="ok" style="width:43%"></i><b>+12.9%</b></div>
-    <div class="bt-bar"><span>독일 지수 보유</span><i class="ix" style="width:34%"></i><b>+10.3%</b></div>
-    <div class="bt-bar"><span>중국 본토 전략</span><i class="ok" style="width:43%"></i><b>+12.9%</b></div>
-    <div class="bt-bar"><span>중국 본토 지수 보유</span><i class="ix" style="width:12%"></i><b>+3.5%</b></div>
-    <div class="bt-bar"><span>포르투갈 전략</span><i class="ok" style="width:43%"></i><b>+12.8%</b></div>
-    <div class="bt-bar"><span>포르투갈 지수 보유</span><i class="ix" style="width:11%"></i><b>+3.2%</b></div>
-    <div class="bt-bar"><span>호주 전략</span><i class="ok" style="width:41%"></i><b>+12.3%</b></div>
-    <div class="bt-bar"><span>호주 지수 보유</span><i class="ix" style="width:18%"></i><b>+5.4%</b></div>
-    <div class="bt-bar"><span>싱가포르 전략</span><i class="ok" style="width:37%"></i><b>+11.0%</b></div>
-    <div class="bt-bar"><span>싱가포르 지수 보유</span><i class="ix" style="width:14%"></i><b>+4.3%</b></div>
-    <div class="bt-bar"><span>영국 전략</span><i class="ok" style="width:29%"></i><b>+8.7%</b></div>
-    <div class="bt-bar"><span>영국 지수 보유</span><i class="ix" style="width:15%"></i><b>+4.5%</b></div>
-    <div class="bt-bar"><span>유럽 6개국 전략</span><i class="ok" style="width:29%"></i><b>+8.7%</b></div>
-    <div class="bt-bar"><span>유럽 6개국 지수 보유</span><i class="ix" style="width:22%"></i><b>+6.7%</b></div>
-    <div class="bt-bar"><span>인도네시아 전략</span><i class="ok" style="width:12%"></i><b>+3.6%</b></div>
-    <div class="bt-bar"><span>인도네시아 지수 보유</span><i class="ix" style="width:8%"></i><b>+2.3%</b></div>
-    <div style="font-size:12px;font-weight:700;opacity:.75;margin:14px 0 4px">▼ 지수보다 낮은 5곳 (전략 수익 높은 순)</div>
-    <div class="bt-bar"><span>프랑스 전략</span><i class="ok" style="width:19%"></i><b>+5.8%</b></div>
-    <div class="bt-bar"><span>프랑스 지수 보유</span><i class="ix" style="width:22%"></i><b>+6.6%</b></div>
-    <div class="bt-bar"><span>브라질 전략</span><i class="ok" style="width:17%"></i><b>+5.0%</b></div>
-    <div class="bt-bar"><span>브라질 지수 보유</span><i class="ix" style="width:27%"></i><b>+8.0%</b></div>
-    <div class="bt-bar"><span>오스트리아 전략</span><i class="ok" style="width:15%"></i><b>+4.4%</b></div>
-    <div class="bt-bar"><span>오스트리아 지수 보유</span><i class="ix" style="width:28%"></i><b>+8.4%</b></div>
-    <div class="bt-bar"><span>남아공 전략</span><i class="ok" style="width:13%"></i><b>+3.9%</b></div>
-    <div class="bt-bar"><span>남아공 지수 보유</span><i class="ix" style="width:30%"></i><b>+8.9%</b></div>
-    <div class="bt-bar"><span>멕시코 전략</span><i class="ok" style="width:3%"></i><b>+0.8%</b></div>
-    <div class="bt-bar"><span>멕시코 지수 보유</span><i class="ix" style="width:15%"></i><b>+4.5%</b></div>
-    <div style="font-size:12px;font-weight:700;opacity:.75;margin:14px 0 4px">▼ 같은 조건·같은 기간으로 돌린 우리 시장 (시총 상위 목록)</div>
-    <div class="bt-bar"><span>한국 전략</span><i class="ok" style="width:48%"></i><b>+14.4%</b></div>
-    <div class="bt-bar"><span>한국 지수 보유(코스피)</span><i class="ix" style="width:24%"></i><b>+7.3%</b></div>
-    <div class="bt-bar"><span>미국 전략</span><i class="ok" style="width:51%"></i><b>+15.2%</b></div>
-    <div class="bt-bar"><span>미국 지수 보유(S&P500)</span><i class="ix" style="width:42%"></i><b>+12.6%</b></div>
-    <div class="bt-bar"><span><b>우리 전략(한국+미국)</b></span><i class="ok" style="width:49%"></i><b>+14.8%</b></div>
-    <p class="bt-note">한국·미국에서 고른 규칙을 <b>한 번도 본 적 없는 시장</b>에 그대로 적용했어요(현지 통화·배당 제외). 비교할 지수가 있는 <b>22곳 중 17곳</b>에서 같은 기간 지수 보유보다 높았고, 인도 +28.7%·튀르키예 +23.0%·홍콩 +21.8%처럼 큰 곳도 있어요(튀르키예는 지수와 거의 같음). 프랑스·브라질·오스트리아·남아공·멕시코는 지수보다 낮았어요. 지수를 못 받은 태국·폴란드·덴마크·칠레·아르헨티나, 거래가 5건뿐인 말레이시아는 뺐어요.</p>
+<div class="if-c" style="margin-bottom:10px"><strong>🌍 지수를 이긴 곳 17 / 22</strong><div class="wf" role="img" aria-label="22 가운데 17"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="lgd"><i class="o"></i>우리 전략<i class="x"></i>그 나라 지수 보유</div><h3 class="if-h">👍 지수보다 높은 17곳</h3><div class="ct"><div><span>인도</span><p><i class="o" style="width:100%"></i><i class="x" style="width:43%"></i></p><b>+28.7%</b><u>+12.3%</u></div><div><span>튀르키예</span><p><i class="o" style="width:80%"></i><i class="x" style="width:79%"></i></p><b>+23.0%</b><u>+22.8%</u></div><div><span>홍콩</span><p><i class="o" style="width:76%"></i><i class="x" style="width:5%"></i></p><b>+21.8%</b><u>+1.5%</u></div><div><span>캐나다</span><p><i class="o" style="width:63%"></i><i class="x" style="width:26%"></i></p><b>+18.1%</b><u>+7.5%</u></div><div><span>노르웨이</span><p><i class="o" style="width:61%"></i><i class="x" style="width:40%"></i></p><b>+17.6%</b><u>+11.5%</u></div><div><span>일본</span><p><i class="o" style="width:61%"></i><i class="x" style="width:49%"></i></p><b>+17.4%</b><u>+14.0%</u></div><div><span>이스라엘</span><p><i class="o" style="width:58%"></i><i class="x" style="width:34%"></i></p><b>+16.7%</b><u>+9.7%</u></div><div><span>대만</span><p><i class="o" style="width:53%"></i><i class="x" style="width:44%"></i></p><b>+15.2%</b><u>+12.5%</u></div><div><span>이탈리아</span><p><i class="o" style="width:53%"></i><i class="x" style="width:29%"></i></p><b>+15.1%</b><u>+8.3%</u></div><div><span>독일</span><p><i class="o" style="width:45%"></i><i class="x" style="width:36%"></i></p><b>+12.9%</b><u>+10.3%</u></div><div><span>중국 본토</span><p><i class="o" style="width:45%"></i><i class="x" style="width:12%"></i></p><b>+12.9%</b><u>+3.5%</u></div><div><span>포르투갈</span><p><i class="o" style="width:45%"></i><i class="x" style="width:11%"></i></p><b>+12.8%</b><u>+3.2%</u></div><div><span>호주</span><p><i class="o" style="width:43%"></i><i class="x" style="width:19%"></i></p><b>+12.3%</b><u>+5.4%</u></div><div><span>싱가포르</span><p><i class="o" style="width:38%"></i><i class="x" style="width:15%"></i></p><b>+11.0%</b><u>+4.3%</u></div><div><span>영국</span><p><i class="o" style="width:30%"></i><i class="x" style="width:16%"></i></p><b>+8.7%</b><u>+4.5%</u></div><div><span>유럽 6개국</span><p><i class="o" style="width:30%"></i><i class="x" style="width:23%"></i></p><b>+8.7%</b><u>+6.7%</u></div><div><span>인도네시아</span><p><i class="o" style="width:13%"></i><i class="x" style="width:8%"></i></p><b>+3.6%</b><u>+2.3%</u></div></div><h3 class="if-h">👎 지수보다 낮은 5곳</h3><div class="ct"><div><span>프랑스</span><p><i class="o" style="width:20%"></i><i class="x" style="width:23%"></i></p><b>+5.8%</b><u>+6.6%</u></div><div><span>브라질</span><p><i class="o" style="width:17%"></i><i class="x" style="width:28%"></i></p><b>+5.0%</b><u>+8.0%</u></div><div><span>오스트리아</span><p><i class="o" style="width:15%"></i><i class="x" style="width:29%"></i></p><b>+4.4%</b><u>+8.4%</u></div><div><span>남아공</span><p><i class="o" style="width:14%"></i><i class="x" style="width:31%"></i></p><b>+3.9%</b><u>+8.9%</u></div><div><span>멕시코</span><p><i class="o" style="width:3%"></i><i class="x" style="width:16%"></i></p><b>+0.8%</b><u>+4.5%</u></div></div><h3 class="if-h">🏠 같은 조건으로 돌린 우리 시장</h3><div class="ct"><div><span>한국</span><p><i class="o" style="width:50%"></i><i class="x" style="width:25%"></i></p><b>+14.4%</b><u>+7.3%</u></div><div><span>미국</span><p><i class="o" style="width:53%"></i><i class="x" style="width:44%"></i></p><b>+15.2%</b><u>+12.6%</u></div><div><span>우리(한·미)</span><p><i class="o" style="width:52%"></i></p><b>+14.8%</b><u></u></div></div><div class="bt-chips"><span>현지 통화·배당 제외</span><span>뺀 곳: 태국·폴란드·덴마크·칠레·아르헨티나(지수 없음), 말레이시아(거래 5건)</span></div><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">한국·미국에서 고른 규칙을 <b>한 번도 본 적 없는 시장</b>에 그대로 적용했어요(현지 통화·배당 제외). 비교할 지수가 있는 <b>22곳 중 17곳</b>에서 같은 기간 지수 보유보다 높았고, 인도 +28.7%·튀르키예 +23.0%·홍콩 +21.8%처럼 큰 곳도 있어요(튀르키예는 지수와 거의 같음). 프랑스·브라질·오스트리아·남아공·멕시코는 지수보다 낮았어요. 지수를 못 받은 태국·폴란드·덴마크·칠레·아르헨티나, 거래가 5건뿐인 말레이시아는 뺐어요.</p></details>
   </div>
-  <div class="bt-chips">
-    <span><b>수익</b> 지수 있는 22곳 중 17곳이 지수보다 높음</span><span><b>점수 순위</b> 인도에서만 무작위보다 뚜렷, 나머지는 구분 안 됨</span><span><b>낙폭</b> 곳마다 달라 일관 안 됨(홍콩 −52%·중국 −60%)</span>
-  </div>
-  <p class="bt-note">조심할 점: ① 지금 남아 있는 종목 위주 목록이라 <b>생존 편향이 큼</b>. 같은 목록을 그냥 같은 비중으로 들고 있는 것(같은 편향)과 비교하면 <b>22곳 중 9곳만</b> 전략이 높아요(일본 +33.7%·영국 +56.9%·유럽 6개국 +12.5%·프랑스 +10.4%·브라질 +10.4%·중국 +15.0%는 전략보다 높음) → "규칙이 더 낫다"고 단정할 수 없어요. ② 수익은 대부분 점수가 고른 덕이 아니라 돌파·확인·판매 규칙에서 나온 것(같은 후보에서 순위만 무작위로 60번 섞어도 중앙값이 비슷, 인도만 예외). ③ 최근(2022~)은 홍콩 −2.5%·중국 −12.3%로 부진, 홍콩 3년 최악 구간 −18.7%. ④ 금리 판단은 미국 금리를 그대로 써서 안 맞고, 환율·배당 제외. 결론: 규칙은 처음 보는 시장에서도 대체로 플러스 수익이 나지만 시장마다 편차가 크고, <b>증명이라고 하기엔 이릅니다.</b></p>
+<h3 class="if-h">⚠️ 조심할 점</h3><div class="if-c"><strong>① 지금 살아남은 종목만의 목록 (생존 편향)</strong><div class="wf" role="img" aria-label="22 가운데 9"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p>같은 목록을 <b>그냥 들고 있기</b>보다 높은 곳은 9 / 22뿐</p><div class="lgd"><i class="o"></i>우리 전략<i class="x"></i>같은 목록 그냥 보유</div><div class="ct"><div><span>일본</span><p><i class="o" style="width:31%"></i><i class="x" style="width:59%"></i></p><b>+17.4%</b><u>+33.7%</u></div><div><span>영국</span><p><i class="o" style="width:15%"></i><i class="x" style="width:100%"></i></p><b>+8.7%</b><u>+56.9%</u></div><div><span>유럽 6개국</span><p><i class="o" style="width:15%"></i><i class="x" style="width:22%"></i></p><b>+8.7%</b><u>+12.5%</u></div><div><span>프랑스</span><p><i class="o" style="width:10%"></i><i class="x" style="width:18%"></i></p><b>+5.8%</b><u>+10.4%</u></div><div><span>브라질</span><p><i class="o" style="width:9%"></i><i class="x" style="width:18%"></i></p><b>+5.0%</b><u>+10.4%</u></div><div><span>중국 본토</span><p><i class="o" style="width:23%"></i><i class="x" style="width:26%"></i></p><b>+12.9%</b><u>+15.0%</u></div></div></div><div class="if-g"><div class="if-c"><strong>② 점수 덕이 아님</strong><div class="if-n">≈ 무작위</div><p>순위를 60번 섞어도 비슷(인도만 예외). 수익은 돌파·확인·판매 규칙에서</p></div><div class="if-c"><strong>③ 최근(2022~)은 부진</strong><div class="mb" style="--l:32px"><div><span>홍콩</span><i class="n"></i><b>−2.5%</b></div><div><span>중국</span><i class="n"></i><b>−12.3%</b></div></div><p>홍콩 3년 최악 −18.7%</p></div><div class="if-c"><strong>④ 나라마다 다른 낙폭</strong><div class="mb" style="--l:32px" data-max="100"><div><span>홍콩</span><i class="n"></i><b>−52%</b></div><div><span>중국</span><i class="n"></i><b>−60%</b></div></div><p>곳마다 달라 일관되지 않음</p></div><div class="if-c"><strong>⑤ 안 맞는 것</strong><div class="if-n">🏦 💱 💵</div><p>금리는 미국 것 그대로, 환율·배당은 뺌</p></div></div><div class="if-s">처음 보는 시장에서도 대체로 플러스 &nbsp;·&nbsp; 증명이라고 하기엔 이름</div><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">조심할 점: ① 지금 남아 있는 종목 위주 목록이라 <b>생존 편향이 큼</b>. 같은 목록을 그냥 같은 비중으로 들고 있는 것(같은 편향)과 비교하면 <b>22곳 중 9곳만</b> 전략이 높아요(일본 +33.7%·영국 +56.9%·유럽 6개국 +12.5%·프랑스 +10.4%·브라질 +10.4%·중국 +15.0%는 전략보다 높음) → "규칙이 더 낫다"고 단정할 수 없어요. ② 수익은 대부분 점수가 고른 덕이 아니라 돌파·확인·판매 규칙에서 나온 것(같은 후보에서 순위만 무작위로 60번 섞어도 중앙값이 비슷, 인도만 예외). ③ 최근(2022~)은 홍콩 −2.5%·중국 −12.3%로 부진, 홍콩 3년 최악 구간 −18.7%. ④ 금리 판단은 미국 금리를 그대로 써서 안 맞고, 환율·배당 제외. 결론: 규칙은 처음 보는 시장에서도 대체로 플러스 수익이 나지만 시장마다 편차가 크고, <b>증명이라고 하기엔 이릅니다.</b></p></details>
 
   <div class="bt-h"><span class="dot" style="background:var(--hold)"></span>숫자에 아직 안 들어간 것들<em>배당·세금은 이미 들어 있음</em></div>
   <div class="bt-nx">
@@ -494,25 +430,25 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     <div class="nx-r dn"><span class="nx-n">🚫 거래정지로 0</span><div class="nx-b"><i class="unk"></i></div><b>드묾(점검 1/22)</b></div>
     <div class="nx-r dn"><span class="nx-n">🩺 건강보험료</span><div class="nx-b"><i class="unk"></i></div><b>크기 모름</b></div>
     <div class="nx-s"><div><span>합치면</span><b>거의 0 (±1%p)</b></div><div><span>지수와의 차이</span><b>같은 조건(TR)</b></div></div>
-    <p class="bt-note">세후 배당(연 +2%p 안팎), 5월 양도세, ETF 매매차익세, 금융소득종합과세는 이제 이 페이지의 새 숫자(2005~)와 일지에 들어 있고, 지수도 배당 포함(TR)이라 같은 조건으로 비교해요. 남는 현금 이자·상장폐지·거래정지·건강보험료(금융소득 연 1,000만원 초과 시)는 아직 숫자에 안 들어 있어요. 예전 시험표(탈락 카드 안의 옛 숫자)는 가격 기준이라 조금 다를 수 있어요. 현실 기대치는 연 +10~14% 그대로.</p>
+    <div class="if-g"><div class="if-c"><strong>✅ 숫자에 들어 있음</strong><ul><li>세후 배당 (연 +2%p 안팎)</li><li>5월 양도세</li><li>ETF 매매차익세</li><li>금융소득종합과세</li><li>지수도 배당 포함(TR)</li></ul></div><div class="if-c"><strong>⬜ 아직 안 들어감</strong><ul><li>남는 현금 이자</li><li>상장폐지·거래정지</li><li>건강보험료<br>(금융소득 연 1,000만원 넘을 때)</li></ul></div></div><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">세후 배당(연 +2%p 안팎), 5월 양도세, ETF 매매차익세, 금융소득종합과세는 이제 이 페이지의 새 숫자(2005~)와 일지에 들어 있고, 지수도 배당 포함(TR)이라 같은 조건으로 비교해요. 남는 현금 이자·상장폐지·거래정지·건강보험료(금융소득 연 1,000만원 초과 시)는 아직 숫자에 안 들어 있어요. 예전 시험표(탈락 카드 안의 옛 숫자)는 가격 기준이라 조금 다를 수 있어요. 현실 기대치는 연 +10~14% 그대로.</p></details>
   </div>
 
-  <div class="bt-h"><span class="dot" style="background:var(--hold)"></span>재측정 총정리<em>2026-12-09 · 같은 자료·같은 코드로 시험 1~103 다시 · 오류 0</em></div>
+  <div class="bt-h"><span class="dot" style="background:var(--hold)"></span>재측정 총정리<em>시험 1~103 다시 · 오류 0</em></div>
   <div class="bt-lg">
-    <div class="lg-c"><div class="lg-i">🔁</div><div class="lg-n">같은 숫자</div><strong>다시 돌려도 소수점까지 같음</strong><p>2005~ 시험은 이전 카드와 같았음 · 달라 보인 건 매번 자료가 달랐기 때문</p></div>
-    <div class="lg-c"><div class="lg-i">🎯</div><div class="lg-n">+26.8%</div><strong>지금 규칙 기준</strong><p>한국 6이평·미국 10이평 + 수급 · 낙폭 −20.4% · 새 규칙(배당·세금) +29.2%(−17.4%) · 옛 10이평 +14.8%</p></div>
-    <div class="lg-c"><div class="lg-i">✅</div><div class="lg-n">유지</div><strong>대부분 결론 그대로</strong><p>수급 엇갈릴 때만 · 판매 5이평 · 익절 2배 · 금리 · 유예 2달 · 한 번에 매도</p></div>
-    <div class="lg-c"><div class="lg-i">⚠️</div><div class="lg-n">뒤집힘</div><strong>점수 순위 효과</strong><p>연평균은 무작위와 구분 안 됨(+26.6 vs +26.2%, 270/600) · 낙폭 −20.4 vs −28.1%(무작위 2%만 이만큼) · 후보 12개 이상 달에선 +12.5 vs +8.1% · 최근 4년은 없음 · 낙폭 감소는 일관</p></div>
+    <div class="lg-c"><div class="lg-i">🔁</div><div class="lg-n">같은 숫자</div><strong>다시 돌려도 소수점까지 같음</strong><p>달라 보인 건 자료가 달랐기 때문</p><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">2005~ 시험은 이전 카드와 같았음 · 달라 보인 건 매번 자료가 달랐기 때문</p></details></div>
+    <div class="lg-c"><div class="lg-i">🎯</div><div class="lg-n">+26.8%</div><strong>지금 규칙 기준</strong><div class="mb" style="--l:70px"><div><span>지금</span><i class="o"></i><b>+26.8%</b></div><div><span>배당·세금까지</span><i class="o"></i><b>+29.2%</b></div><div><span>옛 10이평</span><i class="x"></i><b>+14.8%</b></div></div><p>지금 규칙의 낙폭 −20.4%</p><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">한국 6이평·미국 10이평 + 수급 · 낙폭 −20.4% · 새 규칙(배당·세금) +29.2%(−17.4%) · 옛 10이평 +14.8%</p></details></div>
+    <div class="lg-c"><div class="lg-i">✅</div><div class="lg-n">유지</div><strong>대부분 결론 그대로</strong><ul><li>수급 엇갈릴 때만</li><li>익절 2배 · 금리</li><li>유예 2달 · 한 번에 매도</li></ul><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">수급 엇갈릴 때만 · 판매 5이평 · 익절 2배 · 금리 · 유예 2달 · 한 번에 매도</p></details></div>
+    <div class="lg-c"><div class="lg-i">⚠️</div><div class="lg-n">뒤집힘</div><strong>점수 순위 효과</strong><div class="mb" style="--l:44px"><div><span>연평균</span><i class="o"></i><b>+26.6%</b></div><div><span>무작위</span><i class="x"></i><b>+26.2%</b></div></div><div class="mb" style="--l:44px"><div><span>낙폭</span><i class="o"></i><b>−20.4%</b></div><div><span>무작위</span><i class="n"></i><b>−28.1%</b></div></div><p>연평균은 비슷, 낙폭만 작음</p><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">연평균은 무작위와 구분 안 됨(+26.6 vs +26.2%, 270/600) · 낙폭 −20.4 vs −28.1%(무작위 2%만 이만큼) · 후보 12개 이상 달에선 +12.5 vs +8.1% · 최근 4년은 없음 · 낙폭 감소는 일관</p></details></div>
     <div class="lg-c"><div class="lg-i">0️⃣</div><div class="lg-n">≈ 0</div><strong>카드 74·75 효과</strong><p>2배 제외 ±0%p · 한국 6이평 제외도 사실상 0</p></div>
-    <div class="lg-c"><div class="lg-i">🧪</div><div class="lg-n">2·3·4·11번</div><strong>지금 규칙으로 다시</strong><p>지수 필터 −14~17%p · 익절 2배 최고 · 손실 종목 미리 팔기 효과 없음 · 배당 +2.4%p</p></div>
+    <div class="lg-c"><div class="lg-i">🧪</div><div class="lg-n">2·3·4·11번</div><strong>지금 규칙으로 다시</strong><ul><li>지수 필터 −14~17%p</li><li>익절 2배가 최고</li><li>미리 팔기 효과 없음</li><li>배당 +2.4%p</li></ul><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">지수 필터 −14~17%p · 익절 2배 최고 · 손실 종목 미리 팔기 효과 없음 · 배당 +2.4%p</p></details></div>
   </div>
-  <p class="bt-note">현실 기대치는 연 +10~14% 그대로예요. 점수 순위는 낙폭을 줄이는 쪽으로는 일관되지만 연평균을 올린다는 증거는 아직 약해요.</p>
+  <div class="if-s">점수 순위: 낙폭은 줄임 ✅ &nbsp;·&nbsp; 연평균을 올린다는 증거는 약함 ⚠️</div><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">현실 기대치는 연 +10~14% 그대로예요. 점수 순위는 낙폭을 줄이는 쪽으로는 일관되지만 연평균을 올린다는 증거는 아직 약해요.</p></details>
 
   <div class="bt-h"><span class="dot" style="background:var(--hold)"></span>배운 것</div>
   <div class="bt-lg">
     <div class="lg-c"><div class="lg-i">🎰</div><div class="lg-n" data-st="top2pct">64%</div><strong data-st="top2title">이익의 64%가 두 거래</strong><div class="lg-bar"><i data-stw="top2w" style="width:64%"></i></div><p data-st="top2names">HD현대일렉트릭(56%)·신풍제약</p></div>
     <div class="lg-c"><div class="lg-i">🛡️</div><div class="lg-n" data-st="lossX">0.50배</div><strong>점수는 큰 손실을 피함</strong><div class="lg-bar"><i data-stw="lossXpct" style="width:50%"></i></div><p>−20% 이하 손실이 무작위의 <span data-st="lossX">0.50배</span></p></div>
-    <div class="lg-c"><div class="lg-i">📊</div><div class="lg-n">+12.5% vs +8.1%</div><strong>점수 순위는 후보가 많을 때만</strong><p>후보 12개 이상인 달에서 상위 4가 무작위보다 높지만 2022~25는 효과 없음(시험 104·105)</p></div>
+    <div class="lg-c"><div class="lg-i">📊</div><div class="lg-n">12개 이상</div><strong>점수 순위는 후보가 많을 때만</strong><div class="mb" style="--l:44px"><div><span>상위 4</span><i class="o"></i><b>+12.5%</b></div><div><span>무작위</span><i class="x"></i><b>+8.1%</b></div></div><p>2022~25는 효과 없음(시험 104·105)</p></div>
     <div class="lg-c"><div class="lg-i">🔍</div><div class="lg-n">약 10%p</div><strong>많이 고르면 숫자가 부풂</strong><p>기대치는 연 +10~14%</p></div>
     <div class="lg-c"><div class="lg-i">🐎</div><div class="lg-n">2009년&ensp;−6.9%</div><strong>방향 바뀔 때가 약점</strong><p>가짜 반등에 먼저 타고 반등을 놓침</p></div>
     <div class="lg-c"><div class="lg-i">🪦</div><div class="lg-n">1%p 안팎</div><strong>상장폐지 영향은 작음</strong><p>거래의 1~5%가 0이 돼도 연 −0.1~−1.1%p</p></div>
@@ -520,6 +456,23 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
   </div>
   <p class="bt-foot">숫자는 시험마다 쓴 자료(PC·클라우드)가 달라 서로 조금씩 다를 수 있어요 · <br>과거 성적은 앞으로를 보장하지 않으며 투자 판단의 책임은 본인에게 있습니다.</p>
 </main>
+<script>
+// 막대 길이를 옆에 적힌 값에서 셈함: 묶음(.mb, data-g가 같으면 함께)에서 가장 큰 값이 끝까지(data-max면 그 수가 끝). '+9~14%'처럼 범위면 큰 쪽. 장부 값이 바뀌어도 막대와 글이 어긋나지 않게(2026-12-31)
+function barFit(){
+  var G={}; document.querySelectorAll('.mb').forEach(function(m,k){ (G[m.dataset.g||'_'+k]=G[m.dataset.g||'_'+k]||[]).push(m); });
+  Object.keys(G).forEach(function(k){ var R=[]; G[k].forEach(function(m){ [].forEach.call(m.children,function(d){ var v=(d.querySelector('b').textContent.replace(/−/g,'-').match(/\d[\d.]*/g)||[0]).map(Number); R.push([d.querySelector('i'),Math.max.apply(null,v)]); }); });
+    var max=+G[k][0].dataset.max||Math.max.apply(null,R.map(function(r){ return r[1]; })); R.forEach(function(r){ r[0].style.width=Math.min(100,r[1]/max*100)+'%'; }); });
+}
+// 채택·탈락 카드의 효과 눈금: 굵은 글의 '−5~11%p'를 읽어 가운데 0, 끝 ±20%p인 막대로(더 큰 값은 끝까지). ±는 양쪽
+function fxBar(){
+  document.querySelectorAll('.bt-x:not(.info)>b').forEach(function(b){
+    var m=/([+−±])(\d[\d.]*)(?:~([+−]?)(\d[\d.]*))?%p/.exec(b.textContent); if(!m||b.parentNode.querySelector('.mb')) return;
+    var sg=function(s,v){ return s==='−'?-v:+v; }, a=m[1]==='±'?-(m[4]||m[2]):sg(m[1],m[2]), z=m[1]==='±'?+(m[4]||m[2]):m[4]?sg(m[3]||m[1],m[4]):0, lo=Math.max(-20,Math.min(a,z)), hi=Math.min(20,Math.max(a,z));
+    b.insertAdjacentHTML('beforebegin','<em class="fx"><i class="'+(m[1]==='±'?'x':a+z>0?'o':'n')+'" style="left:'+(lo+20)*2.5+'%;width:'+(hi-lo)*2.5+'%"></i></em>');
+  });
+}
+barFit(); fxBar();
+</script>
 <div id="bt-m"><div id="bt-b"><button id="bt-x" aria-label="닫기">✕</button><div id="bt-c"></div></div></div>
 <script>
 // 카드별 상세: t 제목, w 언제·어떤 자료, r [이름, 연평균, 메모], c 결론
@@ -735,12 +688,12 @@ a14:{t:'미리 확보한 세금 몫은 4월 말 구매에 쓰지 않는다',w:'2
 <script>
 siteStats(function(S){                           // 글자 말고 막대 너비([data-stw])와 연도별 그래프의 '지금 규칙' 선도 장부 값으로
   document.querySelectorAll('[data-stw]').forEach(function(e){ var v=S.num&&S.num[e.getAttribute('data-stw')]; if(v!=null) e.style.width=v+'%'; });
-  if(window.oyUpdate&&S.oy) window.oyUpdate(S.oy);
+  barFit(); if(window.oyUpdate&&S.oy) window.oyUpdate(S.oy);
 });
 </script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='7c9c1de8';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c4151df9';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

@@ -372,8 +372,6 @@ var P_W=keptJ('tools/learn/result/weights.json',true), P_BEN=keptJ('tools/learn/
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 main{max-width:680px;margin:0 auto;padding:16px 16px 48px}
 h1{font-size:18px;margin:0 0 2px;font-weight:700}
-.sub{color:var(--mut);font-size:12px;margin-bottom:18px;overflow-wrap:anywhere}.sub span{white-space:normal!important}
-.sub a{color:var(--acc);text-decoration:none}
 [hidden]{display:none !important}
 .navtabs{display:flex;gap:8px;margin:0 0 12px}.ntab{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;font-weight:600;text-align:center;text-decoration:none}.ntab.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 
@@ -427,7 +425,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-n{display:inline-block;border-radius:4px;font-variant-numeric:tabular-nums}.my-n.tk-up{animation:tkup 1s ease-out}.my-n.tk-dn{animation:tkdn 1s ease-out}
 @keyframes tkup{from{background:color-mix(in srgb,var(--buy) 40%,transparent)}to{background:transparent}}@keyframes tkdn{from{background:color-mix(in srgb,var(--sell) 40%,transparent)}to{background:transparent}}.my-lv.p{color:var(--buy)}.my-lv.n{color:var(--sell)}
 .pg-sr{position:absolute;width:1px;height:1px;margin:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.xrec .my-card{border:none !important;margin-top:0;padding-top:0}.xrec #my-rec{border-top:none !important;margin-top:0 !important;padding-top:0 !important}.xrec .my-card>*:not(#my-rec){display:none !important}.xrec #subtabs{display:none !important}.xmode:not(.xrec) #my-rec{display:none}.xrec #my-rec .my-h{margin-top:0 !important}
-.xmode #start-card,.xmode #amt-card,.xmode .nav,.xmode #sum-card,.xmode #led-label,.xmode #led,.xmode #hold-sec,.xmode #hold-panel,.xmode .sub{display:none !important}
+.xmode #start-card,.xmode #amt-card,.xmode .nav,.xmode #sum-card,.xmode #led-label,.xmode #led,.xmode #hold-sec,.xmode #hold-panel{display:none !important}
 .mt-tb tr.mt-cmp td{opacity:.9}.mt-tb tr.mt-cmp td:first-child{color:var(--mut);font-weight:600;padding-left:2px;white-space:nowrap}
 .pchips{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:2px 0 4px}.pchips .tgb{display:flex;flex-wrap:wrap;gap:5px}.pchips .tgb button{min-width:28px;padding:3px 0;text-align:center;opacity:.55;text-decoration:line-through}.pchips .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.pchips .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.pchips .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}.pchips button{padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.pchips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-rec{border-top:1px solid var(--line);margin-top:6px;padding-top:2px}
@@ -666,14 +664,14 @@ canvas{display:block;width:100%;height:230px}
 .amt-note{grid-column:1/-1;margin:0;font-size:11px;color:var(--mut);line-height:1.5}
 .nw{white-space:nowrap}#my-sync-t{white-space:pre-line}.my-stop{margin:4px 16px 8px;padding:8px 12px;border:1px solid var(--buy);border-radius:10px;color:var(--buy);font-size:12.5px;line-height:1.55;word-break:keep-all}
 #topbar{position:sticky;top:0;z-index:40;background:var(--bg);margin:-16px -16px 12px}#topbar .navtabs{position:static !important;margin:0 !important}#topbar ~ h1{margin-top:-2px !important;padding-bottom:13px !important}.jump .x-exit{margin:0 auto 0 0}@media (max-width:350px){#jump{font-size:10px}#jump a{margin-left:4px;padding:3px 5px;font-size:10.5px}#jump .x-exit{margin:0 auto 0 0}}
+.lr-2{display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px;flex-wrap:wrap}.lr-2>span:last-child{margin-left:auto;white-space:nowrap}      /* 왼쪽·오른쪽 끝에 붙는 한 줄(구매금액 | 구매 당시 점수, 2026-12-31 사용자) */
 .jump{display:flex;align-items:center;justify-content:flex-end;padding:10px 16px 0;font-size:11px;color:var(--mut)}.jump #jump-day{line-height:1.25;text-align:right}.jump #jump-day span{display:inline-block;white-space:nowrap}.jump[hidden]{display:none}.jump a{margin-left:6px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--acc);font-size:11.5px;font-weight:600;text-decoration:none;white-space:nowrap}
 .x-exit[hidden]{display:none}
-#amt-note{text-align:left}.amt-tb{border:none;border-collapse:collapse;margin:0 auto}.amt-tb td{border:none;padding:0;text-align:left;font-size:11.5px;line-height:1.7;color:var(--mut)}
 </style>
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
 <script>fontUse()</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="fontCss(this)"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="theme.css?v=1231">
+<link rel="stylesheet" href="theme.css?v=1231b">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
 <body><script>if(!myMode()||lsGet('jview')){ document.documentElement.classList.add('x-open'); setTimeout(fontOpen,3000,true); }      // 일반 일지는 늘(다른 탭을 보다 새로고침하면 틀에 든 매매일지가 비쳤음, 2026-12-30 사용자), 내 일지: 저장해 둔 값으로 그릴 때까지(viewOpen, 0.1~0.3초) 일반 일지의 첫 모양이 비치지 않게. 화면 코드가 고장 나도 3초 뒤엔 보임</script>
@@ -684,7 +682,6 @@ canvas{display:block;width:100%;height:230px}
   <div id="my-stop" class="my-stop" role="alert" hidden></div>
   </div>
   <h1 id="pg-title" class="pg-sr">매매일지</h1><!-- 위 탭과 같은 글이라 화면에는 안 보임(2026-12-31 사용자), 화면 읽어 주는 기능용 -->
-  <div class="sub"><div><span id="dep-label">첫달 100만원 · 월 100만원</span><span id="sell-label" style="display:none"> · 매수 10이평 돌파 · 매도 한국 6이평·미국 10이평 이탈 · tp2x트레일 · 국채10년 금리 유예2달</span> ·</div><div><span id="strat-label">10이평 돌파 후 +10% 이상 + 5&gt;10&gt;20 정배열 매수(외국인·기관 같은 방향인 한국 종목 제외) · tp2x트레일 · 한국 6이평/미국 10이평 이탈 금리유예2달 · 말일 종가에 판매·구매(같은 날)</span> · 비용·세금 반영</div></div>
 
   <div class="subtabs" id="subtabs"><button type="button" data-v="how">📖 매매방법</button><button type="button" data-v="hist" class="on">🧾 거래내역 보기</button><button type="button" data-v="sold">💰 매도 거래 내역</button></div>
   <div id="view-sold" hidden>
@@ -721,7 +718,6 @@ canvas{display:block;width:100%;height:230px}
   <div id="amt-card" class="amt-card">
     <label>첫달 투자금 <span><input id="in-init" type="number" inputmode="numeric" min="1" max="99999999999" step="1" value="100"> 만원</span><em class="amt-kor" id="kor-init">100만원</em></label>
     <label>매월 불입금 <span><input id="in-dep" type="number" inputmode="numeric" min="0" max="99999999999" step="1" value="100"> 만원</span><em class="amt-kor" id="kor-dep">100만원</em></label>
-    <div class="amt-note" id="amt-note"><table class="amt-tb"><tr><td>첫달 투자금은 첫 달에 쓸 돈 전체예요 (그 달 월 불입금은 따로 더하지 않아요).<br>금액을 바꾸고 Enter (또는 다른 곳을 누르면) 선택한 시작 시점부터 같은 규칙으로 다시 계산해요.</td></tr></table></div>
   </div>
 
 
@@ -1321,7 +1317,7 @@ function renderSummary(){
     +sumBox('총자산',won(total),'',true)+sumBox('누적 입금',won(dep))+sumBox('평가손익',signWon(pl)+' ('+pc(total/dep-1)+')',pn(pl))
     +BK.map(function(k){ var d=benchDca(k,ym); return d?sumBox('<i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+BC[k]+';margin-right:4px"></i>'+BN[k]+' 적립',won(d.value)+' ('+pc(d.value/d.dep-1)+')'):''; }).join('')
     +sumBox('월말 현금',won(m.cash))+sumBox('보유 평가금',won(m.holdVal))+sumBox('이달 매도',cntWon(m.sells))+(isFD()?sumBox('다음 달 첫날 구매',sumNext(ym)):sumBox('이달 매수',cntWon(m.buys)))
-    +'</div><div class="sum-note">지수 적립은 같은 입금(매달 말)으로 코스피·S&P500·나스닥100(원화 환산)을 샀다면의 평가금입니다('+((BENCH&&BENCH.ksP)?'배당을 포함한 TR 지수, 수수료·세금은 제외':'가격 지수라 배당·수수료·세금은 제외')+'). 지금 전략의 총자산 '+won(total)+'과 비교하세요. <span class="meta">계산 방식은 맨 아래 그림 참고</span></div>';
+    +'</div>';
 }
 
 /* 장부 줄: 거래 내역(renderLedger)과 예정 화면(renderPlanView)이 같이 씀. B = {h 지금까지의 글, bal 잔액, g 줄마다 열 그래프 {y,end,buy,sell,raw}, s 후보 점수 칩마다 rowTree에 넣을 것} */
@@ -1340,14 +1336,15 @@ function ledDep(B,amt,name){ ledMoney(B,'dep','입금',name,'',amt); }
 function ledBuy(B,x,kind,score,a){ ledMoney(B,'buy',kind,nameUs(x),calcTxt(x)+'<br>+ '+feeTxt(x)+' = <b>'+won(x.amt)+'</b><br>점수 '+score,-x.amt,a); }      // 산 줄. score = 점수 칩과 그 설명
 function ledSkip(B,x,score,a){ ledRow(B,'skip','못 삼',nameUs(x),'1주 '+pxS(x.px,x.us)+(x.us?' (≈'+won(x.one)+')':'')+' &gt; 한 종목 한도 '+won(x.per)+' → 다음 점수 순위로 넘김'+score,'0원'+ledBal(B),a); }      // 1주 값이 한 종목 한도보다 커서 못 산 줄
 function ledSell(B,x,ym,kind,px,paid){           // 판 줄: 셈 · 비용 · 수익과 까닭 · 산 기록(px = 산 가격 글, paid = 산 금액) · 산 때의 점수
+  if(x.us) B.usSell=true;                        // 미국을 판 것이 있음 → 양도세 설명은 줄마다 말고 맨 아래에 한 번(ledShow)
   var t=tradeOf(x.y,x.buyYm), s=scoreOf(x.y,x.buyYm)??(t?rawPct(t.score):null)??'-';
   ledMoney(B,'sell',kind,nameUs(x),calcTxt(x)+'<br>− '+feeTxt(x)+(x.tax>0?' − 거래세 '+won(x.tax)+' <span class="meta">('+(x.taxRate*100).toFixed(2)+'%)</span>':'')+(x.etfTax>0?' − ETF 매매차익세 '+won(x.etfTax)+' <span class="meta">(15.4%)</span>':'')
-    +' = <b>'+won(x.amt)+'</b>'+(x.us?'<br><span class="meta">미국 양도세는 한 해 이익을 모아 다음 해 5월(옛 장부는 12월)에 한꺼번에 계산해 "세금" 줄에서 뺍니다</span>':'')
-    +'<br><span class="'+pn(x.ret)+'">수익 '+pc(x.ret)+'</span> · '+esc(REASON[x.reason]||x.reason||'')+'<br><b>구매 '+fmt(x.buyYm)+'</b> · '+px+'에 매수 · '+holdMonths(x.buyYm,ym)+'개월 보유'+(paid?'<br>구매금액 '+won(paid):'')
-    +'<br>구매 당시 점수 '+scChip(x.y,x.buyYm,x.name,t?t.score:'',s)+' <span class="meta">(눌러서 이유 보기)</span>',x.amt,{y:x.y,end:ym,buy:x.buyYm,sell:ym});
+    +' = <b>'+won(x.amt)+'</b>'
+    +'<br><span class="'+pn(x.ret)+'">수익 '+pc(x.ret)+'</span> · '+esc(REASON[x.reason]||x.reason||'')+'<br><b>구매 '+fmt(x.buyYm)+'</b> · '+px+'에 매수 · '+holdMonths(x.buyYm,ym)+'개월 보유'
+    +'<span class="lr-2"><span>'+(paid?'구매금액 '+won(paid):'')+'</span><span>구매 당시 점수 '+scChip(x.y,x.buyYm,x.name,t?t.score:'',s)+'</span></span>',x.amt,{y:x.y,end:ym,buy:x.buyYm,sell:ym});
 }
 function ledShow(list,B){                        // 줄들을 화면에 넣고 누르기를 이음: 줄 → 월봉 그래프, 점수 → 나무
-  list.innerHTML=B.h; tightenCards(list);
+  list.innerHTML=B.h+(B.usSell?'<div class="sum-note" id="us-tax" style="margin:8px 4px 0">미국 양도세는 한 해 이익을 모아 다음 해 5월(옛 장부는 12월)에 한꺼번에 계산해 "세금" 줄에서 뺍니다</div>':''); tightenCards(list);
   onTap(list,'.lr-h[data-r], .lr-d[data-r]',function(h){ var box=h.parentNode.querySelector('.lr-c'); if(box.classList.toggle('open')) drawRow(box.querySelector('canvas'),B.g[+h.dataset.r]); });
   onTap(list,'.lr-sc',function(c,ev){ ev.stopPropagation(); if(c.dataset.s!=null) rowTree(B.s[+c.dataset.s]); else scTap(c); });
 }
@@ -2007,7 +2004,6 @@ function syncAmtInputs(){
   if(document.activeElement!==a) a.value=Math.round(curInit()/10000);
   if(document.activeElement!==b) b.value=Math.round(curDep()/10000);
   showKor();
-  var dl=document.getElementById('dep-label'); if(dl) dl.textContent='첫달 '+manText(curInit())+' · 월 '+manText(curDep());
   var jd=document.getElementById('jf-dep'); if(jd) jd.textContent=manText(curDep());
 }
 var AMT_MAX=99999999999;                                  // 1000조원 미만(만원 단위 11자리까지)
@@ -2709,7 +2705,7 @@ function viewOpen(){                         // 저장해 둔 값으로 보던 �
 /* ── 일반 일지도 새로고침해도 안 흔들리게(2026-12-30 사용자 "기억했다가 먼저 그리고 데이터 들어오면 값만 전환하자", "2단계로 그려져", "매매일지로 넘어가는 화면을 보여줬다가 다시 넘어옴"):
    떠날 때 보던 탭의 모습을 이 기기에 적어 둠(snapSave, 탭마다 하나) → 열자마자 그 탭을 그 모습으로(snapOpen) → 장부·점수 모델·지수·월봉이 다 오면(snapWait) 한 번에 새로 그림. 그래프(canvas)는 그 모습을 그림으로 함께 적음 ── */
 var SNAP={on:false,go:null};                 // on 적어 둔 모습을 보이는 중 · go 기다리지 않고 바로 그리게 함
-var SNAP_IDS=['dep-label','strat-label','jf-dep','bn-note','start-card','kor-init','kor-dep','yr-row','mo-row','sum-card','led-label','led','hold-sec','hold-title','hold-list','cum-card','yr-card','ret-card','mt-card','sold-label','sold-ctl','sold-sum','sold-list','sold-more'];
+var SNAP_IDS=['jf-dep','bn-note','start-card','kor-init','kor-dep','yr-row','mo-row','sum-card','led-label','led','hold-sec','hold-title','hold-list','cum-card','yr-card','ret-card','mt-card','sold-label','sold-ctl','sold-sum','sold-list','sold-more'];
 function snapKey(){ return 'jsnap-'+($('pane-ret').hidden?SUBV:'ret'); }
 function snapHtml(e){ var c=e.cloneNode(true), P=c.querySelectorAll('canvas'); e.querySelectorAll('canvas').forEach(function(cv,i){ if(cv.offsetWidth) P[i].style.background='url('+cv.toDataURL()+') 0 0/100% 100% no-repeat'; });      // 보이는 그래프는 그림으로 깔아 둠 → 열 때 빈칸이 안 보임
   c.querySelectorAll('.open').forEach(function(x){ x.classList.remove('open'); }); return c.innerHTML; }      // 지금 보이는 그대로의 글(티커·점수까지, 열어 둔 그래프는 접은 모습)
@@ -3130,7 +3126,6 @@ function renderAll(){
   if(!$('pane-ret')) return;      // 원인 글로 바뀐 화면(칸이 없음): 뒤늦게 온 점수 모델·지수가 불러도 그만둠(2026-12-30 Duet)
   if(XMODE&&(!DATA||START_BUSY)) return;      // 내 일지를 여는 중: 장부가 저장해 둔 줄거리(viewLite)뿐이라 다 셈한 뒤에 그림
   try{ if(SEL_YM) sessionStorage.setItem('jsel',(PLAN_YM&&String(SEL_YM)===PLAN_YM)?'plan':String(SEL_YM)); }catch(e){}
-  try{ var sl=document.getElementById('strat-label'); if(sl&&DATA&&DATA.meta&&DATA.meta.strategy) { var fd=!!DATA.meta.firstDay; sl.textContent=fd?('이평 돌파 후 +10%·정배열 매수'+(DATA.meta.flowRule?'(한국은 외국인·기관 같은 방향이면 제외)':'')+'(다음 달 첫날 구매)'):DATA.meta.strategy; var sx=document.getElementById('sell-label'); if(sx) sx.style.display=fd?'':'none'; } }catch(e){}
   wireMy(); if(XMODE&&!window._myb){ window._myb=1; loadBars(renderMy); } renderMy(); wireAmtInputs(); syncAmtInputs(); renderStartCard(); renderSoldList(); if(!XMODE) retCards(); renderNav();      // 내 일지의 수익률 탭은 renderMy가 때를 봐서 그림
   if(PLAN_YM && String(SEL_YM)===PLAN_YM){
     if(SNAP.on&&!PLAN&&!PLAN_ERR){ loadPlan(); return; }      // 적어 둔 예정 화면을 보이는 중 → 셈이 끝나면 그때 바꿈
@@ -3189,7 +3184,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='5c3dd076';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='edf0509a';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

@@ -24,10 +24,7 @@ input,select,textarea{border:none !important;border-bottom:1.5px solid var(--fg)
 body{word-break:keep-all;overflow-wrap:break-word}
 .amt-note,.st-note,.mt-note,.jf p,.jf-foot,.inf-note p,.inf-foot,.hint,.jf-step span{font-size:12px !important;line-height:1.7 !important;color:var(--mut)}
 #pg-title{display:block;text-align:center}
-.sub{font-size:12px}
 .subtabs button{white-space:nowrap;font-size:13px !important;padding-left:0;padding-right:0}
-.sub>div{white-space:nowrap;font-size:clamp(9.5px,2.85vw,12px)}
-.sub>div{text-align:center}
 .sd-s .c2{text-align:right}.sd-s .c3{white-space:nowrap}.sd-s .c4{overflow:hidden;text-overflow:ellipsis}
 .navtabs{gap:4px !important}.navtabs .tab,.navtabs .ntab{white-space:nowrap;font-size:clamp(11px,3.3vw,15px) !important;letter-spacing:-.3px;padding-left:1px !important;padding-right:1px !important;flex:1;min-width:0}
 /* 맨 위 탭 줄(종목·매매일지·수익률·백테스트): 스크롤해도 화면 맨 위에 고정 */
