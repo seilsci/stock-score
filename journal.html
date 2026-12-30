@@ -392,7 +392,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-dock .my-sum{border-top:none;padding-top:0;margin-top:2px}.my-dock .my-tb{font-size:12px}.my-dock .my-tb th,.my-dock .my-tb td{white-space:nowrap;padding-left:2px;padding-right:2px}.my-dock .my-tb th{font-size:11px}.my-dock .my-tb tr.my-gr td{white-space:normal}
 .my-dock.c .my-dock-b{display:none}.my-dock.c .my-dock-h{border-bottom:none}
 .my-card{display:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
-.my-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.my-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
 .my-t{font-size:14px;font-weight:700}.my-c{font-size:12px;color:var(--mut)}
 .my-form{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-bottom:10px}
 .my-form label,.my-form .my-sgl{font-size:11.5px;color:var(--mut);display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -732,7 +732,7 @@ canvas{display:block;width:100%;height:230px}
   <div id="pane-log">
   <div id="my-card" class="my-card">
     <div id="my-rec" class="my-rec">
-      <div class="my-h" style="margin-top:12px"><span class="my-t">내 보유 기준 추천 <span class="plan-tag">잠정</span></span><span class="my-c" id="my-rec-m"></span></div>
+      <div class="my-h" style="margin-top:12px;flex-wrap:wrap;row-gap:2px"><span class="my-t">내 보유 기준 추천 <span class="plan-tag">잠정</span></span><span class="my-c" id="my-rec-m"></span></div>
       <div class="my-pre"><button type="button" id="my-pre-t">⏱ 마감 직전 모드 꺼짐</button><span class="my-c" id="my-pre-s"></span></div>
       <div id="my-pre-b"></div>
       <div class="my-cashl">내 현금 (만원) <span class="my-cashs"><button type="button" class="my-sgn" id="my-cash-s" aria-label="현금 부호 바꾸기(+/−)">+</button><input id="my-cash" type="number" step="1" max="99999999999" min="-99999999999" placeholder="0"><em class="amt-kor" id="my-cash-k"></em></span></div>
@@ -2631,7 +2631,8 @@ function myRecAsk(open){                     // 구매추천에 드는 자료(�
 }
 function myRecRender(open,turn){             // 구매추천 탭 그리기: 마감 직전 모드 · 내 현금 · 추천(없으면 까닭). turn이 아니면(여는 중) 추천은 저장해 둔 것 그대로, 저장한 것도 없으면 글 한 줄 → 자료가 하나씩 올 때마다 바뀌지 않게(2026-12-30 사용자 "먼저 그리고 데이터 들어오면 값만 전환하자", "한 2-3단계로 그려져 지금")
   var host=$('my-rec-b'), when=$('my-rec-m'), L=[], none=myRecNone(open); myPreRender(); myCashShow(); if(!turn&&VIEW.old&&host.firstChild) return;
-  var R=none||!turn||!DATA?null:myRecCompute(open); VIEW.rec=none||!!R; if(none||R) when.textContent=R?fmt(R.ym)+' 말일 판단 · 같은 날 판매·구매':'';
+  var R=none||!turn||!DATA?null:myRecCompute(open); VIEW.rec=none||!!R; if(none||R) when.textContent=R?(R.ym%100)+'월 말일 판단 · 같은 날 판매·구매':'';      // 해를 빼서 폰에서도 '잠정'과 띄우고 한 줄로(2026-12-31 사용자)
+ 
   if(!R) putHtml(host,'<p class="amt-note">'+(none?'보유 종목을 입력하거나 내 현금을 넣으면 이번 달 판매·구매 추천이 나와요.':LOST?'추천에 드는 자료를 못 받았어요. 위의 띠(↻)를 누르면 다시 받아요.':'추천을 계산하는 중… (후보·월봉을 불러오는 중이에요)')+'</p>');
   else if(putHtml(host,(R.prev?myCarryHtml(L,R.prev):'')+myRecSells(L,R)+myRecBuys(L,R)+'<p class="amt-note" style="margin:8px 0 0">잠정 추천이에요. 이달 말 종가가 확정되면 바뀔 수 있고, 후보는 점수 순으로 정해요. 종목 이름을 누르면 월봉 그래프, 점수를 누르면 점수 근거가 나와요. 매매 실행은 직접 하세요(이 화면은 추천만 해요).</p>')) myRecBind(host,L);
 }
@@ -3181,7 +3182,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='222f34a0';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='2a7b4931';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
