@@ -1,7 +1,7 @@
 // =====================================================
 // 주식 서버
 // FILE   : live.gs
-// ROLE   : 그때그때 바깥에 물어 답하는 것 — 종목 찾기(q) · 지금 값(live) · 직전 마감 종가(px) · 보유 종목의 신호(hold) · 외국인·기관(flow) · 배당(div)
+// ROLE   : 그때그때 바깥에 물어 답하는 것 — 종목 찾기(q) · 지금 값(live) · 직전 마감 종가(px) · 보유 종목의 신호(hold) · 외국인·기관(flow) · 배당(div) · 지난 날의 환율(fx)
 // RULES  : 시트를 읽지 않는다. 한 종목이 안 되면 그 종목만 뺀다(답 전체가 멈추지 않게)
 //          받는 값은 쉼표로 이은 코드. 한국 6자리는 야후에서 .KS → .KQ 차례로 찾는다
 // =====================================================
@@ -79,6 +79,17 @@ function divRows_(list) {
       if (!L.length) { none[y] = 1; return null; } return L;
     });
     codes.forEach(function (c) { if (!out[c] && ['', '.KS', '.KQ'].some(function (x) { return none[c + x]; })) out[c] = []; }); return out;
+  });
+}
+
+// 지난 날(yyyy-MM-dd)의 원/달러 {fx 종가, on 그 값의 날짜}. 쉬는 날이면 바로 앞 거래일, 못 받으면 빈 답. 이틀 넘게 지난 날은 6시간, 어제·그제는 10분, 못 받은 답은 1분 기억
+function fxRows_(day) {
+  day = txt_(day); if (!/^20\d\d-\d\d-\d\d$/.test(day)) return {}; var t = Date.parse(day + 'T00:00:00Z') / 1000; if (!(t > 0)) return {};
+  return shortCache_('fx:' + day, function (o) { return !o.fx ? 60 : Date.now() / 1000 - t > 3 * 86400 ? 21600 : 600; }, function () {
+    return yahooEach_(['KRW=X'], 'period1=' + (t - 10 * 86400) + '&period2=' + (t + 2 * 86400) + '&interval=1d', function (r) {
+      var q = r.indicators.quote[0].close, at = function (k) { return new Date((r.timestamp[k] + (r.meta.gmtoffset || 0) + 7200) * 1000).toISOString().slice(0, 10); };   // 2시간을 더하는 까닭: 환율 봉은 런던 0시라 여름 시간인 달은 전날 23시로 옴
+      for (var k = q.length - 1; k >= 0; k--) if (q[k] > 0 && at(k) <= day) return { fx: round_(q[k]), on: at(k) }; return null;
+    })['KRW=X'] || {};
   });
 }
 

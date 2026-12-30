@@ -30,6 +30,9 @@ const F = 'range volat12 us upwick vol3 gap ret12 body dd36 turn ma10_ma24 etf c
 const WEIGHTS = { b: 0.0177, feats: F.map((f, i) => ({ f, lo: -0.6 - i % 3, hi: 1.2 + i % 4, m: 0.1 + (i % 5) / 20, sd: 0.2 + (i % 7) / 10, w: ((i * 7) % 11 - 5) / 300 })), pct: Array.from({ length: 101 }, (_, i) => -0.12 + i * 0.0028) };
 const GBM = { init: 0.01, feats: WEIGHTS.feats.slice(0, 9), pct: Array.from({ length: 101 }, (_, i) => -0.05 + i * 0.0012), trees: Array.from({ length: 40 }, (_, k) => ({ f: [k % 9, (k + 3) % 9, -1, -1, -1], t: [0.05 + (k % 5) / 10, 0.15, 0, 0, 0], l: [1, 3, 0, 0, 0], r: [2, 4, 0, 0, 0], v: [0, 0, (k % 7 - 3) / 400, 0.002, -0.003] })) };
 
+// 하루 환율(야후 KRW=X): 달·날로 정한 값, 주말 없음, 15일은 빈 값, 여름 시간인 달은 전날 23시
+function fxDays(q, now) { const ts = [], cl = []; for (let t = +q.period1; t < Math.min(+q.period2, now / 1000); t += 86400) { const d = new Date(t * 1000), w = d.getUTCDay(), m = d.getUTCMonth(); if (w % 6 === 0) continue; ts.push(t - (m > 2 && m < 10 ? 3600 : 0)); cl.push(d.getUTCDate() === 15 ? null : 1300 + d.getUTCMonth() * 10 + d.getUTCDate() / 10); } return { chart: { result: [{ meta: { currency: 'KRW', gmtoffset: 0 }, timestamp: ts, indicators: { quote: [{ close: cl }] } }] } }; }
+
 // 가짜 인터넷. net = {up: 값에 곱할 수, off: 안 되는 곳(정규식), rate: 금리 흐름, gbm: 트리 모델 있음, log: 물은 주소}
 function fake(o) {
   const net = o.net, out = (code, x) => ({ getResponseCode: () => code, getContentText: () => typeof x === 'string' ? x : JSON.stringify(x) });
@@ -37,6 +40,7 @@ function fake(o) {
     const kr = /^(\d{6})\.(KS|KQ)$/.exec(sym), code = kr ? kr[1] : sym.replace('-', ' '), now = o.now(), n = seedOf(code), b = bars(n), off = kr ? 32400 : -18000, z = b[b.length - 1];
     if (kr ? (kr[2] === 'KQ') !== KQ.has(code) || n % 17 === 0 : /^NO/.test(sym)) return out(404, { chart: { result: null, error: { code: 'Not Found' } } });   // 야후에 없는 종목
     const meta = { currency: kr ? 'KRW' : 'USD', gmtoffset: off, regularMarketPrice: r2((sym === 'KRW=X' ? 1400 : n % 3 ? z.c : z.c * 1.01) * net.up), regularMarketTime: Date.UTC(2026, 11, kr ? 22 : 21, kr ? 6 : 21, 30) / 1000 };
+    if (sym === 'KRW=X' && q.period1) return out(200, fxDays(q, now));
     if (q.events === 'div') { const D = {}; if (n % 3) for (const [ym, d] of [[202603, 27], [202606, 29], [202609, 29], [202512, 29]]) { const t = Date.UTC(Math.floor(ym / 100), ym % 100 - 1, d) / 1000 + (kr ? 0 : 52200); D[t] = { amount: n % 5 ? r2(z.c / 200) : 0, date: t }; } return out(200, { chart: { result: [Object.assign({ meta }, n % 3 ? { events: { dividends: D } } : {})] } }); }   // 셋에 하나는 배당 없음
     if (q.interval === '1mo') {
       const ts = b.map(x => (Date.UTC(Math.floor(x.ym / 100), x.ym % 100 - 1, 1) / 1000 - off - (!kr && x.ym % 100 >= 4 && x.ym % 100 <= 10 ? 3600 : 0))), qt = { open: b.map(x => x.o), high: b.map(x => x.h), low: b.map(x => x.l), close: b.map(x => x.c), volume: b.map(x => x.v) };
@@ -191,6 +195,7 @@ module.exports = {
     flow: { run: x => { get(x, 'flow', { flow: '000020,000109, 000031,000069,FC,000147,000019,abc' }); x.o.net.off = /trend/; get(x, 'flow', { flow: '000020,000109, 000031,000069,FC,000147,000019,abc' }); get(x, 'flow', { flow: '000053' }); get(x, 'flow', { flow: 'FC' }); } },
     find: { run: x => { ['삼성', '배열', '빈', ' '].forEach(q => get(x, 'q', { q })); } },
     div: { run: x => { const L = '000020,000109,FC,BRK-B,NOPE,000053.KS,000009'; get(x, 'div', { div: L }); get(x, 'div', { div: L }); x.later(7 * HOUR); x.o.net.off = /yahoo/; get(x, 'div', { div: L }); } },   // 배당: 6시간 기억, 안 되면 빈 답
+    fx: { run: x => { ['2026-12-18', '2026-12-20', '2026-07-15', '2026-07-01', '2026-12-21', '2027-02-30', '12/20', '<b>'].forEach(d => get(x, 'fx', { fx: d })); x.o.net.off = /yahoo/; get(x, 'fx', { fx: '2026-12-18' }); get(x, 'fx', { fx: '2026-11-03' }); } },   // 지난 날의 환율: 평일, 일요일, 빈 값인 날, 여름 시간, 어제, 없는 날, 틀린 글, 기억한 답, 안 될 때
     hold: { run: x => { get(x, 'hold', { hold: PICK.KOSPI.map(n => kr6(n) + '.KS').slice(0, 30).join(',') + ',FC,BRK-B,NOPE,<b>, ,000109.KQ,000109.KS' }); get(x, 'hold', { hold: PICK.KOSPI.slice(30).map(n => kr6(n) + '.KS').concat(PICK.KOSDAQ.map(n => kr6(n) + '.KQ')).join(',') }); get(x, 'hold', { hold: PICK.US.filter(n => n !== 276).map(abc).join(',') }); get(x, 'hold', { hold: '<' }); } },
     order: { props: { B_old: '{"t":"x","c":0,"n":1,"at":1}', B_bad: '{', OTHER: '1' }, run: x => { send(x, { op: 'status', batch: '2026-12-23' }); send(x, { op: 'notify', batch: '2026-12-23', subject: '<제목>', intro: '안내 & 말', lines: ['가 1주', '나 <b>2주</b>'], stage: '2시간 전' }); send(x, { op: 'notify', batch: '2026-12-23' }); send(x, { op: 'notify', batch: '!!' }); send(x, { op: 'notify' }); send(x, { op: 'status' }); send(x, { op: 'status', batch: '2026-12-23' });
       const st = JSON.parse(x.props['B_2026-12-23']); get(x, 'cancel', { cancel: '2026-12-23', t: '틀림' }); get(x, 'cancel', { cancel: '2026-12-23', t: st.t }); get(x, 'cancel', { cancel: '2026-12-23', t: st.t }); get(x, 'cancel', { cancel: '없는것', t: '1' }); send(x, { op: 'status', batch: '2026-12-23' }); send(x, { op: 'notify', batch: '2026-12-23', stage: '1시간 전' }); x.later(41 * DAY); send(x, { op: 'notify', batch: 'b2' }); } }
