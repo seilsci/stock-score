@@ -327,11 +327,11 @@ if (!lsGet('dataChU')) { CH_P = getT(API + '?ch=1', chOf); CH_P.catch(function (
 @media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1e24;--fg:#e8eaed;--mut:#9aa1ab;--line:#2a2f37;--seg:#22272e;--chip:#262b33;--buy:#ff6b6b;--sell:#6ea8ff}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
-main{max-width:640px;margin:0 auto}
+main{max-width:680px;margin:0 auto}
 .tabs{display:flex;gap:8px;padding:8px 16px 0}
 .tab{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
 .tab.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.navtabs{padding:8px 16px 0}.navtabs .tab{display:block;text-align:center;text-decoration:none}
+.navtabs{display:flex}main>div.navtabs:not(.tabs){margin:0 0 4px !important}.ntab{flex:1;padding:10px;color:var(--fg);line-height:1.5;text-align:center;text-decoration:none}      /* 맨 위 탭: 나머지 모양은 theme.css, 네 화면이 같음(2026-12-31 사용자) */
 .seg{display:flex;margin:0 16px 8px;background:var(--seg);border-radius:10px;padding:3px}
 .seg button{flex:1;padding:8px;border:0;background:none;border-radius:8px;font:inherit;font-weight:600;color:var(--mut);cursor:pointer}
 .seg button.on{background:var(--card)}
@@ -467,7 +467,7 @@ a{color:inherit}
 </head>
 <body>
 <main>
-  <div class="tabs navtabs"><a class="tab on" href="index.html">📈 종목</a><a class="tab" id="tj" href="journal.html#log">📒 매매일지</a><a class="tab" id="tr" href="journal.html#ret">📊 수익률</a><a class="tab" href="backtest.html">🧪 백테스트</a></div>
+  <div class="navtabs"><a class="ntab on" href="index.html">📈 종목</a><a class="ntab" id="tj" href="journal.html#log">📒 매매일지</a><a class="ntab" id="tr" href="journal.html#ret">📊 수익률</a><a class="ntab" href="backtest.html">🧪 백테스트</a></div>
   <div class="tabs">
     <button class="tab on" data-m="KR">🇰🇷 한국</button>
     <button class="tab" data-m="US">🇺🇸 미국</button>
@@ -859,7 +859,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='d357e675';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='321a2496';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
