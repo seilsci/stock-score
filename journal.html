@@ -2111,7 +2111,7 @@ function syncMsg(t,stop){                     // 동기화 줄의 글. stop=멈�
 function getState(){ return {v:1,trades:MY,del:MYDEL,init:AMT.init,dep:AMT.dep,cash:MYCASH,start:START_YM||null,sts:SSTS}; }
 function mergeState(a,b){                     // a=이 기기, b=서버: 체결은 합치고(지운 것은 계속 지움), 금액·시작 시점은 더 늦게 바꾼 쪽을 따름
   var del={}; (a.del||[]).concat(b.del||[]).forEach(function(i){ del[i]=1; });
-  var seen={}, tr=[]; (a.trades||[]).concat(b.trades||[]).forEach(function(t){ if(del[t.id]||seen[t.id]) return; seen[t.id]=1; tr.push(t); });
+  var seen={}, tr=[]; (a.trades||[]).concat(b.trades||[]).forEach(function(t){ if(del[t.id]) return; var i=seen[t.id]; if(i==null){ seen[t.id]=tr.push(t)-1; return; } if(t.c&&!tr[i].c) tr[i]=Object.assign({},tr[i],{c:1}); });      // 한쪽에서라도 현금에 넣은 체결이면 넣은 것으로(기기마다 표시가 다르면 현금이 계속 달랐음)
   var S=(a.sts||0)>=(b.sts||0)?a:b, cash=(S.cash||0)-myCashFlow(S.trades||[])+myCashFlow(tr);      // 현금은 늦게 고친 쪽 것에, 다른 기기에서 넣은 체결·배당만큼을 더하거나 뺌(체결처럼 합쳐지게, 2026-12-30 Duet)
   return {v:1,trades:tr,del:Object.keys(del).map(Number),init:S.init==null?null:S.init,dep:S.dep==null?null:S.dep,cash:cash,start:S.start||null,sts:Math.max(a.sts||0,b.sts||0)};
 }
@@ -2292,10 +2292,10 @@ function myDivRow(e){                         // 한 줄: 네모 · 이름과 �
 function myDivRender(){                       // 구매추천 탭의 '받을 배당': 아직 안 받은 것(배당락 뒤 150일까지)과 이레 안에 받은 것. 없으면 칸째 숨김
   var box=$('my-div'), old=myDay(150), week=myDay(7), L=myDivList().filter(function(e){ return e.ex&&(e.got?e.got.ex&&e.got.d>=week:e.d>=old); }), wait=L.filter(function(e){ return !e.got; });
   var i=$('dv-in'), had=i&&i.dataset.ex===MYDIV_OPEN?{v:i.value,on:document.activeElement===i}:null;      // 적는 중에 목록이 바뀌어도 적던 금액과 초점은 그대로(2026-12-30 Duet)
-  if(putHtml(box,L.length?recHead('d','받을 배당 ('+(wait.length?wait.length+'건 · 예상 '+won(wait.reduce(function(s,e){ return s+e.est; },0)):'모두 받음')+')')+L.map(myDivRow).join('')+'<p class="amt-note dv-n">통장에 들어오면 네모를 누르고 실제 금액을 넣어 주세요. 받은 금액은 내 현금에 저절로 더해져요.</p>':'')){ myDivBind(box,L); if(had&&(i=$('dv-in'))){ i.value=had.v; if(had.on) i.focus(); } }
+  if(putHtml(box,L.length?recHead('d','받을 배당 ('+(wait.length?wait.length+'건 · 예상 '+won(wait.reduce(function(s,e){ return s+e.est; },0)):'모두 받음')+')')+L.map(myDivRow).join('')+'<p class="amt-note dv-n">통장에 들어오면 네모를 누르고 실제 금액을 넣어 주세요. 받은 금액은 내 현금에 저절로 더해져요.</p>':'')){ myDivBind(box); if(had&&(i=$('dv-in'))){ i.value=had.v; if(had.on) i.focus(); } }
 }
-function myDivBind(box,L){                    // 누르기: 네모(칸 열기 · 받은 것은 되돌리기) · 받음 · 닫기
-  var of=function(x){ return L.filter(function(e){ return e.ex===x; })[0]; }, turn=function(x){ MYDIV_OPEN=x; myDivRender(); };
+function myDivBind(box){                      // 누르기: 네모(칸 열기 · 받은 것은 되돌리기) · 받음 · 닫기. 줄 모양이 같으면 다시 안 그리므로 누를 때 목록을 새로 봄(옛 번호를 지우려다 안 풀렸음)
+  var of=function(x){ return myDivList().filter(function(e){ return e.ex===x; })[0]; }, turn=function(x){ MYDIV_OPEN=x; myDivRender(); };
   onTap(box,'.dv-c',function(b){ var e=of(b.dataset.ex); if(e.got){ if(confirm(e.name+' 배당을 아직 안 받은 것으로 되돌릴까요?')) myDrop(myDivTwins(e.got.id)); return; } turn(MYDIV_OPEN===e.ex?'':e.ex); var i=$('dv-in'); if(i){ i.focus(); i.select(); } });
   var ok=$('dv-ok'); if(!ok) return; $('dv-no').onclick=function(){ turn(''); };
   var save=function(){ var v=$('dv-in').value; if(v===''||!(+v>=0)){ $('dv-in').focus(); return; } var e=of(MYDIV_OPEN); MYDIV_OPEN=''; myDivPay(e,+v,myDay()); }; ok.onclick=save; $('dv-in').onkeydown=function(ev){ if(ev.key==='Enter') save(); };
@@ -2842,17 +2842,25 @@ function myCardsHtml(T,noHead){                  // 카드 보기: 매매일지 
   return h;
 }
 function myReplace(a){                            // 체결 목록을 통째로 a로 바꿈. 없어진 체결은 지운 목록(MYDEL)에 넣음 — 안 넣으면 다른 기기와 합칠 때 되살아남
-  var keep={}, had={}; myIds(a).forEach(function(t){ keep[t.id]=1; }); MY.forEach(function(t){ if(t.c) had[t.id]=1; });
+  var keep={}, had={}; myIds(myTake(myNum(a))).forEach(function(t){ keep[t.id]=1; }); MY.forEach(function(t){ if(t.c) had[t.id]=1; });
   MYDEL=MYDEL.concat(MY.map(function(t){ return t.id; })).filter(function(d,i,all){ return !keep[d]&&all.indexOf(d)===i; });
   a.forEach(function(t){ delete t.c; if(had[t.id]) t.c=1; }); MY=a; stampSettings(); mySave(); renderMy();      // 현금은 지금 이 기기 것 그대로: 여기서 현금에 넣은 체결만 표시를 남기고, 고친 때를 적어 다른 기기도 이 현금을 따르게(2026-12-30 Duet: 두 기기 현금이 달라졌음)
 }
-function myIds(L){                            // 번호가 없거나 겹치거나 전에 지운 체결에 새 번호: 번호가 같으면 현금 셈과 기기 합치기에서 하나로 보이고, 지운 번호(MYDEL)는 다른 기기·서버에도 남아 있어 그대로 되살리면 합칠 때 다시 지워짐(2026-12-30 Duet)
-  var gone={}, all={}, seen={}, n=Date.now(); MYDEL.forEach(function(d){ gone[d]=all[d]=1; }); MY.concat(L).forEach(function(t){ all[t.id]=1; });
-  L.forEach(function(t){ if(!t.id||gone[t.id]||seen[t.id]){ while(all[n]) n++; t.id=n; all[n]=1; } seen[t.id]=1; }); return L;
+/* 밖에서 가져온 체결(백업·링크)의 번호: 같은 글을 두 기기에서 각각 가져와도 같은 번호가 되게 시각이 아니라 글에서 만듦 → 합칠 때 하나로 보임(2026-12-30 Duet) */
+function mySig(t){ return [t.d,myKey(t),t.side,t.qty,t.px,t.amt||0].join('|'); }      // 체결의 내용(날짜·종목·종류·수량·가격·금액)
+function myNum(L){                            // 번호가 없는 체결에 번호: 날짜 + 글 속 차례 + 내용
+  L.forEach(function(t,i){ if(!t||t.id) return; var h=0, s=mySig(t); for(var k=0;k<s.length;k++) h=(h*31+s.charCodeAt(k))%59999; t.id=(Date.parse(t.d)||0)+i*60000+h+1; }); return L;
+}
+function myIds(L){                            // 전에 지운 번호(다른 기기·서버의 지운 목록에도 남아 있어 그대로 되살리면 합칠 때 다시 지워짐)나 겹치는 번호는 0.01씩 더함: 옛 번호 바로 뒤라 같은 날의 차례도 그대로(평단·실현손익이 안 바뀜)
+  var used={}; MYDEL.forEach(function(d){ used[d]=1; }); L.forEach(function(t){ while(used[t.id]) t.id=Math.round(t.id*100+1)/100; used[t.id]=1; }); return L;
+}
+function myTake(L){                           // 지운 번호의 체결인데 내용이 같은 것을 다시 넣어 두었으면 그 번호를 이어받음(현금에 넣은 표시 c가 떨어지지 않게)
+  var gone={}, by={}; MYDEL.forEach(function(d){ gone[d]=1; }); L.forEach(function(t){ by['#'+t.id]=1; }); MY.forEach(function(t){ if(!by['#'+t.id]) (by[mySig(t)]=by[mySig(t)]||[]).push(t.id); });
+  L.forEach(function(t){ var q=gone[t.id]&&by[mySig(t)]; if(q&&q.length) t.id=q.shift(); }); return L;
 }
 function myMerge(a,cash){                         // 체결 목록 a를 지금 것에 더함(cash = 링크로 받은 새 체결이라 내 현금에도, 백업에서 가져온 것은 현금을 안 건드림)(같은 번호거나 날짜·종목·종류·수량·가격·금액이 같은 건 건너뜀). 더한 건수를 돌려줌
-  var sig=function(t){ return [t.d,myKey(t),t.side,t.qty,t.px,t.amt||0].join('|'); }, have={}, ids={}; MY.forEach(function(t){ have[sig(t)]=1; ids[t.id]=1; });
-  var add=myIds(a.filter(function(t){ return t&&t.d&&t.side&&!(t.id&&ids[t.id])&&!have[sig(t)]; }));
+  var have={}, ids={}; MY.forEach(function(t){ have[mySig(t)]=1; ids[t.id]=1; }); myNum(a);
+  var add=myIds(a.filter(function(t){ return t&&t.d&&t.side&&!ids[t.id]&&!have[mySig(t)]; }));
   if(!add.length){ alert('새로 더할 체결이 없어요(이미 들어 있어요).'); return 0; }
   var v=cash?add.filter(myRecent).reduce(function(s,t){ return s+myCashOf(t); },0):0;
   if(!confirm('새 체결 '+add.length+'건을 지금 '+MY.length+'건에 더할까요?'+(v?'\n내 현금 '+won(Math.abs(v))+(v<0?'이 빠져요.':'이 늘어요.'):''))) return 0;
@@ -3128,7 +3136,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='d8d21572';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='dcdcd9bd';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
