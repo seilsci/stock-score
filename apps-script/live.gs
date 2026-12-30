@@ -87,7 +87,7 @@ function fxRows_(day) {
   day = txt_(day); if (!/^20\d\d-\d\d-\d\d$/.test(day)) return {}; var t = Date.parse(day + 'T00:00:00Z') / 1000; if (!(t > 0)) return {};
   return shortCache_('fx:' + day, function (o) { return !o.fx ? 60 : Date.now() / 1000 - t > 3 * 86400 ? 21600 : 600; }, function () {
     return yahooEach_(['KRW=X'], 'period1=' + (t - 10 * 86400) + '&period2=' + (t + 2 * 86400) + '&interval=1d', function (r) {
-      var q = r.indicators.quote[0].close, at = function (k) { return new Date((r.timestamp[k] + (r.meta.gmtoffset || 0) + 7200) * 1000).toISOString().slice(0, 10); };   // 2시간을 더하는 까닭: 환율 봉은 런던 0시라 여름 시간인 달은 전날 23시로 옴
+      var q = r.indicators.quote[0].close, at = function (k) { var s = r.timestamp[k]; return new Date((s + (s % 86400 === 82800 ? 3600 : 0)) * 1000).toISOString().slice(0, 10); };   // 환율 봉은 런던 0시라 여름 시간인 달은 전날 23시 정각(UTC)으로 옴 → 그것만 1시간을 더함(모두 더하면 '지금 시각'으로 오는 오늘 봉이 한국 아침에 다음 날로 넘어감)
       for (var k = q.length - 1; k >= 0; k--) if (q[k] > 0 && at(k) <= day) return { fx: round_(q[k]), on: at(k) }; return null;
     })['KRW=X'] || {};
   });
