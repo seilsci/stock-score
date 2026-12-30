@@ -794,7 +794,7 @@ function loadCharts(p) {
   CH_LOADING = true;
   (p || getT(API + '?ch=1', chOf)).then(function (c) {
     if (!c || !c.charts) throw 0;
-    CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); drawChart(); if (SEAT_WAIT) seatBack();
+    CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); drawChart(); if (SEAT_WAIT) requestAnimationFrame(seatBack);
     var mo = document.getElementById('sc-modal');
     if (SC_WAIT && mo.classList.contains('open')) showScore(SC_WAIT);
     if (!lsPut({ dataCh: c.t, dataChU: CHU })) lsPut({ dataCh: null, dataChU: null });   // 저장 공간이 모자라면 다음에 다시 받음
@@ -812,7 +812,7 @@ function loadLite(p) {
     LITE_LOADING = false; loadedAt = Date.now();
     if (t === LT && DATA) { var u = document.getElementById('upd'); u.textContent = u.textContent.replace(' · 새 데이터 확인 중…', '').replace(' (새로고침 실패, 지난 데이터)', ''); }
     else {
-      DATA = d; LT = t; render(); if (SEAT_WAIT) seatBack();
+      DATA = d; LT = t; render(); if (SEAT_WAIT) requestAnimationFrame(seatBack);      // 바로 하면 tidy.js가 그다음에 설명 글을 줄바꿈해 한 줄 밀림 → 칠하기 바로 앞에
       lsPut({ dataLite: t });
     }
     if (!CH_LOADING && JSON.stringify(d.updated) !== CHU) loadCharts();       // 차트는 시트가 새로 갱신됐을 때만 다시 받음(받는 중이면 그대로)
@@ -845,7 +845,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ea11f358';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='169b5e4e';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
