@@ -566,7 +566,7 @@ function render() {                       // 단추·설명 → (자료가 왔�
   $('hint').textContent = TAB[S].hint;     // 자료를 기다리지 않고 먼저 씀(2026-12-15 PageSpeed: 가장 큰 글이 자료 도착까지 늦게 그려지던 것)
   if (!DATA) return;
   var rows = DATA.rows.filter(function (r) { return isKr(r) === (M === 'KR'); }); countShow(rows); LIST = listOf(rows);
-  SEL = LIST.filter(function (r) { return SEL && keyOf(r) === keyOf(SEL); })[0] || LIST[0] || null;      // 고른 종목이 목록에 없으면 맨 위 것
+  var was = SEL ? keyOf(SEL) : selLast(); SEL = LIST.filter(function (r) { return keyOf(r) === was; })[0] || LIST[0] || null;      // 고른 종목이 목록에 없으면 맨 위 것
   $('L').innerHTML = LIST.map(rowHtml).join('') || '<div class="msg">' + TAB[S].none + '</div>';
   drawChart();
 }
@@ -574,7 +574,7 @@ function render() {                       // 단추·설명 → (자료가 왔�
 $('L').onclick = function (e) {
   var row = e.target.closest('.row'); if (!row) return;
   if (e.target.closest('.score')) { showScore(LIST[+row.dataset.i]); return; }
-  SEL = LIST[+row.dataset.i];
+  SEL = LIST[+row.dataset.i]; try { sessionStorage.setItem('sel', keyOf(SEL)); } catch (e) {}
   if (IFOLD) { IFOLD = false; foldApply(); }                                      // 품목을 누르면 접혀 있던 그래프도 다시 펼쳐서 보여 줌
   document.querySelectorAll('.row').forEach(function (x) { x.classList.toggle('sel', x === row); });
   drawChart();
@@ -659,10 +659,15 @@ $('cv').style.touchAction = 'pan-y'; $('cv').addEventListener('pointermove', chP
 $('cv').addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') hideTip(); });
 document.addEventListener('pointerdown', function (e) { if (e.target.tagName !== 'CANVAS' && e.pointerType !== 'touch') hideTip(); });
 // 기간 단추: 월봉 3년(36)·10년(120)·2003년부터 전체
-var RNG = 36;
+// 새로고침해도 보던 종목과 그래프 기간 그대로(2026-12-30 사용자 "어디서 새로고침하던 마지막 화면이 나와야해"): 고른 종목은 이 탭에서만, 기간은 이 기기에
+function selLast() { try { return sessionStorage.getItem('sel'); } catch (e) { return null; } }
+var RNG = +lsGet('rng') || 36; rngShow();
+function rngShow() {      // 기간 단추와 그래프 아래 글
+  $('rng').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', +x.dataset.n === RNG); });
+  $('rng-lg').textContent = '월봉 ' + (RNG === 36 ? '3년' : RNG === 120 ? '10년' : '2003년부터 전체');
+}
 onTap($('rng'), 'button', function (b) {
-  RNG = +b.dataset.n; $('cv')._hi = null; $('rng').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
-  $('rng-lg').textContent = '월봉 ' + (RNG === 36 ? '3년' : RNG === 120 ? '10년' : '2003년부터 전체'); drawChart();
+  RNG = +b.dataset.n; lsPut({ rng: RNG }); $('cv')._hi = null; rngShow(); drawChart();
 });
 /* 그래프 접기/열기: 오른쪽 위 버튼으로만 접고 열어요(그래프를 눌러도 접히지 않음). 접은 상태는 기억하지 않고 새로 열면 항상 펼쳐진 상태 */
 var IFOLD = false;
@@ -781,6 +786,6 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script>siteStats();</script>
 <script defer src="tidy.js"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ed4bf1e8';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='eb34eb23';verOn(PB)})();</script>
 </body>
 </html>
