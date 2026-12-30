@@ -664,7 +664,7 @@ canvas{display:block;width:100%;height:230px}
 .amt-note{grid-column:1/-1;margin:0;font-size:11px;color:var(--mut);line-height:1.5}
 .nw{white-space:nowrap}#my-sync-t{white-space:pre-line}.my-stop{margin:4px 16px 8px;padding:8px 12px;border:1px solid var(--buy);border-radius:10px;color:var(--buy);font-size:12.5px;line-height:1.55;word-break:keep-all}
 #topbar{position:sticky;top:0;z-index:40;background:var(--bg);margin:-16px -16px 12px}#topbar .navtabs{position:static !important;margin:0 !important}#topbar ~ h1{margin-top:-2px !important;padding-bottom:13px !important}.jump .x-exit{margin:0 auto 0 0}@media (max-width:350px){#jump{font-size:10px}#jump a{margin-left:4px;padding:3px 5px;font-size:10.5px}#jump .x-exit{margin:0 auto 0 0}}
-.lr-2{display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px;flex-wrap:wrap}.lr-2>span:last-child{margin-left:auto;white-space:nowrap}      /* 왼쪽·오른쪽 끝에 붙는 한 줄(구매금액 | 구매 당시 점수, 2026-12-31 사용자) */
+.lr-2{display:flex;justify-content:space-between;align-items:baseline;gap:0 10px;flex-wrap:wrap}.lr-2>span+span{margin-left:auto;white-space:nowrap}      /* 왼쪽·오른쪽 끝에 붙는 한 줄(판 카드: 수수료 | 구매금액, 수익 | 구매 당시 점수, 2026-12-31 사용자). 좁으면 오른쪽 글만 다음 줄로 */
 .jump{display:flex;align-items:center;justify-content:flex-end;padding:10px 16px 0;font-size:11px;color:var(--mut)}.jump #jump-day{line-height:1.25;text-align:right}.jump #jump-day span{display:inline-block;white-space:nowrap}.jump[hidden]{display:none}.jump a{margin-left:6px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--acc);font-size:11.5px;font-weight:600;text-decoration:none;white-space:nowrap}
 .x-exit[hidden]{display:none}
 </style>
@@ -1006,7 +1006,7 @@ function tightenCards(root){                       // 모바일: 카드 제목�
   });
   ck.filter(function(x){                                                                                   // 모두 붙인 뒤 한 번에 재고, 겹치는 것만 한 번에 되돌림(카드마다 고치고 재면 그때마다 자리를 다시 잡아 느림)
     var br=x[2].getBoundingClientRect(), rg=document.createRange(); rg.selectNodeContents(x[1]);
-    return [].some.call(rg.getClientRects(),function(r){ return r.width>0 && r.right>br.left-4 && r.left<br.right && r.bottom>br.top && r.top<br.bottom; });
+    return [].some.call(rg.getClientRects(),function(r){ return r.width>0 && r.right>br.left-4 && r.left<br.right && r.bottom>br.top+3 && r.top<br.bottom-3; });      // 3px: 글자 위아래 여백끼리 닿는 것은 겹친 것이 아님
   }).forEach(function(x){ x[0].classList.remove('tight'); });
 }
 pgWide(function(){ tightenCards(document.getElementById('led-list')||document.body); });
@@ -1333,15 +1333,15 @@ function ledEnd(B,t,v,gap){ B.h+='<div class="lr end"'+(gap?' style="margin-top:
 function calcTxt(x){ return qtyS(x.sh)+' × '+pxS(x.px,x.us)+(x.us?' × '+pgNum(Math.round(x.fxUsed))+'원/$':'')+' = <b>'+won(x.gross)+'</b>'; }      // 주 × 가격 × 환율 = 금액
 function feeTxt(x){ return '수수료 '+won(x.fee)+' <span class="meta">('+(x.feeRate*100).toFixed(x.us?2:3)+'%)</span>'; }
 function ledDep(B,amt,name){ ledMoney(B,'dep','입금',name,'',amt); }
-function ledBuy(B,x,kind,score,a){ ledMoney(B,'buy',kind,nameUs(x),calcTxt(x)+'<br>+ '+feeTxt(x)+' = <b>'+won(x.amt)+'</b><br>점수 '+score,-x.amt,a); }      // 산 줄. score = 점수 칩과 그 설명
+function ledTwo(l,r){ return '<span class="lr-2"><span>'+l+'</span>'+(r?'<span>'+r+'</span>':'')+'</span>'; }      // 왼쪽 글과 오른쪽 끝 글을 한 줄에(2026-12-31 사용자)
+function ledBuy(B,x,kind,score,a){ ledMoney(B,'buy',kind,nameUs(x),calcTxt(x)+ledTwo('+ '+feeTxt(x)+' = <b>'+won(x.amt)+'</b>','점수 '+score),-x.amt,a); }      // 산 줄. score = 점수 칩과 그 설명(수수료 줄의 오른쪽 끝)
 function ledSkip(B,x,score,a){ ledRow(B,'skip','못 삼',nameUs(x),'1주 '+pxS(x.px,x.us)+(x.us?' (≈'+won(x.one)+')':'')+' &gt; 한 종목 한도 '+won(x.per)+' → 다음 점수 순위로 넘김'+score,'0원'+ledBal(B),a); }      // 1주 값이 한 종목 한도보다 커서 못 산 줄
-function ledSell(B,x,ym,kind,px,paid){           // 판 줄: 셈 · 비용 · 수익과 까닭 · 산 기록(px = 산 가격 글, paid = 산 금액) · 산 때의 점수
+function ledSell(B,x,ym,kind,px,paid){           // 판 줄: 산 기록(px = 산 가격 글, 잔액과 같은 줄에 오게 맨 앞, 2026-12-31 사용자) · 셈 · 비용 · 수익과 까닭 · 산 금액(paid)과 산 때의 점수
   if(x.us) B.usSell=true;                        // 미국을 판 것이 있음 → 양도세 설명은 줄마다 말고 맨 아래에 한 번(ledShow)
   var t=tradeOf(x.y,x.buyYm), s=scoreOf(x.y,x.buyYm)??(t?rawPct(t.score):null)??'-';
-  ledMoney(B,'sell',kind,nameUs(x),calcTxt(x)+'<br>− '+feeTxt(x)+(x.tax>0?' − 거래세 '+won(x.tax)+' <span class="meta">('+(x.taxRate*100).toFixed(2)+'%)</span>':'')+(x.etfTax>0?' − ETF 매매차익세 '+won(x.etfTax)+' <span class="meta">(15.4%)</span>':'')
-    +' = <b>'+won(x.amt)+'</b>'
-    +'<br><span class="'+pn(x.ret)+'">수익 '+pc(x.ret)+'</span> · '+esc(REASON[x.reason]||x.reason||'')+'<br><b>구매 '+fmt(x.buyYm)+'</b> · '+px+'에 매수 · '+holdMonths(x.buyYm,ym)+'개월 보유'
-    +'<span class="lr-2"><span>'+(paid?'구매금액 '+won(paid):'')+'</span><span>구매 당시 점수 '+scChip(x.y,x.buyYm,x.name,t?t.score:'',s)+'</span></span>',x.amt,{y:x.y,end:ym,buy:x.buyYm,sell:ym});
+  ledMoney(B,'sell',kind,nameUs(x),'<b>구매 '+fmt(x.buyYm)+'</b> · '+px+'에 매수 · '+holdMonths(x.buyYm,ym)+'개월 보유<br>'+calcTxt(x)
+    +ledTwo('− '+feeTxt(x)+(x.tax>0?' − 거래세 '+won(x.tax)+' <span class="meta">('+(x.taxRate*100).toFixed(2)+'%)</span>':'')+(x.etfTax>0?' − ETF 매매차익세 '+won(x.etfTax)+' <span class="meta">(15.4%)</span>':'')+' = <b>'+won(x.amt)+'</b>',paid?'구매금액 '+won(paid):'')
+    +ledTwo('<span class="'+pn(x.ret)+'">수익 '+pc(x.ret)+'</span> · '+esc(REASON[x.reason]||x.reason||''),'구매 당시 점수 '+scChip(x.y,x.buyYm,x.name,t?t.score:'',s)),x.amt,{y:x.y,end:ym,buy:x.buyYm,sell:ym});
 }
 function ledShow(list,B){                        // 줄들을 화면에 넣고 누르기를 이음: 줄 → 월봉 그래프, 점수 → 나무
   list.innerHTML=B.h+(B.usSell?'<div class="sum-note" id="us-tax" style="margin:8px 4px 0">미국 양도세는 한 해 이익을 모아 다음 해 5월(옛 장부는 12월)에 한꺼번에 계산해 "세금" 줄에서 뺍니다</div>':''); tightenCards(list);
@@ -1826,7 +1826,7 @@ function planSellRows(B,P,ym){               // 판매 예정 줄
   P.sells.forEach(function(x){ ledSell(B,x,ym,'판매 예정'+(P.fd?'(월말)':''),pxS(x.buyPx,x.us),x.basis); });
 }
 function planBuyRows(B,P,ym){                // 이달 말 구매 예정 줄과 못 산 줄
-  P.buys.forEach(function(x){ ledBuy(B,x,'구매 예정',rowChip(B,x.y,ym,x.name,x.row,x.score)+' <span class="meta">(눌러서 이유 보기)</span>',{y:x.y,end:ym,buy:ym,sell:null,raw:chartRaw(x.row,x.px)}); });
+  P.buys.forEach(function(x){ ledBuy(B,x,'구매 예정',rowChip(B,x.y,ym,x.name,x.row,x.score),{y:x.y,end:ym,buy:ym,sell:null,raw:chartRaw(x.row,x.px)}); });
   P.skipped.forEach(function(x){ ledSkip(B,x,skipMeta(x.y,ym,x.us,x.name),{y:x.y,end:ym,buy:ym,sell:null}); });
 }
 function planNextRows(B,P){                  // 다음 달 1일 구매(잠정): 지금 확정된 후보(점수 순)를 예상 월말 현금으로 첫날에 산다면
@@ -1878,6 +1878,10 @@ function xmodeOn(){
   out.addEventListener('click',function(ev){ ev.preventDefault(); location.href='journal.html?x=0'+location.hash; });      // 나가기: 보던 탭 그대로 일반 일지로
 }
 if(XMODE) xmodeOn();
+function linkToMine(){                       // 체결 링크(#addmy=)는 ?x=1이 빠졌어도 내 일지로 엶: 일반 화면에서는 말없이 버려졌음(2026-12-31 Duet)
+  if(!XMODE&&/^#addmyz?=/.test(location.hash)) location.replace(location.pathname+'?x=1'+location.hash);
+}
+linkToMine(); addEventListener('hashchange',linkToMine);
 var LED0=null, SNAP0=null, START_YM=null, START_Y=null, FIRST_YM=null, EXIT_C=null;
 var AMT={dep:null,init:null};               // 사용자가 입력한 월 불입금·초기 자금(원). null이면 장부 기본값(100만원). 초기 자금 = 첫 달에 쓸 돈(그 달 월 불입금은 따로 안 더함)
 if(lsGet('jdep')) AMT.dep=+lsGet('jdep');
@@ -2640,13 +2644,17 @@ function myRecRender(open,turn){             // 구매추천 탭 그리기: 마�
   else if(putHtml(host,(R.prev?myCarryHtml(L,R.prev):'')+myRecSells(L,R)+myRecBuys(L,R))) myRecBind(host,L);
 }
 var MYRM={}, MT_PICKED=null;                 // MT_PICKED 월별 표에서 누른 단추. MYRM = 내 체결로 계산한 월별 수익률 {YYYYMM: 수익률} (월별 수익률 그래프·표에서도 씀)
+function mySplit(u,L){                        // 판 뒤에 분할·병합된 종목인가: 월봉은 분할을 맞춘 값이라, 체결 값이 그달의 최저~최고(15% 여유) 밖이면 견줄 수 없음(2026-12-31 Duet). 많이 오르내리는 ETF가 걸리지 않게 종가가 아니라 최저·최고로 봄
+  return L.some(function(t){ var i=u.pos[ymOfDay(t.d)]; return i!=null&&t.px>0&&(t.px>u.h[i]*1.15||t.px<u.l[i]/1.15); });
+}
 function myMonthlyRet(){                       // 내 체결로 만든 월별 수익률: 월말 보유 평가금(월봉 종가·환율)과 그달 매수·매도로 계산 — 수익 = (월말 평가금 + 판 돈 + 그달 배당 − 월초 평가금 − 산 돈) ÷ (월초 평가금 + 산 돈)
   var T=MY.slice().sort(byDayId); if(!T.length) return null;
   var nowYm=myThisYm(), first=ymOfDay(T[0].d), out=[], pos={}, last={}, ti=0, prevV=0;
   var fxAt=function(ym){ var m=LED0&&LED0.months[ym]; return m?m.fx:myFxNow(); };
-  var priceAt=function(k,ym){                                              // 그 달 말 가격(원 환산 전): 현재 달은 현재가 → 직전 종가 → 월봉, 없으면 마지막 체결가
+  var off={}; T.forEach(function(t){ var k=myKey(t), bk=t.side!=='D'&&k&&off[k]==null&&myBarKey(t.code), u=bk&&barsOf(bk); if(u) off[k]=mySplit(u,T.filter(function(z){ return z.side!=='D'&&myKey(z)===k; })); });      // 월봉을 못 쓰는 종목
+  var priceAt=function(k,ym){                                              // 그 달 말 가격(원 환산 전): 현재 달은 현재가 → 직전 종가 → 월봉, 없거나 분할로 못 견주면(mySplit) 마지막 체결가
     var q=pos[k], bk=myBarKey(q.code), u=bk&&barsOf(bk), px=ym===nowYm?myQuotePx(q.code):null; q.us=bk?isUSy(bk):q.cur==='USD';
-    if(px==null&&u&&u.pos[ym]!=null) px=u.cs[u.pos[ym]];
+    if(px==null&&u&&!off[k]&&u.pos[ym]!=null) px=u.cs[u.pos[ym]];
     return px!=null?px:last[k]; };
   for(var ym=first; ym<=nowYm; ym=(ym%100===12?ym+89:ym+1)){
     var buys=0, proceeds=0;
@@ -3184,7 +3192,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='edf0509a';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='09819b91';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
