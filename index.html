@@ -209,8 +209,14 @@ function myMode() {
   return on;
 }
 var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
+var FONT_HOLD=null;                          // 그리기를 막아 두는 css(fontHold). fontShow가 치우면 바로 그려짐
+function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U = 주소들)이 다 올 때까지 그리기를 막음 → 그동안 새로고침 전 화면이 그대로 남음. 내용을 숨기고 기다리면(visibility·display) 숨긴 만큼 빈 화면이 나옴(2026-12-30 사용자 "빈 화면 갔다가 그려짐")
+  if(!U.length) return;
+  try{ for(var n=12,u='';n--;) u=URL.createObjectURL(new Blob([u?'@import url('+u+');':U.map(function(x){ return '@import url("'+x+'");'; }).join('')],{type:'text/css'}));
+    var l=FONT_HOLD=document.createElement('link'); l.rel='stylesheet'; l.setAttribute('blocking','render'); l.href=u; document.head.appendChild(l); }catch(e){}
+}
 function fontUse(){                          // 머리에서 부름
-  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true; fontPre();
+  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true; fontHold(fontPre(s.sheet.cssRules));
   var l=document.createElement('link'); l.rel='expect'; l.href='#page-end'; l.setAttribute('blocking','render'); document.head.appendChild(l);
   h.classList.add('x-open'); setTimeout(function(){ h.classList.remove('x-open'); },3000);      // 화면 코드가 고장 나도 3초 뒤엔 보임
 }
@@ -220,15 +226,17 @@ function fontCss(l){                         // 글꼴 표를 받음(link의 onl
 }
 function fontKey(f){ return f.family+f.weight+f.unicodeRange; }
 function fontList(){ var L=[]; document.fonts.forEach(function(f){ L.push(f); }); return L; }
-function fontPre(){                          // 지난번에 쓴 글꼴 조각(한글은 백여 조각으로 나뉘어 있음)을 쪽을 읽는 동안 미리 부름 → 다 읽었을 때 바로 보일 수 있게
-  var U; try{ U=JSON.parse(lsGet('gfuse')); }catch(e){} if(!U) return; fontList().forEach(function(f){ if(U.indexOf(fontKey(f))>=0) f.load().catch(function(){}); });
+function fontPre(R){                         // 지난번에 쓴 글꼴 조각(한글은 백여 조각으로 나뉘어 있음)을 쪽을 읽는 동안 미리 부름 → 다 읽었을 때 바로 보일 수 있게. 그 파일 주소들을 돌려줌(R = 글꼴 표의 규칙, 조각과 같은 차례)
+  var U, out=[]; try{ U=JSON.parse(lsGet('gfuse')); }catch(e){} if(!U) return out;
+  fontList().forEach(function(f,i){ if(U.indexOf(fontKey(f))<0) return; f.load().catch(function(){}); var m=R[i]&&/url\("?([^")]+)/.exec(R[i].style.getPropertyValue('src')); if(m) out.push(m[1]); });
+  return out;
 }
 function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠
   if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return f.status==='loaded'; }).map(fontKey))});
 }
 function fontShow(first){                    // 다 그린 뒤 부름: 드는 글꼴이 다 읽혔으면 바로, 아니면 읽힐 때(길어야 1.2초) first(자리 맞추기)를 하고 보임
   var done=false, show=function(){ if(done) return; done=true; if(first) first(); var d=document.getElementById('my-dock'); if(d) d.parentNode.insertBefore(d,d.nextSibling);      // 숨겨 둔 큰 창은 보이는 순간 아래가 덜 칠해져 잘려 보였음(2026-12-30 사용자) → 새로 올리면 다 칠한 뒤 보임
-    document.documentElement.classList.remove('x-open'); };
+    document.documentElement.classList.remove('x-open'); if(FONT_HOLD) FONT_HOLD.remove(); };
   if(!FONT_ON){ show(); return; }
   document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') fontKeep(); });
   var wait=function(){ document.body.offsetHeight; var L=fontList().filter(function(f){ return f.status==='loading'; });      // 자리를 한 번 잡아 봐야 어느 조각이 드는지 앎
@@ -817,7 +825,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='2bcb3156';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='b7fb0298';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
