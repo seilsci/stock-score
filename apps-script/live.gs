@@ -1,7 +1,7 @@
 // =====================================================
 // 주식 서버
 // FILE   : live.gs
-// ROLE   : 그때그때 바깥에 물어 답하는 것 — 종목 찾기(q) · 지금 값(live) · 직전 마감 종가(px) · 보유 종목의 신호(hold) · 외국인·기관(flow)
+// ROLE   : 그때그때 바깥에 물어 답하는 것 — 종목 찾기(q) · 지금 값(live) · 직전 마감 종가(px) · 보유 종목의 신호(hold) · 외국인·기관(flow) · 배당(div)
 // RULES  : 시트를 읽지 않는다. 한 종목이 안 되면 그 종목만 뺀다(답 전체가 멈추지 않게)
 //          받는 값은 쉼표로 이은 코드. 한국 6자리는 야후에서 .KS → .KQ 차례로 찾는다
 // =====================================================
@@ -66,6 +66,16 @@ function holdRows_(list) {
     var g = signal_(mk, closes_(mon)); rows.push({ '시장': mk, '코드': mk === 'US' ? y : y.slice(0, -3), '키': y, '최근종가': round_(g.cur), '10이평': round_(g.ma), '전달종가': round_(g.prev), '전달10이평': round_(g.pma), '신호': g.sig, '기준일': mon[mon.length - 1].date, '판매이평': round_(g.xma), '차트': chart_(mon) });
   });
   return { rows: rows };
+}
+
+// 최근 5년 배당 {코드: [[배당락일 'yyyy-MM-dd', 주당 배당(그 종목 통화)], …]}(오래된 순), 25개까지, 6시간 기억. 배당이 없으면 빈 목록, 못 받은 종목은 뺌(화면이 둘을 가름)
+function divRows_(list) {
+  var codes = codes_(list, 25).filter(function (c) { return /^[A-Z0-9.\-]{1,14}$/.test(c); }); return shortCache_('dv:' + codes.join(','), 21600, function () {
+    return yahooEach_(codes, 'range=5y&interval=1mo&events=div', function (r) {
+      var D = (r.events && r.events.dividends) || {}, off = r.meta.gmtoffset || 0;
+      return Object.keys(D).map(function (k) { return [new Date((+D[k].date + off) * 1000).toISOString().slice(0, 10), +D[k].amount]; }).filter(function (x) { return x[1] > 0; }).sort();
+    });
+  });
 }
 
 // 이번 달 외국인·기관 순매수 금액(원) {코드: {fv, iv, days}}, 한국 코드 12개까지, 60초 기억. update.gs flowCheck_와 같은 계산(flowSum_)
