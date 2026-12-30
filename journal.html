@@ -3122,8 +3122,7 @@ P_LED.then(function(l){ LED0=l; FIRST_YM=ymsOf(l)[0]; if(!START_YM){ LED=l; STAR
   else { try{ var mS=document.cookie.match(/(?:^|;\s*)jstartS=(\d{6})/); if(mS&&(mS[1]===PLAN_YM||(LED0&&LED0.months[mS[1]]))) S0=mS[1]; }catch(e){} }
   if(S0) applyStart(S0);
   else if(!isDefaultAmt() && FIRST_YM) applyStart(FIRST_YM); else { LED=LED0; START_YM=FIRST_YM; calcRets(); renderAll(); }                      // 저장해 둔 금액이 기본값이 아니면 그 금액으로 다시 계산
-  if(XMODE) syncPull().then(function(){ VIEW.synced=true; if(!START_BUSY) renderMy(); });
-  myHashImport();
+  if(XMODE) syncPull().then(function(){ VIEW.synced=true; if(!START_BUSY) renderMy(); myHashImport(); });      // 링크의 체결은 다른 기기에서 넣은 것까지 받은 뒤에 견줌(먼저 물으면 손으로 넣어 둔 같은 체결이 두 번 들어갔음, 2026-12-30 Duet). 연결이 안 돼도 syncPull은 끝나 물어봄
   var pn=paneNow(); if(VIEW.shown&&(!XMODE||pn!=='ret'||VIEW.old&&!$('pane-ret').hidden)) return;      // 저장해 둔 값으로 이미 열어 둔 탭(다시 열면 읽던 자리가 맨 위로 감)
   showPane(pn); seatBack();
 }).then(keptChk).catch(function(e){ keptChk();
@@ -3150,7 +3149,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ae04aff8';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='3fb8f39f';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
