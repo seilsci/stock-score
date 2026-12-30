@@ -70,7 +70,7 @@
 ## 화면
 - 새 페이지: 글꼴 줄(preconnect·preload, journal.html 머리 그대로 — theme.css는 12/14부터 글꼴을 안 부름)·맨 앞 공통 코드 자리(`/*@common err,ver,num,esc,txt,chk */`, backtest.html 4째 줄 꼴 — 구역 이름만 고르면 page_ver.py가 채움. 오류 상자·다시 시도·새 판·쉼표·그래프 고르기 원본은 household-ledger tools/pages/common.js라 여기서 안 고침).
 - 페이지·공용 js·css를 고치면 커밋 전 `python3 tools/pages/page_ver.py index.html journal.html backtest.html`(공통 코드·판 번호 → 열린 화면이 새 판으로, pages.js가 검사). 새 페이지엔 맨 끝 새 판 확인 줄(`verOn(PB)`, index.html 것 그대로)도.
-- 자료 받기는 실패 때 1.5초 뒤 2번 더 + 원인·다시 불러오기 단추, 돌아오면 5분 지난 것만 새로(index getT·journal fetchJ, notes/09).
+- 자료 받기는 실패 때 1.5초 뒤 2번 더 + 원인·다시 불러오기 단추, 돌아오면 5분 지난 것만 새로(index getT·journal fetchJ, notes/09). 매매일지의 장부 다섯 파일은 받아 둔 것(상자 `jkept`)으로 먼저 그리고 뒤에서 확인(`keptJ`·`keptChk`, 다섯을 한 벌로만 바꿈 — 받아 둔 것을 no-cache·reload로 확인하지 말 것: 끊기면 지워짐, notes/09 맨 아래).
 
 ## 지금 (2026-12-27)
 - 규칙 한 줄(자세히 notes/13): 월봉 10이평 돌파 후보 → 점수 상위 4종목 균등 구매(네 자리가 안 차면 비싼 종목도 1주만 사서 채움) → 한국 6이평·미국 10이평 아래 유예 2달 등으로 판매. 현실 기대 연 +10~14%. 2026-11부터 실제 구매는 tools/learn/pins.json에 고정.
