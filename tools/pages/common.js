@@ -44,6 +44,9 @@ function pgFit(e,step,min,over,each){var f=parseFloat(getComputedStyle(e).fontSi
 //@top 맨 위 줄(.top = 제목 h1 + 오른쪽 .r)이 겹치면(글자를 키운 폰) 단추가 아랫줄로 내려가게 표시(.wr) — 안 겹치면 원래 모양 그대로. 그린 뒤와 창 크기가 바뀔 때 부름(2026-12-29 Duet: 폭만 보고 정하면 글자를 안 키운 폰의 모양까지 바뀜)
 function pgTop(){var t=document.querySelector('.top'),r=t&&t.querySelector('.r');if(!r)return;t.classList.remove('wr');if(r.firstElementChild.getBoundingClientRect().left<t.querySelector('h1').getBoundingClientRect().right)t.classList.add('wr');}
 
+//@wide 폭이 바뀔 때만 다시 그리기(2026-12-30 사용자 "이 창은 아직 깜박여", "이 경우도 다 찾아서 고쳐줘"): 폰은 주소창이 나타나거나 숨을 때마다 높이만 바뀌는데, 그때마다 그래프를 새로 그려 깜박였음. 폭에 맞춰 그리는 것은 resize를 바로 듣지 말고 이것으로
+function pgWide(fn){var w=innerWidth;addEventListener('resize',function(){if(innerWidth===w)return;w=innerWidth;fn();});}
+
 //@num 숫자 글자: 천 단위 쉼표 = toLocaleString()과 같은 글자. toLocaleString은 처음 부를 때 언어 자료를 읽어 느림(2026-12-23 폰 속도로 잼: 첫 번 44 → 1ms, 2만 번 980 → 31ms). 빼기 기호·단위는 쪽마다 붙임
 function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
 

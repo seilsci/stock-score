@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,tap,score,cut,txt,keep,font,stat,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,wide,num,esc,tap,score,cut,txt,keep,font,stat,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
@@ -13,6 +13,7 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
     if(!/^[0-9a-f]{8}$/.test(t)||t===o.ver)return;
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
     if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
+function pgWide(fn){var w=innerWidth;addEventListener('resize',function(){if(innerWidth===w)return;w=innerWidth;fn();});}
 function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
 function pgEsc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 function $(id){return document.getElementById(id);}
@@ -245,8 +246,9 @@ function cssv(n) { return getComputedStyle(document.documentElement).getProperty
 function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+x[2] || 0, o, c), Math.min(+x[3] || Infinity, o, c), c, +x[5] || 0]; }
 function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
 function cvReady(cv, H) {
-  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d');
-  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
+  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d', { willReadFrequently: true });      // 그래픽 장치 대신 바로 칠함: 글과 같은 순간에 나와, 다시 그려도 잠깐 비지 않음(2026-12-30 사용자 "이 창은 아직 깜박여")
+  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; if (cv.style.backgroundImage) requestAnimationFrame(function () { cv.style.backgroundImage = ''; });      // 적어 둔 그림(매매일지 snapHtml)은 새 그림이 나온 뒤에 치움
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
   return { g: g, W2: W2, H: H };
 }
 function cvInk() { return { fg: cssv('--fg'), mut: cssv('--mut'), line: cssv('--line'), buy: cssv('--buy'), sell: cssv('--sell'), maC: cssv('--ma'), seg: cssv('--seg'), card: cssv('--card') || '#fff' }; }
@@ -606,7 +608,7 @@ $('L').onclick = function (e) {
   document.querySelectorAll('.row').forEach(function (x) { x.classList.toggle('sel', x === row); });
   drawChart();
 };
-window.addEventListener('resize', function () { drawChart(); });
+pgWide(function () { drawChart(); });
 
 /* ───── 월봉 차트(캔버스): 머리 글 → 보일 달(chSpan) → 자리 셈(chLay) → 눈금 → 캔들·거래대금 → 이평선. P = 그릴 때 쓰는 붓·색·값·자리를 모은 것 ───── */
 function fmtP(v, kr) {                    // 오른쪽 눈금의 가격
@@ -815,7 +817,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='38a051c3';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='2bcb3156';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

@@ -270,8 +270,9 @@ function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+
 function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
 // 그래프 판 준비: 화면 배율에 맞춰 크기를 잡고 지움 → {g: 붓, W2: 폭, H: 높이}
 function cvReady(cv, H) {
-  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d');
-  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
+  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d', { willReadFrequently: true });      // 그래픽 장치 대신 바로 칠함: 글과 같은 순간에 나와, 다시 그려도 잠깐 비지 않음(2026-12-30 사용자 "이 창은 아직 깜박여")
+  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; if (cv.style.backgroundImage) requestAnimationFrame(function () { cv.style.backgroundImage = ''; });      // 적어 둔 그림(매매일지 snapHtml)은 새 그림이 나온 뒤에 치움
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
   return { g: g, W2: W2, H: H };
 }
 // 지금 바탕(밝게·어둡게)에 맞는 색

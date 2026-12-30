@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,pill,ver,fit,num,esc,tap,chart,score,cut,txt,keep,font,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,pill,ver,fit,wide,num,esc,tap,chart,score,cut,txt,keep,font,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgPill(t,click){var e=document.getElementById('pg-pill');if(!t){if(e)e.remove();return;}
@@ -17,6 +17,7 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
     if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
 function pgFit(e,step,min,over,each){var f=parseFloat(getComputedStyle(e).fontSize);while(f>min&&(over?over():e.scrollWidth>e.clientWidth)){f-=step;e.style.fontSize=f+'px';if(each)each(f);}return f;}
+function pgWide(fn){var w=innerWidth;addEventListener('resize',function(){if(innerWidth===w)return;w=innerWidth;fn();});}
 function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
 function pgEsc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 function $(id){return document.getElementById(id);}
@@ -269,8 +270,9 @@ function cssv(n) { return getComputedStyle(document.documentElement).getProperty
 function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+x[2] || 0, o, c), Math.min(+x[3] || Infinity, o, c), c, +x[5] || 0]; }
 function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
 function cvReady(cv, H) {
-  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d');
-  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
+  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d', { willReadFrequently: true });      // 그래픽 장치 대신 바로 칠함: 글과 같은 순간에 나와, 다시 그려도 잠깐 비지 않음(2026-12-30 사용자 "이 창은 아직 깜박여")
+  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; if (cv.style.backgroundImage) requestAnimationFrame(function () { cv.style.backgroundImage = ''; });      // 적어 둔 그림(매매일지 snapHtml)은 새 그림이 나온 뒤에 치움
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
   return { g: g, W2: W2, H: H };
 }
 function cvInk() { return { fg: cssv('--fg'), mut: cssv('--mut'), line: cssv('--line'), buy: cssv('--buy'), sell: cssv('--sell'), maC: cssv('--ma'), seg: cssv('--seg'), card: cssv('--card') || '#fff' }; }
@@ -840,7 +842,7 @@ function renderNav(){
 function hAlign(list){                      // 보유 종목 줄마다 오른쪽 칸(매수·평가·단가 / 수익률·점수·지금) 너비를 가장 넓은 줄에 맞춰 세로로 줄을 맞춤
   ['.h-px','.h-rs'].forEach(function(sel){ var a=list.querySelectorAll(sel), m=0; a.forEach(function(e){ e.style.minWidth=''; }); a.forEach(function(e){ m=Math.max(m,e.offsetWidth); }); if(m) a.forEach(function(e){ e.style.minWidth=m+'px'; }); });
 }
-window.addEventListener('resize',function(){ var l=document.getElementById('hold-list'); if(l) hAlign(l); });
+pgWide(function(){ var l=document.getElementById('hold-list'); if(l) hAlign(l); });
 var HMA_TRY={}, HOLD_OVER=null;
 function hMaN(h,ym,over,n){                        // 보유 종목 목록용 이평: 미국 10이평(달러) · 한국 6이평(원, 판매 기준 이평)
   var u=barsOf(h.y)||barsOf(yfCode(h.y))||(h.raw?barsFor(h.y,h.raw):null);      // 'BRK B' → 야후 코드 'BRK-B' · 예정 구매는 시트에서 받은 월봉(raw)
@@ -986,7 +988,7 @@ function tightenCards(root){                       // 모바일: 카드 제목�
     return [].some.call(rg.getClientRects(),function(r){ return r.width>0 && r.right>br.left-4 && r.left<br.right && r.bottom>br.top && r.top<br.bottom; });
   }).forEach(function(x){ x[0].classList.remove('tight'); });
 }
-window.addEventListener('resize',function(){ tightenCards(document.getElementById('led-list')||document.body); });
+pgWide(function(){ tightenCards(document.getElementById('led-list')||document.body); });
 function latestClose(y){ var u=barsOf(y); if(!u) return null; var i=u.c.length-1; return (u.yms[i]===myThisYm()&&u.c[i]>0)?u.c[i]:null; }      // 이번 달 월봉(최근 종가)
 function fmtPx(v){ return v>=1000?pgNum(Math.round(v)):(Math.abs(v-Math.round(v))<1e-9?String(Math.round(v)):v.toFixed(2)); }      // 카드에 적힌 가격과 같게(미국 달러는 센트까지)
 function byDayId(a,b){ return a.d<b.d?-1:a.d>b.d?1:a.id-b.id; }      // 체결 차례: 날짜, 같은 날이면 넣은 순
@@ -1185,7 +1187,7 @@ function drawChart(cv, y, endYm, buyYm, sellYm, rawOverride, buyPxArg){      // 
   cv._g=P; bindChart(cv);
 }
 
-window.addEventListener('resize',function(){
+pgWide(function(){
   document.querySelectorAll('#hold-list .h-cv.open canvas').forEach(function(c){ if(c._redraw) c._redraw(); });
 });
 
@@ -1464,13 +1466,16 @@ function retDraw(cv,o){                      // 월별·연도별 수익률 꺾�
     return retInfo(o.title(i),[[o.name,c.fg,o.v[i]]].concat(BENCH?BK.map(function(k){ return [BN[k],BC[k],o.b[k][i],o.sub?o.sub(k,i):'']; }):[]),o.note?o.note(i):'',['수익률']);
   }});
 }
+function cvPut(card,h){                      // 카드의 글을 바꾸되 그래프(canvas)는 있던 것을 그대로 씀: 새로 만들면 그 자리가 잠깐 비어 깜박였음(2026-12-30 사용자)
+  var old=card.querySelector('canvas'); card.innerHTML=h; var cv=card.querySelector('canvas'); if(old&&cv){ old.style.display=''; cv.replaceWith(old); }
+}
 function renderRetChart(){                   // 월별 수익률: 고른 해(따로 고른 해 RETY가 먼저). 내 일지에서 내 기록이 있는 해는 늘 내 수익률, 그 밖에는 전략(전략 기록은 시작 시점 뒤 몇 달뿐이라, 있으면 그것을 그리게 하면 내 열두 달이 전략 한 칸으로 바뀜. 2026-12-29 사용자가 정함)
   var card=$('ret-card'); if(!rcShow(card,LED&&SEL_YM)) return;
   var sel=String(SEL_YM), yrs=retYears(XMODE?Object.assign({},RET,MYRM):RET), Y=RETY&&RETY_SEL===sel&&yrs.indexOf(RETY)>=0?RETY:sel.slice(0,4), mine=XMODE&&monthsOf(Y,'my').n>0;
   var a=monthsOf(Y,mine?'my':'st'), b=eachB(function(k){ return monthsOf(Y,k,mine?'my':'st'); }), lab=function(i){ return (i+1)+'월'; };
-  card.innerHTML='<div class="yr-row" id="ret-yrs">'+yrs.map(function(y){ return '<button type="button" class="yr-btn'+(y===Y?' sel':'')+'" data-ry="'+y+'">'+y+'</button>'; }).join('')+'</div>'
+  cvPut(card,'<div class="yr-row" id="ret-yrs">'+yrs.map(function(y){ return '<button type="button" class="yr-btn'+(y===Y?' sel':'')+'" data-ry="'+y+'">'+y+'</button>'; }).join('')+'</div>'
     +rcHead(Y+'년 월별 수익률'+(mine?' <span style="font-weight:400;color:var(--mut);font-size:12px">(내 수익률)</span>':''),yrRet(a))+'<canvas id="rc"></canvas>'+benchLegend(Y+'년 지수 수익률',eachB(function(k){ return yrRet(b[k]); }))
-    +(a.n?bestHtml(a.v,a.n,'개월',lab):'<div class="rc-s">이 해는 수익률 데이터가 없습니다.</div>');
+    +(a.n?bestHtml(a.v,a.n,'개월',lab):'<div class="rc-s">이 해는 수익률 데이터가 없습니다.</div>'));
   onTap(card,'#ret-yrs .yr-btn',function(e){ RETY=e.dataset.ry; RETY_SEL=String(SEL_YM); renderRetChart(); });          // 연도 버튼: 그 해의 월별 수익률만 바꿔 보여 줌(고른 월·일지는 그대로)
   if(!a.n){ $('rc').style.display='none'; return; }
   retDraw($('rc'),{v:a.v,b:eachB(function(k){ return b[k].v; }),name:mine?'내 수익률':'전략',fs:11,lab:lab,on:function(i){ return sel===ymIn(Y,i+1); },title:function(i){ return Y+'년 '+lab(i)+' 수익률'; },
@@ -1494,7 +1499,7 @@ function cumDraw(cv,years,lines,part){       // 누적 꺾은선: '시작' 칸�
 function renderCumChart(){
   var card=$('cum-card'), years=LED&&SEL_YM?retYears(RET):[]; if(!rcShow(card,years.length)) return;
   var yms=Object.keys(RET).sort(), lines=['st'].concat(BENCH?BK:[]).map(function(k){ var p=1, pts=[1].concat(years.map(function(y){ return p*=monthsOf(y,k,'st').p; })), st=k==='st'; return {name:st?'전략':BN[k],col:st?cssv('--fg'):BC[k],st:st,pts:pts,r:p-1}; });
-  card.innerHTML=rcHead('연도별 누적 수익률',lines[0].r)+'<canvas id="cc"></canvas><div class="rc-b">'+lines.map(function(x){ return '<span><i style="background:'+x.col+'"></i>'+x.name+' <b class="'+pn(x.r)+'">'+pc(x.r)+'</b></span>'; }).join('')+'<span class="mut">'+fmt(yms[0])+'~'+fmt(yms.pop())+' · 복리·입금 영향 제외</span></div>';
+  cvPut(card,rcHead('연도별 누적 수익률',lines[0].r)+'<canvas id="cc"></canvas><div class="rc-b">'+lines.map(function(x){ return '<span><i style="background:'+x.col+'"></i>'+x.name+' <b class="'+pn(x.r)+'">'+pc(x.r)+'</b></span>'; }).join('')+'<span class="mut">'+fmt(yms[0])+'~'+fmt(yms.pop())+' · 복리·입금 영향 제외</span></div>');
   cumDraw($('cc'),years,lines,years.map(function(y){ return monthsOf(y,'st').n<12; }));
 }
 
@@ -1517,12 +1522,12 @@ function renderYearChart(){
   var st=years.map(function(y){ return monthsOf(y,'st'); }), b=eachB(function(k){ return years.map(function(y){ return monthsOf(y,k,'st'); }); }), v=st.map(yrRet), short=function(i){ return st[i].n<12; };
   var full=n>1&&short(n-1)?n-1:n;            // 연평균(복리)에 넣을 해: 시작한 해는 12개월이 안 돼도 포함, 아직 진행 중인 올해는 제외
   var avg=function(a){ var L=a.slice(0,full).filter(function(x){ return x.n; }); return L.length?Math.pow(L.reduce(function(t,x){ return t*x.p; },1),1/L.length)-1:null; };
-  card.innerHTML=rcHead('연도별 수익률',avg(st),'<span style="font-size:11px;color:var(--mut);font-weight:600"> 연평균</span>')+'<canvas id="yc"></canvas>'+benchLegend('연평균(시작한 해 포함, 올해 제외)',eachB(function(k){ return avg(b[k]); }))+bestHtml(v,n,'년',function(i){ return years[i]; })
-    +'<div class="rc-s">연평균은 시작한 해(12개월이 안 돼도 포함)부터 지난해까지 '+full+'개 연도의 복리 평균입니다. 올해(진행 중)는 뺍니다.'+(years.some(function(y,i){ return short(i); })?' 별(*) 표시 연도는 12개월이 안 되는 해(시작한 해, 올해)의 수익률입니다.':'')+'</div>';
+  cvPut(card,rcHead('연도별 수익률',avg(st),'<span style="font-size:11px;color:var(--mut);font-weight:600"> 연평균</span>')+'<canvas id="yc"></canvas>'+benchLegend('연평균(시작한 해 포함, 올해 제외)',eachB(function(k){ return avg(b[k]); }))+bestHtml(v,n,'년',function(i){ return years[i]; })
+    +'<div class="rc-s">연평균은 시작한 해(12개월이 안 돼도 포함)부터 지난해까지 '+full+'개 연도의 복리 평균입니다. 올해(진행 중)는 뺍니다.'+(years.some(function(y,i){ return short(i); })?' 별(*) 표시 연도는 12개월이 안 되는 해(시작한 해, 올해)의 수익률입니다.':'')+'</div>');
   retDraw($('yc'),{v:v,b:eachB(function(k){ return b[k].map(yrRet); }),name:'전략',fs:10.5,lab:function(i){ return "'"+years[i].slice(2)+(short(i)?'*':''); },on:function(i){ return years[i]===String(SEL_YM).slice(0,4); },title:function(i){ return years[i]+'년 수익률'; },
     sub:function(k,i){ var m=b[k][i].n; return m&&m<12?m+'개월':''; },note:function(i){ return short(i)?'12개월이 안 되는 해('+st[i].n+'개월)':''; },open:function(i){ goYear(years[i]); }});
 }
-window.addEventListener('resize',function(){ if(LED&&SEL_YM){ renderRetChart(); renderCumChart(); renderYearChart(); mtFit(); } });
+pgWide(function(){ if(LED&&SEL_YM){ renderRetChart(); renderCumChart(); renderYearChart(); mtFit(); } });
 
 
 /* ── 이번 달(아직 구매 전) 예정 주문: 지금 사면 어떻게 사는지 ── */
@@ -2522,11 +2527,12 @@ function viewOpen(){                         // 저장해 둔 값으로 보던 �
   }catch(e){ LED=LED0=SEL_YM=START_YM=FIRST_YM=BENCH=null; calcRets(); retSet([]); VIEW.old=false; lsPut({jview:null}); }
 }
 /* ── 일반 일지도 새로고침해도 안 흔들리게(2026-12-30 사용자 "기억했다가 먼저 그리고 데이터 들어오면 값만 전환하자", "2단계로 그려져", "매매일지로 넘어가는 화면을 보여줬다가 다시 넘어옴"):
-   떠날 때 보던 탭의 모습을 이 기기에 적어 둠(snapSave, 탭마다 하나) → 열자마자 그 탭을 그 모습으로(snapOpen) → 장부·점수 모델·지수·월봉이 다 오면(snapWait) 한 번에 새로 그림. 그림(canvas)은 못 적어 빈자리로 두지만 높이는 같음 ── */
+   떠날 때 보던 탭의 모습을 이 기기에 적어 둠(snapSave, 탭마다 하나) → 열자마자 그 탭을 그 모습으로(snapOpen) → 장부·점수 모델·지수·월봉이 다 오면(snapWait) 한 번에 새로 그림. 그래프(canvas)는 그 모습을 그림으로 함께 적음 ── */
 var SNAP={on:false,go:null};                 // on 적어 둔 모습을 보이는 중 · go 기다리지 않고 바로 그리게 함
 var SNAP_IDS=['dep-label','strat-label','jf-dep','bn-note','start-card','kor-init','kor-dep','yr-row','mo-row','sum-card','led-label','led','hold-sec','hold-title','hold-list','cum-card','yr-card','ret-card','mt-card','sold-label','sold-ctl','sold-sum','sold-list','sold-more'];
 function snapKey(){ return 'jsnap-'+($('pane-ret').hidden?SUBV:'ret'); }
-function snapHtml(e){ var c=e.cloneNode(true); c.querySelectorAll('.open').forEach(function(x){ x.classList.remove('open'); }); return c.innerHTML; }      // 지금 보이는 그대로의 글(티커·점수까지, 열어 둔 그래프는 접은 모습)
+function snapHtml(e){ var c=e.cloneNode(true), P=c.querySelectorAll('canvas'); e.querySelectorAll('canvas').forEach(function(cv,i){ if(cv.offsetWidth) P[i].style.background='url('+cv.toDataURL()+') 0 0/100% 100% no-repeat'; });      // 보이는 그래프는 그림으로 깔아 둠 → 열 때 빈칸이 안 보임
+  c.querySelectorAll('.open').forEach(function(x){ x.classList.remove('open'); }); return c.innerHTML; }      // 지금 보이는 그대로의 글(티커·점수까지, 열어 둔 그래프는 접은 모습)
 function snapSave(){                         // 지금 탭에 보이는 칸들을 적어 둠. 저장이 꽉 찼으면 지움
   if(XMODE||!DATA||SNAP.on||START_BUSY||!$('pane-ret')) return; var o={}, s={v:1,t:Date.now(),h:o,a:$('in-init').value,b:$('in-dep').value}, k=snapKey(), put={};
   SNAP_IDS.forEach(function(i){ var e=$(i); if(e&&(e.offsetParent||e.hidden)) o[i]=[snapHtml(e),e.style.cssText,e.hidden]; });
@@ -2952,7 +2958,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function(){ mtFit(); if(VIEW.shown&&!seatBack()) tabSeat(); });      // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='8d66f7d4';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='6364e60b';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
