@@ -203,11 +203,7 @@ function bigNum(v, us) {
 }
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsPut(o) { try { for (var k in o) { if (o[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, o[k]); } return true; } catch (e) { return false; } }
-function myMode() {
-  var m = /[?&]x=([01])(&|$)/.exec(location.search), on = m ? m[1] === '1' : lsGet('jx') === '1';
-  if (m) lsPut({ jx: on ? '1' : null });
-  return on;
-}
+function myMode() { return /[?&]x=1(&|$)/.test(location.search); }
 var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
 var FONT_LATE=false;                         // 3초가 지나 먼저 보였나(그 뒤에는 자리를 다시 맞추지 않음)
 var FONT_HOLD=null, FONT_END=null;           // 그리기를 막아 두는 것 둘: 글꼴 css(fontHold) · 쪽 끝까지 읽기(#page-end)
@@ -467,7 +463,7 @@ a{color:inherit}
 </head>
 <body>
 <main>
-  <div class="navtabs"><a class="ntab on" href="index.html">📈 종목</a><a class="ntab" id="tj" href="journal.html#log">📒 매매일지</a><a class="ntab" id="tr" href="journal.html#ret">📊 수익률</a><a class="ntab" href="backtest.html">🧪 백테스트</a></div>
+  <div class="navtabs"><a class="ntab on" href="index.html">📈 종목</a><a class="ntab" href="journal.html#log">📒 매매일지</a><a class="ntab" href="journal.html#ret">📊 수익률</a><a class="ntab" href="backtest.html">🧪 백테스트</a></div>
   <div class="tabs">
     <button class="tab on" data-m="KR">🇰🇷 한국</button>
     <button class="tab" data-m="US">🇺🇸 미국</button>
@@ -549,7 +545,6 @@ a{color:inherit}
 <div id="sc-modal"><div id="sc-box"><div id="sc-body"></div></div></div>
 <script>
 var DATA = null, M = 'KR', S = '매수', SEL = null, LIST = [], CH_LOADING = false, SC_WAIT = null;
-if (myMode()) { $('tj').href = 'journal.html?x=1#log'; $('tr').href = 'journal.html?x=1#ret'; }
 M = lsGet('m') || M; S = lsGet('s') || S;
 
 // 확인 후보는 월말 종가로 확정됨 → 기준일이 그 달 마지막 날이 아니면 잠정(월 중 가격으로 조건을 넘긴 것, 월말에 빠질 수 있음)
@@ -857,7 +852,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c0e138f5';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='0b11f007';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

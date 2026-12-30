@@ -26,11 +26,7 @@ function bigNum(v, us) {
 }
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsPut(o) { try { for (var k in o) { if (o[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, o[k]); } return true; } catch (e) { return false; } }
-function myMode() {
-  var m = /[?&]x=([01])(&|$)/.exec(location.search), on = m ? m[1] === '1' : lsGet('jx') === '1';
-  if (m) lsPut({ jx: on ? '1' : null });
-  return on;
-}
+function myMode() { return /[?&]x=1(&|$)/.test(location.search); }
 var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
 var FONT_LATE=false;                         // 3초가 지나 먼저 보였나(그 뒤에는 자리를 다시 맞추지 않음)
 var FONT_HOLD=null, FONT_END=null;           // 그리기를 막아 두는 것 둘: 글꼴 css(fontHold) · 쪽 끝까지 읽기(#page-end)
@@ -744,7 +740,7 @@ siteStats(function(S){                           // 글자 말고 막대 너비(
 </script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ade8c467';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='6421c5c7';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

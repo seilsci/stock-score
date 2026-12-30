@@ -213,12 +213,8 @@ function bigNum(v, us) {
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 // o = {이름: 값, …}, 값이 null이면 지움. 저장 공간이 모자라면 거기서 멈추고 false
 function lsPut(o) { try { for (var k in o) { if (o[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, o[k]); } return true; } catch (e) { return false; } }
-// '내 일지'를 보는 중인가: 주소가 ?x=1이면 켜고 ?x=0이면 끔(기억해 둠), 주소에 없으면 기억한 것
-function myMode() {
-  var m = /[?&]x=([01])(&|$)/.exec(location.search), on = m ? m[1] === '1' : lsGet('jx') === '1';
-  if (m) lsPut({ jx: on ? '1' : null });
-  return on;
-}
+// '내 일지'를 보는 중인가: 주소에 ?x=1이 있을 때만. 기억하지 않음(전에는 한 번 열면 일반 화면에서 눌러도 내 일지로 넘어갔음, 2026-12-31 사용자 "직링크 아니면 안넘어가게 해줘")
+function myMode() { return /[?&]x=1(&|$)/.test(location.search); }
 
 //@font 글꼴이 갈아 끼워지며 글자 자리가 흔들리지 않게(2026-12-30 사용자 "지금도 새로고침하면 자료가 흔들렸다가 제자리로와"): 기기 글꼴로 먼저 그렸다가 웹 글꼴이 읽히면 이름·점수 자리가 몇 픽셀씩 밀렸음.
 // 글꼴 표(css)를 이 기기에 두고 → 다음부터는 머리에서 바로 넣고(fontUse) → 글꼴까지 갖춘 뒤에 보임(fontShow). 처음 온 기기는 전처럼 먼저 보이고 나중에 바뀜. 가리는 모양은 theme.css의 .x-open
