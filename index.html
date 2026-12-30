@@ -333,14 +333,15 @@ main{max-width:680px;margin:0 auto}
 .seg button.on{background:var(--card)}
 .seg button.on.b{color:var(--buy)}.seg button.on.s{color:var(--sell)}.seg button.on.t{color:#7c3aed}
 .list{margin:8px 16px 16px;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
-.row{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:11px 12px;border-top:1px solid var(--line);align-items:center}
+.row{display:grid;grid-template-columns:minmax(16px,auto) minmax(0,1fr) auto;gap:8px;padding:11px 12px 11px 4px;border-top:1px solid var(--line);align-items:center}
 .score{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;font-size:12px;font-weight:700;background:var(--chip);color:var(--mut)}
 .row:first-child{border-top:0}
-.rk{color:var(--mut);font-size:13px;text-align:right}
+.rk{color:var(--mut);font-size:13px;text-align:right}      /* 차례 칸은 숫자만큼만: 왼쪽 빈 곳을 줄여 배당까지 한 줄에(2026-12-31 사용자) */
 .nm{font-weight:600;word-break:keep-all}
 .cd{color:var(--mut);font-size:12px;font-weight:400;margin-left:4px}
 .meta{color:var(--mut);font-size:12.5px}
-.tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--chip);color:var(--mut);margin-left:4px;font-weight:600}
+.nm .cd{margin-right:5px}
+.tag{display:inline-block;white-space:nowrap;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--chip);color:var(--mut);margin-right:4px;font-weight:600}
 .r{text-align:right;white-space:nowrap;display:flex;align-items:center;justify-content:flex-end;gap:10px}.r-v{text-align:right}     /* 가격·10이평 오른쪽에 점수 */
 .px{font-weight:600}
 .gap.b{color:var(--buy)}.gap.s{color:var(--sell)}
@@ -852,7 +853,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='0b11f007';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='5f02b6ab';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
