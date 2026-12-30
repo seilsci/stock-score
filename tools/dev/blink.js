@@ -2,7 +2,7 @@
 // 언제 썼나: 2026-12-30 사용자 "새로고침하면 깜박하고 다시 화면이 돌아옴", "주식점수 사이트 다 봐서 깜박임 없게 해줘"
 // 쓰는 법: node tools/dev/blink.js [화면 이름 일부] (CPU 4배 느리게, 웹 글꼴을 진짜로 받으므로 인터넷이 있어야 함 — 그래서 push 때 훅에는 안 넣음). 서버·체결은 가짜
 // 통과 기준: 마지막 줄 '깜박임 0', 종료 코드 0. ROOT=<다른 폴더>면 그 판을 잼
-const path = require('path'), ROOT = path.resolve(process.env.ROOT || path.join(__dirname, '..', '..')), T = path.join(__dirname, '..', 'test'), M = require(T + '/mock'), K = require(T + '/cases/stock'), { openPage, servers, web, wait, end } = require(T + '/page');
+const path = require('path'), ROOT = path.resolve(process.env.ROOT || path.join(__dirname, '..', '..')), T = path.join(__dirname, '..', 'test'), M = require(T + '/mock'), K = require(T + '/cases/stock'), { openPage, servers, web, end } = require(T + '/page');
 // 지어낸 체결(미국 종목은 이름이 길어 글자 자리가 잘 보임)
 const US = [['패스널', 'FAST', 50], ['버크셔 해서웨이 Class B', 'BRK-B', 500], ['에드워즈 라이프사이언시스', 'EW', 100], ['푸르덴셜 파이낸셜', 'PRU', 120]];
 const BOOK = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, side: i % 7 === 6 ? 'S' : 'B', d: '2026-0' + (1 + i % 9) + '-1' + (i % 9), name: US[i % 4][0], code: US[i % 4][1], qty: 3 + i % 9, px: US[i % 4][2], cur: 'USD', fx: 1300, fee: 100, tax: 0 }));
