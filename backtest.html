@@ -126,7 +126,6 @@ i.o{background:var(--ok)}i.x{background:#9aa1ab}i.n{background:var(--no)}
 .rg{position:relative;height:8px;background:var(--line);margin:10px 0 20px}.rg i{position:absolute;top:0;height:100%;background:var(--acc)}.rg u{position:absolute;top:10px;font-size:10px;color:var(--mut);text-decoration:none;transform:translateX(-50%)}.rg u:nth-of-type(1){transform:none}.rg u:last-child{transform:translateX(-100%)}
 .fx{position:relative;display:block;height:8px;margin:5px 0 3px;background:linear-gradient(var(--mut),var(--mut)) 50% 0/1px 100% no-repeat,var(--chip)}.fx i{position:absolute;top:0;height:100%;min-width:3px}
 .bt-d{margin-top:8px;font-size:11px;color:var(--mut)}.bt-d summary{cursor:pointer;list-style:none;text-align:right}.bt-d summary::-webkit-details-marker{display:none}.bt-d summary:after{content:' ▾'}.bt-d[open] summary:after{content:' ▴'}.bt-d span{font-size:11.5px}
-@media(max-width:340px){.if-g{grid-template-columns:minmax(0,1fr)}}
 /* 채택 타임라인 */
 /* 탈락 묶음 */
 .bt-grp{margin:0 0 14px}
@@ -160,13 +159,11 @@ i.o{background:var(--ok)}i.x{background:#9aa1ab}i.n{background:var(--no)}
 .y9-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .y9-c{border:1px solid var(--line);padding:8px 10px}.y9-c strong{font-size:12.5px;color:var(--sell)}.y9-c p{margin:4px 0 0;font-size:12px;line-height:1.55}
 .y9-f{font-size:12px;line-height:1.6;margin:10px 0 0;color:var(--fg)}
-@media(max-width:360px){.y9-g{grid-template-columns:1fr}}
 .bt-lg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lg-c{background:var(--card);border:1px solid var(--line);padding:10px 11px;position:relative}
 .lg-i{font-size:20px;line-height:1}.lg-n{font-size:20px;font-weight:800;color:var(--acc);margin:6px 0 2px;letter-spacing:-.5px}
 .lg-c strong{display:block;font-size:12.5px;line-height:1.4}.lg-c p{margin:4px 0 0;font-size:11.5px;line-height:1.55;color:var(--mut)}
 
-@media(max-width:340px){.bt-lg{grid-template-columns:1fr}}
 .bt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.bt-chips span{border:1px solid var(--line);background:var(--card);padding:4px 10px;font-size:12px}.bt-chips b{color:var(--acc);margin-right:4px}.bt-chips span span{border:0;background:none;padding:0}
 .y9-cols{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;align-items:end;text-align:center}
 .y9-cols div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:150px;position:relative}
@@ -196,7 +193,8 @@ i.o{background:var(--ok)}i.x{background:#9aa1ab}i.n{background:var(--no)}
 .bt-dt th{font-size:11px;color:var(--mut);font-weight:600}.bt-dt td:nth-child(2){font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.bt-dt td:nth-child(3){color:var(--mut);font-size:11.5px}
 #bt-b .c{margin:12px 0 0;padding:10px 12px;background:var(--chip);font-size:13px;line-height:1.6}
 .bt-foot{text-align:center;font-size:11.5px;color:var(--mut);margin:20px 0 0}
-@media(max-width:380px){.bt-grid{grid-template-columns:minmax(0,1fr)}.bt-bar{grid-template-columns:96px 1fr 48px}}
+@media(max-width:400px){.bt-kpi,.if-g,.bt-grid,.bt-lg,.y9-g{grid-template-columns:minmax(0,1fr)}}      /* 좁은 폰에서는 한 칸으로: 두 칸이면 이름과 값만으로 차서 막대가 몇 px만 남음(2026-12-31 Duet) */
+@media(max-width:380px){.bt-bar{grid-template-columns:96px 1fr 48px}}
 </style>
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
 <script>fontUse()</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -237,7 +235,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
 
   <div class="bt-h"><span class="dot" style="background:var(--no)"></span>종목 범위를 넓혀 봤더니<em>10~100% 늘렸을 때 · 12-07</em></div>
   <div class="bt-bars">
-<div class="bf"><div class="h"><span>늘린 폭</span><em>연평균</em><em>최대 낙폭(짧을수록 좋음)</em></div><div><span>기본</span><i class="o" style="width:97%"></i><b>+24.3%</b><i class="n" style="width:69%"></i><b>−18.7%</b></div><div class=now><span>+10% 지금</span><i class="o" style="width:91%"></i><b>+22.8%</b><i class="n" style="width:67%"></i><b>−18.1%</b></div><div><span>+20%</span><i class="o" style="width:100%"></i><b>+25.1%</b><i class="n" style="width:77%"></i><b>−20.9%</b></div><div><span>+30%</span><i class="o" style="width:94%"></i><b>+23.6%</b><i class="n" style="width:70%"></i><b>−19.0%</b></div><div><span>+40%</span><i class="o" style="width:98%"></i><b>+24.6%</b><i class="n" style="width:75%"></i><b>−20.3%</b></div><div><span>+50%</span><i class="o" style="width:95%"></i><b>+23.9%</b><i class="n" style="width:79%"></i><b>−21.2%</b></div><div><span>+60%</span><i class="o" style="width:90%"></i><b>+22.5%</b><i class="n" style="width:86%"></i><b>−23.3%</b></div><div><span>+70%</span><i class="o" style="width:87%"></i><b>+21.9%</b><i class="n" style="width:79%"></i><b>−21.2%</b></div><div><span>+80%</span><i class="o" style="width:84%"></i><b>+21.2%</b><i class="n" style="width:77%"></i><b>−20.9%</b></div><div><span>+90%</span><i class="o" style="width:94%"></i><b>+23.5%</b><i class="n" style="width:94%"></i><b>−25.4%</b></div><div><span>+100%</span><i class="o" style="width:100%"></i><b>+25.0%</b><i class="n" style="width:100%"></i><b>−27.0%</b></div></div><div class="if-g"><div class="if-c"><strong>📈 연평균은 오르내릴 뿐</strong><div class="if-n">+21~25%</div><p>넓혀도 한 방향이 없음</p></div><div class="if-c"><strong>📉 낙폭은 넓힐수록 커짐</strong><div class="if-n n">−19 → −27%</div><p>기본 → 두 배로 넓힘</p></div><div class="if-c"><strong>🎲 같은 범위도 흔들림</strong><div class="mb" style="--l:46px"><div><span>낮을 때</span><i class="x"></i><b>+18%</b></div><div><span>높을 때</span><i class="x"></i><b>+24%</b></div></div><p>경계 근처 종목이 드나드는 탓</p></div><div class="if-c"><strong>🇰🇷 판매 6이평의 효과</strong><div class="wf" role="img" aria-label="11 가운데 11"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div><p>11가지 모두 +1.7~+3.1%p</p></div></div><div class="if-s">그래서 코스피 330 · 코스닥 220 · 미국 550 그대로</div><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">범위를 넓혀도 수익률이 일정하게 오르거나 내리지 않았어요(연 <b>+21~25%</b> 안에서 오르내림, 모두 같은 판매 규칙·같은 자료). 범위를 넓힐수록 최대 낙폭은 대체로 커졌어요(<b>+60% 이상</b> −21~−32%, 특히 <b>+90% 이상</b> −25~−32%, 기본은 −19%). 같은 범위(기본)도 실행 시점에 따라 +18%↔+24%로 움직여서, 범위 크기 때문이 아니라 <b>경계 근처 종목이 들어왔다 빠지는 정도의 흔들림</b>이 더 컸어요. 그래서 범위는 코스피 330·코스닥 220·미국 550으로 두고 더 바꾸지 않아요. (판매 규칙 효과는 범위와 상관없이 같은 방향: 한국 6이평은 11가지 모두 +1.7~+3.1%p.) 이 숫자는 설정을 같은 자료로 고른 값이라 실제 기대는 연 +10~14%로 봐요.</p></details>
+<div class="bf"><div class="h"><span>늘린 폭</span><em>연평균</em><em>최대 낙폭(짧을수록 좋음)</em></div><div><span>기본</span><i class="o" style="width:97%"></i><b>+24.3%</b><i class="n" style="width:69%"></i><b>−18.7%</b></div><div class=now><span>+10% 지금</span><i class="o" style="width:91%"></i><b>+22.8%</b><i class="n" style="width:67%"></i><b>−18.1%</b></div><div><span>+20%</span><i class="o" style="width:100%"></i><b>+25.1%</b><i class="n" style="width:77%"></i><b>−20.9%</b></div><div><span>+30%</span><i class="o" style="width:94%"></i><b>+23.6%</b><i class="n" style="width:70%"></i><b>−19.0%</b></div><div><span>+40%</span><i class="o" style="width:98%"></i><b>+24.6%</b><i class="n" style="width:75%"></i><b>−20.3%</b></div><div><span>+50%</span><i class="o" style="width:95%"></i><b>+23.9%</b><i class="n" style="width:79%"></i><b>−21.2%</b></div><div><span>+60%</span><i class="o" style="width:90%"></i><b>+22.5%</b><i class="n" style="width:86%"></i><b>−23.3%</b></div><div><span>+70%</span><i class="o" style="width:87%"></i><b>+21.9%</b><i class="n" style="width:79%"></i><b>−21.2%</b></div><div><span>+80%</span><i class="o" style="width:84%"></i><b>+21.2%</b><i class="n" style="width:77%"></i><b>−20.9%</b></div><div><span>+90%</span><i class="o" style="width:94%"></i><b>+23.5%</b><i class="n" style="width:94%"></i><b>−25.4%</b></div><div><span>+100%</span><i class="o" style="width:100%"></i><b>+25.0%</b><i class="n" style="width:100%"></i><b>−27.0%</b></div></div><div class="if-g"><div class="if-c"><strong>📈 연평균은 오르내릴 뿐</strong><div class="if-n">+21~25%</div><p>넓혀도 한 방향이 없음</p></div><div class="if-c"><strong>📉 낙폭은 넓힐수록 커짐</strong><div class="if-n n">−19 → −27%</div><p>기본 → 두 배로 넓힘</p></div><div class="if-c"><strong>🎲 같은 범위도 흔들림</strong><div class="mb" style="--l:46px"><div><span>낮을 때</span><i class="x"></i><b>+18%</b></div><div><span>높을 때</span><i class="x"></i><b>+24%</b></div></div><p>경계 근처 종목이 드나드는 탓</p></div><div class="if-c"><strong>🇰🇷 판매 6이평의 효과</strong><div class="wf" role="img" aria-label="11 가운데 11"><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div><p>11가지 모두 +1.7~+3.1%p</p></div></div><div class="if-s">그래서 코스피 330 · 코스닥 220 · 미국 550 그대로</div><details class="bt-d"><summary>자세한 글</summary><p class="bt-note">범위를 넓혀도 수익률이 일정하게 오르거나 내리지 않았어요(연 <b>+21~25%</b> 안에서 오르내림, 모두 같은 판매 규칙·같은 자료). 범위를 넓힐수록 최대 낙폭은 대체로 커졌어요(세 판매 규칙을 합치면 <b>+60% 이상</b> −21~−32%, 특히 <b>+90% 이상</b> −25~−32%, 기본은 −19%). 같은 범위(기본)도 실행 시점에 따라 +18%↔+24%로 움직여서, 범위 크기 때문이 아니라 <b>경계 근처 종목이 들어왔다 빠지는 정도의 흔들림</b>이 더 컸어요. 그래서 범위는 코스피 330·코스닥 220·미국 550으로 두고 더 바꾸지 않아요. (판매 규칙 효과는 범위와 상관없이 같은 방향: 한국 6이평은 11가지 모두 +1.7~+3.1%p.) 이 숫자는 설정을 같은 자료로 고른 값이라 실제 기대는 연 +10~14%로 봐요.</p></details>
   </div>
 
   <div class="bt-h"><span class="dot" style="background:var(--ok)"></span>채택한 것<em>시험한 순서 번호 · 지금 규칙에 들어간 변경</em></div>
@@ -463,12 +461,12 @@ function barFit(){
   Object.keys(G).forEach(function(k){ var R=[]; G[k].forEach(function(m){ [].forEach.call(m.children,function(d){ var v=(d.querySelector('b').textContent.replace(/−/g,'-').match(/\d[\d.]*/g)||[0]).map(Number); R.push([d.querySelector('i'),Math.max.apply(null,v)]); }); });
     var max=+G[k][0].dataset.max||Math.max.apply(null,R.map(function(r){ return r[1]; })); R.forEach(function(r){ r[0].style.width=Math.min(100,r[1]/max*100)+'%'; }); });
 }
-// 채택·탈락 카드의 효과 눈금: 굵은 글의 '−5~11%p'를 읽어 가운데 0, 끝 ±20%p인 막대로(더 큰 값은 끝까지). ±는 양쪽
+// 채택·탈락 카드의 효과 눈금: 굵은 글의 '−5~11%p'를 읽어 가운데 0, 끝 ±20%p인 막대로(더 큰 값은 끝까지). ±는 양쪽, 마이너스는 오른쪽 끝에서 재어 가장 짧은 폭(3px)이 가운데를 넘지 않게, ±0은 가운데에
 function fxBar(){
   document.querySelectorAll('.bt-x:not(.info)>b').forEach(function(b){
     var m=/([+−±])(\d[\d.]*)(?:~([+−]?)(\d[\d.]*))?%p/.exec(b.textContent); if(!m||b.parentNode.querySelector('.mb')) return;
     var sg=function(s,v){ return s==='−'?-v:+v; }, a=m[1]==='±'?-(m[4]||m[2]):sg(m[1],m[2]), z=m[1]==='±'?+(m[4]||m[2]):m[4]?sg(m[3]||m[1],m[4]):0, lo=Math.max(-20,Math.min(a,z)), hi=Math.min(20,Math.max(a,z));
-    b.insertAdjacentHTML('beforebegin','<em class="fx"><i class="'+(m[1]==='±'?'x':a+z>0?'o':'n')+'" style="left:'+(lo+20)*2.5+'%;width:'+(hi-lo)*2.5+'%"></i></em>');
+    b.insertAdjacentHTML('beforebegin','<em class="fx"><i class="'+(m[1]==='±'?'x':a+z>0?'o':'n')+'" style="'+(lo===hi?'margin-left:-1.5px;left:'+(lo+20)*2.5:hi>0?'left:'+(lo+20)*2.5:'right:'+(20-hi)*2.5)+'%;width:'+(hi-lo)*2.5+'%"></i></em>');
   });
 }
 barFit(); fxBar();
@@ -693,7 +691,7 @@ siteStats(function(S){                           // 글자 말고 막대 너비(
 </script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='cf210644';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='f827b9e8';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
