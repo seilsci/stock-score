@@ -287,7 +287,7 @@ function barTip(cv, head, v, prev, m6, m10, us) {
     (m6 != null ? row('6이평', px(m6), than(m6)) : '') + (m10 != null ? row('10이평', px(m10), than(m10)) : '') + '</div>';
   cv._info.style.display = 'block';
 }
-function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open'); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림). 매매일지의 장부 확인(keptChk)도 씀
+function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open') || !!(window.pgDraft && pgDraft()); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림·커서는 뺐지만 적어 둔 것이 남음 = 쪽이 정한 pgDraft). 매매일지의 장부 확인(keptChk)도 씀
 function verOn(pb) {
   var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
   function chk() { pgVer({ ver: pb, file: f, key: 'ssBuild' + f, busy: pgBusy }); }
@@ -859,7 +859,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='3b8a9cd1';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='82741655';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

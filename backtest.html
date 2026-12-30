@@ -77,7 +77,7 @@ function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
     if (then) then(S);
   }).catch(function () {});
 }
-function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open'); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림). 매매일지의 장부 확인(keptChk)도 씀
+function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open') || !!(window.pgDraft && pgDraft()); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림·커서는 뺐지만 적어 둔 것이 남음 = 쪽이 정한 pgDraft). 매매일지의 장부 확인(keptChk)도 씀
 function verOn(pb) {
   var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
   function chk() { pgVer({ ver: pb, file: f, key: 'ssBuild' + f, busy: pgBusy }); }
@@ -744,7 +744,7 @@ siteStats(function(S){                           // 글자 말고 막대 너비(
 </script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='1a29af8c';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='4c76533e';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
