@@ -2958,7 +2958,7 @@ function myBasis(L){                             // 평가금을 무슨 시세�
   var n=0, t=0, src={}, day={}, old=0, none=0;
   L.forEach(function(h){ var i=h.i; if(i.lv){ n++; t=Math.max(t,i.lv.t||0); src[i.lv.src]=1; } else if(i.q1) day[i.q1.date]=1; else if(i.px!=null) old++; if(h.v==null) none++; });
   var days=Object.keys(day).sort();
-  return '평가금 기준: '+(n?'현재가('+(src.naver?'국내 네이버 거의 실시간':'')+(src.naver&&src.yahoo?' · ':'')+(src.yahoo?'야후, 약 15분 지연':'')+', '+new Date(t).toTimeString().slice(0,8)+' 갱신<span class="kw">, 장 시간에는 5초마다 자동</span>)'+(old||days.length?' · 일부는 직전 종가':'')
+  return '평가금 기준: '+(n?'현재가('+(src.naver?'네이버 실시간':'')+(src.naver&&src.yahoo?' · ':'')+(src.yahoo?'야후, 15분 지연':'')+', '+new Date(t).toTimeString().slice(0,8)+' 갱신<span class="kw">, 장 시간에는 5초마다 자동</span>)'+(old||days.length?' · 일부는 직전 종가':'')
     :days.length?'직전 마감 종가('+days.join(', ')+')':'월봉 자료의 최근 종가')+(old&&days.length?' · 일부는 월봉 최근 종가':'')+(none?' · 코드를 비웠거나 시세를 못 찾은 종목('+none+')은 매입 원가로 보여요':'');
 }
 function myDrop(ids){                            // 체결 지우기: 지운 번호를 MYDEL에 적어 다른 기기에서도 지워지게. 내 현금을 바꾼 체결이면 현금도 도로
@@ -3186,7 +3186,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='b7dc489f';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='552a2d3b';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
