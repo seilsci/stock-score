@@ -68,7 +68,7 @@
 - apix 키는 ~/apix-key.txt(저장소 밖)에만, 로그·커밋에 안 찍히게. PC의 Claude Code는 크레딧 한정(/model Sonnet, 필요한 부분만 읽기).
 
 ## 화면
-- 새 페이지: 글꼴 줄(preconnect·preload, journal.html 머리 그대로 — theme.css는 12/14부터 글꼴을 안 부름)·맨 앞 공통 코드 자리(`/*@common err,ver,num,esc,txt,chk */`, backtest.html 4째 줄 꼴 — 구역 이름만 고르면 page_ver.py가 채움. 오류 상자·다시 시도·새 판·쉼표·그래프 고르기 원본은 household-ledger tools/pages/common.js라 여기서 안 고침).
+- 새 페이지: 글꼴 줄(preconnect·preload, journal.html 머리 그대로 — theme.css는 12/14부터 글꼴을 안 부름)·맨 끝은 tidy·tk·fab(defer 없이) → `fontShow()` → `#page-end` 차례(새로고침 때 안 깜박임, 고치면 `node tools/dev/blink.js`, notes/09)·맨 앞 공통 코드 자리(`/*@common err,ver,num,esc,txt,chk */`, backtest.html 4째 줄 꼴 — 구역 이름만 고르면 page_ver.py가 채움. 오류 상자·다시 시도·새 판·쉼표·그래프 고르기 원본은 household-ledger tools/pages/common.js라 여기서 안 고침).
 - 페이지·공용 js·css를 고치면 커밋 전 `python3 tools/pages/page_ver.py index.html journal.html backtest.html`(공통 코드·판 번호 → 열린 화면이 새 판으로, pages.js가 검사). 새 페이지엔 맨 끝 새 판 확인 줄(`verOn(PB)`, index.html 것 그대로)도.
 - 자료 받기는 실패 때 1.5초 뒤 2번 더 + 원인·다시 불러오기 단추, 돌아오면 5분 지난 것만 새로(index getT·journal fetchJ, notes/09). 매매일지의 장부 다섯 파일은 받아 둔 것(상자 `jkept`)으로 먼저 그리고 뒤에서 확인(`keptJ`·`keptChk`, 다섯을 한 벌로만 바꿈 — 받아 둔 것을 no-cache·reload로 확인하지 말 것: 끊기면 지워짐, notes/09 맨 아래). 어느 탭이든 새로고침하면 보던 모습·자리 그대로 먼저, 다 오면 한 번만 바꿈(내 일지 `jview`, 일반 일지 `jsnap-`, 자리 `jseat`) — 새 칸을 만들면 `SNAP_IDS`(일반)나 `viewSave`(내 일지), 고르는 단추면 `pickSave`에도.
 

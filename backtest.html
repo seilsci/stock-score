@@ -33,18 +33,30 @@ function myMode() {
 }
 var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
 function fontUse(){                          // 머리에서 부름
-  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true;
+  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true; fontPre();
+  var l=document.createElement('link'); l.rel='expect'; l.href='#page-end'; l.setAttribute('blocking','render'); document.head.appendChild(l);
   h.classList.add('x-open'); setTimeout(function(){ h.classList.remove('x-open'); },3000);      // 화면 코드가 고장 나도 3초 뒤엔 보임
 }
 function fontCss(l){                         // 글꼴 표를 받음(link의 onload): 처음이면 바로 쓰고, 다음을 위해 적어 둠
   l.onload=null; if(!FONT_ON) l.rel='stylesheet';
   fetch(l.href).then(function(r){ return r.ok?r.text():''; }).then(function(t){ if(/@font-face/.test(t)&&t!==lsGet('gfcss')) lsPut({gfcss:t}); }).catch(function(){});
 }
-function fontShow(first){                    // 다 그린 뒤 부름: 글꼴이 읽히면(길어야 1.2초) first(자리 맞추기)를 하고 보임
-  var done=false, show=function(){ if(done) return; done=true; if(first) first(); document.documentElement.classList.remove('x-open'); };
+function fontKey(f){ return f.family+f.weight+f.unicodeRange; }
+function fontList(){ var L=[]; document.fonts.forEach(function(f){ L.push(f); }); return L; }
+function fontPre(){                          // 지난번에 쓴 글꼴 조각(한글은 백여 조각으로 나뉘어 있음)을 쪽을 읽는 동안 미리 부름 → 다 읽었을 때 바로 보일 수 있게
+  var U; try{ U=JSON.parse(lsGet('gfuse')); }catch(e){} if(!U) return; fontList().forEach(function(f){ if(U.indexOf(fontKey(f))>=0) f.load().catch(function(){}); });
+}
+function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠
+  if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return f.status==='loaded'; }).map(fontKey))});
+}
+function fontShow(first){                    // 다 그린 뒤 부름: 드는 글꼴이 다 읽혔으면 바로, 아니면 읽힐 때(길어야 1.2초) first(자리 맞추기)를 하고 보임
+  var done=false, show=function(){ if(done) return; done=true; if(first) first(); var d=document.getElementById('my-dock'); if(d) d.parentNode.insertBefore(d,d.nextSibling);      // 숨겨 둔 큰 창은 보이는 순간 아래가 덜 칠해져 잘려 보였음(2026-12-30 사용자) → 새로 올리면 다 칠한 뒤 보임
+    document.documentElement.classList.remove('x-open'); };
   if(!FONT_ON){ show(); return; }
-  var frame=function(f){ requestAnimationFrame(function(){ requestAnimationFrame(f); }); };      // 한 번 자리를 잡아 봐야 어느 글꼴이 드는지 앎
-  frame(function(){ document.fonts.ready.then(function(){ document.fonts.status==='loaded'?show():document.fonts.ready.then(show); }); }); setTimeout(show,1200);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') fontKeep(); });
+  var wait=function(){ document.body.offsetHeight; var L=fontList().filter(function(f){ return f.status==='loading'; });      // 자리를 한 번 잡아 봐야 어느 조각이 드는지 앎
+    if(!L.length) show(); else Promise.all(L.map(function(f){ return f.loaded.catch(function(){}); })).then(function(){ if(!done) wait(); }); };
+  wait(); setTimeout(show,1200);
 }
 function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
   fetch('tools/learn/result/site_stats.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (S) {
@@ -165,7 +177,7 @@ h1{font-size:18px;margin:0 0 2px;text-align:center}
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
 <script>fontUse()</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="fontCss(this)"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="theme.css?v=1230a">
+<link rel="stylesheet" href="theme.css?v=1230b">
 <style>.bt-nx,.nx-s div,.lg-c,.bt-y9,.y9-c,.bt-k,.bt-bars,.bt-x{border-radius:0}</style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 <style>.cv .bt-x,.cv .lg-c{content-visibility:auto;contain-intrinsic-size:auto 110px}</style>
@@ -718,8 +730,9 @@ siteStats(function(S){                           // 글자 말고 막대 너비(
   if(window.oyUpdate&&S.oy) window.oyUpdate(S.oy);
 });
 </script>
-<script defer src="fab.js?v=1127m"></script>
+<script src="fab.js?v=1127m"></script>
 <script>fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='149d1949';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='0031ffdd';verOn(PB)})();</script>
+<i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

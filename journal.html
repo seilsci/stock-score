@@ -240,18 +240,30 @@ function myMode() {
 }
 var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
 function fontUse(){                          // 머리에서 부름
-  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true;
+  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true; fontPre();
+  var l=document.createElement('link'); l.rel='expect'; l.href='#page-end'; l.setAttribute('blocking','render'); document.head.appendChild(l);
   h.classList.add('x-open'); setTimeout(function(){ h.classList.remove('x-open'); },3000);      // 화면 코드가 고장 나도 3초 뒤엔 보임
 }
 function fontCss(l){                         // 글꼴 표를 받음(link의 onload): 처음이면 바로 쓰고, 다음을 위해 적어 둠
   l.onload=null; if(!FONT_ON) l.rel='stylesheet';
   fetch(l.href).then(function(r){ return r.ok?r.text():''; }).then(function(t){ if(/@font-face/.test(t)&&t!==lsGet('gfcss')) lsPut({gfcss:t}); }).catch(function(){});
 }
-function fontShow(first){                    // 다 그린 뒤 부름: 글꼴이 읽히면(길어야 1.2초) first(자리 맞추기)를 하고 보임
-  var done=false, show=function(){ if(done) return; done=true; if(first) first(); document.documentElement.classList.remove('x-open'); };
+function fontKey(f){ return f.family+f.weight+f.unicodeRange; }
+function fontList(){ var L=[]; document.fonts.forEach(function(f){ L.push(f); }); return L; }
+function fontPre(){                          // 지난번에 쓴 글꼴 조각(한글은 백여 조각으로 나뉘어 있음)을 쪽을 읽는 동안 미리 부름 → 다 읽었을 때 바로 보일 수 있게
+  var U; try{ U=JSON.parse(lsGet('gfuse')); }catch(e){} if(!U) return; fontList().forEach(function(f){ if(U.indexOf(fontKey(f))>=0) f.load().catch(function(){}); });
+}
+function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠
+  if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return f.status==='loaded'; }).map(fontKey))});
+}
+function fontShow(first){                    // 다 그린 뒤 부름: 드는 글꼴이 다 읽혔으면 바로, 아니면 읽힐 때(길어야 1.2초) first(자리 맞추기)를 하고 보임
+  var done=false, show=function(){ if(done) return; done=true; if(first) first(); var d=document.getElementById('my-dock'); if(d) d.parentNode.insertBefore(d,d.nextSibling);      // 숨겨 둔 큰 창은 보이는 순간 아래가 덜 칠해져 잘려 보였음(2026-12-30 사용자) → 새로 올리면 다 칠한 뒤 보임
+    document.documentElement.classList.remove('x-open'); };
   if(!FONT_ON){ show(); return; }
-  var frame=function(f){ requestAnimationFrame(function(){ requestAnimationFrame(f); }); };      // 한 번 자리를 잡아 봐야 어느 글꼴이 드는지 앎
-  frame(function(){ document.fonts.ready.then(function(){ document.fonts.status==='loaded'?show():document.fonts.ready.then(show); }); }); setTimeout(show,1200);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') fontKeep(); });
+  var wait=function(){ document.body.offsetHeight; var L=fontList().filter(function(f){ return f.status==='loading'; });      // 자리를 한 번 잡아 봐야 어느 조각이 드는지 앎
+    if(!L.length) show(); else Promise.all(L.map(function(f){ return f.loaded.catch(function(){}); })).then(function(){ if(!done) wait(); }); };
+  wait(); setTimeout(show,1200);
 }
 function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+x[2] || 0, o, c), Math.min(+x[3] || Infinity, o, c), c, +x[5] || 0]; }
@@ -634,7 +646,7 @@ canvas{display:block;width:100%;height:230px}
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
 <script>fontUse()</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="fontCss(this)"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="theme.css?v=1230a">
+<link rel="stylesheet" href="theme.css?v=1230b">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
 <body><script>if(!myMode()||lsGet('jview')){ document.documentElement.classList.add('x-open'); setTimeout(function(){ document.documentElement.classList.remove('x-open'); },3000); }      // 일반 일지는 늘(다른 탭을 보다 새로고침하면 틀에 든 매매일지가 비쳤음, 2026-12-30 사용자), 내 일지: 저장해 둔 값으로 그릴 때까지(viewOpen, 0.1~0.3초) 일반 일지의 첫 모양이 비치지 않게. 화면 코드가 고장 나도 3초 뒤엔 보임</script>
@@ -2898,7 +2910,7 @@ var RSOON=0;
 function rSoon(){ if(DATA&&!START_BUSY&&!RSOON) RSOON=requestAnimationFrame(function(){ RSOON=0; if(!START_BUSY) renderAll(); }); }      // 거래 자료보다 늦게 온 점수 모델·지수: 다음 그림 앞에 한 번만 다시 그림(하나씩 올 때마다 통째로 그리지 않음)
 P_W.then(function(w){ W=w; }).catch(function(){}).then(function(){ VIEW.model=true; rSoon(); });
 function benchSet(b){ BENCH=b; if(b&&b.ksP){ BN={ks:'코스피 TR',sp:'S&P500 TR',nq:'나스닥100 TR'}; var bnE=document.getElementById('bn-note'); if(bnE) bnE.textContent='배당 포함 TR 지수, 수수료·세금 제외'; } }      // 비교 지수와 그 이름
-pickBack(); viewOpen(); snapOpen(); fontShow(function(){ if(VIEW.shown&&!seatBack()) tabSeat(); });
+pickBack(); viewOpen(); snapOpen();
 P_BEN.then(benchSet).catch(function(){}).then(function(){ VIEW.bench=true; rSoon(); });
 P_GBM.then(function(g){ G=g; SC_CACHE={}; rSoon(); }).catch(function(){});
 P_LED.then(function(l){ LED0=l; FIRST_YM=ymsOf(l)[0]; if(!VIEW.old){ LED=l; START_YM=FIRST_YM; } START_Y=FIRST_YM.slice(0,4); calcRets(); PLAN_YM=nextYmOf(ymsOf(l).pop()); })   // 장부를 못 받으면 맨 아래 catch로(예전엔 여기서 삼켜 빈 화면만 남았음)
@@ -2922,7 +2934,7 @@ P_LED.then(function(l){ LED0=l; FIRST_YM=ymsOf(l)[0]; if(!VIEW.old){ LED=l; STAR
 });
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'){ pickSave(); seatSave(); viewSave(); snapSave(); } else if(XMODE&&DATA) syncPull(); });
 </script>
-<script defer src="tidy.js"></script>
+<script src="tidy.js"></script>
 <script>
 (function(){                                      // 체결 직접 입력창: 기본은 숨김, 버튼으로 열고 닫고 상태를 이 기기에 기억(숨김 버튼이 눌린 채 유지)
   var f=document.querySelector('.my-form'), b=document.getElementById('my-form-t'); if(!f||!b) return;
@@ -2932,8 +2944,10 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
   sync();
 })();
 </script>
-<script defer src="tk.js?v=5"></script>
-<script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='fd04c87c';verOn(PB)})();</script>
+<script src="tk.js?v=5"></script>
+<script src="fab.js?v=1127m"></script>
+<script>fontShow(function(){ if(VIEW.shown&&!seatBack()) tabSeat(); });      // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='f96f324c';verOn(PB)})();</script>
+<i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

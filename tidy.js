@@ -21,5 +21,5 @@
   function run(){ if(busy) return; busy=true; try{ document.querySelectorAll(SEL).forEach(tidy); }catch(e){} busy=false; }
   // 글이 바뀌면 그 화면이 칠해지기 전에 바로 나눔(전엔 0.06초 뒤에 나눠 아래가 20px 흔들렸음, 2026-12-30 사용자 "2단계로 그려져")
   function start(){ run(); try{ new MutationObserver(run).observe(document.body,{childList:true,subtree:true,characterData:true}); }catch(e){} }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+  start();      // 쪽 맨 끝에서 부름 → 미루지 않고 바로(fontShow가 화면을 보이기 전에 끝나야 20px 밀림이 안 보임)
 })();
