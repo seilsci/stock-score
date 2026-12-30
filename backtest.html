@@ -200,7 +200,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
 <main>
   <div class="navtabs"><a class="ntab" href="index.html">📈 종목</a><a class="ntab" href="journal.html#log">📒 매매일지</a><a class="ntab" href="journal.html#ret">📊 수익률</a><a class="ntab on" href="backtest.html">🧪 백테스트</a></div>
   <h1>백테스트 일지</h1>
-  <div class="bt-sub">2026년 12월 24일까지 · 시험 119번(변형까지 약 540가지) · <b style="color:var(--ok)">채택 14</b> · <b style="color:var(--no)">탈락 56</b> · 기록·점검 48 · <br>카드를 누르면 자세한 기록 · 월 100만원 적립 시뮬레이션(비용·세금 반영)</div>
+  <div class="bt-sub">2026년 12월 24일까지 · 시험 119번 · <b style="color:var(--ok)">채택 14</b> · <b style="color:var(--no)">탈락 56</b> · 기록·점검 48<br>카드를 누르면 자세한 기록 · 월 100만원 적립 시뮬레이션(비용·세금 반영)</div>
 
   <div class="bt-h"><span class="dot" style="background:var(--fg)"></span>한눈에 보기</div>
   <div class="bt-kpi">
@@ -219,7 +219,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     <p class="bt-note">이 막대는 거래마다 100만원으로 잰 값이에요. 점수는 대박을 더 잘 찾는 게 아니라(무작위의 <span data-st="bigX">1.3배</span>, 거래 몇 건 차이) <b>−20% 이하 큰 손실을 <span data-st="lossX">0.50배</span>로 피해요.</b> 다만 지금 규칙으로 포트폴리오를 돌려 순위만 무작위로 600번 섞어 본 최근 확인에서는 연평균이 무작위와 구분되지 않았고(무작위 중앙 +26.2% 대 점수 +26.6%, 무작위 45%가 점수 이상) 낙폭만 −20.4% 대 −28.1%로 작았어요(무작위 600번 중 이만큼 작은 건 2%). 수익은 점수보다 후보 규칙과 소수의 대박에서, 점수의 몫은 손실·낙폭 줄이기예요. (PC 결과, 거래마다 100만원·비용·양도세 반영·배당 제외, 지수도 가격 기준)</p>
   </div>
 
-  <div class="bt-h"><span class="dot" style="background:var(--acc)"></span>시장이 좋을 때와 나쁠 때<em>산 시점의 시장 상태별, 같은 기간 지수와 비교</em></div>
+  <div class="bt-h"><span class="dot" style="background:var(--acc)"></span>시장이 좋을 때와 나쁠 때<em>산 때의 시장별 · 지수와 비교</em></div>
   <div class="bt-bars">
     <div class="bt-bar"><span>시장 강함 · 우리 추천</span><i class="ok" data-stw="rgSr" style="width:42%"></i><b data-st="rgSr">+10.8%</b></div>
     <div class="bt-bar"><span>시장 강함 · 지수</span><i class="ix" data-stw="rgSi" style="width:46%"></i><b data-st="rgSi">+11.5%</b></div>
@@ -346,7 +346,7 @@ if(!location.hash&&(performance.getEntriesByType('navigation')[0]||{}).type==='n
     <div class="bt-x"><strong><i class="bt-n">95</i>한국 유상증자·CB·BW·EB 공시(DART)</strong><span>12-08 · 한국 증자 · 제외해도 무작위 제외 대조와 구분 안 됨</span><b>±0.5%p</b></div>
   </div></div>
 
-  <div class="bt-h"><span class="dot" style="background:var(--mut)"></span>기록·점검한 것<em>시험한 순서 번호 · 규칙 변경 없음 · 위 번호 사이의 빈 번호</em></div>
+  <div class="bt-h"><span class="dot" style="background:var(--mut)"></span>기록·점검한 것<em>시험한 순서 번호 · 규칙 변경 없음</em></div>
   <div class="bt-grp"><div class="bt-grid">
     <div class="bt-x info"><strong><i class="bt-n">1</i>점수 재학습 28가지</strong><span>11-24 · 채택 후보(★) 없음 · 점수 모델은 기준 그대로</span><b>채택 안 함</b></div>
     <div class="bt-x info"><strong><i class="bt-n">8</i>걸어가며 고르기 594가지</strong><span>11-25 · 지금 전략 고정 +18.7% vs 걸어가며 고름 +9~14% · 설정 선택 편향 확인</span><b>기록</b></div>
@@ -744,7 +744,7 @@ siteStats(function(S){                           // 글자 말고 막대 너비(
 </script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='2b49d03b';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ade8c467';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
