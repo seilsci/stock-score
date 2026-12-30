@@ -13,7 +13,7 @@ const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCo
 const LEN = [1, 2, 9, 10, 11, 12, 24, 25, 26, 30], BARS = new Map();
 function bars(seed) {
   if (BARS.has(seed)) return BARS.get(seed);
-  const R = rnd(seed), n = seed % 23 === 0 ? 288 : seed % 11 === 0 ? LEN[seed % 10] : 48 + seed % 40, out = []; let p = 5 + R() * 90000, drift = 0;
+  const R = rnd(seed), n = seed === hash('SH08') || seed === hash('0099Z0.KS') ? 8 : seed === hash('SH01') ? 1 : seed % 23 === 0 ? 288 : seed % 11 === 0 ? LEN[seed % 10] : 48 + seed % 40, out = []; let p = 5 + R() * 90000, drift = 0;
   for (let i = 0; i < n; i++) {
     if (R() < 0.14) drift = [-0.07, -0.02, 0.01, 0.05, 0.14][Math.floor(R() * 5)];
     if (seed >= 9000 && i > n - 9) drift = i === n - 1 ? (seed % 3 ? 0.2 : -0.35) : 0.3;   // 9000번대 = 끝에 2배 넘게 오른 것(익절 도달·하락)
@@ -196,7 +196,7 @@ module.exports = {
     find: { run: x => { ['삼성', '배열', '빈', ' '].forEach(q => get(x, 'q', { q })); } },
     div: { run: x => { const L = '000020,000109,FC,BRK-B,NOPE,000053.KS,000009'; get(x, 'div', { div: L }); get(x, 'div', { div: L }); x.later(7 * HOUR); x.o.net.off = /yahoo/; get(x, 'div', { div: L }); } },   // 배당: 6시간 기억, 안 되면 빈 답
     fx: { run: x => { x.later(14.5 * HOUR); get(x, 'fx', { fx: '2026-12-22' }); ['2026-12-18', '2026-12-20', '2026-07-15', '2026-07-01', '2026-12-21', '2027-02-30', '12/20', '<b>'].forEach(d => get(x, 'fx', { fx: d })); x.o.net.off = /yahoo/; get(x, 'fx', { fx: '2026-12-18' }); get(x, 'fx', { fx: '2026-11-03' }); } },   // 지난 날의 환율: 한국 아침 8시 반에 어제 것, 평일, 일요일, 빈 값인 날, 여름 시간, 어제, 없는 날, 틀린 글, 기억한 답, 안 될 때
-    hold: { run: x => { get(x, 'hold', { hold: PICK.KOSPI.map(n => kr6(n) + '.KS').slice(0, 30).join(',') + ',FC,BRK-B,NOPE,<b>, ,000109.KQ,000109.KS' }); get(x, 'hold', { hold: PICK.KOSPI.slice(30).map(n => kr6(n) + '.KS').concat(PICK.KOSDAQ.map(n => kr6(n) + '.KQ')).join(',') }); get(x, 'hold', { hold: PICK.US.filter(n => n !== 276).map(abc).join(',') }); get(x, 'hold', { hold: '<' }); } },
+    hold: { run: x => { get(x, 'hold', { hold: PICK.KOSPI.map(n => kr6(n) + '.KS').slice(0, 30).join(',') + ',FC,BRK-B,NOPE,<b>, ,000109.KQ,000109.KS' }); get(x, 'hold', { hold: PICK.KOSPI.slice(30).map(n => kr6(n) + '.KS').concat(PICK.KOSDAQ.map(n => kr6(n) + '.KQ')).join(',') }); get(x, 'hold', { hold: PICK.US.filter(n => n !== 276).map(abc).join(',') }); get(x, 'hold', { hold: '<' }); get(x, 'hold', { hold: 'SH08,SH01,0099Z0.KS' }); } },   // SH08·0099Z0(글자가 든 국내 코드) = 상장 여덟 달(신호 없이 월봉만), SH01 = 한 달(안 줌)
     order: { props: { B_old: '{"t":"x","c":0,"n":1,"at":1}', B_bad: '{', OTHER: '1' }, run: x => { send(x, { op: 'status', batch: '2026-12-23' }); send(x, { op: 'notify', batch: '2026-12-23', subject: '<제목>', intro: '안내 & 말', lines: ['가 1주', '나 <b>2주</b>'], stage: '2시간 전' }); send(x, { op: 'notify', batch: '2026-12-23' }); send(x, { op: 'notify', batch: '!!' }); send(x, { op: 'notify' }); send(x, { op: 'status' }); send(x, { op: 'status', batch: '2026-12-23' });
       const st = JSON.parse(x.props['B_2026-12-23']); get(x, 'cancel', { cancel: '2026-12-23', t: '틀림' }); get(x, 'cancel', { cancel: '2026-12-23', t: st.t }); get(x, 'cancel', { cancel: '2026-12-23', t: st.t }); get(x, 'cancel', { cancel: '없는것', t: '1' }); send(x, { op: 'status', batch: '2026-12-23' }); send(x, { op: 'notify', batch: '2026-12-23', stage: '1시간 전' }); x.later(41 * DAY); send(x, { op: 'notify', batch: 'b2' }); } }
   }

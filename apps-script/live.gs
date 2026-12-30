@@ -62,7 +62,7 @@ function pxRows_(list) {
 function holdRows_(list) {
   var ys = String(list).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return /^[A-Za-z0-9.\-]{1,14}$/.test(x); }).slice(0, 40), rows = [];
   fetchAll_(ys.map(yahooMonthUrl_)).forEach(function (t, i) {
-    var y = ys[i], mon = parseYahooMonthly_(t), mk = /\.KS$/.test(y) ? 'KOSPI' : /\.KQ$/.test(y) ? 'KOSDAQ' : 'US'; if (!mon || mon.length <= CFG.MONTHS) return;
+    var y = ys[i], mon = parseYahooMonthly_(t), mk = /\.KS$/.test(y) ? 'KOSPI' : /\.KQ$/.test(y) ? 'KOSDAQ' : 'US'; if (!mon || mon.length < 2) return;   // 상장한 지 얼마 안 된 종목은 신호 없이 월봉만(2026-12-31 사용자 "월봉 받기 실패함")
     var g = signal_(mk, closes_(mon), mon[mon.length - 1].ym); rows.push({ '시장': mk, '코드': mk === 'US' ? y : y.slice(0, -3), '키': y, '최근종가': round_(g.cur), '10이평': round_(g.ma), '전달종가': round_(g.prev), '전달10이평': round_(g.pma), '신호': g.sig, '기준일': mon[mon.length - 1].date, '판매이평': round_(g.xma), '차트': chart_(mon) });
   });
   return { rows: rows };

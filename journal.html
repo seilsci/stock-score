@@ -433,7 +433,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .pg-sr{position:absolute;width:1px;height:1px;margin:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.xrec .my-card{border:none !important;margin-top:0;padding-top:0}.xrec #my-rec{border-top:none !important;margin-top:0 !important;padding-top:0 !important}.xrec .my-card>*:not(#my-rec){display:none !important}.xrec #subtabs{display:none !important}.xmode:not(.xrec) #my-rec{display:none}.xrec #my-rec .my-h{margin-top:0 !important}
 .xmode #start-card,.xmode #amt-card,.xmode .nav,.xmode #sum-card,.xmode #led-label,.xmode #led,.xmode #hold-sec,.xmode #hold-panel,.xmode .sub{display:none !important}
 .mt-tb tr.mt-cmp td{opacity:.9}.mt-tb tr.mt-cmp td:first-child{color:var(--mut);font-weight:600;padding-left:2px;white-space:nowrap}
-.pchips{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:2px 0 4px}.pchips .tgb{display:flex;gap:5px}.pchips .tgb button{min-width:28px;padding:3px 0;text-align:center;opacity:.55;text-decoration:line-through}.pchips .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.pchips .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.pchips .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}.pchips button{padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.pchips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.pchips{display:flex;gap:8px;justify-content:space-between;align-items:center;margin:2px 0 4px}.pchips .tgb{display:flex;flex-wrap:wrap;gap:5px}.pchips .tgb button{min-width:28px;padding:3px 0;text-align:center;opacity:.55;text-decoration:line-through}.pchips .tgb button.on{opacity:1;text-decoration:none;background:var(--fg);color:var(--bg);border-color:var(--fg)}.pchips .tgb button.me{background:#7c3aed;border-color:#7c3aed;color:#fff;opacity:1}.pchips .tgb button.me:not(.on){background:var(--chip);color:#7c3aed;border-color:#7c3aed;opacity:.8}.pchips button{padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}.pchips button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-rec{border-top:1px solid var(--line);margin-top:6px;padding-top:2px}
 .my-pre{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;margin:10px 0 2px}.my-pre button{padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--fg);font:inherit;font-size:13px;font-weight:700;cursor:pointer}.my-pre button.on{background:color-mix(in srgb,var(--buy) 16%,var(--card));border-color:var(--buy);color:var(--buy)}
 .pre-b{margin:6px 0 4px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.pre-b .pr{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px}.pre-b .pr:last-child{border-bottom:none}.pre-b .pg{padding:5px 10px;font-size:11.5px;font-weight:700;background:var(--chip);color:var(--mut)}.pre-b .pn small{display:block;color:var(--mut);font-size:11.5px}.pre-b .pc{font-size:11.5px;font-weight:700;white-space:nowrap}.pre-b .pc.in{color:var(--buy)}.pre-b .pc.out{color:var(--sell)}
@@ -2066,10 +2066,9 @@ function renderMySold(){                         // 내 일지: 내가 판 거�
   $('sold-sum').innerHTML=sdHead(S.length,win)+'<div class="sd-l2">실현손익 합계 <b class="'+pn(pl)+'">'+signWon(pl)+'</b> · 내 평균단가 기준</div><div class="sd-l2">(종목 이름이나 열기를 누르면 내 구매·판매가 번호로 표시된 월봉 그래프)</div>';
   ctl.style.display=el.style.display=S.length?'':'none'; sdSort(ctl,[['old','오래된 순'],['ret','수익 높은 순'],['loss','수익 낮은 순']],MYS_SORT,function(k){ MYS_SORT=k; renderMySold(); });
   var T=MYS_SORT==='old'?S:MY.filter(function(t){ return t.side==='S'; }).sort(function(a,b){ return MYS_SORT==='ret'?rt(b)-rt(a):rt(a)-rt(b); });
-  el.innerHTML=T.map(function(t){
+  if(putHtml(el,T.map(function(t){
     var i=of(t); return sdRow({name:t.name||t.code,us:t.cur==='USD',ret:rt(t)},'<div class="sd-s my"><span class="c1"><b>'+esc(t.d)+'</b></span><span class="c2">'+pgNum(t.qty.toFixed(4))+'주</span><span class="c4">'+(i.avg?'평단 '+pgNum(Math.round(i.avg))+' → '+myPxS(t):'판매 '+myPxS(t))+'</span></div>','<span class="'+pn(rt(t))+'">'+(i.pl==null?'':signWon(i.pl))+'</span>');
-  }).join('');
-  sdBind(el,T,myChartOpen);
+  }).join(''))) sdBind(el,T,myChartOpen);      // 내용이 같으면 다시 그리지 않음: 월봉이나 시세가 올 때마다 그려 열어 둔 그래프가 닫혔음(2026-12-31 사용자)
 }
 var SOLD_CMP={                               // 판매 목록의 차례
   buy:function(a,b){ return a.buyYm<b.buyYm?-1:a.buyYm>b.buyYm?1:(a.sellYm<b.sellYm?-1:1); },
@@ -2560,8 +2559,8 @@ function myCarry(holds,nobars){                     // 지난달 말일에 못 �
 var MYCARRY=[];                              // 이어지는 추천의 후보 코드(시세를 같이 받음, myAsk)
 function myRecCompute(open){                 // 이번 달 추천 셈(지난달 것이 남았으면 그것부터: prev). 후보·비용을 아직 못 받았으면 null
   var api=MYREC.api, ym=myThisYm(), nobars=[], holds=[]; if(!api||!COSTS||!api.rows) return null;
-  open.forEach(function(p){ var y=myBarKey(p.code); if(!y) nobars.push(p); else holds.push({y:y,name:p.name||p.code,buyYm:ymOfDay(p.open||'')||ym,buyPx:p.cost/p.qty,curPx:0,sh:p.qty,basis:p.cost,score:null}); });
-  myNeedBars(nobars); myLivePatch(open);
+  open.forEach(function(p){ var y=myBarKey(p.code), u=y&&barsOf(y); if(!y||(u&&u.c.length<=10)) nobars.push(p); else holds.push({y:y,name:p.name||p.code,buyYm:ymOfDay(p.open||'')||ym,buyPx:p.cost/p.qty,curPx:0,sh:p.qty,basis:p.cost,score:null}); });
+  myNeedBars(nobars); myLivePatch(open);      // 월봉이 열한 달이 안 되는 새 종목은 10이평을 못 구해 판단하지 않음(그래프만 보임)
   try {
     var prev=myCarry(holds,nobars), had=coSet(prev?prev.P2.buys:[]), nc=myRecCands(api.rows,nobars).filter(function(c){ var d=c.row&&c.row['기준일']; return (!d||ymOfDay(d)===ym)&&!had[coKeyN(c.name,c.y)]; });      // 새 달 첫 장이 끝나기 전에는 시트가 아직 지난달 후보라 이번 달 것으로 안 봄. 이어지는 칸에서 살 종목은 이번 달 칸에서 뺌
     return Object.assign(myDecide({ym:ym,holds:prev?prev.rest:holds,cash:prev?prev.P2.cashEnd:MYCASH,rateUp:api.rateUp===true,nc:nc}),{nobars:nobars,prev:prev});
@@ -2668,7 +2667,7 @@ function myRetHtml(M){                       // 내 수익률 표의 글(월별 
   }).join('');
   return '<div class="my-rt"><div class="my-h"><span class="my-t">내 수익률 <small style="color:var(--mut);font-weight:400">(월별 · %)</small></span><span class="my-c">누적 <b style="color:var(--'+(cum>=1?'buy':'sell')+')">'+pct(cum-1)+'%</b></span></div>'
     +'<div class="my-rts"><table class="my-mt"><tr><th>연도</th>'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(m){ return '<th>'+m+'월</th>'; }).join('')+'<th>연간</th></tr>'+rows+'</table></div>'
-    +'<p class="amt-note" style="margin:6px 0 0">입력한 체결 날짜로 계산한 값이에요.<br>그달 말 보유 종목 평가금의 변화에 그달 사고판 돈과 배당을 반영했고(현금·입금은 빼요), 이번 달은 지금 가격 기준이라 진행 중이에요.<br>월봉이 없는 종목은 마지막 체결가로 계산해요.<br>배당은 세금을 뺀 금액을 배당락이 있던 달에 더해요(아직 안 받은 것은 예상액).</p></div>';      // 줄바꿈을 여기서 넣음: tidy.js가 그린 뒤에 나누면 높이가 한 번 더 바뀜
+    +'<p class="amt-note" style="margin:6px 0 0">입력한 체결 날짜로 계산한 값이에요.<br>그달 말 보유 종목 평가금의 변화에 그달 사고판 돈과 배당을 반영했고(현금·입금은 빼요), 이번 달은 지금 가격 기준이라 진행 중이에요.<br>월봉이 없는 종목은 마지막 체결가로 계산해요.<br>배당은 세금을 뺀 금액을 배당락이 있던 달에 더해요(안 받은 것은 예상액).</p></div>';      // 줄바꿈을 여기서 넣음: tidy.js가 그린 뒤에 나누면 높이가 한 번 더 바뀜
 }
 function retCards(){ renderCumChart(); renderYearChart(); renderRetChart(); renderMonthTable(); }      // 수익률 탭의 그래프 셋과 표
 function retSet(M){ VIEW.M=M; MYRM={}; M.forEach(function(m){ if(m.r!=null) MYRM[m.ym]=m.r; }); }      // 화면에 쓸 내 수익률을 M으로
@@ -3186,7 +3185,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='552a2d3b';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='b6951f5f';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
