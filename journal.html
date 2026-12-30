@@ -670,7 +670,7 @@ canvas{display:block;width:100%;height:230px}
 .amt-note{grid-column:1/-1;margin:0;font-size:11px;color:var(--mut);line-height:1.5}
 .nw{white-space:nowrap}#my-sync-t{white-space:pre-line}.my-stop{margin:4px 16px 8px;padding:8px 12px;border:1px solid var(--buy);border-radius:10px;color:var(--buy);font-size:12.5px;line-height:1.55;word-break:keep-all}
 #topbar{position:sticky;top:0;z-index:40;background:var(--bg);margin:-16px -16px 12px}#topbar .navtabs{position:static !important;margin:0 !important}#topbar ~ h1{margin-top:-2px !important;padding-bottom:13px !important}.jump .x-exit{margin:0 auto 0 0}@media (max-width:350px){#jump{font-size:10px}#jump a{margin-left:4px;padding:3px 5px;font-size:10.5px}#jump .x-exit{margin:0 auto 0 0}}
-.jump{display:flex;align-items:center;justify-content:flex-end;margin:-6px 0 20px;font-size:11px;color:var(--mut)}.jump #jump-day{line-height:1.25;text-align:right}.jump #jump-day span{display:inline-block;white-space:nowrap}.jump[hidden]{display:none}.jump a{margin-left:6px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--acc);font-size:11.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.jump{display:flex;align-items:center;justify-content:flex-end;padding:10px 16px 0;font-size:11px;color:var(--mut)}.jump #jump-day{line-height:1.25;text-align:right}.jump #jump-day span{display:inline-block;white-space:nowrap}.jump[hidden]{display:none}.jump a{margin-left:6px;padding:3px 9px;border-radius:12px;background:var(--chip);color:var(--acc);font-size:11.5px;font-weight:600;text-decoration:none;white-space:nowrap}
 .x-exit[hidden]{display:none}
 #amt-note{text-align:left}.amt-tb{border:none;border-collapse:collapse;margin:0 auto}.amt-tb td{border:none;padding:0;text-align:left;font-size:11.5px;line-height:1.7;color:var(--mut)}
 </style>
@@ -682,8 +682,8 @@ canvas{display:block;width:100%;height:230px}
 </head>
 <body><script>if(!myMode()||lsGet('jview')){ document.documentElement.classList.add('x-open'); setTimeout(fontOpen,3000,true); }      // 일반 일지는 늘(다른 탭을 보다 새로고침하면 틀에 든 매매일지가 비쳤음, 2026-12-30 사용자), 내 일지: 저장해 둔 값으로 그릴 때까지(viewOpen, 0.1~0.3초) 일반 일지의 첫 모양이 비치지 않게. 화면 코드가 고장 나도 3초 뒤엔 보임</script>
 <main>
-  <div id="jump" class="jump" hidden><a id="x-exit" class="x-exit" href="journal.html?x=0" hidden>내 일지 나가기 ✕</a><span id="jump-day"></span><a href="/household/">📒 가계부</a><a href="/todo/">✅ 할 일</a></div>
   <div id="topbar">
+  <div id="jump" class="jump" hidden><a id="x-exit" class="x-exit" href="journal.html?x=0" hidden>내 일지 나가기 ✕</a><span id="jump-day"></span><a href="/household/">📒 가계부</a><a href="/todo/">✅ 할 일</a></div>
   <div class="navtabs"><a class="ntab" href="index.html">📈 종목</a><a class="ntab on" href="#" data-p="log">📒 매매일지</a><a class="ntab" href="#" data-p="ret">📊 수익률</a><a class="ntab" href="backtest.html">🧪 백테스트</a></div>
   <div id="my-stop" class="my-stop" role="alert" hidden></div>
   </div>
@@ -3193,7 +3193,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ab94d44e';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='dbd8d29a';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
