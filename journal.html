@@ -2356,8 +2356,8 @@ function mySellFill(p){                         // 고른 보유 종목으로 �
   $('my-q').value=+p.qty.toFixed(4); $('my-p').value=px==null?'':us?(+px).toFixed(2):Math.round(px);
   myAutoFee(); mySellPick(); $(px!=null?'my-q':'my-p').focus();
 }
-function mySetCur(us){                          // 통화 고르기. 미국이면 환율 칸을 보이고, 비었으면 지금 환율을 넣음
-  $('my-c2').value=us?'USD':'KRW'; $('my-fxl').style.display=us?'flex':'none'; if(us&&!$('my-fx').value) $('my-fx').value=Math.round(myFxNow());
+function mySetCur(us){                          // 통화 고르기. 미국이면 환율 칸을 보이고 지금 환율을 넣음(고를 때마다 새로, 직접 친 것은 그대로. 2026-12-30 사용자 "지금 환율로")
+  $('my-c2').value=us?'USD':'KRW'; $('my-fxl').style.display=us?'flex':'none'; var e=$('my-fx'); if(us&&!(e.dataset.man&&e.value)) e.value=Math.round(myFxLive());
 }
 function myPick(x){                             // 찾은 종목을 고르면 이름·코드·통화를 채움
   $('my-n').value=x.name; $('my-k').value=x.code; mySetCur(x.mk==='US'); myAcRender([]); myAutoFee(); $('my-q').focus();
@@ -2376,7 +2376,7 @@ function myAcMore(q){                           // 시트(?q=)에서 찾은 것�
 function myEtf(name){ return /ETF|KODEX|TIGER|KBSTAR|ARIRANG|HANARO|SOL |ACE |RISE|PLUS|KOSEF|TIMEFOLIO/i.test(name||''); }
 // 원인 글로 바뀐 화면에는 칸이 없음 → 뒤늦게 온 자료가 불러도 조용히 끝냄(아래 my-q, renderStartCard의 start-card, 2026-12-30 Duet)
 function myAutoFee(){                          // 수수료·세금 자동 계산(costs.json): 국내 수수료 0.015%·매도 거래세(연월별), 미국 수수료 0.25%+환전 0.05%(양도세는 다음 해 5월에 따로 내므로 0). 직접 고치면 그 값을 씀
-  if(!COSTS||!$('my-q')) return; var num=function(id){ return +$(id).value; }, q=num('my-q'), p=num('my-p'), us=$('my-c2').value==='USD', amt=q>0&&p>0?q*p*(us?num('my-fx')||myFxNow():1):0;
+  if(!COSTS||!$('my-q')) return; var num=function(id){ return +$(id).value; }, q=num('my-q'), p=num('my-p'), us=$('my-c2').value==='USD', amt=q>0&&p>0?q*p*(us?num('my-fx')||myFxLive():1):0;
   var put=function(id,tag,v){ var man=$(id).dataset.man; if(!man) $(id).value=amt>0&&v!=null?Math.round(v):''; $(tag).textContent=man?'직접 입력':'자동'; };
   put('my-f','my-fa',amt*feeOf(us)); put('my-t2','my-ta',MY_SIDE==='S'?amt*sellTax(us,COSTS.kr.etf_exempt&&myEtf($('my-n').value),ymOfDay($('my-d').value)||202601):null);
 }
@@ -2882,9 +2882,9 @@ function myHashImport(){                         // 주소 뒤에 #addmy=<글자
   }catch(e){ alert('주소로 가져올 수 없는 글이에요.'); }
 }
 /* ── 내 일지 화면을 다시 그리는 차례(renderMy): 시세 받기 myAsk → 보유 종목마다 값 myHold → 글(한 줄 myHoldHtml · 합계 mySumHtml · 시세 출처 myBasis) → 누르기 myHoldBind(여기까지 myHoldShow) · 체결 목록 myList · 추천 · 내 수익률 myRetRender ── */
-function myAsk(open){                            // 보유 종목의 시세(추천 셈에도 쓰는 환율까지)와 종목 목록을 받기 시작. 오면 다시 그림
+function myAsk(open){                            // 보유 종목의 시세(추천 셈과 체결 칸에도 쓰는 환율까지)와 종목 목록을 받기 시작. 오면 다시 그림
   var codes=open.map(function(p){ return (p.code||'').toUpperCase(); }).filter(function(c){ return c; });
-  myFetchPx(codes); myLiveStart(uniq(codes.concat(myRecNone(open)?[]:['KRW=X'],MYCARRY))); if(!SYM) loadSym(function(){ renderMy(); });
+  myFetchPx(codes); myLiveStart(uniq(codes.concat(['KRW=X'],MYCARRY))); if(!SYM) loadSym(function(){ renderMy(); });
 }
 function myFxLive(){ var q=myLv('KRW=X'); return q&&q.px>0?q.px:myFxNow(); }      // 지금 환율(실시간, 없으면 장부의 마지막 달)
 function myHold(p,sl,fxBase){                    // 보유 종목 하나의 값 {p, i 시세, us 달러로 산 것, v 평가금(지금 팔면 받을 돈 sl, 시세가 없으면 null), pl 평가손익, au 평단(미국 달러·한국 원), part 손익 나눔, g 그래프에 넣을 것, s 산 때의 점수}
@@ -3010,6 +3010,7 @@ function wireMyForm(card){                   // 체결 입력칸: 구분·통화
   $('my-c2').onchange=function(){ mySetCur(this.value==='USD'); };
   wireMyName();
   ['my-d','my-n','my-q','my-p','my-fx','my-c2'].forEach(function(id){ $(id).addEventListener('input',myAutoFee); $(id).addEventListener('change',myAutoFee); });
+  $('my-fx').addEventListener('input',function(){ this.dataset.man=this.value===''?'':'1'; });      // 직접 친 환율은 체결을 넣을 때까지 그대로
   ['my-f','my-t2'].forEach(function(id){ $(id).addEventListener('input',function(){ this.dataset.man=this.value===''?'':'1'; myAutoFee(); }); });      // 직접 고친 수수료·세금은 그대로 둠(지우면 다시 자동)
   $('my-add').onclick=myAdd;
 }
@@ -3029,7 +3030,7 @@ function myTradeBad(t){                      // 넣을 수 없는 까닭(괜찮�
 }
 function myAdd(){                            // 체결 추가: 칸 읽기 → 검사 → 저장 → 칸 비우기
   var t=myFormTrade(), bad=myTradeBad(t); $('my-msg').textContent=bad; if(bad) return;
-  var v=myPush([t]); ['my-q','my-p','my-f','my-t2','my-am'].forEach(function(id){ $(id).value=''; $(id).dataset.man=''; }); myAutoFee(); $('my-msg').textContent=myCashSay(v);
+  var v=myPush([t]); ['my-q','my-p','my-f','my-t2','my-am'].forEach(function(id){ $(id).value=''; $(id).dataset.man=''; }); $('my-fx').dataset.man=''; myAutoFee(); $('my-msg').textContent=myCashSay(v);
 }
 function myPaste(ok,run,help){               // 백업 칸에 붙여 넣은 체결 목록을 읽어 run. 꼴이 틀리면(ok가 아니면) 알림
   try{ var a=JSON.parse($('my-bk-t').value); if(!Array.isArray(a)||!ok(a)) throw 0; run(a); }catch(e){ alert('불러올 수 없는 글이에요. '+help); }
@@ -3149,7 +3150,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='19fb5a25';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='6b95a2f5';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
