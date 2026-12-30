@@ -2891,7 +2891,7 @@ var MYLINK={off:false,busy:false};             // off = 화면을 떠나는 중(
 function myLinks(v){                          // 아직 답하지 않은 링크 목록 읽기, v를 주면 바꿔 적음(못 적으면 false)
   if(v) return lsPut({jaddmy:v.length?JSON.stringify(v):null}); try{ var a=JSON.parse(lsGet('jaddmy')); return Array.isArray(a)?a:[]; }catch(e){ return []; }
 }
-function myLinkHash(){ var m=/^#(addmyz?=[A-Za-z0-9_\-=]+)$/.exec(location.hash); return m&&XMODE?m[1]:''; }      // 지금 주소에 붙은 링크
+function myLinkHash(){ var m=/^#(addmyz?=[A-Za-z0-9_\-=]+)/.exec(location.hash); return m&&XMODE?m[1]:''; }      // 지금 주소에 붙은 링크(뒤에 마침표 같은 글자가 붙었으면 떼고, 가운데가 끊겼으면 '가져올 수 없는 글'이라고 알림)
 function myLinkClean(){ history.replaceState(history.state,'',location.pathname+location.search); }
 function myLinkKeep(){ var s=myLinkHash(), L=myLinks(); if(s&&(L.indexOf(s)>=0||myLinks(L.concat(s)))) myLinkClean(); }      // 주소의 링크를 적어 둠. 저장이 막혔으면 주소에 그대로 둠
 function myLinkRead(s){                       // 링크 글 → 체결 목록(Promise). 압축한 글은 브라우저 내장 해제(DecompressionStream)
@@ -2899,7 +2899,7 @@ function myLinkRead(s){                       // 링크 글 → 체결 목록(Pr
     return new Response(new Blob([Uint8Array.from(b,function(c){ return c.charCodeAt(0); })]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); }).then(JSON.parse);
 }
 function myLinkAsk(){                         // 적어 둔 링크를 하나씩 물음(다른 기기 것까지 받은 뒤에 부름)
-  var s=myLinks()[0]||myLinkHash(); if(!s||MYLINK.off||MYLINK.busy) return; MYLINK.busy=true;
+  var s=myLinks()[0]||myLinkHash(); if(!s||MYLINK.off||MYLINK.busy||document.visibilityState==='hidden') return; MYLINK.busy=true;      // 안 보이는 탭에서는 브라우저가 물음에 바로 '취소'로 답할 수 있어 돌아온 뒤에 물음
   myLinkRead(s).catch(function(){ return null; }).then(function(a){ MYLINK.busy=false; if(MYLINK.off) return;
     var t=Date.now(), n=0; if(Array.isArray(a)) n=myMerge(a,true); else alert('주소로 가져올 수 없는 글이에요.'); if(!n&&Date.now()-t<50) return;      // 눈 깜짝할 새 온 '취소'는 사람이 답한 것이 아니라 떠나는 중이었거나 창이 막힌 것 → 다음에 열 때 다시 물음
     myLinks(myLinks().filter(function(x){ return x!==s; })); if(myLinkHash()===s) myLinkClean(); myLinkAsk(); });
@@ -3161,7 +3161,7 @@ P_LED.then(function(l){ LED0=l; FIRST_YM=ymsOf(l)[0]; if(!START_YM){ LED=l; STAR
   document.querySelector('main').innerHTML='<div style="color:var(--mut);padding:40px 16px;text-align:center">데이터를 불러오지 못했어요.<div style="font-size:12px;margin-top:8px;word-break:break-all">원인: '+esc(why)+(at&&at.indexOf(why)<0?'<br>'+esc(at.slice(0,240)):'')+'</div><button type="button" onclick="location.reload()" style="margin-top:14px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)">다시 불러오기</button></div>';
   try{ console.error(e); }catch(_){}
 });
-document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'){ pickSave(); seatSave(); viewSave(); snapSave(); } else if(XMODE&&DATA) syncPull(); });
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'){ pickSave(); seatSave(); viewSave(); snapSave(); } else if(XMODE&&DATA) syncPull().then(function(){ if(VIEW.synced) myLinkAsk(); }); });      // 돌아오면 아직 답하지 않은 체결 링크도 물음
 </script>
 <script src="tidy.js"></script>
 <script>
@@ -3178,7 +3178,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ea185f17';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='0a1818b5';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
