@@ -2102,28 +2102,29 @@ function mySave(){ lsPut({jmy:JSON.stringify(MY),jmydel:JSON.stringify(MYDEL)});
 
 /* ── 서버 동기화(Apps Script '내일지' 탭): 폰·PC 어디서 열어도 같은 체결·금액·시작 시점. 동기화 키가 맞아야 읽고 씀 ── */
 function lsNum(k){ return +lsGet(k)||0; }        // 기억해 둔 숫자(없으면 0)
-var SYNC={key:lsGet('jkey')||'',rev:lsNum('jrev'),applying:false,timer:null,busy:false,again:false,msg:''}, SSTS=lsNum('jsts'), MYCASH=lsNum('jmycash');
+var SYNC={key:lsGet('jkey')||'',rev:lsNum('jrev'),applying:false,timer:null,busy:false,again:false,msg:''}, SSTS=lsNum('jsts'), BTS=lsNum('jbts'), MYCASH=lsNum('jmycash');      // SSTS = 설정이나 현금이 바뀐 때, BTS = 현금을 손으로 맞춘 때
 function stampSettings(){ SSTS=Date.now(); lsPut({jsts:SSTS}); }
 function syncMsg(t,stop){                     // 동기화 줄의 글. stop=멈춘 까닭: 어느 탭에서든 보이게 맨 위 알림에도(다음 결과가 나올 때까지)
   SYNC.msg=t; var el=document.getElementById('my-sync-t'), top=document.getElementById('my-stop'); if(el) el.textContent=t;
   if(top&&t!=='동기화 중…'){ top.textContent=stop||''; top.hidden=!stop; setNavH(); }
 }
-function getState(){ return {v:1,trades:MY,del:MYDEL,init:AMT.init,dep:AMT.dep,cash:MYCASH,start:START_YM||null,sts:SSTS}; }
+function getState(){ return {v:1,trades:MY,del:MYDEL,init:AMT.init,dep:AMT.dep,cash:MYCASH,start:START_YM||null,sts:SSTS,bts:BTS}; }
 function mergeState(a,b){                     // a=이 기기, b=서버: 체결은 합치고(지운 것은 계속 지움), 금액·시작 시점은 더 늦게 바꾼 쪽을 따름
   var del={}; (a.del||[]).concat(b.del||[]).forEach(function(i){ del[i]=1; });
   var seen={}, tr=[]; (a.trades||[]).concat(b.trades||[]).forEach(function(t){ if(del[t.id]) return; var i=seen[t.id]; if(i==null){ seen[t.id]=tr.push(t)-1; return; } var c=t.c===1||tr[i].c===1?1:t.c||tr[i].c; if(c&&c!==tr[i].c) tr[i]=Object.assign({},tr[i],{c:c}); });      // 한쪽에서라도 현금에 넣은 체결이면 넣은 것으로(기기마다 표시가 다르면 현금이 계속 달랐음)
   tr.sort(function(x,y){ return x.id-y.id; });      // 두 기기의 차례가 다르면 열 때마다 다른 것으로 보고 서버에 또 저장했음
-  var S=(a.sts||0)>=(b.sts||0)?a:b, two={}; ((S===a?b:a).trades||[]).forEach(function(t){ if(t.c===2) two[t.id]=1; });
-  var mine=(S.trades||[]).map(function(t){ return !t.c&&two[t.id]?Object.assign({},t,{c:2}):t; }), cash=(S.cash||0)-myCashFlow(mine)+myCashFlow(tr);      // 다른 기기에서 손으로 맞춘 표시(2)는 돈이 움직인 것이 아니라 현금을 안 바꿈. 현금은 늦게 고친 쪽 것에, 다른 기기에서 넣은 체결·배당만큼을 더하거나 뺌(체결처럼 합쳐지게, 2026-12-30 Duet)
-  return {v:1,trades:tr,del:Object.keys(del).map(Number).sort(function(x,y){ return x-y; }),init:S.init==null?null:S.init,dep:S.dep==null?null:S.dep,cash:cash,start:S.start||null,sts:Math.max(a.sts||0,b.sts||0)};
+  var S=(a.sts||0)>=(b.sts||0)?a:b, ab=(a.bts||0)-(b.bts||0), C=ab>0?a:ab<0?b:S, two={};      // 현금의 바탕 C = 손으로 맞춘 때가 늦은 쪽(같으면 S). 체결만 넣어도 sts는 늦어져서, sts로 고르면 손으로 고친 현금을 모르는 기기의 옛 현금이 이겼음(2026-12-30 Duet)
+  ((C===a?b:a).trades||[]).forEach(function(t){ if(t.c===2) two[t.id]=1; });
+  var mine=(C.trades||[]).map(function(t){ return !t.c&&two[t.id]?Object.assign({},t,{c:2}):t; }), cash=(C.cash||0)-myCashFlow(mine)+myCashFlow(tr);      // 다른 기기에서 손으로 맞춘 표시(2)는 돈이 움직인 것이 아니라 현금을 안 바꿈. 현금은 C의 것에, 다른 기기에서 넣은 체결·배당만큼을 더하거나 뺌(체결처럼 합쳐지게, 2026-12-30 Duet)
+  return {v:1,trades:tr,del:Object.keys(del).map(Number).sort(function(x,y){ return x-y; }),init:S.init==null?null:S.init,dep:S.dep==null?null:S.dep,cash:cash,start:S.start||null,sts:Math.max(a.sts||0,b.sts||0),bts:Math.max(a.bts||0,b.bts||0)};
 }
 function sameState(a,b){ return JSON.stringify(a)===JSON.stringify(b); }
 function applyState(s){                       // 합친 결과를 화면·저장소에 반영(금액·시작 시점이 바뀌면 다시 계산)
   var before=[AMT.init,AMT.dep,START_YM];
   SYNC.applying=true;
-  MY=s.trades||[]; MYDEL=s.del||[]; SSTS=s.sts||0;
+  MY=s.trades||[]; MYDEL=s.del||[]; SSTS=s.sts||0; BTS=s.bts||0;
   AMT.init=s.init>0?s.init:null; AMT.dep=s.dep!=null&&s.dep>=0?s.dep:null; MYCASH=+s.cash||0;
-  lsPut({jmy:JSON.stringify(MY),jmydel:JSON.stringify(MYDEL),jsts:SSTS,jmycash:MYCASH,jinit:AMT.init,jdep:AMT.dep});
+  lsPut({jmy:JSON.stringify(MY),jmydel:JSON.stringify(MYDEL),jsts:SSTS,jbts:BTS,jmycash:MYCASH,jinit:AMT.init,jdep:AMT.dep});
   var st=s.start, ok=st&&(st===PLAN_YM||(LED0&&LED0.months[st]));
   var changed=before[0]!==AMT.init||before[1]!==AMT.dep||(ok&&st!==START_YM);
   if(changed&&LED0) applyStart(ok?st:START_YM); else renderAll();
@@ -2976,17 +2977,22 @@ function myHoldShow(open,R){                     // 아래 보유 창: 합계 ·
   var show=open.length>0||MYCASH!==0||MY.length>0; if(show) putHtml($('my-dock-t'),myDockHtml(open.length,val,val-cost,cost)); myDock(show); myTween(); myHoldBind(L);
 }
 /* 내 일지 입력칸·단추 잇기(처음 한 번) */
+function myCashHand(v){                       // 사용자가 눈으로 보고 정한 현금: 맞춘 때(BTS)를 적고, 그 금액에 이미 들어 있는 요즘 체결에 표시(2) → 뒤에 지우면 현금이 돌아오고, 합칠 때 또 빠지지 않음
+  MY.forEach(function(t){ if(!t.c&&myRecent(t)) t.c=2; }); BTS=Date.now(); lsPut({jbts:BTS}); mySave(); myCashPut(v);
+}
 function myCashSet(man){                     // 내 현금 바꾸기(만원, 부호는 단추 것): 저장 → 다른 기기로 → 다시 그림
-  MY.forEach(function(t){ if(!t.c&&myRecent(t)) t.c=2; }); mySave(); myCashPut(CASHSIGN*man*10000);      // 손으로 맞춘 금액에는 요즘 체결이 이미 들어 있으므로 표시를 붙임(2 = 손으로 맞춤) → 뒤에 지우면 현금이 돌아오고, 합칠 때 또 빠지지 않음
+  myCashHand(CASHSIGN*man*10000);
 }
 function myCashPut(v){ MYCASH=Math.round(v); lsPut({jmycash:MYCASH}); viewFree(); stampSettings(); syncSoon(); myCashShow(true); renderMy(); }      // 내 현금을 v원으로
 function wireMyCash(){                       // 내 현금 칸과 부호 단추
   var el=$('my-cash'), man=function(){ return Math.abs(Math.round(+el.value||0)); };
   $('my-cash-s').onclick=function(ev){ ev.stopPropagation(); var r=this.getBoundingClientRect(); if(ev.detail>0&&(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)) return;     // 버튼 위를 누른 경우에만 부호를 바꿈(다른 곳을 눌러 대신 눌린 클릭은 무시)
-    CASHSIGN=-CASHSIGN; cashSignSave(); myCashPut(CASHSIGN*Math.abs(MYCASH)); };      // 저장된 금액의 부호만(칸의 숫자로 하면 만원 아래가 사라졌음)
+    CASHSIGN=-CASHSIGN; cashSignSave(); myCashHand(CASHSIGN*Math.abs(MYCASH)); };      // 저장된 금액의 부호만(칸의 숫자로 하면 만원 아래가 사라졌음)
   capAmt(el);
-  el.addEventListener('input',function(){ var v=(+el.value<0?-1:CASHSIGN)*man(); $('my-cash-k').textContent=v!==0?korSigned(v):''; });
-  el.addEventListener('change',function(){ if(+el.value<0){ CASHSIGN=-1; cashSignSave(); } myCashSet(man()); });
+  var typed=false, same=function(){ if(typed&&el.value!==''&&(+el.value<0?-1:CASHSIGN)*man()===Math.trunc(MYCASH/10000)){ typed=false; myCashHand(MYCASH); } };      // 같은 금액을 다시 쳐도 '이 금액이 맞다'는 뜻(값이 같으면 change가 안 일어남). 만원 아래는 그대로
+  el.addEventListener('keydown',function(ev){ if(ev.key==='Enter') same(); }); el.addEventListener('blur',same);
+  el.addEventListener('input',function(){ typed=true; var v=(+el.value<0?-1:CASHSIGN)*man(); $('my-cash-k').textContent=v!==0?korSigned(v):''; });
+  el.addEventListener('change',function(){ typed=false; if(+el.value<0){ CASHSIGN=-1; cashSignSave(); } myCashSet(man()); });
 }
 function wireMyName(){                       // 종목명 칸: 치면 찾기, 엔터는 맨 위 것, 칸을 떠나면 목록 닫기(누를 틈 0.25초)
   var el=$('my-n'), box=$('my-ac');
@@ -3141,7 +3147,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='e0a76fd6';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='20c1f439';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
