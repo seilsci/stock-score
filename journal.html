@@ -1336,11 +1336,11 @@ function ledDep(B,amt,name){ ledMoney(B,'dep','입금',name,'',amt); }
 function ledTwo(l,r){ return '<span class="lr-2"><span>'+l+'</span>'+(r?'<span>'+r+'</span>':'')+'</span>'; }      // 왼쪽 글과 오른쪽 끝 글을 한 줄에(2026-12-31 사용자)
 function ledBuy(B,x,kind,score,a){ ledMoney(B,'buy',kind,nameUs(x),calcTxt(x)+ledTwo('+ '+feeTxt(x)+' = <b>'+won(x.amt)+'</b>','점수 '+score),-x.amt,a); }      // 산 줄. score = 점수 칩과 그 설명(수수료 줄의 오른쪽 끝)
 function ledSkip(B,x,score,a){ ledRow(B,'skip','못 삼',nameUs(x),'1주 '+pxS(x.px,x.us)+(x.us?' (≈'+won(x.one)+')':'')+' &gt; 한 종목 한도 '+won(x.per)+' → 다음 점수 순위로 넘김'+score,'0원'+ledBal(B),a); }      // 1주 값이 한 종목 한도보다 커서 못 산 줄
-function ledSell(B,x,ym,kind,px,paid){           // 판 줄: 산 기록(px = 산 가격 글, 잔액과 같은 줄에 오게 맨 앞, 2026-12-31 사용자) · 셈 · 비용 · 수익과 까닭 · 산 금액(paid)과 산 때의 점수
+function ledSell(B,x,ym,kind,px,paid){           // 판 줄: 산 기록(px = 산 가격 글, 잔액과 같은 줄에 오게 맨 앞, 2026-12-31 사용자) · 셈 · 비용(뺀 금액은 카드 오른쪽 위에 있어 안 적음) · 수익과 까닭 · 산 금액(paid)과 산 때의 점수
   if(x.us) B.usSell=true;                        // 미국을 판 것이 있음 → 양도세 설명은 줄마다 말고 맨 아래에 한 번(ledShow)
   var t=tradeOf(x.y,x.buyYm), s=scoreOf(x.y,x.buyYm)??(t?rawPct(t.score):null)??'-';
   ledMoney(B,'sell',kind,nameUs(x),'<b>구매 '+fmt(x.buyYm)+'</b> · '+px+'에 매수 · '+holdMonths(x.buyYm,ym)+'개월 보유<br>'+calcTxt(x)
-    +ledTwo('− '+feeTxt(x)+(x.tax>0?' − 거래세 '+won(x.tax)+' <span class="meta">('+(x.taxRate*100).toFixed(2)+'%)</span>':'')+(x.etfTax>0?' − ETF 매매차익세 '+won(x.etfTax)+' <span class="meta">(15.4%)</span>':'')+' = <b>'+won(x.amt)+'</b>',paid?'구매금액 '+won(paid):'')
+    +ledTwo('− '+feeTxt(x)+(x.tax>0?' − 거래세 '+won(x.tax)+' <span class="meta">('+(x.taxRate*100).toFixed(2)+'%)</span>':'')+(x.etfTax>0?' − ETF 매매차익세 '+won(x.etfTax)+' <span class="meta">(15.4%)</span>':''),paid?'구매금액 '+won(paid):'')
     +ledTwo('<span class="'+pn(x.ret)+'">수익 '+pc(x.ret)+'</span> · '+esc(REASON[x.reason]||x.reason||''),'구매 당시 점수 '+scChip(x.y,x.buyYm,x.name,t?t.score:'',s)),x.amt,{y:x.y,end:ym,buy:x.buyYm,sell:ym});
 }
 function ledShow(list,B){                        // 줄들을 화면에 넣고 누르기를 이음: 줄 → 월봉 그래프, 점수 → 나무
@@ -3192,7 +3192,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='09819b91';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='9bf666e7';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
