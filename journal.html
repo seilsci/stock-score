@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,pill,ver,fit,num,esc,tap,chart,score,cut,txt,keep,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,pill,ver,fit,num,esc,tap,chart,score,cut,txt,keep,font,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgPill(t,click){var e=document.getElementById('pg-pill');if(!t){if(e)e.remove();return;}
@@ -238,6 +238,21 @@ function myMode() {
   if (m) lsPut({ jx: on ? '1' : null });
   return on;
 }
+var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
+function fontUse(){                          // 머리에서 부름
+  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true;
+  h.classList.add('x-open'); setTimeout(function(){ h.classList.remove('x-open'); },3000);      // 화면 코드가 고장 나도 3초 뒤엔 보임
+}
+function fontCss(l){                         // 글꼴 표를 받음(link의 onload): 처음이면 바로 쓰고, 다음을 위해 적어 둠
+  l.onload=null; if(!FONT_ON) l.rel='stylesheet';
+  fetch(l.href).then(function(r){ return r.ok?r.text():''; }).then(function(t){ if(/@font-face/.test(t)&&t!==lsGet('gfcss')) lsPut({gfcss:t}); }).catch(function(){});
+}
+function fontShow(first){                    // 다 그린 뒤 부름: 글꼴이 읽히면(길어야 1.2초) first(자리 맞추기)를 하고 보임
+  var done=false, show=function(){ if(done) return; done=true; if(first) first(); document.documentElement.classList.remove('x-open'); };
+  if(!FONT_ON){ show(); return; }
+  var frame=function(f){ requestAnimationFrame(function(){ requestAnimationFrame(f); }); };      // 한 번 자리를 잡아 봐야 어느 글꼴이 드는지 앎
+  frame(function(){ document.fonts.ready.then(function(){ document.fonts.status==='loaded'?show():document.fonts.ready.then(show); }); }); setTimeout(show,1200);
+}
 function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+x[2] || 0, o, c), Math.min(+x[3] || Infinity, o, c), c, +x[5] || 0]; }
 function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
@@ -394,7 +409,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .my-auto{font-style:normal;font-size:10.5px;font-weight:700;color:var(--acc);margin-left:6px}.my-form label>em.my-auto{position:absolute;right:2px;top:0}.my-form label{position:relative}
 .my-form.h{display:none}.my-sbt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.my-sync button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-sync{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--mut);margin:-2px 0 10px}.my-sync button{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap}
-.my-rt{margin:4px 0 10px}.my-rt .my-h{margin:10px 0 6px}.my-rts{overflow-x:auto}#pane-ret.wait>div:not(#my-ret){display:none}.x-open main{visibility:hidden}
+.my-rt{margin:4px 0 10px}.my-rt .my-h{margin:10px 0 6px}.my-rts{overflow-x:auto}#pane-ret.wait>div:not(#my-ret){display:none}
 .my-mt{border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums;min-width:100%}.my-mt th{font-weight:600;color:var(--mut);padding:4px 5px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}.my-mt td{padding:5px 5px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 .my-mt th:first-child,.my-mt td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}.my-mt td.p{color:var(--buy)}.my-mt td.n{color:var(--sell)}.my-mt td.yr{font-weight:700;border-left:1px solid var(--line)}.my-mt td.na{color:var(--mut)}
 .my-bk{font-size:12px;color:var(--mut);margin-top:6px}.my-bk summary{cursor:pointer}.my-bk textarea{width:100%;height:90px;font:11px/1.4 monospace;background:var(--chip);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px;margin-top:6px}
@@ -617,9 +632,9 @@ canvas{display:block;width:100%;height:230px}
 #amt-note{text-align:left}.amt-tb{border:none;border-collapse:collapse;margin:0 auto}.amt-tb td{border:none;padding:0;text-align:left;font-size:11.5px;line-height:1.7;color:var(--mut)}
 </style>
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="theme.css?v=1223a">
+<script>fontUse()</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="fontCss(this)"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="theme.css?v=1230a">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
 <body><script>if(!myMode()||lsGet('jview')){ document.documentElement.classList.add('x-open'); setTimeout(function(){ document.documentElement.classList.remove('x-open'); },3000); }      // 일반 일지는 늘(다른 탭을 보다 새로고침하면 틀에 든 매매일지가 비쳤음, 2026-12-30 사용자), 내 일지: 저장해 둔 값으로 그릴 때까지(viewOpen, 0.1~0.3초) 일반 일지의 첫 모양이 비치지 않게. 화면 코드가 고장 나도 3초 뒤엔 보임</script>
@@ -1395,13 +1410,12 @@ function mtShow(){ document.querySelectorAll('#mt-card [data-k]').forEach(functi
 function renderMonthTable(){                 // 연도(세로) × 월(가로) 월별 수익률 표: 현재 전략 / 내 수익률 / 나스닥100 / S&P500 / 코스피
   var card=$('mt-card'); if(!rcShow(card,LED)) return;
   var NAMES={st:'현재 전략',my:'내 수익률',nq:'나스닥100',sp:'S&P500',ks:'코스피'}, my=XMODE?Object.keys(MYRM).sort():[], keys=Object.keys(NAMES).filter(function(k){ return k==='st'||(k==='my'?my.length:BENCH); });
-  if(keys.indexOf(MT_KEY)<0) MT_KEY='st';
-  if(my.length&&!MT_PICKED) MT_KEY='my';                                        // 내 일지는 단추를 누르기 전까지 내 수익률 먼저
+  MT_KEY=keys.indexOf(MT_PICKED)>=0?MT_PICKED:my.length?'my':'st';                 // 누른 표(MT_PICKED), 누르기 전까지 내 일지는 내 수익률 먼저
   var ks=ymsOf(LED), y0=+ks[0].slice(0,4), y1=+ks.pop().slice(0,4); if(my.length){ y0=Math.min(y0,+my[0].slice(0,4)); y1=Math.max(y1,+String(myThisYm()).slice(0,4)); }
   MT_SEEN[MT_KEY]=1;
   card.innerHTML=rcHead('월별 수익률 표 (%)')+'<div class="mt-tabs">'+keys.map(function(k){ return '<button data-k="'+k+'">'+NAMES[k]+'</button>'; }).join('')+'</div><div class="mt-all">'+keys.map(function(k){ return MT_SEEN[k]?mtBody(k,y0,y1):''; }).join('')+'</div>';
   onTap(card,'.mt-tabs button',function(b){                                     // 처음 누른 표만 그때 그려 더함(한꺼번에 그리면 22년 표가 폰에서 17 → 57ms)
-    var k=MT_KEY=b.dataset.k; MT_PICKED=true; if(!MT_SEEN[k]){ MT_SEEN[k]=1; card.querySelector('.mt-all').insertAdjacentHTML('beforeend',mtBody(k,y0,y1)); } mtShow();
+    var k=MT_KEY=b.dataset.k; MT_PICKED=k; if(!MT_SEEN[k]){ MT_SEEN[k]=1; card.querySelector('.mt-all').insertAdjacentHTML('beforeend',mtBody(k,y0,y1)); } mtShow();
   }); mtShow(); mtFit();
 }
 function mtFit(){ var t=document.querySelector('.mt-tabs'); if(t){ t.style.fontSize=''; pgFit(t,.5,8.5); } }      // 표 고르기 단추가 칸을 넘으면 글자를 줄여 한 줄로(여백도 글자 크기를 따라감, 2026-12-29 사용자 "글자를 줄여서 한줄로")
@@ -2430,7 +2444,7 @@ function myRecRender(open,turn){             // 구매추천 탭 그리기: 마�
   if(!R) putHtml(host,'<p class="amt-note">'+(none?'보유 종목을 입력하거나 내 현금을 넣으면 이번 달 판매·구매 추천이 나와요.':'추천을 계산하는 중… (후보·월봉을 불러오는 중이에요)')+'</p>');
   else if(putHtml(host,myRecSells(L,R)+myRecBuys(L,R)+'<p class="amt-note" style="margin:8px 0 0">잠정 추천이에요. 이달 말 종가가 확정되면 바뀔 수 있고, 후보는 점수 순으로 정해요. 종목 이름을 누르면 월봉 그래프, 점수를 누르면 점수 근거가 나와요. 매매 실행은 직접 하세요(이 화면은 추천만 해요).</p>')) myRecBind(host,L);
 }
-var MYRM={}, MT_PICKED=false;                // 내 체결로 계산한 월별 수익률 {YYYYMM: 수익률} (월별 수익률 그래프·표에서도 씀)
+var MYRM={}, MT_PICKED=null;                 // MT_PICKED 월별 표에서 누른 단추. MYRM = 내 체결로 계산한 월별 수익률 {YYYYMM: 수익률} (월별 수익률 그래프·표에서도 씀)
 function myMonthlyRet(){                       // 내 체결로 만든 월별 수익률: 월말 보유 평가금(월봉 종가·환율)과 그달 매수·매도로 계산 — 수익 = (월말 평가금 + 판 돈 − 월초 평가금 − 산 돈) ÷ (월초 평가금 + 산 돈)
   var T=MY.slice().sort(byDayId); if(!T.length) return null;
   var nowYm=myThisYm(), first=ymOfDay(T[0].d), out=[], pos={}, last={}, ti=0, prevV=0;
@@ -2852,12 +2866,15 @@ function myToBottom(){                              // 최근 거래가 맨 아�
 }
 ['touchstart','wheel'].forEach(function(t){ document.addEventListener(t,function(){ BOTTOM++; },{passive:true}); });
 function seatKey(){ return document.body.classList.contains('xrec')?'rec':$('pane-ret').hidden?SUBV:'ret'; }
+// 쪽 안에서 고른 단추들도 새로고침 뒤 그대로(2026-12-30 사용자 "나스닥100누르고 새로고침하면 내 수익률으로 옴"): 월별 표 · 월별 그래프의 해 · 매도 내역 차례와 더 보기 · 체결 목록의 해. 이 탭에서만. 새 단추를 만들면 두 함수에 함께
+function pickSave(){ try{ sessionStorage.setItem('jpick',JSON.stringify({mt:MT_PICKED,ry:RETY,rs:RETY_SEL,ss:SOLD_SORT,sl:SOLD_LIMIT,ms:MYS_SORT,my:MYJ_Y})); }catch(e){} }
+function pickBack(){ try{ var s=JSON.parse(sessionStorage.getItem('jpick')); if(!s) return; MT_PICKED=s.mt; RETY=s.ry; RETY_SEL=s.rs; if(SOLD_CMP[s.ss]) SOLD_SORT=s.ss; if(s.sl>0) SOLD_LIMIT=s.sl; if(s.ms) MYS_SORT=s.ms; MYJ_Y=s.my; }catch(e){} }
 function seatSave(){                                // 보던 자리를 이 탭에 적어 둠(떠날 때). 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
   if(!$('pane-ret')) return; var y=Math.round(window.scrollY); try{ sessionStorage.setItem('jseat',JSON.stringify({k:seatKey(),y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4})); }catch(e){}
 }
-function seatBack(){                                // 새로고침이나 뒤로 가기면 보던 자리로(2026-12-30 사용자 "어디서 새로고침하던 마지막 화면이 나와야해"). 링크로 새로 열면 탭마다 정한 자리 그대로
-  try{ var s=JSON.parse(sessionStorage.getItem('jseat')), n=performance.getEntriesByType('navigation')[0]; if(!s||n&&n.type==='navigate'||s.k!==seatKey()) return;
-    if(s.end&&XMODE&&s.k==='hist'){ myToBottom(); return; } BOTTOM++; window.scrollTo(0,s.end?document.documentElement.scrollHeight:s.y); }catch(e){}
+function seatBack(){                                // 새로고침이나 뒤로 가기면 보던 자리로(2026-12-30 사용자 "어디서 새로고침하던 마지막 화면이 나와야해"). 링크로 새로 열면 탭마다 정한 자리 그대로 → 옮겼나
+  try{ var s=JSON.parse(sessionStorage.getItem('jseat')), n=performance.getEntriesByType('navigation')[0]; if(!s||n&&n.type==='navigate'||s.k!==seatKey()) return false;
+    if(s.end&&XMODE&&s.k==='hist'){ myToBottom(); return true; } BOTTOM++; window.scrollTo(0,s.end?document.documentElement.scrollHeight:s.y); return true; }catch(e){ return false; }
 }
 document.querySelectorAll('.navtabs .ntab[data-p]').forEach(function(b){ b.onclick=function(ev){ ev.preventDefault(); showPane(b.dataset.p); }; });
 // 화면 전체를 다시 그림
@@ -2881,7 +2898,7 @@ var RSOON=0;
 function rSoon(){ if(DATA&&!START_BUSY&&!RSOON) RSOON=requestAnimationFrame(function(){ RSOON=0; if(!START_BUSY) renderAll(); }); }      // 거래 자료보다 늦게 온 점수 모델·지수: 다음 그림 앞에 한 번만 다시 그림(하나씩 올 때마다 통째로 그리지 않음)
 P_W.then(function(w){ W=w; }).catch(function(){}).then(function(){ VIEW.model=true; rSoon(); });
 function benchSet(b){ BENCH=b; if(b&&b.ksP){ BN={ks:'코스피 TR',sp:'S&P500 TR',nq:'나스닥100 TR'}; var bnE=document.getElementById('bn-note'); if(bnE) bnE.textContent='배당 포함 TR 지수, 수수료·세금 제외'; } }      // 비교 지수와 그 이름
-viewOpen(); snapOpen(); document.documentElement.classList.remove('x-open');
+pickBack(); viewOpen(); snapOpen(); fontShow(function(){ if(VIEW.shown&&!seatBack()) tabSeat(); });
 P_BEN.then(benchSet).catch(function(){}).then(function(){ VIEW.bench=true; rSoon(); });
 P_GBM.then(function(g){ G=g; SC_CACHE={}; rSoon(); }).catch(function(){});
 P_LED.then(function(l){ LED0=l; FIRST_YM=ymsOf(l)[0]; if(!VIEW.old){ LED=l; START_YM=FIRST_YM; } START_Y=FIRST_YM.slice(0,4); calcRets(); PLAN_YM=nextYmOf(ymsOf(l).pop()); })   // 장부를 못 받으면 맨 아래 catch로(예전엔 여기서 삼켜 빈 화면만 남았음)
@@ -2903,7 +2920,7 @@ P_LED.then(function(l){ LED0=l; FIRST_YM=ymsOf(l)[0]; if(!VIEW.old){ LED=l; STAR
   document.querySelector('main').innerHTML='<div style="color:var(--mut);padding:40px 16px;text-align:center">데이터를 불러오지 못했어요.<div style="font-size:12px;margin-top:8px;word-break:break-all">원인: '+esc(why)+(at&&at.indexOf(why)<0?'<br>'+esc(at.slice(0,240)):'')+'</div><button type="button" onclick="location.reload()" style="margin-top:14px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)">다시 불러오기</button></div>';
   try{ console.error(e); }catch(_){}
 });
-document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'){ seatSave(); viewSave(); snapSave(); } else if(XMODE&&DATA) syncPull(); });
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden'){ pickSave(); seatSave(); viewSave(); snapSave(); } else if(XMODE&&DATA) syncPull(); });
 </script>
 <script defer src="tidy.js"></script>
 <script>
@@ -2917,6 +2934,6 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 </script>
 <script defer src="tk.js?v=5"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='0536362f';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='fd04c87c';verOn(PB)})();</script>
 </body>
 </html>

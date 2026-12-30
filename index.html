@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,tap,score,cut,txt,keep,stat,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,tap,score,cut,txt,keep,font,stat,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
@@ -207,6 +207,21 @@ function myMode() {
   if (m) lsPut({ jx: on ? '1' : null });
   return on;
 }
+var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
+function fontUse(){                          // 머리에서 부름
+  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true;
+  h.classList.add('x-open'); setTimeout(function(){ h.classList.remove('x-open'); },3000);      // 화면 코드가 고장 나도 3초 뒤엔 보임
+}
+function fontCss(l){                         // 글꼴 표를 받음(link의 onload): 처음이면 바로 쓰고, 다음을 위해 적어 둠
+  l.onload=null; if(!FONT_ON) l.rel='stylesheet';
+  fetch(l.href).then(function(r){ return r.ok?r.text():''; }).then(function(t){ if(/@font-face/.test(t)&&t!==lsGet('gfcss')) lsPut({gfcss:t}); }).catch(function(){});
+}
+function fontShow(first){                    // 다 그린 뒤 부름: 글꼴이 읽히면(길어야 1.2초) first(자리 맞추기)를 하고 보임
+  var done=false, show=function(){ if(done) return; done=true; if(first) first(); document.documentElement.classList.remove('x-open'); };
+  if(!FONT_ON){ show(); return; }
+  var frame=function(f){ requestAnimationFrame(function(){ requestAnimationFrame(f); }); };      // 한 번 자리를 잡아 봐야 어느 글꼴이 드는지 앎
+  frame(function(){ document.fonts.ready.then(function(){ document.fonts.status==='loaded'?show():document.fonts.ready.then(show); }); }); setTimeout(show,1200);
+}
 function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
   fetch('tools/learn/result/site_stats.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (S) {
     if (!S) return;
@@ -267,8 +282,8 @@ LITE_P.catch(function () {});
 if (!lsGet('dataChU')) { CH_P = getT(API + '?ch=1', chOf); CH_P.catch(function () {}); }
 </script>
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 theme.css → 글꼴 CSS를 다 받아야 첫 화면이 그려짐). 글꼴이 늦으면 기본 글꼴로 먼저 보임 -->
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
+<script>fontUse()</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="fontCss(this)"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{--ma:#f59e0b;--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--seg:#e9ebef;--chip:#f0f1f3;--buy:#d9363e;--sell:#2563eb}
 @media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1e24;--fg:#e8eaed;--mut:#9aa1ab;--line:#2a2f37;--seg:#22272e;--chip:#262b33;--buy:#ff6b6b;--sell:#6ea8ff}}
@@ -411,7 +426,7 @@ a{color:inherit}
 .dq .mo{margin-top:10px;text-align:center;font-size:12px;color:var(--mut)}
 .dq .mo b{color:var(--fg)}
 </style>
-<link rel="stylesheet" href="theme.css?v=1223a">
+<link rel="stylesheet" href="theme.css?v=1230a">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
 <body>
@@ -575,7 +590,7 @@ $('L').onclick = function (e) {
   var row = e.target.closest('.row'); if (!row) return;
   if (e.target.closest('.score')) { showScore(LIST[+row.dataset.i]); return; }
   SEL = LIST[+row.dataset.i]; try { sessionStorage.setItem('sel', keyOf(SEL)); } catch (e) {}
-  if (IFOLD) { IFOLD = false; foldApply(); }                                      // 품목을 누르면 접혀 있던 그래프도 다시 펼쳐서 보여 줌
+  if (IFOLD) { IFOLD = false; lsPut({ ifold: null }); foldApply(); }                                      // 품목을 누르면 접혀 있던 그래프도 다시 펼쳐서 보여 줌
   document.querySelectorAll('.row').forEach(function (x) { x.classList.toggle('sel', x === row); });
   drawChart();
 };
@@ -670,9 +685,10 @@ onTap($('rng'), 'button', function (b) {
   RNG = +b.dataset.n; lsPut({ rng: RNG }); $('cv')._hi = null; rngShow(); drawChart();
 });
 /* 그래프 접기/열기: 오른쪽 위 버튼으로만 접고 열어요(그래프를 눌러도 접히지 않음). 접은 상태는 기억하지 않고 새로 열면 항상 펼쳐진 상태 */
-var IFOLD = false;
+var IFOLD = lsGet('ifold') === '1';      // 그래프를 접어 둔 것도 기억
+if (IFOLD) foldApply();
 function foldApply() { document.querySelector('.chart').classList.toggle('folded', IFOLD); $('fold-b').textContent = IFOLD ? '열기' : '접기'; }
-$('fold-b').onclick = function () { IFOLD = !IFOLD; foldApply(); if (!IFOLD) drawChart(); };      // 펼칠 때 폭에 맞게 다시 그림
+$('fold-b').onclick = function () { IFOLD = !IFOLD; lsPut({ ifold: IFOLD ? '1' : null }); foldApply(); if (!IFOLD) drawChart(); };      // 펼칠 때 폭에 맞게 다시 그림
 
 /* ───── 점수 설명: 기준값 + 지표별 가감 = 예측값 → 순위 → 점수 (나무) ───── */
 var W = null;
@@ -786,6 +802,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script>siteStats();</script>
 <script defer src="tidy.js"></script>
 <script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='eb34eb23';verOn(PB)})();</script>
+<script>fontShow();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='4ba52678';verOn(PB)})();</script>
 </body>
 </html>

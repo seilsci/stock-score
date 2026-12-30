@@ -220,6 +220,24 @@ function myMode() {
   return on;
 }
 
+//@font 글꼴이 갈아 끼워지며 글자 자리가 흔들리지 않게(2026-12-30 사용자 "지금도 새로고침하면 자료가 흔들렸다가 제자리로와"): 기기 글꼴로 먼저 그렸다가 웹 글꼴이 읽히면 이름·점수 자리가 몇 픽셀씩 밀렸음.
+// 글꼴 표(css)를 이 기기에 두고 → 다음부터는 머리에서 바로 넣고(fontUse) → 글꼴까지 갖춘 뒤에 보임(fontShow). 처음 온 기기는 전처럼 먼저 보이고 나중에 바뀜. 가리는 모양은 theme.css의 .x-open
+var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
+function fontUse(){                          // 머리에서 부름
+  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true;
+  h.classList.add('x-open'); setTimeout(function(){ h.classList.remove('x-open'); },3000);      // 화면 코드가 고장 나도 3초 뒤엔 보임
+}
+function fontCss(l){                         // 글꼴 표를 받음(link의 onload): 처음이면 바로 쓰고, 다음을 위해 적어 둠
+  l.onload=null; if(!FONT_ON) l.rel='stylesheet';
+  fetch(l.href).then(function(r){ return r.ok?r.text():''; }).then(function(t){ if(/@font-face/.test(t)&&t!==lsGet('gfcss')) lsPut({gfcss:t}); }).catch(function(){});
+}
+function fontShow(first){                    // 다 그린 뒤 부름: 글꼴이 읽히면(길어야 1.2초) first(자리 맞추기)를 하고 보임
+  var done=false, show=function(){ if(done) return; done=true; if(first) first(); document.documentElement.classList.remove('x-open'); };
+  if(!FONT_ON){ show(); return; }
+  var frame=function(f){ requestAnimationFrame(function(){ requestAnimationFrame(f); }); };      // 한 번 자리를 잡아 봐야 어느 글꼴이 드는지 앎
+  frame(function(){ document.fonts.ready.then(function(){ document.fonts.status==='loaded'?show():document.fonts.ready.then(show); }); }); setTimeout(show,1200);
+}
+
 //@stat 장부에서 계산한 숫자(tools/learn/11_site.js → result/site_stats.json)로 화면의 [data-st] 글자를 바꿈. 파일이 없거나 깨졌으면 HTML에 적힌 값 그대로
 function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
   fetch('tools/learn/result/site_stats.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (S) {

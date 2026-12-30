@@ -56,7 +56,7 @@
 |---|---|---|
 | 서버 | apps-script/ 들어오는 곳 main · 종목 범위·칸 이름 config · 미국 ETF 목록 us_etf · 시세 받기 market · 신호 signal · 점수 score · 하루 한 번 갱신 update · 사이트 답 site · 지금 값 live · 내 일지 journal · 주문 알림 order | `node tools/test/gs_check.js`·`node tools/test/same_result.js - stock` |
 | 화면 | index.html 첫 화면 · journal.html 매매일지(내 일지 `?x=1`) · backtest.html 시험 카드 — 셈 → 그리기 → 누르기 연결, 파일 안 구역 제목(`/* ── … */`) 아래에. 따로 둔 파일: 모양 theme.css · 오른쪽 아래 ▲▼ fab.js(세 쪽 모두) · 설명 글을 문장마다 줄바꿈 tidy.js(첫 화면·일지) · 미국 종목 이름 뒤 티커 tk.js(일지) | `node tools/dev/pages.js`·`node tools/test/page_fail.js` |
-| 두 쪽이 같이 쓰는 화면 코드 | 페이지에 베끼지 않고 tools/pages/local.js의 `//@이름` 구역에: 점수 풀이·설명 나무 score · 큰 자료 잘라 쓰기 cut · 글자 txt · 이 기기에 기억하기 keep · 장부 숫자 채우기 stat · 색 css · 월봉 붓질·값 상자 bar · 새 판 확인 켜기 chk | `node tools/test/score_same.js`(서버 = 화면 = 학습 점수) |
+| 두 쪽이 같이 쓰는 화면 코드 | 페이지에 베끼지 않고 tools/pages/local.js의 `//@이름` 구역에: 점수 풀이·설명 나무 score · 큰 자료 잘라 쓰기 cut · 글자 txt · 이 기기에 기억하기 keep · 글꼴을 갖춘 뒤 보이기 font · 장부 숫자 채우기 stat · 색 css · 월봉 붓질·값 상자 bar · 새 판 확인 켜기 chk | `node tools/test/score_same.js`(서버 = 화면 = 학습 점수) |
 | 여러 저장소 공통 | apps-common/ 5개·tools/pages/common.js·훅·시험·배포 도구 — 원본은 household-ledger라 여기서 고치지 않음 | |
 | 학습·시험 / 자동 주문(멈춤) | tools/learn/(PC에서만, 새 시험은 스킬 stock-experiment) / tools/kiwoom/(notes/06) | 사는 금액 나누기는 `node tools/test/alloc_same.js`(매매일지 = 백테스트) |
 - 배포: main push → Actions(deploy-apps-script.yml → tools/deploy/gas.js, 업무일지까지 여섯 서버 공통)가 같은 웹 앱 주소로 새 버전을 올리고 불러 확인, 안 되면 앞 판으로 되돌림. 붙여넣기·배포 안내 안 함. `gh api repos/seilsci/stock-score/actions/runs?per_page=1`로 확인. 수동: mode=check(지금 버전 번호·편집기와 비교)·pull(편집기 → 저장소)·back(주식=버전 → 그 버전으로 되돌림). 편집기에서 고친 것이 있으면 배포가 멈춤 → 먼저 pull. Secrets는 CLASPRC_JSON·SCRIPT_ID·DEPLOYMENT_ID. 웹 앱 액세스는 "모든 사용자".
@@ -70,7 +70,7 @@
 ## 화면
 - 새 페이지: 글꼴 줄(preconnect·preload, journal.html 머리 그대로 — theme.css는 12/14부터 글꼴을 안 부름)·맨 앞 공통 코드 자리(`/*@common err,ver,num,esc,txt,chk */`, backtest.html 4째 줄 꼴 — 구역 이름만 고르면 page_ver.py가 채움. 오류 상자·다시 시도·새 판·쉼표·그래프 고르기 원본은 household-ledger tools/pages/common.js라 여기서 안 고침).
 - 페이지·공용 js·css를 고치면 커밋 전 `python3 tools/pages/page_ver.py index.html journal.html backtest.html`(공통 코드·판 번호 → 열린 화면이 새 판으로, pages.js가 검사). 새 페이지엔 맨 끝 새 판 확인 줄(`verOn(PB)`, index.html 것 그대로)도.
-- 자료 받기는 실패 때 1.5초 뒤 2번 더 + 원인·다시 불러오기 단추, 돌아오면 5분 지난 것만 새로(index getT·journal fetchJ, notes/09). 매매일지의 장부 다섯 파일은 받아 둔 것(상자 `jkept`)으로 먼저 그리고 뒤에서 확인(`keptJ`·`keptChk`, 다섯을 한 벌로만 바꿈 — 받아 둔 것을 no-cache·reload로 확인하지 말 것: 끊기면 지워짐, notes/09 맨 아래). 어느 탭이든 새로고침하면 보던 모습·자리 그대로 먼저, 다 오면 한 번만 바꿈(내 일지 `jview`, 일반 일지 `jsnap-`, 자리 `jseat`) — 새 칸을 만들면 `SNAP_IDS`(일반)나 `viewSave`(내 일지)에도.
+- 자료 받기는 실패 때 1.5초 뒤 2번 더 + 원인·다시 불러오기 단추, 돌아오면 5분 지난 것만 새로(index getT·journal fetchJ, notes/09). 매매일지의 장부 다섯 파일은 받아 둔 것(상자 `jkept`)으로 먼저 그리고 뒤에서 확인(`keptJ`·`keptChk`, 다섯을 한 벌로만 바꿈 — 받아 둔 것을 no-cache·reload로 확인하지 말 것: 끊기면 지워짐, notes/09 맨 아래). 어느 탭이든 새로고침하면 보던 모습·자리 그대로 먼저, 다 오면 한 번만 바꿈(내 일지 `jview`, 일반 일지 `jsnap-`, 자리 `jseat`) — 새 칸을 만들면 `SNAP_IDS`(일반)나 `viewSave`(내 일지), 고르는 단추면 `pickSave`에도.
 
 ## 지금 (2026-12-27)
 - 규칙 한 줄(자세히 notes/13): 월봉 10이평 돌파 후보 → 점수 상위 4종목 균등 구매(네 자리가 안 차면 비싼 종목도 1주만 사서 채움) → 한국 6이평·미국 10이평 아래 유예 2달 등으로 판매. 현실 기대 연 +10~14%. 2026-11부터 실제 구매는 tools/learn/pins.json에 고정.

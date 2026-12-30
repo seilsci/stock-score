@@ -44,3 +44,5 @@ div.navtabs:not(.tabs){margin:-16px -16px 12px !important;padding:10px 16px 0 !i
 .jf-c,#amt-card,#pane-log .nav,#sum-card,#hold-panel,#sold-list{border-top:none !important}   /* 매매방법·거래내역·매도 거래 내역 화면의 굵은 검은 줄 없앰(탭 밑줄·제목 줄은 유지) */
 .navtabs ~ h1{margin-top:-2px !important;padding-bottom:13px !important}   /* 제목을 위 탭 줄과 아래 이중 줄 사이 가운데에 */
 .jf-foot{margin:8px 0 0 !important;padding-bottom:8px !important}   /* 맨 아래 문구를 위 줄과 아래 줄 사이 가운데로 */
+/* 그릴 것(보던 모습·글꼴)을 갖출 때까지 가림: 매매일지 snapOpen·viewOpen, 공통 fontUse */
+.x-open main,.x-open #my-dock{visibility:hidden}
