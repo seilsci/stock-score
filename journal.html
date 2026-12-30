@@ -2111,9 +2111,11 @@ function syncMsg(t,stop){                     // 동기화 줄의 글. stop=멈�
 function getState(){ return {v:1,trades:MY,del:MYDEL,init:AMT.init,dep:AMT.dep,cash:MYCASH,start:START_YM||null,sts:SSTS}; }
 function mergeState(a,b){                     // a=이 기기, b=서버: 체결은 합치고(지운 것은 계속 지움), 금액·시작 시점은 더 늦게 바꾼 쪽을 따름
   var del={}; (a.del||[]).concat(b.del||[]).forEach(function(i){ del[i]=1; });
-  var seen={}, tr=[]; (a.trades||[]).concat(b.trades||[]).forEach(function(t){ if(del[t.id]) return; var i=seen[t.id]; if(i==null){ seen[t.id]=tr.push(t)-1; return; } if(t.c&&!tr[i].c) tr[i]=Object.assign({},tr[i],{c:1}); });      // 한쪽에서라도 현금에 넣은 체결이면 넣은 것으로(기기마다 표시가 다르면 현금이 계속 달랐음)
-  var S=(a.sts||0)>=(b.sts||0)?a:b, cash=(S.cash||0)-myCashFlow(S.trades||[])+myCashFlow(tr);      // 현금은 늦게 고친 쪽 것에, 다른 기기에서 넣은 체결·배당만큼을 더하거나 뺌(체결처럼 합쳐지게, 2026-12-30 Duet)
-  return {v:1,trades:tr,del:Object.keys(del).map(Number),init:S.init==null?null:S.init,dep:S.dep==null?null:S.dep,cash:cash,start:S.start||null,sts:Math.max(a.sts||0,b.sts||0)};
+  var seen={}, tr=[]; (a.trades||[]).concat(b.trades||[]).forEach(function(t){ if(del[t.id]) return; var i=seen[t.id]; if(i==null){ seen[t.id]=tr.push(t)-1; return; } var c=t.c===1||tr[i].c===1?1:t.c||tr[i].c; if(c&&c!==tr[i].c) tr[i]=Object.assign({},tr[i],{c:c}); });      // 한쪽에서라도 현금에 넣은 체결이면 넣은 것으로(기기마다 표시가 다르면 현금이 계속 달랐음)
+  tr.sort(function(x,y){ return x.id-y.id; });      // 두 기기의 차례가 다르면 열 때마다 다른 것으로 보고 서버에 또 저장했음
+  var S=(a.sts||0)>=(b.sts||0)?a:b, two={}; ((S===a?b:a).trades||[]).forEach(function(t){ if(t.c===2) two[t.id]=1; });
+  var mine=(S.trades||[]).map(function(t){ return !t.c&&two[t.id]?Object.assign({},t,{c:2}):t; }), cash=(S.cash||0)-myCashFlow(mine)+myCashFlow(tr);      // 다른 기기에서 손으로 맞춘 표시(2)는 돈이 움직인 것이 아니라 현금을 안 바꿈. 현금은 늦게 고친 쪽 것에, 다른 기기에서 넣은 체결·배당만큼을 더하거나 뺌(체결처럼 합쳐지게, 2026-12-30 Duet)
+  return {v:1,trades:tr,del:Object.keys(del).map(Number).sort(function(x,y){ return x-y; }),init:S.init==null?null:S.init,dep:S.dep==null?null:S.dep,cash:cash,start:S.start||null,sts:Math.max(a.sts||0,b.sts||0)};
 }
 function sameState(a,b){ return JSON.stringify(a)===JSON.stringify(b); }
 function applyState(s){                       // 합친 결과를 화면·저장소에 반영(금액·시작 시점이 바뀌면 다시 계산)
@@ -2305,7 +2307,7 @@ function myDivPay(e,amt,day){ myPush([{id:Date.now(),d:day,side:'D',name:e.name,
 function myCashOf(t){                         // 체결 하나로 내 현금이 달라지는 금액(원): 산 것은 −(값+수수료), 판 것은 값−수수료−세금, 배당은 입금액
   if(t.side==='D') return +t.amt||0; var a=myAmt(t), f=t.fee||0; return Math.round(t.side==='B'?-(a+f):a-f-(t.tax||0));
 }
-function myCashFlow(L){                       // 표시 c가 있는 체결들이 내 현금을 바꾼 합. 두 기기에서 같은 배당(ex)을 넣었으면 나중 것 하나만
+function myCashFlow(L){                       // 표시 c가 있는 체결들이 내 현금을 바꾼 합(1 = 넣을 때 저절로, 2 = 현금을 손으로 맞출 때 이미 있던 것). 두 기기에서 같은 배당(ex)을 넣었으면 나중 것 하나만
   var M={}; L.forEach(function(t){ if(!t.c) return; var k=t.side==='D'&&t.ex||'#'+t.id; if(!M[k]||t.id>M[k].id) M[k]=t; }); return Object.keys(M).reduce(function(s,k){ return s+myCashOf(M[k]); },0);
 }
 function myRecent(t){ return t.d>=myDay(10); }      // 요즘 체결인가(옛날 것을 뒤늦게 적을 때는 이미 현금에 들어 있음)
@@ -2842,9 +2844,17 @@ function myCardsHtml(T,noHead){                  // 카드 보기: 매매일지 
   return h;
 }
 function myReplace(a){                            // 체결 목록을 통째로 a로 바꿈. 없어진 체결은 지운 목록(MYDEL)에 넣음 — 안 넣으면 다른 기기와 합칠 때 되살아남
-  var keep={}, had={}; myIds(myTake(myNum(a))).forEach(function(t){ keep[t.id]=1; }); MY.forEach(function(t){ if(t.c) had[t.id]=1; });
+  var keep={}; myIds(myNum(a)).forEach(function(t){ keep[t.id]=1; }); myMarks(a);
   MYDEL=MYDEL.concat(MY.map(function(t){ return t.id; })).filter(function(d,i,all){ return !keep[d]&&all.indexOf(d)===i; });
-  a.forEach(function(t){ delete t.c; if(had[t.id]) t.c=1; }); MY=a; stampSettings(); mySave(); renderMy();      // 현금은 지금 이 기기 것 그대로: 여기서 현금에 넣은 체결만 표시를 남기고, 고친 때를 적어 다른 기기도 이 현금을 따르게(2026-12-30 Duet: 두 기기 현금이 달라졌음)
+  MY=a; stampSettings(); mySave(); renderMy();      // 현금은 지금 이 기기 것 그대로 두고, 고친 때를 적어 다른 기기도 이 현금을 따르게(2026-12-30 Duet: 두 기기 현금이 달라졌음)
+}
+function myMarks(a){                          // 바꿔 넣을 체결 a에 지금 체결의 현금 표시(c)만 옮김: 같은 번호 것부터, 없으면 없어질 체결 가운데 내용이 같은 것에서 개수만큼
+  var now={}, ids={}, pool={}; a.forEach(function(t){ ids[t.id]=1; }); MY.forEach(function(t){ now[t.id]=t; if(!ids[t.id]) (pool[mySig(t)]=pool[mySig(t)]||[]).push(t); });
+  a.forEach(function(t){ var q=pool[mySig(t)], f=now[t.id]||(q&&q.shift()); delete t.c; if(f&&f.c) t.c=f.c; });
+}
+function myNew(a){                            // 가져온 체결 a 가운데 지금 없는 것만: 번호가 같은 것을 먼저 짝지어 빼고, 남은 것은 내용이 같은 개수만큼 건너뜀(같은 값으로 두 번 산 것도 맞게, 2026-12-30 Duet)
+  var got={}, now={}, n={}; a.forEach(function(t){ got[t.id]=1; }); MY.forEach(function(t){ now[t.id]=1; if(!got[t.id]) n[mySig(t)]=(n[mySig(t)]||0)+1; });
+  return a.filter(function(t){ if(now[t.id]) return false; var k=mySig(t); if(n[k]>0){ n[k]--; return false; } return true; });
 }
 /* 밖에서 가져온 체결(백업·링크)의 번호: 같은 글을 두 기기에서 각각 가져와도 같은 번호가 되게 시각이 아니라 글에서 만듦 → 합칠 때 하나로 보임(2026-12-30 Duet) */
 function mySig(t){ return [t.d,myKey(t),t.side,t.qty,t.px,t.amt||0].join('|'); }      // 체결의 내용(날짜·종목·종류·수량·가격·금액)
@@ -2854,13 +2864,8 @@ function myNum(L){                            // 번호가 없는 체결에 번�
 function myIds(L){                            // 전에 지운 번호(다른 기기·서버의 지운 목록에도 남아 있어 그대로 되살리면 합칠 때 다시 지워짐)나 겹치는 번호는 0.01씩 더함: 옛 번호 바로 뒤라 같은 날의 차례도 그대로(평단·실현손익이 안 바뀜)
   var used={}; MYDEL.forEach(function(d){ used[d]=1; }); L.forEach(function(t){ while(used[t.id]) t.id=Math.round(t.id*100+1)/100; used[t.id]=1; }); return L;
 }
-function myTake(L){                           // 지운 번호의 체결인데 내용이 같은 것을 다시 넣어 두었으면 그 번호를 이어받음(현금에 넣은 표시 c가 떨어지지 않게)
-  var gone={}, by={}; MYDEL.forEach(function(d){ gone[d]=1; }); L.forEach(function(t){ by['#'+t.id]=1; }); MY.forEach(function(t){ if(!by['#'+t.id]) (by[mySig(t)]=by[mySig(t)]||[]).push(t.id); });
-  L.forEach(function(t){ var q=gone[t.id]&&by[mySig(t)]; if(q&&q.length) t.id=q.shift(); }); return L;
-}
 function myMerge(a,cash){                         // 체결 목록 a를 지금 것에 더함(cash = 링크로 받은 새 체결이라 내 현금에도, 백업에서 가져온 것은 현금을 안 건드림)(같은 번호거나 날짜·종목·종류·수량·가격·금액이 같은 건 건너뜀). 더한 건수를 돌려줌
-  var have={}, ids={}; MY.forEach(function(t){ have[mySig(t)]=1; ids[t.id]=1; }); myNum(a);
-  var add=myIds(a.filter(function(t){ return t&&t.d&&t.side&&!ids[t.id]&&!have[mySig(t)]; }));
+  var add=myIds(myNew(myNum(a).filter(function(t){ return t&&t.d&&t.side; })));
   if(!add.length){ alert('새로 더할 체결이 없어요(이미 들어 있어요).'); return 0; }
   var v=cash?add.filter(myRecent).reduce(function(s,t){ return s+myCashOf(t); },0):0;
   if(!confirm('새 체결 '+add.length+'건을 지금 '+MY.length+'건에 더할까요?'+(v?'\n내 현금 '+won(Math.abs(v))+(v<0?'이 빠져요.':'이 늘어요.'):''))) return 0;
@@ -2972,7 +2977,7 @@ function myHoldShow(open,R){                     // 아래 보유 창: 합계 ·
 }
 /* 내 일지 입력칸·단추 잇기(처음 한 번) */
 function myCashSet(man){                     // 내 현금 바꾸기(만원, 부호는 단추 것): 저장 → 다른 기기로 → 다시 그림
-  myCashPut(CASHSIGN*man*10000);
+  MY.forEach(function(t){ if(!t.c&&myRecent(t)) t.c=2; }); mySave(); myCashPut(CASHSIGN*man*10000);      // 손으로 맞춘 금액에는 요즘 체결이 이미 들어 있으므로 표시를 붙임(2 = 손으로 맞춤) → 뒤에 지우면 현금이 돌아오고, 합칠 때 또 빠지지 않음
 }
 function myCashPut(v){ MYCASH=Math.round(v); lsPut({jmycash:MYCASH}); viewFree(); stampSettings(); syncSoon(); myCashShow(true); renderMy(); }      // 내 현금을 v원으로
 function wireMyCash(){                       // 내 현금 칸과 부호 단추
@@ -3136,7 +3141,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='dcdcd9bd';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='e0a76fd6';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
