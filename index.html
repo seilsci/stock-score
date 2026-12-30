@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,wide,num,esc,tap,score,cut,txt,keep,font,stat,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,wide,num,esc,tap,score,cut,txt,keep,font,seat,stat,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
@@ -210,8 +210,8 @@ function myMode() {
 }
 var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
 var FONT_HOLD=null, FONT_END=null;           // 그리기를 막아 두는 것 둘: 글꼴 css(fontHold) · 쪽 끝까지 읽기(#page-end)
-function fontOpen(){                         // 가린 것과 막아 둔 것을 모두 풀어 보임. js 파일 하나가 늦으면 쪽 끝을 못 읽어 #page-end가 안 풀리므로 그것도 치움(2026-12-30 Duet: 6초 늦으면 화면도 6초 늦었음)
-  document.documentElement.classList.remove('x-open'); [FONT_HOLD,FONT_END].forEach(function(l){ if(l) l.remove(); });
+function fontOpen(late){                     // 가린 것과 글꼴 막음을 풀어 보임. late = 3초가 지나도 못 보인 때(setTimeout에서): js 파일 하나가 늦으면 쪽 끝을 못 읽어 #page-end가 안 풀리므로 그것도 치움(2026-12-30 Duet: 6초 늦으면 화면도 6초 늦었음)
+  document.documentElement.classList.remove('x-open'); if(FONT_HOLD) FONT_HOLD.remove(); if(late===true&&FONT_END) FONT_END.remove();
 }
 function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U = 주소들)이 다 올 때까지 그리기를 막음 → 그동안 새로고침 전 화면이 그대로 남음. 내용을 숨기고 기다리면(visibility·display) 숨긴 만큼 빈 화면이 나옴(2026-12-30 사용자 "빈 화면 갔다가 그려짐")
   if(!U.length) return;
@@ -221,7 +221,7 @@ function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U
 function fontUse(){                          // 머리에서 부름
   var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true; fontHold(fontPre(s.sheet.cssRules));
   var l=FONT_END=document.createElement('link'); l.rel='expect'; l.href='#page-end'; l.setAttribute('blocking','render'); document.head.appendChild(l);
-  h.classList.add('x-open'); setTimeout(fontOpen,3000);      // 화면 코드가 고장 나거나 파일이 늦어도 3초 뒤엔 보임
+  h.classList.add('x-open'); setTimeout(fontOpen,3000,true);      // 화면 코드가 고장 나거나 파일이 늦어도 3초 뒤엔 보임
 }
 function fontCss(l){                         // 글꼴 표를 받음(link의 onload): 처음이면 바로 쓰고, 다음을 위해 적어 둠
   l.onload=null; if(!FONT_ON) l.rel='stylesheet';
@@ -234,8 +234,8 @@ function fontPre(R){                         // 지난번에 쓴 글꼴 조각(�
   fontList().forEach(function(f,i){ if(U.indexOf(fontKey(f))<0) return; f.load().catch(function(){}); var m=R[i]&&/url\("?([^")]+)/.exec(R[i].style.getPropertyValue('src')); if(m) out.push(m[1]); });
   return out;
 }
-function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠. 아직 받는 중인 것도(빼면 다음에 안 기다려 빈 화면이 나왔음, 2026-12-30 Duet)
-  if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return /^load/.test(f.status); }).map(fontKey))});
+function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠. 아직 받는 중인 것도(빼면 다음에 안 기다려 빈 화면이 나왔음, 2026-12-30 Duet) — 떠나는 순간 받던 것은 'error'로 바뀌어 있어 부른 적이 있는 것은 모두
+  if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return f.status!=='unloaded'; }).map(fontKey))});
 }
 function fontShow(first){                    // 다 그린 뒤 부름: 드는 글꼴이 다 읽혔으면 바로, 아니면 읽힐 때(길어야 1.2초) first(자리 맞추기)를 하고 보임
   var done=false, show=function(){ if(done) return; done=true; if(first) first(); var d=document.getElementById('my-dock'); if(d) d.parentNode.insertBefore(d,d.nextSibling);      // 숨겨 둔 큰 창은 보이는 순간 아래가 덜 칠해져 잘려 보였음(2026-12-30 사용자) → 새로 올리면 다 칠한 뒤 보임
@@ -246,6 +246,13 @@ function fontShow(first){                    // 다 그린 뒤 부름: 드는 �
     if(!L.length) show(); else Promise.all(L.map(function(f){ return f.loaded.catch(function(){}); })).then(function(){ if(!done) wait(); }); };
   wait(); setTimeout(show,1200);
 }
+function seatPut(name,k){                    // 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
+  var y=Math.round(window.scrollY); try{ sessionStorage.setItem(name,JSON.stringify({k:k,y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4})); }catch(e){}
+}
+function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 {k, y, end}, 아니면 null(링크로 새로 열면 처음 자리)
+  try{ var s=JSON.parse(sessionStorage.getItem(name)), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s; }catch(e){ return null; }
+}
+function seatGo(s){ window.scrollTo(0,s.end?document.documentElement.scrollHeight:s.y); }
 function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
   fetch('tools/learn/result/site_stats.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (S) {
     if (!S) return;
@@ -700,6 +707,11 @@ $('cv').addEventListener('pointerleave', function (ev) { if (ev.pointerType === 
 document.addEventListener('pointerdown', function (e) { if (e.target.tagName !== 'CANVAS' && e.pointerType !== 'touch') hideTip(); });
 // 기간 단추: 월봉 3년(36)·10년(120)·2003년부터 전체
 // 새로고침해도 보던 종목과 그래프 기간 그대로(2026-12-30 사용자 "어디서 새로고침하던 마지막 화면이 나와야해"): 고른 종목은 이 탭에서만, 기간은 이 기기에
+var SEAT_WAIT = false;                    // 자료가 없어 자리를 못 되돌림 → 처음 그린 뒤에
+function seatBack() {                     // 새로고침이나 뒤로 가기면 보던 자리로(그 사이 옮겼으면 그대로 둠)
+  SEAT_WAIT = !DATA; var s = DATA && seatGet('iseat', ''); if (s && !window.scrollY) seatGo(s);
+}
+history.scrollRestoration = 'manual'; document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') seatPut('iseat', ''); });
 function selLast() { try { return sessionStorage.getItem('sel'); } catch (e) { return null; } }
 var RNG = +lsGet('rng') || 36; rngShow();
 function rngShow() {      // 기간 단추와 그래프 아래 글
@@ -795,7 +807,7 @@ function loadLite(p) {
     LITE_LOADING = false; loadedAt = Date.now();
     if (t === LT && DATA) { var u = document.getElementById('upd'); u.textContent = u.textContent.replace(' · 새 데이터 확인 중…', '').replace(' (새로고침 실패, 지난 데이터)', ''); }
     else {
-      DATA = d; LT = t; render();
+      DATA = d; LT = t; render(); if (SEAT_WAIT) seatBack();
       lsPut({ dataLite: t });
     }
     if (!CH_LOADING && JSON.stringify(d.updated) !== CHU) loadCharts();       // 차트는 시트가 새로 갱신됐을 때만 다시 받음(받는 중이면 그대로)
@@ -827,8 +839,8 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script>siteStats();</script>
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
-<script>fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='395ae21e';verOn(PB)})();</script>
+<script>fontShow(seatBack);</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='7aff06cf';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
