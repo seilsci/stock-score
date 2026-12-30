@@ -240,7 +240,10 @@ function myMode() {
   return on;
 }
 var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
-var FONT_HOLD=null;                          // 그리기를 막아 두는 css(fontHold). fontShow가 치우면 바로 그려짐
+var FONT_HOLD=null, FONT_END=null;           // 그리기를 막아 두는 것 둘: 글꼴 css(fontHold) · 쪽 끝까지 읽기(#page-end)
+function fontOpen(){                         // 가린 것과 막아 둔 것을 모두 풀어 보임. js 파일 하나가 늦으면 쪽 끝을 못 읽어 #page-end가 안 풀리므로 그것도 치움(2026-12-30 Duet: 6초 늦으면 화면도 6초 늦었음)
+  document.documentElement.classList.remove('x-open'); [FONT_HOLD,FONT_END].forEach(function(l){ if(l) l.remove(); });
+}
 function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U = 주소들)이 다 올 때까지 그리기를 막음 → 그동안 새로고침 전 화면이 그대로 남음. 내용을 숨기고 기다리면(visibility·display) 숨긴 만큼 빈 화면이 나옴(2026-12-30 사용자 "빈 화면 갔다가 그려짐")
   if(!U.length) return;
   try{ for(var n=12,u='';n--;) u=URL.createObjectURL(new Blob([u?'@import url('+u+');':U.map(function(x){ return '@import url("'+x+'");'; }).join('')],{type:'text/css'}));
@@ -248,8 +251,8 @@ function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U
 }
 function fontUse(){                          // 머리에서 부름
   var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true; fontHold(fontPre(s.sheet.cssRules));
-  var l=document.createElement('link'); l.rel='expect'; l.href='#page-end'; l.setAttribute('blocking','render'); document.head.appendChild(l);
-  h.classList.add('x-open'); setTimeout(function(){ h.classList.remove('x-open'); },3000);      // 화면 코드가 고장 나도 3초 뒤엔 보임
+  var l=FONT_END=document.createElement('link'); l.rel='expect'; l.href='#page-end'; l.setAttribute('blocking','render'); document.head.appendChild(l);
+  h.classList.add('x-open'); setTimeout(fontOpen,3000);      // 화면 코드가 고장 나거나 파일이 늦어도 3초 뒤엔 보임
 }
 function fontCss(l){                         // 글꼴 표를 받음(link의 onload): 처음이면 바로 쓰고, 다음을 위해 적어 둠
   l.onload=null; if(!FONT_ON) l.rel='stylesheet';
@@ -262,12 +265,12 @@ function fontPre(R){                         // 지난번에 쓴 글꼴 조각(�
   fontList().forEach(function(f,i){ if(U.indexOf(fontKey(f))<0) return; f.load().catch(function(){}); var m=R[i]&&/url\("?([^")]+)/.exec(R[i].style.getPropertyValue('src')); if(m) out.push(m[1]); });
   return out;
 }
-function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠
-  if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return f.status==='loaded'; }).map(fontKey))});
+function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠. 아직 받는 중인 것도(빼면 다음에 안 기다려 빈 화면이 나왔음, 2026-12-30 Duet)
+  if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return /^load/.test(f.status); }).map(fontKey))});
 }
 function fontShow(first){                    // 다 그린 뒤 부름: 드는 글꼴이 다 읽혔으면 바로, 아니면 읽힐 때(길어야 1.2초) first(자리 맞추기)를 하고 보임
   var done=false, show=function(){ if(done) return; done=true; if(first) first(); var d=document.getElementById('my-dock'); if(d) d.parentNode.insertBefore(d,d.nextSibling);      // 숨겨 둔 큰 창은 보이는 순간 아래가 덜 칠해져 잘려 보였음(2026-12-30 사용자) → 새로 올리면 다 칠한 뒤 보임
-    document.documentElement.classList.remove('x-open'); if(FONT_HOLD) FONT_HOLD.remove(); };
+    fontOpen(); };
   if(!FONT_ON){ show(); return; }
   document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') fontKeep(); });
   var wait=function(){ document.body.offsetHeight; var L=fontList().filter(function(f){ return f.status==='loading'; });      // 자리를 한 번 잡아 봐야 어느 조각이 드는지 앎
@@ -660,7 +663,7 @@ canvas{display:block;width:100%;height:230px}
 <link rel="stylesheet" href="theme.css?v=1230b">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
-<body><script>if(!myMode()||lsGet('jview')){ document.documentElement.classList.add('x-open'); setTimeout(function(){ document.documentElement.classList.remove('x-open'); },3000); }      // 일반 일지는 늘(다른 탭을 보다 새로고침하면 틀에 든 매매일지가 비쳤음, 2026-12-30 사용자), 내 일지: 저장해 둔 값으로 그릴 때까지(viewOpen, 0.1~0.3초) 일반 일지의 첫 모양이 비치지 않게. 화면 코드가 고장 나도 3초 뒤엔 보임</script>
+<body><script>if(!myMode()||lsGet('jview')){ document.documentElement.classList.add('x-open'); setTimeout(fontOpen,3000); }      // 일반 일지는 늘(다른 탭을 보다 새로고침하면 틀에 든 매매일지가 비쳤음, 2026-12-30 사용자), 내 일지: 저장해 둔 값으로 그릴 때까지(viewOpen, 0.1~0.3초) 일반 일지의 첫 모양이 비치지 않게. 화면 코드가 고장 나도 3초 뒤엔 보임</script>
 <main>
   <div id="jump" class="jump" hidden><span id="jump-day"></span><a href="/household/">📒 가계부</a><a href="/todo/">✅ 할 일</a></div>
   <div id="topbar">
@@ -2467,8 +2470,8 @@ function myRecAsk(open){                     // 구매추천에 드는 자료(�
 }
 function myRecRender(open,turn){             // 구매추천 탭 그리기: 마감 직전 모드 · 내 현금 · 추천(없으면 까닭). turn이 아니면(여는 중) 추천은 저장해 둔 것 그대로, 저장한 것도 없으면 글 한 줄 → 자료가 하나씩 올 때마다 바뀌지 않게(2026-12-30 사용자 "먼저 그리고 데이터 들어오면 값만 전환하자", "한 2-3단계로 그려져 지금")
   var host=$('my-rec-b'), when=$('my-rec-m'), L=[], none=myRecNone(open); myPreRender(); myCashShow(); if(!turn&&VIEW.old&&host.firstChild) return;
-  var R=none||!turn?null:myRecCompute(open); VIEW.rec=none||!!R; if(none||R) when.textContent=R?fmt(R.ym)+' 말일 판단 · 같은 날 판매·구매':'';
-  if(!R) putHtml(host,'<p class="amt-note">'+(none?'보유 종목을 입력하거나 내 현금을 넣으면 이번 달 판매·구매 추천이 나와요.':'추천을 계산하는 중… (후보·월봉을 불러오는 중이에요)')+'</p>');
+  var R=none||!turn||!DATA?null:myRecCompute(open); VIEW.rec=none||!!R; if(none||R) when.textContent=R?fmt(R.ym)+' 말일 판단 · 같은 날 판매·구매':'';
+  if(!R) putHtml(host,'<p class="amt-note">'+(none?'보유 종목을 입력하거나 내 현금을 넣으면 이번 달 판매·구매 추천이 나와요.':LOST?'추천에 드는 자료를 못 받았어요. 위의 띠(↻)를 누르면 다시 받아요.':'추천을 계산하는 중… (후보·월봉을 불러오는 중이에요)')+'</p>');
   else if(putHtml(host,myRecSells(L,R)+myRecBuys(L,R)+'<p class="amt-note" style="margin:8px 0 0">잠정 추천이에요. 이달 말 종가가 확정되면 바뀔 수 있고, 후보는 점수 순으로 정해요. 종목 이름을 누르면 월봉 그래프, 점수를 누르면 점수 근거가 나와요. 매매 실행은 직접 하세요(이 화면은 추천만 해요).</p>')) myRecBind(host,L);
 }
 var MYRM={}, MT_PICKED=null;                 // MT_PICKED 월별 표에서 누른 단추. MYRM = 내 체결로 계산한 월별 수익률 {YYYYMM: 수익률} (월별 수익률 그래프·표에서도 씀)
@@ -2573,7 +2576,7 @@ function viewTurn(got){                      // 새 값으로 바꿔도 되나: 
   if(got!=='ok'&&VIEW.old){ viewStale(); return false; }
   viewFree(); return true;
 }
-function viewFree(){ if(VIEW.old) pgPill(''); VIEW.hold=VIEW.old=false; }      // 저장해 둔 값에서 벗어남(다 왔거나, 내가 체결을 고쳤거나)
+function viewFree(){ if(VIEW.old&&!LOST) pgPill(''); VIEW.hold=VIEW.old=false; }      // 저장해 둔 값에서 벗어남(다 왔거나, 내가 체결을 고쳤거나)
 function viewStale(){ pgPill('↻ '+(VIEW.t?new Date(VIEW.t+324e5).toISOString().slice(5,16).replace('T',' ')+' ':'지난번 ')+'값이에요 · 눌러서 다시',true); var e=$('pg-pill'), bar=$('topbar'); if(!bar) return; e.style.position='absolute'; e.style.top='calc(100% + 8px)'; bar.appendChild(e); }      // 최신을 못 받아 지난 값을 보이는 중(한국 시각). '나가기'와 탭을 안 가리게 붙어 다니는 탭 줄 안에 넣어, 맨 위(날짜 줄이 보일 때)에서도 내린 뒤에도 늘 그 바로 아래
 function viewLate(){ if(!VIEW.hold) return; VIEW.late=true; if(DATA&&!START_BUSY) renderMy(); else if(VIEW.old) viewStale(); }      // 20초가 지나도 안 오면 못 받은 것으로 봄
 function retBusy(){ return VIEW.touch||!!(pgChart.on&&pgChart.on.i>=0&&pgChart.on.el.isConnected); }      // 손을 대고 있거나 그래프에서 고른 칸의 값을 보는 중
@@ -2929,7 +2932,8 @@ function benchSet(b){ BENCH=b; if(b&&b.ksP){ BN={ks:'코스피 TR',sp:'S&P500 TR
 pickBack(); viewOpen(); snapOpen();
 P_BEN.then(benchSet).catch(function(){}).then(function(){ VIEW.bench=true; rSoon(); });
 P_GBM.then(function(g){ G=g; SC_CACHE={}; rSoon(); }).catch(function(){});
-P_LED.then(function(l){ LED0=l; FIRST_YM=ymsOf(l)[0]; if(!VIEW.old){ LED=l; START_YM=FIRST_YM; } START_Y=FIRST_YM.slice(0,4); calcRets(); PLAN_YM=nextYmOf(ymsOf(l).pop()); })   // 장부를 못 받으면 맨 아래 catch로(예전엔 여기서 삼켜 빈 화면만 남았음)
+P_LED.then(function(l){ LED0=l; FIRST_YM=ymsOf(l)[0]; if(!START_YM){ LED=l; START_YM=FIRST_YM; }      // 저장해 둔 값으로 열었으면 그 시작 시점 그대로(여는 중에 현금을 고치면 처음 달로 바뀌어 서버에 저장됐음, 2026-12-30 Duet)
+  START_Y=FIRST_YM.slice(0,4); calcRets(); PLAN_YM=nextYmOf(ymsOf(l).pop()); })   // 장부를 못 받으면 맨 아래 catch로(예전엔 여기서 삼켜 빈 화면만 남았음)
 .then(function(){ return P_DIV.then(function(d){ DIVS=d||{}; }).catch(function(){}); }).then(function(){ return P_TRD; }).then(function(d){ return snapWait().then(function(){ return d; }); }).then(function(d){
   DATA=d; SNAP0=d.snapshots;
   var yms=Object.keys(d.snapshots).sort();
@@ -2944,7 +2948,7 @@ P_LED.then(function(l){ LED0=l; FIRST_YM=ymsOf(l)[0]; if(!VIEW.old){ LED=l; STAR
   var pn=paneNow(); if(VIEW.shown&&(!XMODE||pn!=='ret'||VIEW.old&&!$('pane-ret').hidden)) return;      // 저장해 둔 값으로 이미 열어 둔 탭(다시 열면 읽던 자리가 맨 위로 감)
   showPane(pn); seatBack();
 }).then(keptChk).catch(function(e){ keptChk();
-  if(LOST&&(SNAP.on||XMODE&&VIEW.shown)){ viewStale(); try{ console.error(e); }catch(_){} return; }      // 기억한 화면을 보이는 중이면 그대로 두고 띠로만 알림(전엔 통째로 오류 글로 바뀌었음, 2026-12-30 Duet)
+  if(LOST&&(SNAP.on||XMODE&&VIEW.shown)){ viewStale(); if(!VIEW.old&&XMODE) renderMy(); try{ console.error(e); }catch(_){} return; }      // 기억한 화면을 보이는 중이면 그대로 두고 띠로만 알림(전엔 통째로 오류 글로 바뀌었음, 2026-12-30 Duet)
   if(VIEW.old) viewStale();   // 원인을 함께 보여 주고(스크린샷으로 알 수 있게) 다시 불러오기 단추
   var why=e&&(e.message||String(e))||'알 수 없음', at=e&&e.stack?String(e.stack).split('\n').slice(0,2).join(' / '):'';
   document.querySelector('main').innerHTML='<div style="color:var(--mut);padding:40px 16px;text-align:center">데이터를 불러오지 못했어요.<div style="font-size:12px;margin-top:8px;word-break:break-all">원인: '+esc(why)+(at&&at.indexOf(why)<0?'<br>'+esc(at.slice(0,240)):'')+'</div><button type="button" onclick="location.reload()" style="margin-top:14px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)">다시 불러오기</button></div>';
@@ -2964,9 +2968,9 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 </script>
 <script src="tk.js?v=5"></script>
 <script src="fab.js?v=1127m"></script>
-<script>fontShow(function(){ mtFit(); if(VIEW.shown&&!seatBack()) tabSeat(); });      // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
+<script>fontShow(function(){ mtFit(); myDockPad(); if(VIEW.shown&&!seatBack()) tabSeat(); });      // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='4c585762';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='fb256117';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

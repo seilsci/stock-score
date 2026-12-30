@@ -223,7 +223,10 @@ function myMode() {
 //@font 글꼴이 갈아 끼워지며 글자 자리가 흔들리지 않게(2026-12-30 사용자 "지금도 새로고침하면 자료가 흔들렸다가 제자리로와"): 기기 글꼴로 먼저 그렸다가 웹 글꼴이 읽히면 이름·점수 자리가 몇 픽셀씩 밀렸음.
 // 글꼴 표(css)를 이 기기에 두고 → 다음부터는 머리에서 바로 넣고(fontUse) → 글꼴까지 갖춘 뒤에 보임(fontShow). 처음 온 기기는 전처럼 먼저 보이고 나중에 바뀜. 가리는 모양은 theme.css의 .x-open
 var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
-var FONT_HOLD=null;                          // 그리기를 막아 두는 css(fontHold). fontShow가 치우면 바로 그려짐
+var FONT_HOLD=null, FONT_END=null;           // 그리기를 막아 두는 것 둘: 글꼴 css(fontHold) · 쪽 끝까지 읽기(#page-end)
+function fontOpen(){                         // 가린 것과 막아 둔 것을 모두 풀어 보임. js 파일 하나가 늦으면 쪽 끝을 못 읽어 #page-end가 안 풀리므로 그것도 치움(2026-12-30 Duet: 6초 늦으면 화면도 6초 늦었음)
+  document.documentElement.classList.remove('x-open'); [FONT_HOLD,FONT_END].forEach(function(l){ if(l) l.remove(); });
+}
 function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U = 주소들)이 다 올 때까지 그리기를 막음 → 그동안 새로고침 전 화면이 그대로 남음. 내용을 숨기고 기다리면(visibility·display) 숨긴 만큼 빈 화면이 나옴(2026-12-30 사용자 "빈 화면 갔다가 그려짐")
   // 브라우저가 기다려 주는 것은 '다 못 받은 css'뿐이라, 그 파일들을 부르는 css를 둠(글꼴은 css가 아니라 버려지고, 받는 것은 위 fontPre와 같은 파일이라 한 번). 글꼴 쪽이 먼저 끝나게 작은 css 몇 개를 거쳐 조금 늦게 부름
   if(!U.length) return;
@@ -233,8 +236,8 @@ function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U
 function fontUse(){                          // 머리에서 부름
   var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true; fontHold(fontPre(s.sheet.cssRules));
   // 다 읽을 때까지 한 번도 칠하지 않게(쪽 끝의 #page-end까지): 브라우저는 새 쪽을 처음 칠할 때까지 옛 화면을 두므로, 새로고침이 깜박이지 않고 바로 바뀜(2026-12-30 사용자 "새로고침하면 깜박하고 다시 화면이 돌아옴"). 모르는 브라우저는 그냥 넘어감
-  var l=document.createElement('link'); l.rel='expect'; l.href='#page-end'; l.setAttribute('blocking','render'); document.head.appendChild(l);
-  h.classList.add('x-open'); setTimeout(function(){ h.classList.remove('x-open'); },3000);      // 화면 코드가 고장 나도 3초 뒤엔 보임
+  var l=FONT_END=document.createElement('link'); l.rel='expect'; l.href='#page-end'; l.setAttribute('blocking','render'); document.head.appendChild(l);
+  h.classList.add('x-open'); setTimeout(fontOpen,3000);      // 화면 코드가 고장 나거나 파일이 늦어도 3초 뒤엔 보임
 }
 function fontCss(l){                         // 글꼴 표를 받음(link의 onload): 처음이면 바로 쓰고, 다음을 위해 적어 둠
   l.onload=null; if(!FONT_ON) l.rel='stylesheet';
@@ -247,12 +250,12 @@ function fontPre(R){                         // 지난번에 쓴 글꼴 조각(�
   fontList().forEach(function(f,i){ if(U.indexOf(fontKey(f))<0) return; f.load().catch(function(){}); var m=R[i]&&/url\("?([^")]+)/.exec(R[i].style.getPropertyValue('src')); if(m) out.push(m[1]); });
   return out;
 }
-function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠
-  if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return f.status==='loaded'; }).map(fontKey))});
+function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠. 아직 받는 중인 것도(빼면 다음에 안 기다려 빈 화면이 나왔음, 2026-12-30 Duet)
+  if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return /^load/.test(f.status); }).map(fontKey))});
 }
 function fontShow(first){                    // 다 그린 뒤 부름: 드는 글꼴이 다 읽혔으면 바로, 아니면 읽힐 때(길어야 1.2초) first(자리 맞추기)를 하고 보임
   var done=false, show=function(){ if(done) return; done=true; if(first) first(); var d=document.getElementById('my-dock'); if(d) d.parentNode.insertBefore(d,d.nextSibling);      // 숨겨 둔 큰 창은 보이는 순간 아래가 덜 칠해져 잘려 보였음(2026-12-30 사용자) → 새로 올리면 다 칠한 뒤 보임
-    document.documentElement.classList.remove('x-open'); if(FONT_HOLD) FONT_HOLD.remove(); };
+    fontOpen(); };
   if(!FONT_ON){ show(); return; }
   document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') fontKeep(); });
   var wait=function(){ document.body.offsetHeight; var L=fontList().filter(function(f){ return f.status==='loading'; });      // 자리를 한 번 잡아 봐야 어느 조각이 드는지 앎
