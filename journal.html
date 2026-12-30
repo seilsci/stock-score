@@ -1562,6 +1562,8 @@ pgWide(function(){ if(LED&&SEL_YM){ renderRetChart(); renderCumChart(); renderYe
 /* ── 이번 달(아직 구매 전) 예정 주문: 지금 사면 어떻게 사는지 ── */
 var API='https://script.google.com/macros/s/AKfycbwneUZ409vUCsLONb7sBwv7zeVeo0CGtxXfMsou-bAm6OOW4q4l1RGzQ89ZKVHQ2jyS/exec';   // 시트(Apps Script) 웹 앱: 이번 달 점수·가격 (index.html과 같은 주소)
 function apiAsk(k,v){ return fetch(API+(k?(API.indexOf('?')>=0?'&':'?')+k+'='+encodeURIComponent(v):'')).then(function(r){ return r.json(); }); }      // 시트에 묻기: apiAsk('px','005930,AAPL') → ?px=…의 답. 아무것도 안 주면 종목 목록 전체
+function krCode(c){ return /^\d[0-9A-Z]{5}$/.test(c); }      // 국내 종목 코드인가: 숫자 여섯 자리와, 새 ETF처럼 글자가 섞인 것(0195R0). 미국 코드는 숫자로 시작하지 않음
+function askCode(c){ c=String(c||'').toUpperCase().trim(); return !c?'':/^\d{6}$/.test(c)?c:krCode(c)?c+'.KS':yfCode(c); }      // 시세·배당을 서버에 물을 코드: 숫자 여섯 자리는 서버가 코스피·코스닥을 찾고, 글자가 섞인 것은 .KS
 function yfCode(c){ return String(c).replace(/[\s.]+/g,'-'); }      // 'BRK B' → 야후 코드 'BRK-B'(월봉 이름도 이 꼴)
 function uniq(a){ return a.filter(function(x,i){ return a.indexOf(x)===i; }); }      // 겹치는 것은 처음 것만
 var COSTS=null, PLAN=null, PLAN_YM=null, PLAN_BUSY=false, PLAN_ERR=null, START_BUSY=false;   // START_BUSY: 시작 시점을 바꿔 다시 계산하는 중(월봉 받는 중) — 그 사이엔 옛 장부로 그리지 않음
@@ -2177,14 +2179,14 @@ function myKey(t){ return (t.code||t.name||'').toUpperCase().replace(/\s+/g,'');
 function myAmt(t){ return t.qty*t.px*(t.cur==='USD'?t.fx:1); }
 function myBarKey(code){                       // 입력한 코드 → 월봉 자료 키(국내 6자리는 .KS/.KQ 순서로 찾음)
   if(!code) return null; var c=code.toUpperCase();
-  if(/^\d{6}$/.test(c)){ if(barsOf(c+'.KS')) return c+'.KS'; if(barsOf(c+'.KQ')) return c+'.KQ'; return null; }
+  if(krCode(c)){ if(barsOf(c+'.KS')) return c+'.KS'; if(barsOf(c+'.KQ')) return c+'.KQ'; return null; }
   if(barsOf(c)) return c; var h=yfCode(c); return h!==c&&barsOf(h)?h:null;      // 'BRK B' → 야후 코드 'BRK-B'
 }
 var MYBARS_TRY={}, MYBARS_ASK=0;                 // 이미 물어본 종목 · 답을 기다리는 수
 function myNeedBars(list){                       // 월봉이 없는 보유 종목은 시트(?hold=)에서 받아 와 다시 그림(종목마다 한 번만 시도)
   (list||[]).forEach(function(p){ var c=String(p.code||'').toUpperCase().trim(); if(!c||MYBARS_TRY[c]) return; MYBARS_TRY[c]=1; MYBARS_ASK++;
-    var yk=/^\d{6}$/.test(c)?c+'.KS':yfCode(c), wait=1;
-    myEnsureBars(yk,function(ok){ MYBARS_ASK-=wait; wait=0; if(ok||VIEW.hold) renderMy(); if(!ok) setTimeout(function(){ MYBARS_TRY[c]=0; renderMy(); },60000); }); });      // 못 받으면 1분 뒤 한 번 더
+    var yk=krCode(c)?c+'.KS':yfCode(c), wait=1;
+    myEnsureBars(yk,function(ok){ MYBARS_ASK-=wait; wait=0; if(ok||VIEW.hold) renderMy(); if(!ok&&p.qty>0) setTimeout(function(){ MYBARS_TRY[c]=0; renderMy(); },60000); }); });      // 못 받으면 1분 뒤 한 번 더(다 판 종목은 상장이 없어졌을 수 있어 되풀이하지 않음)
 }
 var MY_ETF={'TIGER 반도체TOP10레버리지':'488080.KS','TIGER 삼성전자단일종목레버리지':'0195R0.KS','TIGER SK하이닉스단일종목레버리지':'0195S0.KS'};   // 이 사이트 종목 목록에 없는 내가 샀던 ETF(코드가 숫자 6자리가 아닌 것 포함): 차트용 월봉만 따로 받음
 function myChartKey(t){ var k=myBarKey(t.code||''); if(k) return k; if(MY_ETF[t.name]) return MY_ETF[t.name]; var c=String(t.code||'').toUpperCase(); return /^[0-9A-Z]{6}$/.test(c)?c+'.KS':null; }      // 사이트 목록에 월봉이 없으면 코드로 시트에서 받아 봄(코스피 .KS → 없으면 코스닥 .KQ)
@@ -2242,9 +2244,8 @@ var MYDIV=(function(){ try{ var s=JSON.parse(lsGet('jmydiv')); if(s&&s.d) s.d=my
 function myDivClean(o,C){                     // 답에서 꼴이 맞는 것만 {코드: [[날짜, 금액]…]}(C를 주면 물은 코드만). 이상한 답을 적어 두면 다음에 열 때 멈췄음(2026-12-30 Duet)
   var out={}; if(o&&typeof o==='object'&&!Array.isArray(o)) (C||Object.keys(o)).forEach(function(c){ if(Array.isArray(o[c])) out[c]=o[c].filter(function(x){ return Array.isArray(x)&&/^\d{4}-\d\d-\d\d$/.test(x[0])&&+x[1]>0; }); }); return out;
 }
-function myDivCode(c){ c=String(c||'').toUpperCase().trim(); return !c?'':/^\d{6}$/.test(c)?c:/^\d[0-9A-Z]{5}$/.test(c)?c+'.KS':yfCode(c); }      // 서버에 물을 코드(글자가 섞인 국내 ETF는 .KS)
 function myDivAsk(){                          // 내가 산 적이 있는 종목 모두의 배당을 받음: 종목이 늘었거나 6시간이 지났을 때. 25개씩 동시에
-  var C=uniq(MY.filter(function(t){ return t.side!=='D'; }).map(function(t){ return myDivCode(t.code); }).filter(String)).sort(), k=C.join(','); if(MYDIV_ST==='wait'||(MYDIV_ST&&MYDIV.ask===k)) return; MYDIV.ask=k;
+  var C=uniq(MY.filter(function(t){ return t.side!=='D'; }).map(function(t){ return askCode(t.code); }).filter(String)).sort(), k=C.join(','); if(MYDIV_ST==='wait'||(MYDIV_ST&&MYDIV.ask===k)) return; MYDIV.ask=k;
   if(!C.length||(MYDIV.k===k&&Date.now()-MYDIV.t<216e5)){ MYDIV_ST='ok'; return; }
   var L=[]; for(var i=0;i<C.length;i+=25) L.push(C.slice(i,i+25)); MYDIV_ST='wait';
   Promise.all(L.map(function(X){ return apiAsk('div',X.join(',')).then(function(o){ return myDivClean(o,X); }).catch(function(){ return {}; }); })).then(function(A){
@@ -2257,7 +2258,7 @@ function myDivTax(us,gross){                  // 뗄 세금(원): 미국 15%. �
 function myDivHeld(T,day){ var q=0; T.forEach(function(t){ if(t.d<day) q=t.side==='B'?q+t.qty:Math.max(0,q-t.qty); }); return q; }      // 배당락 전날까지 가진 주 수(T = 한 종목의 체결, 날짜 순)
 function myDivEvents(){                       // 받은 배당 자료 × 내 체결 → 예상 배당 [{ex, d 배당락일, key, name, code, us, qty, per, gross, tax, est}]
   var K={}, out=[], today=myDay(); MY.slice().sort(byDayId).forEach(function(t){ var k=myKey(t); if(k&&t.side!=='D') (K[k]=K[k]||[]).push(t); });
-  Object.keys(K).forEach(function(k){ var T=K[k], z=T[T.length-1], c=myDivCode(z.code), us=z.cur==='USD';
+  Object.keys(K).forEach(function(k){ var T=K[k], z=T[T.length-1], c=askCode(z.code), us=z.cur==='USD';
     (MYDIV.d[c]||[]).forEach(function(e){ if(e[0]<=T[0].d||e[0]>today) return; var q=myDivHeld(T,e[0]); if(q<=1e-9) return;
       var m=us&&LED0&&LED0.months[ymOfDay(e[0])], gross=Math.round(q*e[1]*(us?(m?m.fx:myFxNow()):1)), tax=myDivTax(us,gross);
       out.push({ex:c+'|'+e[0],d:e[0],key:k,name:z.name||z.code,code:z.code,us:us,qty:q,per:e[1],gross:gross,tax:tax,est:gross-tax}); }); });
@@ -2396,18 +2397,18 @@ function myLiveDelay(){                       // 장이 열려 있으면 5초, �
   var codes=MYLIVE_CODES.split(',').filter(String); if(!codes.length) return 60000;
   var loc=function(z){ return new Date(new Date().toLocaleString('en-US',{timeZone:z})); }, kst=loc('Asia/Seoul'), ny=loc('America/New_York');
   var open=function(d,a,b){ var w=d.getDay(), m=d.getHours()*60+d.getMinutes(); return w>=1&&w<=5&&m>=a&&m<=b; };
-  var hasKR=codes.some(function(c){ return /^\d{6}$/.test(c); }), hasUS=codes.some(function(c){ return !/^\d{6}$/.test(c); });
+  var hasKR=codes.some(krCode), hasUS=codes.some(function(c){ return !krCode(c); });
   return ((hasKR&&open(kst,535,940))||(hasUS&&open(ny,565,965)))?5000:60000;
 }
 function myLiveSchedule(){ clearTimeout(MYLIVE_TIMER); MYLIVE_TIMER=MYLIVE_CODES?setTimeout(myLivePoll,myLiveDelay()):null; }
 var MYLIVE_N=0, MYLIVE_HOLD={};
 function pxAsk(k,codes){                      // 시세 묻기(k = 'live' 실시간, 'px' 직전 마감 종가) → {코드: {px, …}}. 시트에는 야후 코드로 묻고, 답은 내가 쓴 코드로도 찾아지게 덧붙임
-  return apiAsk(k,codes.map(yfCode).join(',')).then(function(o){ o=o||{}; codes.forEach(function(c){ if(!o[c]&&o[yfCode(c)]) o[c]=o[yfCode(c)]; }); return o; });
+  return apiAsk(k,codes.map(askCode).join(',')).then(function(o){ o=o||{}; codes.forEach(function(c){ if(!o[c]&&o[askCode(c)]) o[c]=o[askCode(c)]; }); return o; });
 }
 function myLivePoll(){                        // 현재가를 받음: 국내=네이버(거의 실시간), 미국=야후. 마감 직전 모드에서는 25개씩 나눠 받고, 후보(보유 아닌 종목)의 미국 시세는 4번에 한 번(장 시간이면 약 20초마다)
   if(MYLIVE_BUSY) return; if(!MYLIVE_CODES||document.visibilityState==='hidden'){ myLiveSchedule(); return; }
   MYLIVE_BUSY=true; MYLIVE_N++;
-  var codes=MYLIVE_CODES.split(',').filter(function(c){ return c&&(/^\d{6}$/.test(c)||MYLIVE_HOLD[c]||MYLIVE_N%4===1); }), asks=[];
+  var codes=MYLIVE_CODES.split(',').filter(function(c){ return c&&(krCode(c)||MYLIVE_HOLD[c]||MYLIVE_N%4===1); }), asks=[];
   for(var i=0;i<codes.length;i+=25) asks.push(pxAsk('live',codes.slice(i,i+25)).catch(function(){ return null; }));
   Promise.all(asks).then(function(rs){ MYLIVE=Object.assign.apply(null,[{},MYLIVE].concat(rs)); MYLIVE_BUSY=false; if(rs.length&&rs.every(function(r){ return r&&Object.keys(r).length; })) MYAT=Date.now(); renderMy(); myLiveSchedule(); }).catch(function(){ MYLIVE_BUSY=false; myLiveSchedule(); });
 }
@@ -2612,12 +2613,16 @@ function myRecCand(L,R,x,o){                 // 후보 한 줄: 돌파한 달 �
     sc:f?{y:x.y,buyYm:+R.dnx,name:x.name,feats:f,label:' 구매 추천, ',note:'이 점수는 후보가 <b>돌파한 달 시점 지표</b>를 최신 모델로 계산한 값으로, 사이트 점수와 같은 방식입니다. 시장 지수 관련 3개 항목은 0으로 처리됩니다.'}:null},o));
 }
 function mySellSay(x){ return {sub:esc(REASON[x.reason]||x.reason)+' · 내 원가 대비 '+pc(x.ret),right:won(x.amt)}; }      // 팔 종목의 까닭과 받을 돈
+function myRecCant(X){                       // 판단 못 하는 보유 종목: 새로 상장해 월봉이 모자란 것과, 월봉을 못 찾은 것(코드를 확인하라는 글은 이때만, 2026-12-31 Duet)
+  var none=X.some(function(p){ return !myBarKey(p.code); });
+  return recHead('k','판단 못 함'+(none?' (월봉 자료 없음)':' (상장한 지 열한 달이 안 됨)'))+recNote(X.map(function(p){ return esc(p.name||p.code)+noSc(myNoScoreText(p.code)); }).join('<br>')+(none?'<small>종목 이름을 검색해서 고르면 코드가 자동으로 채워져요</small>':''));
+}
 function myRecSells(L,R){                    // 보유 쪽: 이달 말 판매 → 유예 중 → 계속 보유 → 판단 못 함
   var P=R.P, rows=function(X,sell,o){ return X.map(function(x){ return myRecHold(L,R,x,sell,o(x)); }).join(''); };
   return recHead('s','판매 추천 (이달 말 종가 기준 · '+P.sells.length+'종목)')+rows(P.sells,true,mySellSay)      // 없으면 제목의 0종목으로만 알림(2026-12-31 사용자)
     +(P.watch.length?recHead('w','유예 중 (다음 달에도 판매 기준 이평 아래면 매도)')+rows(P.watch,false,function(){ return {sub:'지금 판매 기준 이평 아래 · 이번 달 말 종가에 따라 달라져요'}; }):'')
     +(R.keep.length?recFold('my-rec-b','k','계속 보유 ('+R.keep.length+'종목)',rows(R.keep,false,function(){ return {sub:'이번 판단에서는 팔지 않아요'}; })):'')
-    +(R.nobars.length?recHead('k','판단 못 함 (월봉 자료 없음)')+recNote(R.nobars.map(function(p){ return esc(p.name||p.code)+noSc(myNoScoreText(p.code)); }).join('<br>')+'<small>종목 이름을 검색해서 고르면 코드가 자동으로 채워져요</small>'):'');
+    +(R.nobars.length?myRecCant(R.nobars):'');
 }
 function myRecNot(L,R,t,X,why){              // 안 사는 후보 한 묶음: 제목과 종목마다 까닭 why(x)
   return X.length?recHead('k',t)+X.map(function(x){ return myRecCand(L,R,x,{sub:why(x)}); }).join(''):'';
@@ -2628,6 +2633,9 @@ function myRecBind(host,L){                  // 누르기: 줄 → 월봉 그래
   onTap(host,'.lr-sc[data-rs]',function(c,ev){ myTree(ev,L[+c.dataset.rs].sc); });
 }
 function myRecNone(open){ return !open.length&&MYCASH===0; }      // 추천할 거리가 없음(보유도 현금도 없음)
+function mySoldBars(pos){                     // 다 판 종목의 월봉도 처음에 받음: 월별 수익률의 월말 가격에 씀. 그래프를 열어 봤는지에 따라 수익률이 달라지지 않게(2026-12-31)
+  if(BARS) myNeedBars(pos.filter(function(p){ return !(p.qty>0)&&!myBarKey(p.code); }));
+}
 function myRecAsk(open){                     // 구매추천에 드는 자료(후보·월봉)를 받아 둠
   if(BARS) myNeedBars(open.filter(function(p){ return !myBarKey(p.code); }));      // 추천을 그리기 전에 물어 둠: 그린 뒤에 물으면 '판단 못 함'으로 한 번 더 바뀜
   myPreLoad(); if(!myRecNone(open)) myRecLoad(open.map(function(p){ return myBarKey(p.code); }).filter(Boolean));
@@ -2997,7 +3005,7 @@ function renderMy(){                             // 내 일지(?x=1)를 통째�
   var card=$('my-card'); if(!card) return;
   card.style.display=XMODE?'block':'none'; if(!XMODE){ myDock(false); return; }
   var R=myCalc(), open=myOpen(R); myAsk(open); myDivAsk();
-  $('my-cnt').textContent=MY.length+'건'; mySellPick(); myRecAsk(open);
+  $('my-cnt').textContent=MY.length+'건'; mySellPick(); myRecAsk(open); mySoldBars(R.pos);
   var got=myGot(open), turn=viewTurn(got); if(turn||!VIEW.old) myDivRender(); if(turn||!VIEW.old||!VIEW.list) myList(); myRecRender(open,turn); if(turn){ if(got==='ok') jumpAt(MYAT||(MYAT=Date.now())); myHoldShow(open,R); myRetRender(got); }
   try{ var sold=$('view-sold'); if(sold&&!sold.hidden) renderMySold(); }catch(e){}
 }
@@ -3185,7 +3193,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='1635692a';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ab94d44e';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
