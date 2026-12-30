@@ -278,16 +278,17 @@ function fontShow(first){                    // 다 그린 뒤 부름: 드는 �
     if(!L.length) show(); else Promise.all(L.map(function(f){ return f.loaded.catch(function(){}); })).then(function(){ if(!done) wait(); }); };
   wait(); setTimeout(show,1200);
 }
-function seatPut(name,k){                    // 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
-  var y=Math.round(window.scrollY); try{ sessionStorage.setItem(name,JSON.stringify({k:k,y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4})); }catch(e){}
+function seatTop(q){ var e=document.querySelector(q); return e?Math.round(e.getBoundingClientRect().top+window.scrollY):null; }
+function seatNow(k,marks){                   // 지금 자리 {k, y, end 맨 아래인가, m 가장 가까운 칸과 거기서 떨어진 만큼, t 적은 때}. marks(칸 고르개들)를 주면 위쪽 글이 늘거나 줄어도 그 칸을 기준으로 되돌림(안 주면 y 그대로)
+  var y=Math.round(window.scrollY), m=null; (marks||[]).forEach(function(q){ var d=seatTop(q); if(d!==null&&(!m||Math.abs(d-y)<Math.abs(m[1]))) m=[q,d-y]; });
+  return {k:k,y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4,m:y>0?m:null,t:Date.now()};      // 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
 }
-function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 {k, y, end}, 아니면 null(링크로 새로 열면 처음 자리)
-  try{ var s=JSON.parse(sessionStorage.getItem(name)), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s; }catch(e){ return null; }
+function seatPut(name,k,marks){ try{ sessionStorage.setItem(name,JSON.stringify(seatNow(k,marks))); }catch(e){} }
+function seatRead(name){ try{ return JSON.parse(sessionStorage.getItem(name)); }catch(e){ return null; } }      // 없거나 막혔거나 깨졌으면 null
+function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 자리, 아니면 null(링크로 새로 열면 처음 자리)
+  var s=seatRead(name), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s;
 }
-function seatId(){                           // 이 방문의 이름(뒤로 가기 목록의 자리마다 하나): 같은 쪽을 두 번 들렀어도 자리를 따로 기억(2026-12-30 Duet). 적을 수 없는 브라우저면 null → 자리는 브라우저에 맡김
-  try{ sessionStorage.setItem('seat-t','1'); var h=history.state||{}; if(!h.seat) history.replaceState(Object.assign({},h,{seat:Math.random().toString(36).slice(2,9)}),''); history.scrollRestoration='manual'; return history.state.seat; }catch(e){ history.scrollRestoration='auto'; return null; }      // 전에 'manual'로 둔 것이 새로고침 뒤에도 남아 있어 되돌려 놓음
-}
-function seatGo(s){ window.scrollTo(0,s.end?document.documentElement.scrollHeight:s.y); }
+function seatGo(s){ var d=s.m&&seatTop(s.m[0]); window.scrollTo(0,s.end?document.documentElement.scrollHeight:d!=null?d-s.m[1]:s.y); }
 function cssv(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
 function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+x[2] || 0, o, c), Math.min(+x[3] || Infinity, o, c), c, +x[5] || 0]; }
 function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
@@ -2022,7 +2023,7 @@ function wireAmtInputs(){
   [a,b].forEach(function(el){ capAmt(el); el.addEventListener('input',showKor); el.addEventListener('change',apply); el.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); el.blur(); } }); });
 }
 function renderStartCard(){
-  var card=document.getElementById('start-card'); if(!LED0){ card.style.display='none'; return; }
+  var card=document.getElementById('start-card'); if(!card) return; if(!LED0){ card.style.display='none'; return; }
   card.style.display='block';
   var yms=ymsOf(LED0), years=[], seen={}; if(PLAN_YM) yms.push(PLAN_YM); yms.forEach(function(ym){ var y=ym.slice(0,4); if(!seen[y]){ seen[y]=1; years.push(y); } });     // 이번 달(예정 달)도 시작 시점으로 고를 수 있게 포함
   var selY=START_Y||years[0];
@@ -2277,8 +2278,9 @@ function myAcMore(q){                           // 시트(?q=)에서 찾은 것�
   if(SYM_SRV[q]) show(SYM_SRV[q]); else apiAsk('q',q).then(function(a){ show(SYM_SRV[q]=Array.isArray(a)?a:[]); }).catch(function(){});
 }
 function myEtf(name){ return /ETF|KODEX|TIGER|KBSTAR|ARIRANG|HANARO|SOL |ACE |RISE|PLUS|KOSEF|TIMEFOLIO/i.test(name||''); }
+// 원인 글로 바뀐 화면에는 칸이 없음 → 뒤늦게 온 자료가 불러도 조용히 끝냄(아래 my-q, renderStartCard의 start-card, 2026-12-30 Duet)
 function myAutoFee(){                          // 수수료·세금 자동 계산(costs.json): 국내 수수료 0.015%·매도 거래세(연월별), 미국 수수료 0.25%+환전 0.05%(양도세는 다음 해 5월에 따로 내므로 0). 직접 고치면 그 값을 씀
-  if(!COSTS) return; var num=function(id){ return +$(id).value; }, q=num('my-q'), p=num('my-p'), us=$('my-c2').value==='USD', amt=q>0&&p>0?q*p*(us?num('my-fx')||myFxNow():1):0;
+  if(!COSTS||!$('my-q')) return; var num=function(id){ return +$(id).value; }, q=num('my-q'), p=num('my-p'), us=$('my-c2').value==='USD', amt=q>0&&p>0?q*p*(us?num('my-fx')||myFxNow():1):0;
   var put=function(id,tag,v){ var man=$(id).dataset.man; if(!man) $(id).value=amt>0&&v!=null?Math.round(v):''; $(tag).textContent=man?'직접 입력':'자동'; };
   put('my-f','my-fa',amt*feeOf(us)); put('my-t2','my-ta',MY_SIDE==='S'?amt*sellTax(us,COSTS.kr.etf_exempt&&myEtf($('my-n').value),ymOfDay($('my-d').value)||202601):null);
 }
@@ -2981,7 +2983,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='acb55a9c';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='0bc59421';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

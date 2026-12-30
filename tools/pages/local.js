@@ -266,16 +266,17 @@ function fontShow(first){                    // 다 그린 뒤 부름: 드는 �
 }
 
 //@seat 보던 자리 적고 읽기(이 탭에만): 브라우저에 맡기면 새로고침 때 짐작이 틀려 다른 자리가 먼저 비쳤음(2026-12-30 Duet, 종목 미국 탭). 쓰는 쪽은 history.scrollRestoration='manual' + 떠날 때 seatPut, 열 때 seatGet. name = 적는 이름, k = 어느 탭인가
-function seatPut(name,k){                    // 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
-  var y=Math.round(window.scrollY); try{ sessionStorage.setItem(name,JSON.stringify({k:k,y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4})); }catch(e){}
+function seatTop(q){ var e=document.querySelector(q); return e?Math.round(e.getBoundingClientRect().top+window.scrollY):null; }
+function seatNow(k,marks){                   // 지금 자리 {k, y, end 맨 아래인가, m 가장 가까운 칸과 거기서 떨어진 만큼, t 적은 때}. marks(칸 고르개들)를 주면 위쪽 글이 늘거나 줄어도 그 칸을 기준으로 되돌림(안 주면 y 그대로)
+  var y=Math.round(window.scrollY), m=null; (marks||[]).forEach(function(q){ var d=seatTop(q); if(d!==null&&(!m||Math.abs(d-y)<Math.abs(m[1]))) m=[q,d-y]; });
+  return {k:k,y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4,m:y>0?m:null,t:Date.now()};      // 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
 }
-function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 {k, y, end}, 아니면 null(링크로 새로 열면 처음 자리)
-  try{ var s=JSON.parse(sessionStorage.getItem(name)), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s; }catch(e){ return null; }
+function seatPut(name,k,marks){ try{ sessionStorage.setItem(name,JSON.stringify(seatNow(k,marks))); }catch(e){} }
+function seatRead(name){ try{ return JSON.parse(sessionStorage.getItem(name)); }catch(e){ return null; } }      // 없거나 막혔거나 깨졌으면 null
+function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 자리, 아니면 null(링크로 새로 열면 처음 자리)
+  var s=seatRead(name), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s;
 }
-function seatId(){                           // 이 방문의 이름(뒤로 가기 목록의 자리마다 하나): 같은 쪽을 두 번 들렀어도 자리를 따로 기억(2026-12-30 Duet). 적을 수 없는 브라우저면 null → 자리는 브라우저에 맡김
-  try{ sessionStorage.setItem('seat-t','1'); var h=history.state||{}; if(!h.seat) history.replaceState(Object.assign({},h,{seat:Math.random().toString(36).slice(2,9)}),''); history.scrollRestoration='manual'; return history.state.seat; }catch(e){ history.scrollRestoration='auto'; return null; }      // 전에 'manual'로 둔 것이 새로고침 뒤에도 남아 있어 되돌려 놓음
-}
-function seatGo(s){ window.scrollTo(0,s.end?document.documentElement.scrollHeight:s.y); }
+function seatGo(s){ var d=s.m&&seatTop(s.m[0]); window.scrollTo(0,s.end?document.documentElement.scrollHeight:d!=null?d-s.m[1]:s.y); }
 
 //@stat 장부에서 계산한 숫자(tools/learn/11_site.js → result/site_stats.json)로 화면의 [data-st] 글자를 바꿈. 파일이 없거나 깨졌으면 HTML에 적힌 값 그대로
 function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
