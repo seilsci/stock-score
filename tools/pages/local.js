@@ -271,7 +271,8 @@ function seatNow(k,marks){                   // 지금 자리 {k, y, end 맨 아
   var y=Math.round(window.scrollY), m=null; (marks||[]).forEach(function(q){ var d=seatTop(q); if(d!==null&&(!m||Math.abs(d-y)<Math.abs(m[1]))) m=[q,d-y]; });
   return {k:k,y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4,m:y>0?m:null,t:Date.now()};      // 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
 }
-function seatPut(name,k,marks){ try{ sessionStorage.setItem(name,JSON.stringify(seatNow(k,marks))); }catch(e){} }
+function seatStore(name,s){ try{ sessionStorage.setItem(name,JSON.stringify(s)); }catch(e){} }
+function seatPut(name,k){ seatStore(name,seatNow(k)); }
 function seatRead(name){ try{ return JSON.parse(sessionStorage.getItem(name)); }catch(e){ return null; } }      // 없거나 막혔거나 깨졌으면 null
 function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 자리, 아니면 null(링크로 새로 열면 처음 자리)
   var s=seatRead(name), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s;

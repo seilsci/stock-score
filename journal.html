@@ -283,7 +283,8 @@ function seatNow(k,marks){                   // 지금 자리 {k, y, end 맨 아
   var y=Math.round(window.scrollY), m=null; (marks||[]).forEach(function(q){ var d=seatTop(q); if(d!==null&&(!m||Math.abs(d-y)<Math.abs(m[1]))) m=[q,d-y]; });
   return {k:k,y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4,m:y>0?m:null,t:Date.now()};      // 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
 }
-function seatPut(name,k,marks){ try{ sessionStorage.setItem(name,JSON.stringify(seatNow(k,marks))); }catch(e){} }
+function seatStore(name,s){ try{ sessionStorage.setItem(name,JSON.stringify(s)); }catch(e){} }
+function seatPut(name,k){ seatStore(name,seatNow(k)); }
 function seatRead(name){ try{ return JSON.parse(sessionStorage.getItem(name)); }catch(e){ return null; } }      // 없거나 막혔거나 깨졌으면 null
 function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 자리, 아니면 null(링크로 새로 열면 처음 자리)
   var s=seatRead(name), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s;
@@ -2235,14 +2236,18 @@ function myFxNow(){ var ks=LED0?ymsOf(LED0):[]; return ks.length?LED0.months[ks[
 /* ── 내 배당(2026-12-30 사용자 "배당금은 자동계산 안되나?", "할일 체크처럼 배당 들어오면 너의 예상 배당액 넣고 내가 실제구매액 넣게 해줘"):
    배당락일과 주당 배당은 서버(?div=)에서 받아 이 기기에 적어 두고(myDivAsk) → 배당락 전날까지 가진 주 수로 예상액을 셈(myDivList) → 구매추천 탭의 '받을 배당'(myDivRender)에서 체크하며 실제 입금액을 넣으면 체결 목록에 side 'D'로 저장(ex = '종목|배당락일').
    수익률에는 배당락이 있던 달에 더함(값이 떨어진 달과 같은 달이라 한 달만 튀지 않음). 아직 안 받은 것은 예상액으로 ── */
-var MYDIV=(function(){ try{ var s=JSON.parse(lsGet('jmydiv')); return s&&s.d?s:null; }catch(e){ return null; } })()||{t:0,k:'',d:{}}, MYDIV_ST='', MYDIV_MEMO={}, MYDIV_OPEN='';      // {t 받은 때, k 물은 종목들, d {코드: [[배당락일, 주당]…]}} · ST 'wait' 받는 중 'ok'·'bad' 끝남 · MEMO 셈해 둔 것 · OPEN 금액을 넣는 중인 줄
+var MYDIV=(function(){ try{ var s=JSON.parse(lsGet('jmydiv')); if(s&&s.d) s.d=myDivClean(s.d); return s&&s.d?s:null; }catch(e){ return null; } })()||{t:0,k:'',d:{}}, MYDIV_ST='', MYDIV_MEMO={}, MYDIV_OPEN='';      // {t 받은 때, k 물은 종목들, d {코드: [[배당락일, 주당]…]}} · ST 'wait' 받는 중 'ok'·'bad' 끝남 · MEMO 셈해 둔 것 · OPEN 금액을 넣는 중인 줄
+function myDivClean(o,C){                     // 답에서 꼴이 맞는 것만 {코드: [[날짜, 금액]…]}(C를 주면 물은 코드만). 이상한 답을 적어 두면 다음에 열 때 멈췄음(2026-12-30 Duet)
+  var out={}; if(o&&typeof o==='object'&&!Array.isArray(o)) (C||Object.keys(o)).forEach(function(c){ if(Array.isArray(o[c])) out[c]=o[c].filter(function(x){ return Array.isArray(x)&&/^\d{4}-\d\d-\d\d$/.test(x[0])&&+x[1]>0; }); }); return out;
+}
 function myDivCode(c){ c=String(c||'').toUpperCase().trim(); return !c?'':/^\d{6}$/.test(c)?c:/^\d[0-9A-Z]{5}$/.test(c)?c+'.KS':yfCode(c); }      // 서버에 물을 코드(글자가 섞인 국내 ETF는 .KS)
 function myDivAsk(){                          // 내가 산 적이 있는 종목 모두의 배당을 받음: 종목이 늘었거나 6시간이 지났을 때. 25개씩 동시에
   var C=uniq(MY.filter(function(t){ return t.side!=='D'; }).map(function(t){ return myDivCode(t.code); }).filter(String)).sort(), k=C.join(','); if(MYDIV_ST==='wait'||(MYDIV_ST&&MYDIV.ask===k)) return; MYDIV.ask=k;
   if(!C.length||(MYDIV.k===k&&Date.now()-MYDIV.t<216e5)){ MYDIV_ST='ok'; return; }
-  var L=[]; for(var i=0;i<C.length;i+=25) L.push(C.slice(i,i+25).join(',')); MYDIV_ST='wait';
-  Promise.all(L.map(function(x){ return apiAsk('div',x).then(function(o){ if(!o||o.rows) throw 0; return o; }); })).then(function(A){
-    MYDIV={t:Date.now(),k:k,ask:k,d:Object.assign.apply(null,[{},MYDIV.d].concat(A))}; lsPut({jmydiv:JSON.stringify({t:MYDIV.t,k:k,d:MYDIV.d})}); MYDIV_ST='ok'; }).catch(function(){ MYDIV_ST='bad'; }).then(function(){ renderMy(); });      // 못 받으면 적어 둔 것으로
+  var L=[]; for(var i=0;i<C.length;i+=25) L.push(C.slice(i,i+25)); MYDIV_ST='wait';
+  Promise.all(L.map(function(X){ return apiAsk('div',X.join(',')).then(function(o){ return myDivClean(o,X); }).catch(function(){ return {}; }); })).then(function(A){
+    var got=Object.assign.apply(null,[{}].concat(A)), all=C.every(function(c){ return got[c]; });      // 묶음 하나가 끊겨도 받은 것은 씀. 빠진 종목은 적어 둔 것으로 두고, k를 비워 다음에 열 때 다시 물음
+    MYDIV={t:Date.now(),k:all?k:'',ask:k,d:Object.assign({},MYDIV.d,got)}; lsPut({jmydiv:JSON.stringify({t:MYDIV.t,k:MYDIV.k,d:MYDIV.d})}); MYDIV_ST=all?'ok':'bad'; renderMy(); });
 }
 function myDivTax(us,gross){                  // 뗄 세금(원): 미국 15%. 국내 소득세 14% + 그 10%(10원 아래 버림), 소득세가 1,000원 아래면 안 뗌
   if(us) return Math.round(gross*0.15); var a=Math.floor(gross*0.14/10+1e-6)*10; return a<1000?0:a+Math.floor(a/100)*10;
@@ -2256,33 +2261,42 @@ function myDivEvents(){                       // 받은 배당 자료 × 내 체
       out.push({ex:c+'|'+e[0],d:e[0],key:k,name:z.name||z.code,code:z.code,us:us,qty:q,per:e[1],gross:gross,tax:tax,est:gross-tax}); }); });
   return out.sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:0; });
 }
-function myDivMatch(E,t){                      // 직접 넣은 배당 t가 어느 예상 것인가: ex가 있으면 그것, 없으면 같은 종목에서 넣은 날 앞 150일 안의 가장 가까운 배당락. 없으면 null
-  if(t.ex) return E.filter(function(e){ return e.ex===t.ex; })[0]||null; var day=864e5, k=myKey(t);
-  return E.filter(function(e){ return !e.got&&(e.key===k||e.name===t.name)&&e.d<=t.d&&(Date.parse(t.d)-Date.parse(e.d))/day<=150; }).pop()||null;
+function myDivGap(a,b){ return (Date.parse(a)-Date.parse(b))/864e5; }      // 두 날짜 사이 날수
+function myDivMatch(E,t){                      // 받은 배당 t가 어느 예상 것인가(없으면 null). 체크해 넣은 것(ex)은 같은 종목의 그 배당락(자료가 고쳐져 날짜가 이레 안에서 바뀌어도 같은 것으로).
+  // 직접 넣은 것은 같은 종목에서 넣은 날 앞 150일 안의 것 가운데 예상액이 가장 가까운 것: 12월 배당은 3월 배당락이 지난 4월에 들어와 날짜로는 못 가림(2026-12-30 Duet)
+  if(t.ex){ var x=t.ex.split('|'); return E.filter(function(e){ return e.ex&&e.ex.split('|')[0]===x[0]&&Math.abs(myDivGap(e.d,x[1]))<=7; }).sort(function(a,b){ return Math.abs(myDivGap(a.d,x[1]))-Math.abs(myDivGap(b.d,x[1])); })[0]||null; }
+  var nm=function(s){ return String(s||'').toUpperCase().replace(/\s+/g,''); }, k=myKey(t), off=function(e){ return Math.abs(e.est-(+t.amt||0)); };
+  return E.filter(function(e){ var g=myDivGap(t.d,e.d); return !e.got&&e.est!=null&&(e.key===k||nm(e.name)===nm(t.name))&&g>=0&&g<=150; }).sort(function(a,b){ return off(a)-off(b)||(a.d<b.d?1:-1); })[0]||null;
 }
+function myDivTake(E,t){                       // 받은 배당 t를 제 자리에: 짝이 있으면 거기에(두 기기에서 각각 넣었으면 나중 것, all = 모두), 없으면 따로. 자료를 못 받은 기기에서도 달은 ex의 배당락 달
+  var e=myDivMatch(E,t); if(e){ e.got=t; (e.all=e.all||[]).push(t.id); return; } var x=t.ex?t.ex.split('|'):null;
+  E.push({ex:t.ex,d:x?x[1]:t.d,name:t.name||t.code,code:t.code,us:x?!/^\d/.test(x[0]):false,got:t,all:[t.id]});
+}
+function myDivTwins(id){ var e=myDivList().filter(function(e){ return e.all&&e.all.indexOf(id)>=0; })[0]; return e?e.all:[id]; }      // 같은 배당으로 묶인 기록의 번호 모두(되돌리거나 지울 때 한꺼번에)
 function myDivList(){                         // 모든 배당 [{…예상 것, got 받은 기록(체결 목록의 D) 또는 없음, amt 셈에 쓸 금액, ym 수익률에 더할 달}]. 체결과 자료가 그대로면 셈해 둔 것
   var key=MY.length+'|'+MYDIV.t+'|'+JSON.stringify(MY)+(LED0?1:0); if(MYDIV_MEMO.key===key) return MYDIV_MEMO.L;
   var E=myDivEvents(), D=MY.filter(function(t){ return t.side==='D'; }).sort(function(a,b){ return (b.ex?1:0)-(a.ex?1:0)||a.id-b.id; });      // 체크해 넣은 것부터 짝을 지음. 두 기기에서 같은 것을 넣었으면 나중 것
-  D.forEach(function(t){ var e=myDivMatch(E,t); if(e) e.got=t; else E.push({d:t.d,name:t.name||t.code,code:t.code,us:t.cur==='USD',got:t}); });
+  D.forEach(function(t){ myDivTake(E,t); });
   E.forEach(function(e){ e.amt=e.got?+e.got.amt||0:e.est; e.ym=ymOfDay(e.d); });
   MYDIV_MEMO={key:key,L:E,sig:E.map(function(e){ return [e.d,e.name,Math.round(e.amt),!!e.got].join(); }).join(';')}; return E;
 }
 function myDivSum(ym){ return myDivList().reduce(function(s,e){ return s+(ym&&e.ym!==ym?0:e.amt); },0); }      // 세금 뺀 배당 합(ym을 주면 그 달 것만)
 /* 받을 배당(할 일처럼 체크) */
 function myDay(ago){ return new Date(Date.now()+324e5-(ago||0)*864e5).toISOString().slice(0,10); }      // 한국 날짜 'yyyy-mm-dd'(ago일 전)
-function myDivWhat(e){ var u=e.us; return +e.d.slice(5,7)+'월 '+ +e.d.slice(8)+'일 배당락 · '+pgNum(+e.qty.toFixed(4))+'주 × '+(u?'$'+e.per:pgNum(e.per)+'원')+(e.tax?' − 세금 '+pgNum(e.tax)+'원':''); }      // 어떻게 셈했나
+function myDivWhat(e){ var u=e.us; return +e.d.slice(5,7)+'월 '+ +e.d.slice(8)+'일 배당락'+(e.per==null?'':' · '+pgNum(+e.qty.toFixed(4))+'주 × '+(u?'$'+e.per:pgNum(e.per)+'원')+(e.tax?' − 세금 '+pgNum(e.tax)+'원':'')); }      // 어떻게 셈했나(배당 자료를 못 받았으면 날짜만)
 function myDivRow(e){                         // 한 줄: 네모 · 이름과 셈 · 오른쪽 금액. 누르면 그 아래에 실제 입금액 칸
   var on=!!e.got, open=MYDIV_OPEN===e.ex;
-  return '<div class="dv-r'+(on?' on':'')+'"><button type="button" class="dv-c" data-ex="'+esc(e.ex)+'" role="checkbox" aria-checked="'+on+'" aria-label="'+esc(e.name)+' 배당 받음">'+(on?'✓':'')+'</button><div class="dv-t"><b>'+esc(e.name)+'</b>'+usIn(e.us)+'<small>'+(on?esc(e.got.d)+' 받음 · 예상 '+pgNum(e.est)+'원':myDivWhat(e))+'</small></div><div class="dv-a">'+(on?'':'<small>예상</small> ')+'<b>'+won(e.amt)+'</b></div></div>'
-    +(open?'<div class="dv-f"><label>실제 입금액(원)<input id="dv-in" type="number" inputmode="numeric" min="0" value="'+e.est+'"></label><button type="button" class="my-add" id="dv-ok">받음</button><button type="button" id="dv-no">닫기</button></div>':'');
+  return '<div class="dv-r'+(on?' on':'')+'"><button type="button" class="dv-c" data-ex="'+esc(e.ex)+'" role="checkbox" aria-checked="'+on+'" aria-label="'+esc(e.name)+' 배당 받음">'+(on?'✓':'')+'</button><div class="dv-t"><b>'+esc(e.name)+'</b>'+usIn(e.us)+'<small>'+(on?esc(e.got.d)+' 받음'+(e.est==null?'':' · 예상 '+pgNum(e.est)+'원'):myDivWhat(e))+'</small></div><div class="dv-a">'+(on?'':'<small>예상</small> ')+'<b>'+won(e.amt)+'</b></div></div>'
+    +(open?'<div class="dv-f"><label>실제 입금액(원)<input id="dv-in" data-ex="'+esc(e.ex)+'" type="number" inputmode="numeric" min="0" value="'+e.est+'"></label><button type="button" class="my-add" id="dv-ok">받음</button><button type="button" id="dv-no">닫기</button></div>':'');
 }
 function myDivRender(){                       // 구매추천 탭의 '받을 배당': 아직 안 받은 것(배당락 뒤 150일까지)과 이레 안에 받은 것. 없으면 칸째 숨김
   var box=$('my-div'), old=myDay(150), week=myDay(7), L=myDivList().filter(function(e){ return e.ex&&(e.got?e.got.ex&&e.got.d>=week:e.d>=old); }), wait=L.filter(function(e){ return !e.got; });
-  if(putHtml(box,L.length?recHead('d','받을 배당 ('+(wait.length?wait.length+'건 · 예상 '+won(wait.reduce(function(s,e){ return s+e.est; },0)):'모두 받음')+')')+L.map(myDivRow).join('')+'<p class="amt-note dv-n">통장에 들어오면 네모를 누르고 실제 금액을 넣어 주세요.</p>':'')) myDivBind(box,L);
+  var i=$('dv-in'), had=i&&i.dataset.ex===MYDIV_OPEN?{v:i.value,on:document.activeElement===i}:null;      // 적는 중에 목록이 바뀌어도 적던 금액과 초점은 그대로(2026-12-30 Duet)
+  if(putHtml(box,L.length?recHead('d','받을 배당 ('+(wait.length?wait.length+'건 · 예상 '+won(wait.reduce(function(s,e){ return s+e.est; },0)):'모두 받음')+')')+L.map(myDivRow).join('')+'<p class="amt-note dv-n">통장에 들어오면 네모를 누르고 실제 금액을 넣어 주세요.</p>':'')){ myDivBind(box,L); if(had&&(i=$('dv-in'))){ i.value=had.v; if(had.on) i.focus(); } }
 }
 function myDivBind(box,L){                    // 누르기: 네모(칸 열기 · 받은 것은 되돌리기) · 받음 · 닫기
   var of=function(x){ return L.filter(function(e){ return e.ex===x; })[0]; }, turn=function(x){ MYDIV_OPEN=x; myDivRender(); };
-  onTap(box,'.dv-c',function(b){ var e=of(b.dataset.ex); if(e.got){ if(confirm(e.name+' 배당을 아직 안 받은 것으로 되돌릴까요?')) myDrop([e.got.id]); return; } turn(MYDIV_OPEN===e.ex?'':e.ex); var i=$('dv-in'); if(i){ i.focus(); i.select(); } });
+  onTap(box,'.dv-c',function(b){ var e=of(b.dataset.ex); if(e.got){ if(confirm(e.name+' 배당을 아직 안 받은 것으로 되돌릴까요?')) myDrop(e.all); return; } turn(MYDIV_OPEN===e.ex?'':e.ex); var i=$('dv-in'); if(i){ i.focus(); i.select(); } });
   var ok=$('dv-ok'); if(!ok) return; $('dv-no').onclick=function(){ turn(''); };
   var save=function(){ var v=$('dv-in').value; if(v===''||!(+v>=0)){ $('dv-in').focus(); return; } var e=of(MYDIV_OPEN); MYDIV_OPEN=''; myDivPay(e,+v,myDay()); }; ok.onclick=save; $('dv-in').onkeydown=function(ev){ if(ev.key==='Enter') save(); };
 }
@@ -2485,14 +2499,18 @@ function myRecCands(rows,nobars){            // 이달 말에 살 후보(점수 
   var C=myPreCands(), held=coSet(nobars.map(function(p){ return {name:p.name||p.code,y:p.code}; }));
   return (C?C.nc:nextRows(rows).map(function(r){ return candOf(r,localScore(rowKey(r),r)??+r['점수']); })).filter(function(c){ return !held[coKeyN(c.name,c.y)]; });
 }
+var MYREC_N=4;                               // 한 달에 사는 종목 수(규칙, notes/13)
+function myBoughtNow(ym){                    // 이번 달 말일 구매로 이미 산 종목들의 이름. 20일부터 산 것만(달 초에 적힌 것은 지난달 말일 주문이 늦게 체결된 것)
+  var K={}; MY.forEach(function(t){ if(t.side==='B'&&ymOfDay(t.d)===ym&&+String(t.d).slice(8,10)>=20) K[myKey(t)]=t.name||t.code; }); return Object.keys(K).map(function(k){ return K[k]; });
+}
 function myRecCompute(open){                 // 이번 달 추천 셈: 보유로 이달 말 판매(P) → 남은 보유와 받을 현금으로 구매(P2). 후보·비용을 아직 못 받았으면 null
-  var api=MYREC.api, ym=myThisYm(), dnx=nextYmOf(ym), fx=myFxNow(), nobars=[], holds=[]; if(!api||!COSTS||!api.rows) return null;
-  var plan=function(o){ return planCore(Object.assign({dep:0,fx:fx,picks:[],N:4,fd:true},o)); }, notIn=function(L){ return function(h){ return !L.some(function(x){ return x.y===h.y; }); }; };
+  var api=MYREC.api, ym=myThisYm(), dnx=nextYmOf(ym), fx=myFxNow(), nobars=[], holds=[], done=myBoughtNow(ym), left=Math.max(0,MYREC_N-done.length); if(!api||!COSTS||!api.rows) return null;      // left = 이번 달에 더 살 자리(2026-12-30 사용자 "추천이 잘못됐는데 3종목 추천하는데": 둘을 사고 넣었더니 셋을 새로 골랐음)
+  var plan=function(o){ return planCore(Object.assign({dep:0,fx:fx,picks:[],N:left||MYREC_N,fd:true},o)); }, notIn=function(L){ return function(h){ return !L.some(function(x){ return x.y===h.y; }); }; };
   open.forEach(function(p){ var y=myBarKey(p.code); if(!y) nobars.push(p); else holds.push({y:y,name:p.name||p.code,buyYm:ymOfDay(p.open||'')||ym,buyPx:p.cost/p.qty,curPx:0,sh:p.qty,basis:p.cost,score:null}); });
   myNeedBars(nobars); myLivePatch(open);
   try {
     var P=plan({nowYm:ym,lastYm:myPrevYm(ym),holds:holds,cash:MYCASH,rateUp:api.rateUp===true,cands:[]}), rest=holds.filter(notIn(P.sells)), nc=myRecCands(api.rows,nobars);
-    return {ym:ym,dnx:dnx,P:P,P2:plan({nowYm:dnx,lastYm:ym,holds:rest,cash:P.cash1,rateUp:false,cands:nc}),keep:rest.filter(notIn(P.watch)),nobars:nobars,nc:nc};
+    return {ym:ym,dnx:dnx,P:P,P2:plan({nowYm:dnx,lastYm:ym,holds:rest,cash:P.cash1,rateUp:false,cands:left?nc:[]}),done:done,left:left,keep:rest.filter(notIn(P.watch)),nobars:nobars,nc:nc};
   } finally { myLiveUnpatch(); }
 }
 function myCashShow(now){                    // 내 현금 칸: 저장된 값(만원)·부호 단추·'200만원' 글. 치는 중에는 그대로 두고(5초마다 오는 시세가 치던 글을 지우지 않게), now면 바로
@@ -2529,8 +2547,8 @@ function myRecNot(L,R,t,X,why){              // 안 사는 후보 한 묶음: �
 }
 function myRecBuys(L,R){                     // 사는 쪽: 쓸 수 있는 돈 → 살 후보 → 안 사는 후보(1주 값이 큼 · 차례가 안 옴). 셋을 더하면 제목의 후보 수(2026-12-29 사용자 "후보가 7개인데 화면에 보이는건 5개야")
   var cash=R.P.cash1, B=R.P2, pct=function(a){ return (a/cash*100).toFixed(1)+'%'; };
-  var h=recHead('b',fmt(R.ym).slice(5)+'월 말일 구매 추천 (잠정 · 후보 '+R.nc.length+'개)')+'<div class="rc-r"><div>구매에 쓸 수 있는 돈<small>내 현금 + 판매 추천 수령액</small></div><div class="rc-rt">'+(cash>0&&B.buys.length?'<span class="rc-pct">구매 '+pct(sumAmt(B.buys))+'</span>':'')+'<b>'+won(cash)+'</b></div></div>';
-  if(cash<=0) return h+recNote('구매에 쓸 돈이 없어서 구매 추천은 하지 않아요<small>내 현금이 0 이하예요(판매 추천 수령액을 더해도 부족해요)</small>');
+  var h=recHead('b',fmt(R.ym).slice(5)+'월 말일 구매 추천 (잠정 · '+(R.done.length?'남은 '+R.left+'자리 · ':'')+'후보 '+R.nc.length+'개)')+(R.done.length?recNote('이번 달에 산 '+R.done.length+'종목: '+R.done.map(esc).join(' · ')+'<small>한 달에 '+MYREC_N+'종목까지라 '+(R.left?R.left+'종목만 더 골라요':'이번 달 구매는 끝났어요')+'</small>'):'')+'<div class="rc-r"><div>구매에 쓸 수 있는 돈<small>내 현금 + 판매 추천 수령액</small></div><div class="rc-rt">'+(cash>0&&B.buys.length?'<span class="rc-pct">구매 '+pct(sumAmt(B.buys))+'</span>':'')+'<b>'+won(cash)+'</b></div></div>';
+  if(!R.left) return h; if(cash<=0) return h+recNote('구매에 쓸 돈이 없어서 구매 추천은 하지 않아요<small>내 현금이 0 이하예요(판매 추천 수령액을 더해도 부족해요)</small>');
   return h+(B.buys.map(function(x){ return myRecCand(L,R,x,{pct:pct(x.amt),right:won(x.amt),sub:x.sh+'주 × '+pxS(x.px,x.us)+(x.us?' (환율 '+pgNum(Math.round(x.fxUsed||0))+') · 1주당 ≈ '+won(x.px*(x.fxUsed||0)):'')+' · 수수료 '+won(x.fee)+(x.only1?' · 1주 값이 몫보다 커서 1주만':'')}); }).join('')
       ||recNote(R.nc.length?'지금 돈으로 살 수 있는 후보가 없어요':'이번 달 확정 후보가 아직 없어요(월말에 정해져요)'))
     +myRecNot(L,R,'1주 값이 커서 건너뜀',B.skipped,function(x){ return '1주 '+won(x.one)+' > 한 종목 한도 '+won(x.per); })
@@ -2764,7 +2782,7 @@ function myCardsHtml(T,noHead){                  // 카드 보기: 매매일지 
     var ym=String(t.d).slice(0,7); if(ym!==cm){ cm=ym; if(!noHead) h+='<div class="my-mh" data-ym="'+ym+'">'+ym+'</div>'; }
     var nm='<span class="my-nm">'+esc(t.name||t.code)+'</span>'+(t.cur==='USD'?' <span class="lr-b">미국</span>':'')+myTradeChip(t), inf=MYINFO[t.id]||{}, det='', right='', sub='', cls='', kind='';
     var del='<button type="button" class="x my-xx" data-del="'+t.id+'" aria-label="삭제">삭제</button>';
-    if(t.side==='D'){ cls='div'; kind='배당'; right=(t.est?'<small>예상</small> ':'')+'+'+pgNum(Math.round(t.amt||0))+'원'; sub=''; if(t.est) del=''; det=t.est?myDivWhat(t.dv):esc(t.d)+' 받음'+(t.dv?' · '+myDivWhat(t.dv):' · 세금 뺀 입금액'); }
+    if(t.side==='D'){ cls='div'; kind='배당'; right=(t.est?'<small>예상</small> ':'')+'+'+pgNum(Math.round(t.amt||0))+'원'; sub=''; if(t.est) del=''; det=t.est?myDivWhat(t.dv):esc(t.d)+' 받음'+(t.dv&&t.dv.per!=null?' · '+myDivWhat(t.dv):' · 세금 뺀 입금액'); }
     else {
       var a=myAmt(t), fee=t.fee||0, tax=t.tax||0, calc=pgNum(t.qty.toFixed(4))+'주 × '+myPxS(t)+(t.cur==='USD'?' × '+pgNum(Math.round(t.fx))+'원/$':'')+' = <b>'+won(a)+'</b>'+(fee||tax?'<br>수수료 '+pgNum(Math.round(fee))+'원'+(tax?' · 세금 '+pgNum(Math.round(tax))+'원':''):'');
       if(t.side==='B'){ cls='buy'; kind='구매'; right='−'+pgNum(Math.round(a+fee))+'원'; sub=inf.qty?'보유 '+pgNum(inf.qty.toFixed(4))+'주 · 평단 '+pgNum(Math.round(inf.avg))+'원':''; det=esc(t.d)+'<br>'+calc; }
@@ -2868,7 +2886,7 @@ function myListBind(el){                         // 체결 목록 누르기: 종
     var to=el.querySelector('.my-mh[data-ym="'+b.dataset.ym+'"]'), bar=$('topbar'), jump=el.querySelector('.my-jump'); if(!to) return;
     window.scrollTo({top:to.getBoundingClientRect().top+window.pageYOffset-((bar?bar.offsetHeight:54)+(jump?jump.offsetHeight:36)+8),behavior:'smooth'}); });
   onTap(el,'.my-vt button',function(b){ MY_VIEW=b.dataset.v; lsPut({jmyview:MY_VIEW}); VIEW.list=false; renderMy(); });
-  onTap(el,'[data-del]',function(b){ if(confirm('이 체결을 지울까요?')) myDrop([+b.dataset.del]); });
+  onTap(el,'[data-del]',function(b){ if(confirm('이 체결을 지울까요?')) myDrop(myDivTwins(+b.dataset.del)); });
 }
 function myOpen(R){ return R.pos.filter(function(p){ return p.qty>0; }); }      // 지금 가진 종목만
 function renderMy(){                             // 내 일지(?x=1)를 통째로 다시 그림(체결·시세·후보가 바뀔 때마다). 여는 중에는 구매추천·보유 창·수익률을 저장해 둔 값 그대로 두고, 다 오면 한 번에 바꿈(viewTurn)
@@ -3050,7 +3068,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='4dbaa42b';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='cbfcc91c';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

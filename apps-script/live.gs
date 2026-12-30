@@ -7,10 +7,10 @@
 // =====================================================
 
 function codes_(list, max) { return String(list).split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(String).slice(0, max); }
-// 같은 물음이 겹치면(여러 기기·잦은 새로고침) sec초 동안 같은 답(바깥 부르기 한도 보호) → JSON 글자
+// 같은 물음이 겹치면(여러 기기·잦은 새로고침) sec초(답을 보고 정하려면 함수) 동안 같은 답(바깥 부르기 한도 보호) → JSON 글자
 function shortCache_(key, sec, fn) {
   var fits = key.length <= 250, hit = fits && cacheDo_(function (c) { return c.get(key); }); if (hit) return hit;   // 저장본 열쇠는 250자까지
-  var s = JSON.stringify(fn()); if (fits && s.length < CACHE_CHUNK_) cacheDo_(function (c) { c.put(key, s, sec); }); return s;
+  var o = fn(), s = JSON.stringify(o), t = typeof sec === 'function' ? sec(o) : sec; if (fits && s.length < CACHE_CHUNK_) cacheDo_(function (c) { c.put(key, s, t); }); return s;
 }
 function isKr_(c) { return /^\d{6}$/.test(c); }
 // 야후에 한꺼번에 물어 코드마다 처음 되는 답: pick(chart.result[0], 야후 이름)이 준 값. more = 같이 물을 다른 주소 [주소, 답 글자를 받는 함수]
@@ -68,13 +68,17 @@ function holdRows_(list) {
   return { rows: rows };
 }
 
-// 최근 5년 배당 {코드: [[배당락일 'yyyy-MM-dd', 주당 배당(그 종목 통화)], …]}(오래된 순), 25개까지, 6시간 기억. 배당이 없으면 빈 목록, 못 받은 종목은 뺌(화면이 둘을 가름)
+// 최근 5년 배당 {코드: [[배당락일 'yyyy-MM-dd', 주당 배당(그 종목 통화)], …]}(오래된 순), 25개까지. 배당이 없으면 빈 목록, 못 받은 종목은 뺌(화면이 둘을 가름).
+// 다 받았으면 6시간, 빠진 종목이 있으면 1분만 기억(야후가 잠깐 안 될 때의 답이 오래 남지 않게). .KS가 빈 답이면 .KQ에 배당이 있는지까지 보고 정함(2026-12-30 Duet)
 function divRows_(list) {
-  var codes = codes_(list, 25).filter(function (c) { return /^[A-Z0-9.\-]{1,14}$/.test(c); }); return shortCache_('dv:' + codes.join(','), 21600, function () {
-    return yahooEach_(codes, 'range=5y&interval=1mo&events=div', function (r) {
+  var codes = codes_(list, 25).filter(function (c) { return /^[A-Z0-9.\-]{1,14}$/.test(c); }); var all = function (o) { return codes.every(function (c) { return o[c]; }) ? 21600 : 60; };
+  return shortCache_('dv:' + codes.join(','), all, function () {
+    var none = {}, out = yahooEach_(codes, 'range=5y&interval=1mo&events=div', function (r, y) {
       var D = (r.events && r.events.dividends) || {}, off = r.meta.gmtoffset || 0;
-      return Object.keys(D).map(function (k) { return [new Date((+D[k].date + off) * 1000).toISOString().slice(0, 10), +D[k].amount]; }).filter(function (x) { return x[1] > 0; }).sort();
+      var L = Object.keys(D).map(function (k) { return [new Date((+D[k].date + off) * 1000).toISOString().slice(0, 10), +D[k].amount]; }).filter(function (x) { return x[1] > 0; }).sort();
+      if (!L.length) { none[y] = 1; return null; } return L;
     });
+    codes.forEach(function (c) { if (!out[c] && ['', '.KS', '.KQ'].some(function (x) { return none[c + x]; })) out[c] = []; }); return out;
   });
 }
 

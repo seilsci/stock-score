@@ -252,7 +252,8 @@ function seatNow(k,marks){                   // 지금 자리 {k, y, end 맨 아
   var y=Math.round(window.scrollY), m=null; (marks||[]).forEach(function(q){ var d=seatTop(q); if(d!==null&&(!m||Math.abs(d-y)<Math.abs(m[1]))) m=[q,d-y]; });
   return {k:k,y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4,m:y>0?m:null,t:Date.now()};      // 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
 }
-function seatPut(name,k,marks){ try{ sessionStorage.setItem(name,JSON.stringify(seatNow(k,marks))); }catch(e){} }
+function seatStore(name,s){ try{ sessionStorage.setItem(name,JSON.stringify(s)); }catch(e){} }
+function seatPut(name,k){ seatStore(name,seatNow(k)); }
 function seatRead(name){ try{ return JSON.parse(sessionStorage.getItem(name)); }catch(e){ return null; } }      // 없거나 막혔거나 깨졌으면 null
 function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 자리, 아니면 null(링크로 새로 열면 처음 자리)
   var s=seatRead(name), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s;
@@ -717,6 +718,9 @@ var SEAT_MARKS = ['#hint', '#L', 'section.inf'], SEAT_WAIT = false, SEAT_HAND = 
 var SEAT = (history.state || {}).seat || { id: Math.random().toString(36).slice(2, 9) };      // 이 방문 {id 이름, pos 자리}: 같은 쪽을 두 번 들렀어도 따로
 var SEAT_POS = [SEAT.pos, seatRead('iseat-' + SEAT.id)].filter(Boolean).sort(function (a, b) { return b.t - a.t; })[0];
 function seatNote(pos) { try { SEAT.pos = pos; history.replaceState(Object.assign({}, history.state, { seat: SEAT }), ''); } catch (e) {} }
+function seatKeep() {                     // 지금 적을 자리: 손을 안 댔고 되돌린 자리에서 조금만 움직였으면(글꼴·늦은 파일 때문) 되돌린 자리 그대로 → 거듭 새로고침해도 안 쌓임(2026-12-30 Duet)
+  var n = seatNow('', SEAT_MARKS); return SEAT_POS && !SEAT_HAND && Math.abs(n.y - SEAT_POS.y) <= 40 ? Object.assign({}, SEAT_POS, { t: n.t }) : n;
+}
 function seatBack() {                     // 새로고침이나 뒤로 가기면 보던 자리로(새로 연 것이면 방문 기록이 비어 맨 위)
   if (!DATA || !CH) SEAT_WAIT = true; if (DATA && !SEAT_HAND && SEAT_POS) seatGo(SEAT_POS);
 }
@@ -725,8 +729,8 @@ function seatHand(e) {                    // 손으로 옮겼나: 밀기 · 휠 
 }
 history.scrollRestoration = 'manual'; seatNote(SEAT_POS);
 ['touchmove', 'wheel', 'keydown', 'pointerdown', 'click'].forEach(function (t) { addEventListener(t, seatHand, { passive: true, capture: true }); });
-addEventListener('scroll', function () { clearTimeout(SEAT_T); SEAT_T = setTimeout(function () { if (DATA) seatNote(seatNow('', SEAT_MARKS)); }, 150); }, { passive: true });
-document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && DATA) { seatPut('iseat-' + SEAT.id, '', SEAT_MARKS); seatNote(seatNow('', SEAT_MARKS)); } });      // 저장소가 막혔어도 다른 쪽에 갔다 올 때는 방문 기록에 남음
+addEventListener('scroll', function () { clearTimeout(SEAT_T); SEAT_T = setTimeout(function () { if (DATA) seatNote(seatKeep()); }, 150); }, { passive: true });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && DATA) { var n = seatKeep(); seatStore('iseat-' + SEAT.id, n); seatNote(n); } });      // 저장소가 막혔어도 다른 쪽에 갔다 올 때는 방문 기록에 남음
 function selLast() { try { return sessionStorage.getItem('sel'); } catch (e) { return null; } }
 var RNG = +lsGet('rng') || 36; rngShow();
 function rngShow() {      // 기간 단추와 그래프 아래 글
@@ -855,7 +859,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='400c1b93';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='3b8a9cd1';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
