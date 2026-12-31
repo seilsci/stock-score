@@ -106,6 +106,7 @@ const base = () => ({
   내일지: [['내일지 (비공개 데이터, 지우지 마세요)', 1700000000000], [JSON.stringify({ trades: [{ id: 1, d: '2026-11-02', code: '000020', name: '가', side: 'B', qty: 10, cur: 'KRW' }] })]]
 });
 const T = (id, d, code, side, qty, cur, name) => ({ id, d, code, side, qty, cur: cur || 'KRW', name });
+const P = (...a) => Object.assign(T(...a), { px: a[5] ? 50 : 1000, fee: 3, fx: a[5] ? 1300 : 1 });   // 값이 있는 체결
 const book = o => s => { const t = JSON.stringify(o); s.내일지 = [['내일지', 5]].concat(Array.from({ length: Math.ceil(t.length / 40000) }, (_, i) => [t.substr(i * 40000, 40000)])); };
 module.exports = {
   bars, seedOf, PICK, fake, WEIGHTS, kr6, abc,
@@ -160,6 +161,9 @@ module.exports = {
     // 날마다 주식에 넣은 돈: 산 돈 + 수수료, 판 돈은 수수료·세금을 빼고 · 달러는 적힌 환율(없으면 지금 환율) · 원화 체결에 적힌 환율은 안 씀 · 배당과 지운 줄은 뺌
     valueBuys: { prep: book({ del: [6], trades: [[1, '2026-11-30', 'B', 3, { px: 1000, fee: 10, fx: 1334 }], [2, '2026-11-30', 'S', 1, { px: 1200, fee: 5, tax: 3 }], [3, '2026-12-31', 'B', 2, { px: 50.5, cur: 'USD', fx: 1300, code: 'FC' }], [4, '2026-12-30', 'B', 1, { px: 10, cur: 'USD', code: 'FC' }], [5, '2026-12-30', 'D', 0, { amt: 999 }], [6, '2026-12-30', 'B', 9, { px: 9 }]].map(r => Object.assign(T(r[0], r[1], '000020', r[2], r[3]), r[4])) }), run: x => { send(x, { op: 'value' }); } },
     // 원화만 있으면 환율이 안 돼도 됨 · 같은 날 산 것과 판 것은 넣은 차례(번호)대로 · 코드도 이름도 없는 줄은 뺌 · 25종목째부터는 값을 못 받은 것으로
+    // 지난달 마감 평가(prev): 1일(말일 종가) → 첫 거래일(4일)에 판 돈으로 산 것도 지난달 몫이고 그날 종가로 → 그 뒤 산 것은 이달 것 → 15일부터는 prev 없음. 사용자 "12월 가계부에 한 덩어리로", "평가수익은 12월 종가기준으로"
+    valuePrev: { now: Date.UTC(2027, 0, 1, 1, 0), prep: book({ trades: [P(1, '2026-12-30', '000020', 'B', 10), P(2, '2026-12-31', 'FC', 'B', 2, 'USD')] }), run: x => { const add = (...L) => { const S = x.sheets.내일지, o = JSON.parse(S[1][0]); o.trades.push(...L); S[1][0] = JSON.stringify(o); };
+      send(x, { op: 'value' }); x.later(3 * DAY + 8 * HOUR); add(P(3, '2027-01-04', 'FC', 'S', 1, 'USD'), P(4, '2027-01-04', '000109', 'B', 3)); send(x, { op: 'value' }); x.later(3 * DAY); add(P(5, '2027-01-07', '000109', 'B', 2)); send(x, { op: 'value' }); x.later(8 * DAY); send(x, { op: 'value' }); } },
     valueKrw: { prep: book({ trades: [T(2, '2026-11-02', '000020', 'S', 4), T(1, '2026-11-02', '000020', 'B', 10), T(3, '2026-11-02', '', 'B', 5, 'KRW', ''), T(4, '2026-11-02', '000053', 'B', 1e-10)] }), run: x => { x.o.net.off = /KRW/; send(x, { op: 'value' }); } },
     valueMany: { prep: book({ trades: PICK.KOSPI.slice(0, 27).map((n, i) => T(i + 1, '2026-11-02', kr6(n), 'B', 1)) }), run: x => { send(x, { op: 'value' }); } },
     valueNone: { prep: book({ trades: [T(1, '2026-11-02', '000020', 'B', 1), T(2, '2026-11-02', '000020', 'S', 5)] }), run: x => { send(x, { op: 'value' }); } },

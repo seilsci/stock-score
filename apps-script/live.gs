@@ -49,12 +49,16 @@ function liveFetch_(codes) {
 }
 
 // 직전 마감 종가 {코드: {px, date 거래소 날짜, cur, key 야후 이름}}. 오늘 장이 아직 안 끝났으면 오늘 봉은 뺌(체결 평가용)
-function pxRows_(list) {
+// end('yyyy-MM-dd')를 주면 그날까지의 마지막 종가도 end: {px, date}로(가계부의 지난달 말 평가용, 받는 수는 그대로)
+function pxRows_(list, end) {
   var now = Date.now() / 1000;
-  return yahooEach_(codes_(list, 25), 'range=10d&interval=1d', function (r, y) {
-    var m = r.meta, q = r.indicators.quote[0].close, reg = m.currentTradingPeriod && m.currentTradingPeriod.regular, k = r.timestamp.length - 1;
+  return yahooEach_(codes_(list, 25), 'range=' + (end ? '1mo' : '10d') + '&interval=1d', function (r, y) {
+    var m = r.meta, day = function (i) { return new Date((r.timestamp[i] + (m.gmtoffset || 0)) * 1000).toISOString().slice(0, 10); }, q = r.indicators.quote[0].close, reg = m.currentTradingPeriod && m.currentTradingPeriod.regular, k = r.timestamp.length - 1;
     while (k >= 0 && (q[k] == null || (reg && r.timestamp[k] >= reg.start && now < reg.end))) k--;
-    return k < 0 ? null : { px: q[k], date: new Date((r.timestamp[k] + (m.gmtoffset || 0)) * 1000).toISOString().slice(0, 10), cur: curOf_(y, m), key: y };
+    if (k < 0) return null;
+    var o = { px: q[k], date: day(k), cur: curOf_(y, m), key: y }; if (!end) return o;
+    while (k >= 0 && (q[k] == null || day(k) > end)) k--;
+    if (k >= 0) o.end = { px: q[k], date: day(k) }; return o;
   });
 }
 
