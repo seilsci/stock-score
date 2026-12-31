@@ -26,7 +26,7 @@ function mySave_(b) {
   }, 15000);
 }
 
-// 보유 수량 × 직전 마감 종가(미국은 환율) → {ok, value 원, n 평가한 종목 수, miss [값을 못 구한 코드], asof 가장 오래된 종가 날짜}
+// 보유 수량 × 직전 마감 종가(미국은 환율) → {ok, value 원, n 평가한 종목 수, miss [값을 못 구한 코드], asof 가장 오래된 종가 날짜, buys 날마다 주식에 넣은 돈(myBuys_)}
 // 하나도 못 구했거나 환율을 못 받았으면 오류로 답함(시세 사이트가 안 될 때 0원이나 한국 주식만의 값이 가계부에 적히지 않게)
 function myValue_() {
   var R = withLock_(myRead_, 15000), d = R.d; if (!d) return { ok: false, err: R.bad ? 'badjson' : 'nodata' };
@@ -38,11 +38,24 @@ function myValue_() {
     out.value += p.qty * q.px * (won ? 1 : fx); out.n++; if (!out.asof || q.date < out.asof) out.asof = q.date;
   });
   if (noFx || (open.length && !out.n)) return { ok: false, err: '종가를 못 받았어요' };
-  out.value = Math.round(out.value); return out;
+  out.value = Math.round(out.value); out.buys = myBuys_(d, fx); return out;
+}
+// 날마다 주식에 넣은 돈(산 돈 + 수수료 − 판 돈 + 수수료·세금) [[날, 원], …] 날짜 차례 — 가계부가 '주식변동'에서 이만큼을 뺌(새로 산 돈은 오른 것이 아님, 2027-01-01 사용자). 달러 체결에 환율이 안 적혔으면 지금 환율 fx
+function myBuys_(d, fx) {
+  var by = {};
+  myTrades_(d).forEach(function (t) {
+    var won = (+t.qty || 0) * (+t.px || 0) * (t.cur === 'USD' ? +t.fx || fx || 0 : 1), cost = (+t.fee || 0) + (+t.tax || 0);
+    by[t.d] = (by[t.d] || 0) + (t.side === 'B' ? won : -won) + cost;
+  });
+  return Object.keys(by).sort().map(function (k) { return [k, Math.round(by[k])]; });
+}
+function myTrades_(d) {   // 지우지 않은 매수·매도 체결만(배당 D는 뺌)
+  var del = {}; (d.del || []).forEach(function (x) { del[x] = 1; });
+  return (d.trades || []).filter(function (t) { return !del[t.id] && t.side !== 'D'; });
 }
 function myOpen_(d) {   // 체결(side B 매수·S 매도, D 배당은 뺌) → 아직 가진 것 [{code, qty}]. 가진 것보다 많이 판 체결은 0까지만
-  var del = {}, P = {}; (d.del || []).forEach(function (x) { del[x] = 1; });
-  (d.trades || []).filter(function (t) { return !del[t.id] && t.side !== 'D'; }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id; }).forEach(function (t) {
+  var P = {};
+  myTrades_(d).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id; }).forEach(function (t) {
     var k = String(t.code || t.name || '').toUpperCase().replace(/\s+/g, ''); if (!k) return;
     var p = P[k] || (P[k] = { code: '', qty: 0 }); if (t.code) p.code = String(t.code).toUpperCase();
     p.qty += t.side === 'B' ? t.qty : -Math.min(t.qty, p.qty);
