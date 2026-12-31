@@ -2800,7 +2800,7 @@ function myRowsHtml(T){                          // 목록 보기(예전 모양)
     })();
   }).join('');
 }
-var MY_SHORT={'FAST':['패스널','산업용 부품 유통'],'BRK-B':['버크셔B','펀드'],'EW':['에드워즈','심장 판막 의료기기'],'PRU':['푸르덴셜','생명보험 · 자산운용'],'121600':['나노신소재','2차전지'],'236200':['슈프리마','보안']};      // 보유 종목 표의 짧은 이름·업종 한 줄 설명(여기 없는 종목은 원래 이름·설명 없이)
+var MY_SHORT={'FAST':['패스널','산업용 부품 유통'],'BRK-B':['버크셔B','펀드'],'EW':['에드워즈','심장 판막 의료기기'],'PRU':['푸르덴셜','생명보험 · 자산운용'],'121600':['나노신소재','2차전지'],'236200':['슈프리마','보안'],'DRI':['다든 레스토랑','레스토랑 체인'],'HPQ':['HP','PC·프린터']};      // 보유 종목 표의 짧은 이름·업종 한 줄 설명(여기 없는 종목은 원래 이름·설명 없이)
 function myShortOf(code){ var a=MY_SHORT[yfCode(String(code||'').toUpperCase().trim())]; return a?{n:a[0],d:a[1]}:null; }
 function myMaN(u,live,n){                       // n개월 이평: 월봉 종가 n개의 평균. 이번 달 봉은 지금 가격(live)으로 바꿔 계산, 이번 달 봉이 아직 없으면 지금 가격을 이번 달로 보고 앞 n-1개와 평균
   if(!u||!u.c||!u.yms) return null; var i=u.c.length-1, cs, thisYm=myThisYm();
@@ -3192,7 +3192,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='9bf666e7';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c76d8174';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
