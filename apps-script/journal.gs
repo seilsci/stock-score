@@ -26,26 +26,26 @@ function mySave_(b) {
   }, 15000);
 }
 
-// 내 보유의 평가 {ok, value 원, cost 원금(매매일지 '보유 원가'와 같은 평균단가 × 수량, 산 수수료 포함), n 평가한 종목 수, miss [값을 못 구한 코드], asof 가장 오래된 종가 날짜, buys 날마다 주식에 넣은 돈(myBuys_)}
+// 내 보유의 평가 {ok, value 원, n 평가한 종목 수, miss [값을 못 구한 코드], asof 가장 오래된 종가 날짜, buys 날마다 주식에 넣은 돈(myBuys_)}
 // 매달 14일까지는 prev = 지난달 말 평가도(myPrev_). 하나도 못 구했거나 환율을 못 받았으면 오류로 답함(시세 사이트가 안 될 때 0원이나 한국 주식만의 값이 가계부에 적히지 않게)
 function myValue_() {
   var R = withLock_(myRead_, 15000), d = R.d; if (!d) return { ok: false, err: R.bad ? 'badjson' : 'nodata' };
   var last = myLast_(d), open = myOpen_(d), codes = open.concat(last ? myOpen_(d, last.day) : []).map(function (p) { return myYahoo_(p.code); }).filter(function (c, i, L) { return c && L.indexOf(c) === i; });
-  var px = pxRows_(codes.slice(0, 24).concat('KRW=X').join(','), last && last.day), fx = px['KRW=X'] && px['KRW=X'].px, out = myEval_(myOpen_(d, '', fx), px, fx);
+  var px = pxRows_(codes.slice(0, 24).concat('KRW=X').join(','), last && last.day), fx = px['KRW=X'] && px['KRW=X'].px, out = myEval_(myOpen_(d), px, fx);
   if (!out) return { ok: false, err: '종가를 못 받았어요' };
   out.ok = true; out.buys = myBuys_(d, fx); if (last) out.prev = myPrev_(d, px, fx, last, out.buys); return out;
 }
 function myYahoo_(c) { return isKr_(c) ? c : c.replace(/[\s.]+/g, '-'); }   // 'BRK B'·'BRK.B' → 야후 'BRK-B'
 // 보유 목록을 종가(at이 'end'면 지난달 마감 날의 종가)로 평가. 환율이 없거나 하나도 못 구했으면 null
 function myEval_(open, px, fx, at) {
-  var out = { value: 0, cost: 0, n: 0, miss: [], asof: '' }, noFx = false;
+  var out = { value: 0, n: 0, miss: [], asof: '' }, noFx = false;
   open.forEach(function (p) {
     var x = p.code && px[myYahoo_(p.code)], q = x && at ? x[at] : x, won = x && x.cur === 'KRW'; if (!q || !(q.px > 0)) { out.miss.push(p.code || '(코드 없음)'); return; }
     if (!won && !(fx > 0)) { noFx = true; return; }
-    out.value += p.qty * q.px * (won ? 1 : fx); out.cost += p.cost; out.n++; if (!out.asof || q.date < out.asof) out.asof = q.date;
+    out.value += p.qty * q.px * (won ? 1 : fx); out.n++; if (!out.asof || q.date < out.asof) out.asof = q.date;
   });
   if (noFx || (open.length && !out.n)) return null;
-  out.value = Math.round(out.value); out.cost = Math.round(out.cost); return out;
+  out.value = Math.round(out.value); return out;
 }
 // 지난달 마감(매달 1~14일에만, 그 뒤는 null) {ym 지난달, day 마감 기준 날 = 그 달 몫인 마지막 체결 날이자 평가할 종가의 날}. 보통은 말일, 월말 매매가 이달 첫 거래일까지 넘어갔으면 그날(이달 14일 안에 처음 매매한 날)
 // (2027-01-01 사용자 "미국주식 매도한 금액으로 한국주식을 첫 거래일에 사는경우 … 12월 가계부에 한 덩어리로", "다른달도 마찬가지야", "첫거래일에 모든 거래가 끝나는경우는 그 첫거래일 기준으로")
@@ -55,33 +55,31 @@ function myLast_(d) {
   var day = myTrades_(d).map(function (t) { return t.d; }).filter(function (x) { return x >= ym + '-01' && x <= ym + '-14'; }).sort()[0] || end;
   return { ym: end.slice(0, 7), day: day };
 }
-// 지난달 몫의 체결까지 가진 것을 마감 기준 날까지의 마지막 종가·환율로 평가 {ym, value, cost, n, miss, asof, put 그때까지 넣은 돈}(사용자 "평가수익은 12월 종가기준으로 계산 돼야해"). 그 종가를 못 구했으면 null
+// 지난달 몫의 체결까지 가진 것을 마감 기준 날까지의 마지막 종가·환율로 평가 {ym, value, n, miss, asof, put 그때까지 넣은 돈}(사용자 "평가수익은 12월 종가기준으로 계산 돼야해"). 그 종가를 못 구했으면 null
 function myPrev_(d, px, fx, last, buys) {
-  var k = px['KRW=X'], out = myEval_(myOpen_(d, last.day, fx), px, k && k.end && k.end.px, 'end'); if (!out || out.miss.length) return null;
+  var k = px['KRW=X'], out = myEval_(myOpen_(d, last.day), px, k && k.end && k.end.px, 'end'); if (!out || out.miss.length) return null;
   out.ym = last.ym; out.put = buys.reduce(function (a, b) { return b[0] <= last.day ? a + b[1] : a; }, 0); return out;
 }
 // 날마다 주식에 넣은 돈(산 돈 + 수수료 − 판 돈 + 수수료·세금) [[날, 원], …] 날짜 차례 — 가계부가 '주식변동'에서 이만큼을 뺌(새로 산 돈은 오른 것이 아님, 2027-01-01 사용자). 달러 체결에 환율이 안 적혔으면 지금 환율 fx
 function myBuys_(d, fx) {
   var by = {};
   myTrades_(d).forEach(function (t) {
-    var won = myWon_(t, fx), cost = (+t.fee || 0) + (+t.tax || 0);
+    var won = (+t.qty || 0) * (+t.px || 0) * (t.cur === 'USD' ? +t.fx || fx || 0 : 1), cost = (+t.fee || 0) + (+t.tax || 0);
     by[t.d] = (by[t.d] || 0) + (t.side === 'B' ? won : -won) + cost;
   });
   return Object.keys(by).sort().map(function (k) { return [k, Math.round(by[k])]; });
 }
-function myWon_(t, fx) { return (+t.qty || 0) * (+t.px || 0) * (t.cur === 'USD' ? +t.fx || fx || 0 : 1); }   // 체결 하나의 금액(원, 수수료 빼고)
 function myTrades_(d) {   // 지우지 않은 매수·매도 체결만(배당 D는 뺌)
   var del = {}; (d.del || []).forEach(function (x) { del[x] = 1; });
   return (d.trades || []).filter(function (t) { return !del[t.id] && t.side !== 'D'; });
 }
-// upto = 그날까지의 체결만(없으면 모두), fx = 환율이 안 적힌 달러 체결에 쓸 환율. cost = 이동평균 원가(원, 화면 journal.html myCalc와 같은 셈)
-function myOpen_(d, upto, fx) {
+// 체결(side B 매수·S 매도, D 배당은 뺌) → 아직 가진 것 [{code, qty}]. 가진 것보다 많이 판 체결은 0까지만. upto = 그날까지의 체결만(없으면 모두)
+function myOpen_(d, upto) {
   var P = {};
   myTrades_(d).filter(function (t) { return !upto || t.d <= upto; }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id; }).forEach(function (t) {
     var k = String(t.code || t.name || '').toUpperCase().replace(/\s+/g, ''); if (!k) return;
-    var p = P[k] || (P[k] = { code: '', qty: 0, cost: 0 }), q; if (t.code) p.code = String(t.code).toUpperCase();
-    if (t.side === 'B') { p.qty += t.qty; p.cost += myWon_(t, fx) + (+t.fee || 0); }
-    else { q = Math.min(t.qty, p.qty); p.cost -= p.qty > 0 ? p.cost / p.qty * q : 0; p.qty -= q; }
+    var p = P[k] || (P[k] = { code: '', qty: 0 }); if (t.code) p.code = String(t.code).toUpperCase();
+    p.qty += t.side === 'B' ? t.qty : -Math.min(t.qty, p.qty);
   });
   return Object.keys(P).map(function (k) { return P[k]; }).filter(function (p) { return p.qty > 1e-9; });
 }
