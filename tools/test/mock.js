@@ -2,8 +2,9 @@
 // - 서버 코드: gsFiles(폴더)가 .gs를 파일마다 따로 읽힘(진짜처럼 이름을 함께 쓰는 한 공간, 옆에 apps-common/이 있으면 그 5개도). server(폴더, 시트, 속성, 옵션) → 함수를 그대로 부를 수 있는 ctx
 // - 시트 = data/export_all.json(HH_DATA로 바꿈), 없으면 make_sample.js가 만든 가짜(날짜는 날짜 부분만 → 한국 자정 일련번호), 시트·스크립트 시간대 모두 Asia/Seoul
 // - Sheets API: 값 batchGet/get(UNFORMATTED+SERIAL, FORMULA)·batchUpdate(RAW·USER_ENTERED)·batchClear — 실제처럼 줄 끝 빈칸·끝 빈 줄을 뺀 들쭉날쭉한 줄로, 없는 탭이 섞이면 통째로 실패
-//   시트 batchUpdate(updateCells·repeatCell 서식·copyPaste·deleteDimension 줄·updateDimensionProperties 폭·sortRange) — 실제처럼 하나라도 틀리면 아무것도 안 바뀜, 모르는 요청·빠진 칸은 오류. apiLost = 켠 뒤 n번째 시트 batchUpdate는 다 하고도 답을 못 받은 것처럼 오류(한 번)
+//   시트 batchUpdate(updateCells·repeatCell 서식·copyPaste·cutPaste 칸 옮기기·insertDimension 빈 열·deleteDimension 줄·열·updateDimensionProperties 폭·sortRange) — 실제처럼 하나라도 틀리면 아무것도 안 바뀜, 모르는 요청·빠진 칸은 오류. apiLost = 켠 뒤 n번째 시트 batchUpdate는 다 하고도 답을 못 받은 것처럼 오류(한 번)
 // - SpreadsheetApp: 시트 줄·열 밖을 읽고 쓰거나 0줄을 달라고 하면 실제처럼 오류. 탭 이름은 실제처럼 대소문자를 안 가림. 필터·숨긴 열은 ctx.__view에 남음
+// - 링크가 걸린 글자 칸 = LC(글, 주소, 글자 일부에만 걸린 조각들) → getRichTextValues·칸 자료 읽기(get + includeGridData, 달라고 한 칸 항목만 줌). opt.look = true면 칸 모양(맞춤·굵게·줄 높이·열 너비·고정 줄)도 ctx.__view에 남음
 // - 캐시·속성은 실제처럼 값을 기억(캐시 한 칸 100KB 넘으면 오류), 호출 횟수를 셈(속성 setProperties 1번 = 쓰기 1번). post(ctx, 함수, …)는 화면처럼 doPost로 부름
 // 옵션: now = () => ms(시계 고정), seed = 난수 고정, tz = 시트 시간대(기본 Asia/Seoul), noApi = Sheets API 없음, apiDown = Sheets API가 부를 때마다 오류, spare = 시트 여유 줄(기본 50), fetch = (url, 옵션) => 응답, stock = 주식 응답, reverse = 파일을 거꾸로 읽힘, ui = 알림 받기,
 //       cols = {탭: 시트 열 수}(기본 26 또는 자료 폭), dateCols = {탭: [날짜 서식이 걸린 열]}, calc = (탭, 줄, 열, 수식, 칸 읽기) => 값(수식 칸을 읽을 때마다 셈, 없으면 적힌 값 그대로), valDown = 값 쓰기(Values.batchUpdate)만 안 됨(true 또는 앞의 몇 번), valLost = n번째 값 쓰기는 다 하고도 답을 못 받음
@@ -19,6 +20,8 @@ const DAYS = {};   // formatDate가 만든 글(시간대·서식마다): 같은 
 const wallToUtc = (tz, w) => { let g = w - off(tz, w); return w - off(tz, g); };
 class SC { constructor(s) { this.s = s; } }   // 시트 칸 날짜(일련번호, 시트 시간대 벽시계)
 class FC { constructor(f, v) { this.f = f; this.v = v; } }   // 수식 칸(수식 글, 계산된 값)
+// 링크가 걸린 글자 칸. runs = 글자 일부에만 걸렸을 때 [[글 조각, 주소 또는 null], …]
+class LC extends FC { constructor(v, url, runs) { super('', v); this.url = url || ''; this.runs = runs; } }
 const isD = x => Object.prototype.toString.call(x) === '[object Date]';
 const sd = (y, m, d) => new SC(Date.UTC(y, m - 1, d) / 864e5 + 25569);   // 시험 자료에 날짜 칸 넣기
 // 자료: HH_DATA > data/export_all.json(실제 시트 복사본, 저장소에 안 올림) > 가짜(make_sample.js가 그 자리에서 만듦)
@@ -35,7 +38,7 @@ function loadSheets() {
   for (const k in J) S[k] = J[k].map(r => r.map(v => (v && v.__d) ? sd(+v.__d.slice(0, 4), +v.__d.slice(5, 7), +v.__d.slice(8, 10)) : v));
   return S;
 }
-const cloneSheets = S => { const o = {}; for (const k in S) o[k] = S[k].map(r => r.map(v => v instanceof SC ? new SC(v.s) : v instanceof FC ? new FC(v.f, v.v) : v)); return o; };
+const cloneSheets = S => { const o = {}; for (const k in S) o[k] = S[k].map(r => r.map(v => v instanceof SC ? new SC(v.s) : v instanceof LC ? v : v instanceof FC ? new FC(v.f, v.v) : v)); return o; };
 const colN = a => { let n = 0; for (const ch of a) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
 // "'거래'!A:L"·'Ledger!K10:K12'·'A1'·'Summary!F2:AE'(끝 줄 없음 = r1 null)·"'Stock'"(탭 전체 = c1도 null)
 const parseA1 = rg => { const all = /^'([^']+)'$/.exec(rg); if (all) return { n: all[1], r0: 1, c0: 1, c1: null, r1: null }; const m = rg.match(/^(?:(?:'(.+)'|([^'!]+))!)?([A-Z]+)(\d+)?(?::([A-Z]+)(\d+)?)?$/); if (!m) throw new Error('Unable to parse range: ' + rg); return { n: m[1] || m[2], r0: m[4] ? +m[4] : 1, c0: colN(m[3]), c1: m[5] ? colN(m[5]) : colN(m[3]), r1: m[6] ? +m[6] : (m[5] || !m[4] ? null : +m[4]) }; };
@@ -43,11 +46,11 @@ const shiftRows = (f, d) => f.split(/("[^"]*")/).map((t, i) => i % 2 ? t : t.rep
 const DATE_COLS = { '거래': [1] };   // 열 전체에 날짜 서식이 걸린 칸(RAW로 쓴 숫자가 날짜로 보임). 다른 칸은 날짜가 있던 칸이거나 setNumberFormat('yyyy-mm-dd')를 해야 날짜가 됨
 const empty = x => x === '' || x === undefined || x === null;
 
-// 서버 폴더의 .gs → [[파일 이름, 코드], …]. 옆에 apps-common/이 있으면 앞에 붙임(배포 때 한 프로젝트로 올라가는 것과 같게)
+// 서버 폴더의 .gs → [[파일 이름, 코드], …]. 옆의 공통 폴더(apps-common/, 시트 코드 sheet-…는 sheet-common/)가 있으면 앞에 붙임(배포 때 한 프로젝트로 올라가는 것과 같게)
 function gsFiles(dir) {
   const rd = d => fs.existsSync(d) ? fs.readdirSync(d).filter(f => /\.gs$/.test(f)).sort().map(f => [path.basename(d) + '/' + f, fs.readFileSync(path.join(d, f), 'utf8')]) : [];
   const own = rd(dir); if (!own.length) throw new Error('.gs 파일이 없어요: ' + dir);
-  return rd(path.join(dir, '..', 'apps-common')).concat(own);
+  return rd(path.join(dir, '..', /^sheet-/.test(path.basename(dir)) ? 'sheet-common' : 'apps-common')).concat(own);
 }
 
 // 실제처럼: 글자 서식('@')이 아닌 칸에 setValues로 넣은 '2026-12-31'·'9:30'·'12'·'5%'·'true'는 날짜·시각·숫자·참거짓으로 바뀜(시트 API의 stringValue는 안 바뀜)
@@ -99,6 +102,7 @@ function mk(code, sheets, PROPS, opt) {
   const keep = (was, x) => typeof x === 'number' && was instanceof SC ? new SC(x) : x;   // 날짜 서식이 걸린 칸에 숫자를 넣으면 실제처럼 날짜로 보임(서식은 칸에 남음)
   const flag = (w, c) => { if (!w._t) Object.defineProperty(w, '_t', { value: {} }); w._t[c] = 1; };   // 글자 서식('@')인 칸은 줄에 적어 둠
   const typed = (n, w, c, x) => ((opt.text || {})[n] || []).includes(c + 1) || (w._t && w._t[c]) || (typeof w[c] === 'string' && look(w[c]) !== w[c]) ? x : look(x);   // opt.text = {탭: [글자 서식인 열]}. 이미 '2026-12-31' 같은 글자가 든 칸도 '@'로 봄
+  const lookOf = n => { const v = view[n] = view[n] || {}; return v.look || (v.look = { cells: {}, high: {}, wide: {}, frozen: 0 }); }, paint = (n, r0, r1, c0, c1, k, x) => { if (!opt.look) return; const L = lookOf(n).cells; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const z = L[r + ',' + c] || (L[r + ',' + c] = {}); z[k] = x; } };   // 칸 모양(opt.look일 때만)
   const lastRow = d => { let k = d.length; while (k > 0 && (d[k - 1] || []).every(blank)) k--; return k; };
   const row = (d, r) => { while (d.length < r) d.push([]); return d[r - 1] || (d[r - 1] = []); };
   const wr = k => { C[k]++; if (opt.saveDown) throw new Error('Service Spreadsheets failed'); };   // 값·줄·탭을 바꾸는 것은 모두 여기로(saveDown = 구글이 쓰기를 안 받음)
@@ -112,17 +116,21 @@ function mk(code, sheets, PROPS, opt) {
       const each = f => { const S = sheets[n], o = []; for (let i = 0; i < nr; i++) { const a = S[r - 1 + i] || [], z = []; for (let j = 0; j < nc; j++) { const x = a[c - 1 + j]; z.push(f(x instanceof FC ? cell(n, r + i, c + j) : x)); } o.push(z); } return o; };
       const put = f => { wr('ssWrite'); for (let i = 0; i < nr; i++) { const w = row(d, r + i); for (let j = 0; j < nc; j++) { while (w.length < c - 1 + j) w.push(''); const x = f(i, j); const v = typeof x === 'string' && x[0] !== "'" ? typed(n, w, c - 1 + j, cellStr(inn(x))) : cellStr(inn(x)); w[c - 1 + j] = typeof v === 'number' && dateCol(n, c + j) ? new SC(v) : keep(w[c - 1 + j], v); } } };
       const size = v => { if (v.length !== nr || v.some(x => x.length !== nc)) throw new Error('The number of rows/columns in the data does not match the range. (' + n + ' ' + v.length + '×' + (v[0] || []).length + ' vs ' + nr + '×' + nc + ')'); };
-      const fmt = () => { C.ssFmt++; };
+      const fmt = () => { C.ssFmt++; }, look = k => x => { C.ssFmt++; paint(n, r, r + nr - 1, c, c + nc - 1, k, x); };
+      const rich = x => { const v = raw(x), t = v === undefined || v === null ? '' : v; if (typeof t !== 'string') return opt.richNull ? null : { getText: () => '', getLinkUrl: () => null, getRuns: () => [] }; const L = x instanceof LC ? x : { url: '' }, runs = L.runs || [[t, L.url]]; return { getText: () => t, getLinkUrl: () => L.url || null, getRuns: () => runs.map(z => ({ getText: () => z[0], getLinkUrl: () => z[1] || null })) }; };   // 글이 아닌 칸(수·날짜·참거짓)은 글도 링크도 빈 것(2026-12-29 카헌트 실제 시트에서 숫자 칸이 null이 아니었음. opt.richNull = null로 오는 꼴), 일부에만 걸린 링크는 getRuns로만 보임
       const numFmt = f => { C.ssFmt++; const day = /y.*d/i.test(f); if (f === '@') for (let i = 0; i < Math.min(nr, d.length - r + 51); i++) { const w = row(d, r + i); for (let j = c - 1; j < c - 1 + nc; j++) flag(w, j); } for (let i = 0; i < nr; i++) { const w = d[r - 1 + i]; if (w) for (let j = c - 1; j < c - 1 + nc; j++) if (day && typeof w[j] === 'number') w[j] = new SC(w[j]); else if (/^[#0]/.test(f) && w[j] instanceof SC) w[j] = w[j].s; } };
       return chain({
         __r: [r, c, nr, nc], getSheet: () => sheet(n), getRow: () => r, getColumn: () => c, getNumRows: () => nr, getNumColumns: () => nc, getLastRow: () => r + nr - 1, getLastColumn: () => c + nc - 1,
         getValues: () => { seen('ssRead'); C.ssCells += nr * nc; return each(x => x === undefined ? '' : out(x)); },
         getValue: () => { seen('ssRead'); C.ssCells++; const x = cell(n, r, c); return x === undefined ? '' : out(x); },
         getDisplayValues: () => { seen('ssRead'); C.ssCells += nr * nc; return each(shown); }, getDisplayValue: () => { seen('ssRead'); C.ssCells++; return shown(cell(n, r, c)); },   // 보이는 글자(날짜는 서식과 상관없이 '2026-12-22 17:10:00' 꼴로)
+        getRichTextValues: () => { seen('ssRead'); C.ssCells += nr * nc; return each(rich); }, getA1Notation: () => { const L = k => { let s = ''; for (; k > 0; k = Math.floor((k - 1) / 26)) s = String.fromCharCode(65 + (k - 1) % 26) + s; return s; }; return L(c) + r + (nr * nc > 1 ? ':' + L(c + nc - 1) + (r + nr - 1) : ''); },
         getFormulas: () => { seen('ssRead'); C.ssCells += nr * nc; return each(x => x instanceof FC ? x.f : ''); },
         setValues: v => { size(v); put((i, j) => v[i][j]); }, setValue: x => put(() => x), setFormulas: v => { size(v); put((i, j) => v[i][j]); }, setFormula: x => put(() => x),
         clearContent: () => put(() => ''), clearContents: () => put(() => ''), clear: () => put(() => ''),
-        setNumberFormat: numFmt, setNumberFormats: fmt, setDataValidation: fmt, setFontWeight: fmt, setBackground: fmt, setFontColor: fmt, setHorizontalAlignment: fmt, setWrap: fmt, setNote: fmt,
+        setNumberFormat: numFmt, setNumberFormats: fmt, setDataValidation: fmt, setFontWeight: look('b'), setBackground: fmt, setFontColor: fmt, setHorizontalAlignment: look('h'), setVerticalAlignment: look('v'),
+        sort: how => { wr('ssWrite'); order(n, r - 1, r - 1 + nr, c - 1, c - 1 + nc, [].concat(how).map(z => { const o = typeof z === 'number' ? { column: z, ascending: true } : z; if (o.ascending !== true || o.column < c || o.column > c + nc - 1) throw new Error('Invalid sort'); return o.column - 1; })); },
+        setWrap: fmt, setNote: fmt,
         createFilter: () => { C.ssFmt++; if ((view[n] || {}).filter) throw new Error("You can't create a filter in a sheet that already has a filter."); (view[n] = view[n] || {}).filter = { box: [r, c, nr, nc], by: {} }; return sheet(n).getFilter(); },
         copyTo: (to, type) => { C.ssFmt++; if (type !== undefined) return; const [r2, c2] = to.__r; for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) { const w = row(d, r2 + i); while (w.length < c2 - 1 + j) w.push(''); w[c2 - 1 + j] = (d[r - 1 + i] || [])[c - 1 + j]; } }
       });
@@ -132,7 +140,8 @@ function mk(code, sheets, PROPS, opt) {
     return {
       getName: () => n, setName: m => { sheets[m] = d; grid[m] = grid[n]; cols[m] = cols[n]; ids[m] = idOf(n); delete ids[n]; delete sheets[n]; return sheet(m); }, hideSheet() { }, getParent: () => SS, getSheetId: () => idOf(n),
       copyTo: () => { const m = n + '의 사본'; sheets[m] = cloneSheets({ d }).d; grid[m] = grid[n]; cols[m] = cols[n]; return sheet(m); },
-      deleteRow: i => del(i, 1), deleteRows: (i, k) => del(i, k), clearContents: () => { wr('ssWrite'); d.length = 0; }, clear: () => { wr('ssWrite'); d.length = 0; },
+      deleteRow: i => del(i, 1), deleteRows: (i, k) => del(i, k), clearContents: () => { wr('ssWrite'); d.length = 0; }, clear: () => { wr('ssWrite'); d.length = 0; if (opt.look) lookOf(n).cells = {}; },
+      setRowHeights: (a, k, h) => { C.ssFmt++; if (!(a >= 1) || a + k - 1 > grid[n]) throw new Error('Those rows are out of bounds.'); if (opt.look) for (let i = a; i < a + k; i++) lookOf(n).high[i] = h; },
       getLastRow: () => { seen('ssLast'); return lastRow(d); }, getMaxRows: () => grid[n], getMaxColumns: () => cols[n], getLastColumn: () => Math.max(0, ...d.map(r => { let k = r.length; while (k > 0 && blank(r[k - 1])) k--; return k; })),
       insertColumnsAfter: (a, m) => { grew(() => wr('ssRow')); d.forEach(r => { if (r && r.length > a) r.splice(a, 0, ...Array(m).fill('')); }); cols[n] += m; },
       getFilter: () => { const f = (view[n] || {}).filter; return f ? { getRange: () => R(...f.box), remove: () => { C.ssFmt++; delete view[n].filter; }, setColumnFilterCriteria: (c, x) => { C.ssFmt++; f.by[c] = x; }, removeColumnFilterCriteria: c => { C.ssFmt++; delete f.by[c]; } } : null; },   // 열마다 걸린 조건(수식 글)
@@ -140,7 +149,7 @@ function mk(code, sheets, PROPS, opt) {
       insertRowsAfter: (a, m) => { grew(() => wr('ssRow')); d.splice(a, 0, ...(a < d.length ? Array.from({ length: m }, () => []) : [])); grid[n] += m; }, insertRowBefore: a => { wr('ssRow'); d.splice(a - 1, 0, []); grid[n]++; },
       getRange: (a, b, c2, d2) => { if (typeof a !== 'string') return R(a, b, c2, d2); const p = parseA1(a), r1 = p.r1 === null ? grid[n] : p.r1; return R(p.r0, p.c0, r1 - p.r0 + 1, p.c1 - p.c0 + 1); },
       getRangeList: L => ({ setNumberFormat: f => L.forEach(a => sheet(n).getRange(a).setNumberFormat(f)) }),
-      getDataRange: () => R(1, 1, Math.max(1, lastRow(d)), Math.max(1, ...d.map(r => r.length))), setFrozenRows() { }, setColumnWidth() { }, getActiveRange: () => R(...(opt.active || [n, 2, 1, 1, 1]).slice(1)),
+      getDataRange: () => R(1, 1, Math.max(1, lastRow(d)), Math.max(1, ...d.map(r => r.length))), setFrozenRows: k => { if (opt.look) lookOf(n).frozen = k; }, setColumnWidth: (c, w) => { if (opt.look) lookOf(n).wide[c] = w; }, getActiveRange: () => R(...(opt.active || [n, 2, 1, 1, 1]).slice(1)),
       appendRow: v => { opt.append = true; opt.appends = (opt.appends || 0) + 1; wr('ssWrite'); opt.append = false; const k = lastRow(d); while (d.length > k) d.pop(); d[k] = v.map(inn); if (d.length > grid[n]) grid[n] = d.length; }
     };
   };
@@ -168,22 +177,33 @@ function mk(code, sheets, PROPS, opt) {
     if (values.length !== (p.r1 === null ? values.length : p.r1 - p.r0 + 1) || values.some(r => r.length !== p.c1 - p.c0 + 1)) throw new Error('범위와 값 크기가 달라요: ' + rg + ' ← ' + values.length + '×' + (values[0] || []).length);
     values.forEach((w, i) => { const t = row(d, p.r0 + i); w.forEach((x, j) => { const c = p.c0 + j; if (x === null) return; if (typeof x === 'object' || x === undefined) throw new Error('Invalid values: ' + rg + ' ' + String(x)); while (t.length < c - 1) t.push(''); const v = user && typeof x === 'string' ? (x[0] === "'" || /^=./.test(x) ? inn(x) : typed(p.n, t, c - 1, x)) : x; t[c - 1] = typeof v === 'number' && dateCol(p.n, c) ? new SC(v) : keep(t[c - 1], v); }); });
   };
+  // 상자 안의 줄을 by(0부터 센 열)들의 오름차순으로: 수 → 글자 → 참거짓 → 빈칸(늘 맨 뒤), 같으면 원래 차례. 수식은 옮겨 간 줄 번호로
+  const order = (n, r0, r1, c0, c1, by) => {
+    const rank = v => empty(v) ? 3 : typeof v === 'number' ? 0 : typeof v === 'boolean' ? 2 : 1;
+    const rows = []; for (let r = r0; r < r1; r++) rows.push([r, by.map(k => get(n, r + 1, k + 1)), Array.from({ length: c1 - c0 }, (_, j) => (sheets[n][r] || [])[c0 + j])]);
+    rows.sort((a, b) => { for (let k = 0; k < a[1].length; k++) { const x = a[1][k], y = b[1][k], d = rank(x) - rank(y) || (rank(x) === 3 ? 0 : typeof x === 'string' ? x.localeCompare(y, 'ko') : x - y); if (d) return d; } return a[0] - b[0]; });
+    rows.forEach((z, i) => { const w = row(sheets[n], r0 + i + 1); while (w.length < c0) w.push(''); z[2].forEach((x, j) => { w[c0 + j] = x === undefined ? '' : x instanceof LC ? x : x instanceof FC ? new FC(shiftRows(x.f, r0 + i - z[0]), x.v) : x; }); });
+  };
   // 시트 batchUpdate 요청 하나씩(실제와 같은 이름·0부터 세는 줄 번호). 모르는 이름은 실제처럼 오류
   const only = (o, keys, q) => { for (const k in o) if (!keys.includes(k)) throw new Error('Invalid JSON payload received. Unknown name "' + k + '" at \'requests[' + q + ']\''); return o; };
   const boxOf = (g, q) => { only(g, ['sheetId', 'startRowIndex', 'endRowIndex', 'startColumnIndex', 'endColumnIndex'], q); const n = byId(g.sheetId, q), v = [g.startRowIndex, g.endRowIndex, g.startColumnIndex, g.endColumnIndex]; if (v.some(x => !Number.isInteger(x) || x < 0) || v[0] >= v[1] || v[2] >= v[3]) throw new Error('Invalid requests[' + q + ']: 범위가 이상해요 ' + JSON.stringify(g)); if (v[1] > grid[n] || v[3] > cols[n]) throw new Error('Invalid requests[' + q + ']: Range (' + n + ') exceeds grid limits. Max rows: ' + grid[n] + ', max columns: ' + cols[n]); return [n, ...v]; };
   const REQ = {
     updateCells: (o, q) => {
-      if (o.range && !o.rows) { only(o, ['range', 'fields'], q); only(o.range, ['sheetId'], q); if (o.fields !== 'userEnteredValue') throw new Error('Invalid requests[' + q + ']: fields ' + o.fields); sheets[byId(o.range.sheetId, q)].length = 0; return; }   // 탭의 값을 모두 비움
-      only(o, ['start', 'rows', 'fields'], q); only(o.start, ['sheetId', 'rowIndex', 'columnIndex'], q); if (o.fields !== 'userEnteredValue') throw new Error('Invalid requests[' + q + ']: fields ' + o.fields);
+      if (o.range && !o.rows) {   // 탭의 값을 모두, 또는 상자 안의 값만 비움
+        only(o, ['range', 'fields'], q); if (o.fields !== 'userEnteredValue') throw new Error('Invalid requests[' + q + ']: fields ' + o.fields); if (Object.keys(o.range).length === 1) { sheets[byId(only(o.range, ['sheetId'], q).sheetId, q)].length = 0; return; }
+        const [n, r0, r1, c0, c1] = boxOf(o.range, q); for (let r = r0; r < r1; r++) { const w = sheets[n][r]; if (w) for (let c = c0; c < Math.min(c1, w.length); c++) w[c] = ''; } return;
+      }
+      only(o, ['start', 'rows', 'fields'], q); only(o.start, ['sheetId', 'rowIndex', 'columnIndex'], q); if (!/^userEnteredValue(,userEnteredFormat\.numberFormat)?$/.test(o.fields)) throw new Error('Invalid requests[' + q + ']: fields ' + o.fields);
       const n = byId(o.start.sheetId, q), d = sheets[n], r0 = o.start.rowIndex, c0 = o.start.columnIndex; if (!(r0 >= 0) || !(c0 >= 0)) throw new Error('Invalid requests[' + q + ']: start');
       if (r0 + o.rows.length > grid[n]) throw new Error('Invalid requests[' + q + '].updateCells: Attempting to write row: ' + (r0 + o.rows.length - 1) + ', beyond the last requested row of: ' + (grid[n] - 1));
       o.rows.forEach((w, i) => { only(w, ['values'], q); const t = row(d, r0 + 1 + i); w.values.forEach((x, j) => {
-        only(x, ['userEnteredValue'], q); const u = x.userEnteredValue || {}, ks = Object.keys(only(u, ['numberValue', 'stringValue', 'boolValue', 'formulaValue'], q)), c = c0 + 1 + j; if (ks.length > 1 || c > cols[n]) throw new Error('Invalid requests[' + q + ']: 칸 ' + JSON.stringify(x));
+        only(x, /numberFormat/.test(o.fields) ? ['userEnteredValue', 'userEnteredFormat'] : ['userEnteredValue'], q); if (x.userEnteredFormat && only(only(x.userEnteredFormat, ['numberFormat'], q).numberFormat, ['type'], q).type === 'TEXT') flag(t, c0 + j); const u = x.userEnteredValue || {}, ks = Object.keys(only(u, ['numberValue', 'stringValue', 'boolValue', 'formulaValue'], q)), c = c0 + 1 + j; if (ks.length > 1 || c > cols[n]) throw new Error('Invalid requests[' + q + ']: 칸 ' + JSON.stringify(x));
         const v = ks.length ? u[ks[0]] : ''; if (ks.length && typeof v !== { numberValue: 'number', stringValue: 'string', boolValue: 'boolean', formulaValue: 'string' }[ks[0]]) throw new Error('Invalid values: requests[' + q + '] ' + JSON.stringify(x));
-        while (t.length < c - 1) t.push(''); t[c - 1] = ks[0] === 'formulaValue' ? new FC(v, 0) : typeof v === 'number' && dateCol(n, c) ? new SC(v) : keep(t[c - 1], cellStr(v)); }); });
+        while (t.length < c - 1) t.push(''); t[c - 1] = ks[0] === 'formulaValue' && v ? new FC(v, 0) : typeof v === 'number' && dateCol(n, c) ? new SC(v) : keep(t[c - 1], cellStr(v)); }); });
     },
     repeatCell: (o, q) => {
-      only(o, ['range', 'cell', 'fields'], q); if (!/^userEnteredFormat(\.numberFormat|\(numberFormat,horizontalAlignment\))$/.test(o.fields)) throw new Error('Invalid requests[' + q + ']: fields ' + o.fields);
+      only(o, ['range', 'cell', 'fields'], q); if (o.fields === 'userEnteredFormat(horizontalAlignment,verticalAlignment)') { const [n, r0, r1, c0, c1] = boxOf(o.range, q), f = only(o.cell.userEnteredFormat, ['horizontalAlignment', 'verticalAlignment'], q); if (f.horizontalAlignment !== 'CENTER' || f.verticalAlignment !== 'MIDDLE') throw new Error('Invalid value at requests[' + q + ']'); paint(n, r0 + 1, r1, c0 + 1, c1, 'h', 'center'); paint(n, r0 + 1, r1, c0 + 1, c1, 'v', 'middle'); return; }
+      if (!/^userEnteredFormat(\.numberFormat|\(numberFormat,horizontalAlignment\))$/.test(o.fields)) throw new Error('Invalid requests[' + q + ']: fields ' + o.fields);
       const [n, r0, r1, c0, c1] = boxOf(o.range, q), f = only(o.cell.userEnteredFormat.numberFormat, ['type', 'pattern'], q), day = f.type === 'DATE' || f.type === 'DATE_TIME'; if (!['TEXT', 'NUMBER', 'PERCENT', 'DATE', 'DATE_TIME'].includes(f.type)) throw new Error('Invalid value at requests[' + q + '] type ' + f.type);
       for (let r = r0; r < r1; r++) { const w = sheets[n][r]; if (w) for (let c = c0; c < c1; c++) if (day && typeof w[c] === 'number') w[c] = new SC(w[c]); else if (f.type === 'NUMBER' && w[c] instanceof SC) w[c] = w[c].s; }
     },
@@ -192,16 +212,27 @@ function mk(code, sheets, PROPS, opt) {
       for (let i = 0; i < fit(r3 - r2, h); i++) for (let j = 0; j < fit(c3 - c2, b); j++) { const w = row(sheets[m], r2 + 1 + i); while (w.length < c2 + j) w.push(''); const x = cell(n, r0 + i % h + 1, c0 + j % b + 1); w[c2 + j] = bare ? keep(w[c2 + j], ser(x)) : x; }
     },
     updateDimensionProperties: (o, q) => {   // 줄 높이·열 폭(값은 안 바뀜)
-      only(o, ['range', 'properties', 'fields'], q); only(o.properties, ['pixelSize'], q); const g = only(o.range, ['sheetId', 'dimension', 'startIndex', 'endIndex'], q), n = byId(g.sheetId, q), max = g.dimension === 'COLUMNS' ? cols[n] : grid[n]; if (o.fields !== 'pixelSize' || !(g.startIndex >= 0) || !(g.endIndex > g.startIndex) || g.endIndex > max) throw new Error('Invalid requests[' + q + '].updateDimensionProperties: ' + JSON.stringify(g));
+      only(o, ['range', 'properties', 'fields'], q); only(o.properties, ['pixelSize'], q); const g = only(o.range, ['sheetId', 'dimension', 'startIndex', 'endIndex'], q), n = byId(g.sheetId, q), max = g.dimension === 'COLUMNS' ? cols[n] : grid[n]; if (o.fields !== 'pixelSize' || !(g.startIndex >= 0) || !(g.endIndex > g.startIndex) || g.endIndex > max) throw new Error('Invalid requests[' + q + '].updateDimensionProperties: ' + JSON.stringify(g)); if (opt.look && g.dimension === 'ROWS') for (let i = g.startIndex; i < g.endIndex; i++) lookOf(n).high[i + 1] = o.properties.pixelSize;
     },
-    sortRange: (o, q) => {   // 수 → 글자 → 참거짓 → 빈칸(늘 맨 뒤), 같으면 원래 차례. 수식은 옮겨 간 줄 번호로
-      only(o, ['range', 'sortSpecs'], q); const [n, r0, r1, c0, c1] = boxOf(o.range, q), rank = v => empty(v) ? 3 : typeof v === 'number' ? 0 : typeof v === 'boolean' ? 2 : 1; if (o.sortSpecs.some(z => z.sortOrder !== 'ASCENDING' || z.dimensionIndex < c0 || z.dimensionIndex >= c1)) throw new Error('Invalid requests[' + q + '].sortRange');
-      const rows = []; for (let r = r0; r < r1; r++) rows.push([r, o.sortSpecs.map(z => get(n, r + 1, z.dimensionIndex + 1)), Array.from({ length: c1 - c0 }, (_, j) => (sheets[n][r] || [])[c0 + j])]);
-      rows.sort((a, b) => { for (let k = 0; k < a[1].length; k++) { const x = a[1][k], y = b[1][k], d = rank(x) - rank(y) || (rank(x) === 3 ? 0 : typeof x === 'string' ? x.localeCompare(y, 'ko') : x - y); if (d) return d; } return a[0] - b[0]; });
-      rows.forEach((z, i) => { const w = row(sheets[n], r0 + i + 1); while (w.length < c0) w.push(''); z[2].forEach((x, j) => { w[c0 + j] = x === undefined ? '' : x instanceof FC ? new FC(shiftRows(x.f, r0 + i - z[0]), x.v) : x; }); });
+    sortRange: (o, q) => {
+      only(o, ['range', 'sortSpecs'], q); const [n, r0, r1, c0, c1] = boxOf(o.range, q); if (o.sortSpecs.some(z => z.sortOrder !== 'ASCENDING' || z.dimensionIndex < c0 || z.dimensionIndex >= c1)) throw new Error('Invalid requests[' + q + '].sortRange');
+      order(n, r0, r1, c0, c1, o.sortSpecs.map(z => z.dimensionIndex));
+    },
+    appendDimension: (o, q) => { only(o, ['sheetId', 'dimension', 'length'], q); const n = byId(o.sheetId, q); if (o.dimension !== 'ROWS' || !(o.length > 0)) throw new Error('Invalid requests[' + q + '].appendDimension'); grid[n] += o.length; },
+    insertDimension: (o, q) => {   // 빈 열 넣기(줄 넣기는 쓰는 곳이 없음)
+      only(o, ['range', 'inheritFromBefore'], q); const g = only(o.range, ['sheetId', 'dimension', 'startIndex', 'endIndex'], q), n = byId(g.sheetId, q), k = g.endIndex - g.startIndex; if (g.dimension !== 'COLUMNS' || !(g.startIndex >= 0) || !(k > 0) || g.startIndex > cols[n]) throw new Error('Invalid requests[' + q + '].insertDimension: ' + JSON.stringify(g));
+      sheets[n].forEach(w => { if (w && w.length > g.startIndex) w.splice(g.startIndex, 0, ...Array(k).fill('')); }); cols[n] += k;
+    },
+    cutPaste: (o, q) => {   // 칸을 잘라 옮김: 있던 자리는 빈칸, 붙인 자리에 있던 것은 없어짐
+      only(o, ['source', 'destination', 'pasteType'], q); if (o.pasteType !== 'PASTE_NORMAL') throw new Error('Invalid requests[' + q + ']: pasteType'); const [n, r0, r1, c0, c1] = boxOf(o.source, q), d = only(o.destination, ['sheetId', 'rowIndex', 'columnIndex'], q);
+      const [m, r2, , c2] = boxOf({ sheetId: d.sheetId, startRowIndex: d.rowIndex, endRowIndex: d.rowIndex + r1 - r0, startColumnIndex: d.columnIndex, endColumnIndex: d.columnIndex + c1 - c0 }, q), took = [];
+      for (let r = r0; r < r1; r++) { const w = row(sheets[n], r + 1); took.push(Array.from({ length: c1 - c0 }, (_, j) => { const x = w[c0 + j]; if (x !== undefined) w[c0 + j] = ''; return x === undefined ? '' : x; })); }
+      took.forEach((a, i) => { const w = row(sheets[m], r2 + 1 + i); while (w.length < c2) w.push(''); a.forEach((x, j) => { w[c2 + j] = x; }); });
     },
     deleteDimension: (o, q) => {
-      only(o, ['range'], q); const g = only(o.range, ['sheetId', 'dimension', 'startIndex', 'endIndex'], q), n = byId(g.sheetId, q); if (g.dimension !== 'ROWS' || !(g.startIndex >= 0) || !(g.endIndex > g.startIndex)) throw new Error('Invalid requests[' + q + ']: 지울 줄 ' + JSON.stringify(g));
+      only(o, ['range'], q); const g = only(o.range, ['sheetId', 'dimension', 'startIndex', 'endIndex'], q), n = byId(g.sheetId, q);
+      if (g.dimension === 'COLUMNS') { if (!(g.startIndex >= 0) || !(g.endIndex > g.startIndex) || g.endIndex > cols[n]) throw new Error('Invalid requests[' + q + '].deleteDimension: 지울 열 ' + JSON.stringify(g)); sheets[n].forEach(w => { if (w) w.splice(g.startIndex, g.endIndex - g.startIndex); }); cols[n] -= g.endIndex - g.startIndex; return; }
+      if (g.dimension !== 'ROWS' || !(g.startIndex >= 0) || !(g.endIndex > g.startIndex)) throw new Error('Invalid requests[' + q + ']: 지울 줄 ' + JSON.stringify(g));
       if (g.endIndex > grid[n]) throw new Error('Invalid requests[' + q + "].deleteDimension: Cannot delete a row that doesn't exist. Tried to delete row index " + (g.endIndex - 1) + ' but there are only ' + grid[n] + ' rows.');
       sheets[n].splice(g.startIndex, g.endIndex - g.startIndex); grid[n] -= g.endIndex - g.startIndex;
     }
@@ -214,6 +245,13 @@ function mk(code, sheets, PROPS, opt) {
     try { JSON.parse(JSON.stringify(body.requests)).forEach((r, q) => { const k = Object.keys(r); if (k.length !== 1 || !REQ[k[0]]) throw new Error('Invalid requests[' + q + ']: ' + k.join()); REQ[k[0]](r[k[0]], q); }); }
     catch (e) { back(); throw e; }   // 하나라도 틀리면 처음대로
     if (opt.apiLost && ++sent === opt.apiLost) { opt.apiLost = sent = 0; throw new Error('Empty response'); } return { replies: body.requests.map(() => ({})) };
+  };
+  // 칸 자료 읽기(includeGridData): 탭마다 달라고 한 상자의 칸들을 실제처럼 — 칸 항목은 fields에 적은 것만, 줄 끝 빈칸과 끝의 빈 줄은 뺌, 탭은 시트의 차례대로
+  const cellsOf = o => {
+    const has = k => new RegExp('\\b' + k + '\\b').test(o.fields), by = {}; if (!/^sheets\(/.test(o.fields)) throw new Error('fields'); o.ranges.map(at).forEach(p => (by[p.n] = by[p.n] || []).push(p));
+    const one = x => { const v = raw(x), c = {}; if (blank(x) && !(x instanceof FC)) return c; if (has('formattedValue')) c.formattedValue = shown(x); if (has('userEnteredValue')) { if (x instanceof FC && x.f) c.userEnteredValue = { formulaValue: x.f }; else if (!/userEnteredValue\(formulaValue\)/.test(o.fields)) c.userEnteredValue = typeof v === 'string' ? { stringValue: v } : { numberValue: ser(x) }; }
+      const url = x instanceof LC ? x.url : x instanceof FC ? (/^=HYPERLINK\("([^"]+)"/i.exec(x.f) || [])[1] : ''; if (url && has('hyperlink')) c.hyperlink = url; if (x instanceof LC && x.runs && has('textFormatRuns')) c.textFormatRuns = x.runs.map(z => z[1] ? { format: { link: { uri: z[1] } } } : {}); return c; };
+    return { sheets: Object.keys(sheets).filter(n => by[n]).map(n => Object.assign(has('properties') ? { properties: { title: n } } : {}, { data: by[n].map(p => { const L = []; for (let r = p.r0; r <= Math.min(p.r1 || grid[n], sheets[n].length); r++) { const w = []; for (let c = p.c0; c <= p.c1; c++) w.push(one((sheets[n][r - 1] || [])[c - 1])); while (w.length && !Object.keys(w[w.length - 1]).length) w.pop(); C.apiCells += w.length; L.push(w.length ? { values: w } : {}); } while (L.length && !L[L.length - 1].values) L.pop(); return L.length ? { rowData: L } : {}; }) })) };
   };
   const utf = v => (v = String(v)).isWellFormed && v.isWellFormed() ? v : v.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '?');   // 반쪽 그림 글자는 저장하면 깨짐
   const cellStr = v => { if (typeof v !== 'string') return v; if (v.length > 50000) throw new Error('Your input contains more than the maximum of 50000 characters in a single cell.'); return utf(v); };
@@ -230,7 +268,7 @@ function mk(code, sheets, PROPS, opt) {
   // 속성 칸 하나(O에 기억). 스크립트 속성과 문서 속성은 같은 기능이고 칸만 따로
   const propStore = O => ({ getProperty: k => { C.prop++; return O[k] ?? null; }, getProperties: () => { C.prop++; return Object.assign({}, O); }, setProperty: (k, v) => { pw(); O[k] = String(v); }, deleteProperty: k => { pw(); delete O[k]; },
     setProperties: (o, del) => { pw(); if (del) for (const k in O) delete O[k]; for (const k in o) O[k] = String(o[k]); } });
-  const props = propStore(PROPS), dprops = propStore({});
+  const DOCS = opt.docs || {}, props = propStore(PROPS), dprops = propStore(DOCS);   // opt.docs = 문서 속성의 처음 값(돌린 뒤 여기 남음)
   const ui = opt.ui || { alerts: [], alert(...a) { this.alerts.push(a[0]); return 'YES'; } };
   const menu = () => { const m = {}; ['addItem', 'addSeparator', 'addSubMenu', 'addToUi'].forEach(k => m[k] = () => m); return m; };
   const UI = { alert: (...a) => ui.alert(...a), createMenu: menu, ButtonSet: { YES_NO: 1, OK_CANCEL: 2, OK: 3 }, Button: { YES: 'YES', OK: 'YES', NO: 'NO' } };
@@ -240,16 +278,17 @@ function mk(code, sheets, PROPS, opt) {
   // opt.locks = 다른 서버(같은 스크립트의 다른 실행)의 잠금표를 같이 씀: 그쪽이 쥐고 있으면 못 잡음(실제로는 기다리다 못 잡은 것)
   const ME = {}, LK = opt.locks || { on: 0, max: 0, twice: '', late: '', held: {}, by: {} }, busy = k => opt.lockBusy || (LK.held[k] && LK.by[k] !== ME), take = k => { if (LK.held[k]) LK.twice = k; LK.by[k] = ME; LK.held[k] = (LK.held[k] || 0) + 1; LK.on++; LK.max = Math.max(LK.max, LK.on); };
   const lockOf = k => () => ({ waitLock() { C.lock++; if (busy(k)) throw new Error('Lock timeout'); take(k); }, tryLock: () => { C.lock++; if (busy(k)) return false; take(k); return true; }, releaseLock() { if (LK.held[k] && LK.by[k] === ME) { if (k === 'script') late('잠금을 풂'); LK.held[k]--; LK.on--; } }, hasLock: () => !!LK.held[k] && LK.by[k] === ME });
-  const SS = { getId: () => 'x', getName: () => '시험', getSheetByName: sheet, getSpreadsheetTimeZone: () => { C.tzAsk++; return SHEET_TZ; }, setSpreadsheetTimeZone: z => { SHEET_TZ = z; }, getSheets: () => Object.keys(sheets).map(sheet), getActiveSheet: () => sheet((opt.active || [])[0]) || sheet(Object.keys(sheets)[0]),
+  const SS = { getId: () => 'x', getName: () => '시험', getSheetByName: sheet, getSpreadsheetTimeZone: () => { C.tzAsk++; return SHEET_TZ; }, setSpreadsheetTimeZone: z => { SHEET_TZ = z; }, getSheets: () => Object.keys(sheets).map(sheet), toast: (...a) => { (opt.toasts || (opt.toasts = [])).push(a); }, getActiveSheet: () => sheet((opt.active || [])[0]) || sheet(Object.keys(sheets)[0]),
     getRange: a => { const p = at(a); return sheet(p.n).getRange(a); },
     insertSheet: n => { if (tabOf(n)) throw new Error('A sheet with the name "' + n + '" already exists.'); grew(() => wr('ssRow')); sheets[n] = []; grid[n] = 1000; cols[n] = 26; return sheet(n); }, deleteSheet: s => { C.ssRow++; delete sheets[s.getName()]; } };
   const box = {
     console: { log: opt.log ? (...a) => console.log('  [log]', ...a.map(x => String(x).slice(0, 300))) : () => { } }, JSON,
     Math: opt.seed === undefined ? Math : (() => { let s = opt.seed; return Object.create(Math, { random: { value: () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296 } }); })(),
     UrlFetchApp: { fetch: (url, o) => typeof url === 'object' ? net(url.url, url) : net(url, o), fetchAll: a => a.map(x => typeof x === 'string' ? net(x) : net(x.url, x)) },
-    Sheets: opt.noApi ? undefined : { Spreadsheets: { batchUpdate: sheetBatch, get: down((id, o) => { C.apiGet++; if (!/^sheets\.properties/.test(o && o.fields)) throw new Error('fields'); return { sheets: Object.keys(sheets).map(n => ({ properties: { sheetId: idOf(n), title: n, gridProperties: { rowCount: grid[n] } } })) }; }), Values: {
+    Sheets: opt.noApi ? undefined : { Spreadsheets: { batchUpdate: sheetBatch, get: down((id, o) => { C.apiGet++; if (o && o.includeGridData) { late('API로 읽음'); return cellsOf(o); } if (!/^sheets\.properties/.test(o && o.fields)) throw new Error('fields'); return { sheets: Object.keys(sheets).map(n => ({ properties: { sheetId: idOf(n), title: n, gridProperties: { rowCount: grid[n] } } })) }; }), Values: {
       get: (id, rg, o) => { C.apiGet++; if (opt.apiDown) throw new Error('The service is currently unavailable.'); late('API로 읽음'); return { values: vals(rg, o && o.valueRenderOption === 'FORMULA') }; },
       batchGet: (id, o) => { C.apiBatchGet++; if (opt.apiDown) throw new Error('The service is currently unavailable.'); late('API로 읽음'); const d = o.majorDimension || 'ROWS'; if (!['ROWS', 'COLUMNS'].includes(d)) throw new Error('Invalid value at \'major_dimension\': ' + d); return { valueRanges: o.ranges.map(rg => ({ values: d === 'ROWS' ? vals(rg) : byCol(vals(rg)) })) }; },
+      clear: (body, id, rg) => box.Sheets.Spreadsheets.Values.batchClear({ ranges: [rg] }),
       batchClear: body => { C.apiWrite++; if (opt.apiDown || opt.saveDown) throw new Error('The service is currently unavailable.'); body.ranges.map(at).forEach(p => { const d = sheets[p.n]; for (let r = p.r0; r <= Math.min(p.r1 || d.length, d.length); r++) if (d[r - 1]) for (let c = p.c0; c <= p.c1; c++) if (c <= d[r - 1].length) d[r - 1][c - 1] = ''; }); return {}; },
       batchUpdate: body => { C.apiWrite++; if (opt.apiDown || opt.saveDown || opt.valDown) { if (opt.valDown > 0 && opt.valDown !== true) opt.valDown--; throw new Error('The service is currently unavailable.'); } if (!['RAW', 'USER_ENTERED'].includes(body.valueInputOption)) throw new Error("'valueInputOption' is required but not specified"); body.data.forEach(x => { const p = at(x.range); if (p.r0 + x.values.length - 1 > grid[p.n] || p.c1 > cols[p.n]) throw new Error('Range (' + x.range + ') exceeds grid limits. Max rows: ' + grid[p.n] + ', max columns: ' + cols[p.n]); }); body.data.forEach(x => write(x.range, x.values, body.valueInputOption === 'USER_ENTERED')); if (opt.valLost && !--opt.valLost) throw new Error('Empty response'); return {}; } } } },
     Session: { getScriptTimeZone: () => 'Asia/Seoul', getEffectiveUser: () => ({ getEmail: () => '주인@시험' }) },
@@ -266,7 +305,7 @@ function mk(code, sheets, PROPS, opt) {
         const s = f.replace(/'([^']*)'|([A-Za-z])\2*/g, (t, q, c) => { if (q !== undefined) return q || "'"; if (t === 'yyyy') return y; if (t === 'yy') return pad(y % 100); if (n[c] === undefined || t.length > 2) throw new Error('Illegal pattern character: ' + t); return t.length === 2 ? pad(n[c]) : n[c]; }); was.set(u, s); return s;
       },
       parseDate: (s, tz, f) => { if (f !== 'yyyy-M-d') throw new Error('fmt ' + f); const p = s.split('-').map(Number); return new CD(wallToUtc(tz, Date.UTC(p[0], p[1] - 1, p[2]))); },
-      sleep: () => { }, getUuid: () => 'uuid-' + (++C.lock), newBlob: s => ({ getBytes: () => [...Buffer.from(String(s))], getDataAsString: () => String(s) }), base64Encode: s => Buffer.from(s).toString('base64'), DigestAlgorithm: { MD5: 'md5', SHA_1: 'sha1', SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, computeDigest: (a, s) => [...require('crypto').createHash(a).update(String(s), 'utf8').digest()].map(b => b > 127 ? b - 256 : b), base64Decode: s => [...Buffer.from(s, 'base64')]
+      sleep: () => { }, getUuid: () => 'uuid-' + (++C.lock), newBlob: s => ({ getBytes: () => [...Buffer.from(String(s))], getDataAsString: () => String(s) }), base64Encode: s => Buffer.from(s).toString('base64'), base64EncodeWebSafe: s => Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'), DigestAlgorithm: { MD5: 'md5', SHA_1: 'sha1', SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, computeDigest: (a, s) => [...require('crypto').createHash(a).update(String(s), 'utf8').digest()].map(b => b > 127 ? b - 256 : b), base64Decode: s => [...Buffer.from(s, 'base64')]
     },
     ScriptApp: (function () {
       const T = opt.triggers || (opt.triggers = []);
@@ -298,7 +337,7 @@ function mk(code, sheets, PROPS, opt) {
   const fresh = () => { codes.forEach(c => { if (!c.vars) c.vars = varsOf(c, sp.fns); }); done = wrote(); sp.vars.forEach(k => { ctx[k] = undefined; }); sp.fns.forEach(z => { ctx[z[0]] = z[1]; }); codes.forEach(c => c.vars.runInContext(ctx)); };
   if (!first) fresh();
   ctx.__fresh = fresh; ctx.__free = () => { sp.busy = false; };   // 다 쓴 서버를 돌려줌(그 뒤로는 이 ctx를 쓰면 안 됨)
-  ctx.__C = C; ctx.__grid = grid; ctx.__S = SCACHE; ctx.__D = DCACHE; ctx.__P = PROPS; ctx.__sheets = sheets; ctx.__lock = LK; ctx.__ui = ui; ctx.__hold = hold; ctx.__view = view;
+  ctx.__C = C; ctx.__grid = grid; ctx.__S = SCACHE; ctx.__D = DCACHE; ctx.__P = PROPS; ctx.__sheets = sheets; ctx.__lock = LK; ctx.__ui = ui; ctx.__hold = hold; ctx.__view = view; ctx.__docs = DOCS; ctx.__rows = grid;
   return ctx;
 }
 const server = (dir, sheets, props, opt) => mk(gsFiles(dir), sheets, props, opt);
@@ -309,7 +348,7 @@ function post(ctx, fn, ...args) {
 }
 const reset = C => { for (const k in C) C[k] = 0; };
 // 시트 비교: 날짜는 일련번호로, 빈칸·undefined·null은 같게
-const norm = v => v instanceof SC ? 'D' + v.s : v instanceof FC ? 'F' + v.f : (v === undefined || v === null ? '' : v);
+const norm = v => v instanceof SC ? 'D' + v.s : v instanceof LC ? 'L' + v.v + '|' + (v.url || JSON.stringify(v.runs)) : v instanceof FC ? 'F' + v.f : (v === undefined || v === null ? '' : v);
 // 두 시트 묶음에서 값이 다른 칸들의 자리
 function diffSheets(A, B, names) {
   const out = [];
@@ -320,4 +359,4 @@ function diffSheets(A, B, names) {
   });
   return out;
 }
-module.exports = { dataPath, fake, mk, server, post, gsFiles, loadSheets, cloneSheets, diffSheets, reset, norm, SC, FC, sd, look };
+module.exports = { dataPath, fake, mk, server, post, gsFiles, loadSheets, cloneSheets, diffSheets, reset, norm, SC, FC, LC, sd, look };

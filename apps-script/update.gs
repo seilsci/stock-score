@@ -31,7 +31,7 @@ function update_(k) {
     T.note(model_() ? '' : '⚠ 점수 모델을 못 받아 점수 빈칸'); T.note(rates_().ok ? '' : '⚠ 금리를 못 받아 오르는 중 아님으로');
     T.note(addDiv_(M, list, rows)); T.lap('배당률');
     if (M.flow) { T.note(flowCheck_(rows)); T.lap('수급확인'); }
-    writeTab_(M.tab, rows.sort(function (x, y) { return y['시총'] - x['시총']; })); T.lap('시트쓰기' + (sheetsApi_() ? '' : '(API 안 됨 → 기존 방식)'));
+    pickKeep_(k, rows); writeTab_(M.tab, rows.sort(function (x, y) { return y['시총'] - x['시총']; })); T.lap('시트쓰기' + (sheetsApi_() ? '' : '(API 안 됨 → 기존 방식)'));
     try { buildSite_(gen_('site')); T.lap('미리채움'); if (siteTrig_()) T.note('4시간 미리채움 설치'); } catch (e) { T.note('미리채움 실패: ' + e); }   // 첫 방문자가 기다리지 않게. 안 돼도 갱신은 끝난 것
     log_(M.job, '후보 ' + mons.length + ' → ' + rows.length + '종목, ' + b.name + ' 대체 ' + (retry.length - fail) + ', 실패 ' + fail + ', ' + T.sec() + '초 ' + T.text());
   } catch (e) { log_(M.job, '멈춤: ' + (e && e.message || e)); throw e; }
@@ -63,6 +63,24 @@ function flowCheck_(rows) {
     if ((f.fv > 0 && f.iv > 0) || (f.fv < 0 && f.iv < 0)) { r['확인'] = ''; out.push(r['이름'] + '(외 ' + won(f.fv) + '/기 ' + won(f.iv) + ')'); }
   });
   return '수급: 후보 ' + L.length + '개 중 같은 방향 ' + out.length + '개 제외' + (miss ? ', 자료 없음 ' + miss : '') + (out.length ? ' — ' + out.join(', ') : '');
+}
+
+// ---------- 말일 후보 적어 두기 ----------
+// 확인 후보를 달마다 스크립트 속성 PICK_KR_202612 같은 이름에 적음(날마다 덮어써 그 달 마지막 것이 남음, 석 달 지난 것은 지움). 시트는 새 달 첫 거래일 저녁에 바뀌는데, 매매일지는 지난달에 못 산 후보를 며칠 더 보여 줘야 해서(2026-12-30 사용자)
+// 한 칸이 9KB까지라 이름을 줄여 점수 높은 60개까지: [시장, 코드, 이름, 최근종가, 돌파월, 점수]. up = 그 달 금리가 오르는 중이었나(판매 판단)
+function pickKeep_(k, rows) {
+  var ym = rows.reduce(function (m, r) { var x = String(r['기준일']).slice(0, 7).replace('-', ''); return x > m ? x : m; }, ''), P = props_(), put = {}; if (!/^\d{6}$/.test(ym)) return;
+  var L = rows.filter(function (r) { return r['확인'] && r['확인'].charAt(0) !== '~' && String(r['기준일']).slice(0, 7).replace('-', '') === ym; }).map(function (r) { var c = r['확인'].split('|'); return [r['시장'], String(r['코드']), r['이름'], r['최근종가'], +c[0], +c[1]]; });
+  put['PICK_' + k + '_' + ym] = JSON.stringify({ up: rateAt_(0, ym), rows: L.sort(function (a, b) { return b[5] - a[5]; }).slice(0, 60) });
+  var old = ymAdd_(ym.slice(0, 4) + '-' + ym.slice(4), -2).replace('-', ''); for (var n in P) if (/^PICK_\w\w_\d{6}$/.test(n) && n.slice(-6) <= old) put[n] = '';
+  try { propsPut_(put); } catch (e) { console.log('말일 후보를 못 적음: ' + e); }   // 못 적어도 갱신은 끝까지
+}
+function picks_() {   // → {달: {up, rows: [사이트 답과 같은 칸 이름의 후보]}}(한국·미국을 합침)
+  var P = props_(), out = {}; Object.keys(P).sort().forEach(function (n) {
+    var m = /^PICK_\w\w_(\d{6})$/.exec(n), o = m && jsonOf_(P[n]); if (!o || !Array.isArray(o.rows)) return; var x = out[m[1]] = out[m[1]] || { up: false, rows: [] }; x.up = x.up || o.up === true;
+    o.rows.forEach(function (r) { x.rows.push({ '시장': r[0], '코드': r[1], '이름': r[2], '최근종가': r[3], '돌파월': r[4], '점수': r[5], '신호': '확인' }); });
+  });
+  return out;
 }
 
 // ---------- 시트에 쓰기 ----------

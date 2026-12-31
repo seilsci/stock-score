@@ -1,16 +1,16 @@
 // =====================================================
 // 주식 서버
 // FILE   : live.gs
-// ROLE   : 그때그때 바깥에 물어 답하는 것 — 종목 찾기(q) · 지금 값(live) · 직전 마감 종가(px) · 보유 종목의 신호(hold) · 외국인·기관(flow)
+// ROLE   : 그때그때 바깥에 물어 답하는 것 — 종목 찾기(q) · 지금 값(live) · 직전 마감 종가(px) · 보유 종목의 신호(hold) · 외국인·기관(flow) · 배당(div) · 지난 날의 환율(fx)
 // RULES  : 시트를 읽지 않는다. 한 종목이 안 되면 그 종목만 뺀다(답 전체가 멈추지 않게)
 //          받는 값은 쉼표로 이은 코드. 한국 6자리는 야후에서 .KS → .KQ 차례로 찾는다
 // =====================================================
 
 function codes_(list, max) { return String(list).split(',').map(function (x) { return x.trim().toUpperCase(); }).filter(String).slice(0, max); }
-// 같은 물음이 겹치면(여러 기기·잦은 새로고침) sec초 동안 같은 답(바깥 부르기 한도 보호) → JSON 글자
+// 같은 물음이 겹치면(여러 기기·잦은 새로고침) sec초(답을 보고 정하려면 함수) 동안 같은 답(바깥 부르기 한도 보호) → JSON 글자
 function shortCache_(key, sec, fn) {
   var fits = key.length <= 250, hit = fits && cacheDo_(function (c) { return c.get(key); }); if (hit) return hit;   // 저장본 열쇠는 250자까지
-  var s = JSON.stringify(fn()); if (fits && s.length < CACHE_CHUNK_) cacheDo_(function (c) { c.put(key, s, sec); }); return s;
+  var o = fn(), s = JSON.stringify(o), t = typeof sec === 'function' ? sec(o) : sec; if (fits && s.length < CACHE_CHUNK_) cacheDo_(function (c) { c.put(key, s, t); }); return s;
 }
 function isKr_(c) { return /^\d{6}$/.test(c); }
 // 야후에 한꺼번에 물어 코드마다 처음 되는 답: pick(chart.result[0], 야후 이름)이 준 값. more = 같이 물을 다른 주소 [주소, 답 글자를 받는 함수]
@@ -62,10 +62,35 @@ function pxRows_(list) {
 function holdRows_(list) {
   var ys = String(list).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return /^[A-Za-z0-9.\-]{1,14}$/.test(x); }).slice(0, 40), rows = [];
   fetchAll_(ys.map(yahooMonthUrl_)).forEach(function (t, i) {
-    var y = ys[i], mon = parseYahooMonthly_(t), mk = /\.KS$/.test(y) ? 'KOSPI' : /\.KQ$/.test(y) ? 'KOSDAQ' : 'US'; if (!mon || mon.length <= CFG.MONTHS) return;
-    var g = signal_(mk, closes_(mon)); rows.push({ '시장': mk, '코드': mk === 'US' ? y : y.slice(0, -3), '키': y, '최근종가': round_(g.cur), '10이평': round_(g.ma), '전달종가': round_(g.prev), '전달10이평': round_(g.pma), '신호': g.sig, '기준일': mon[mon.length - 1].date, '판매이평': round_(g.xma), '차트': chart_(mon) });
+    var y = ys[i], mon = parseYahooMonthly_(t), mk = /\.KS$/.test(y) ? 'KOSPI' : /\.KQ$/.test(y) ? 'KOSDAQ' : 'US'; if (!mon || mon.length < 2) return;   // 상장한 지 얼마 안 된 종목은 신호 없이 월봉만(2026-12-31 사용자 "월봉 받기 실패함")
+    var g = signal_(mk, closes_(mon), mon[mon.length - 1].ym); rows.push({ '시장': mk, '코드': mk === 'US' ? y : y.slice(0, -3), '키': y, '최근종가': round_(g.cur), '10이평': round_(g.ma), '전달종가': round_(g.prev), '전달10이평': round_(g.pma), '신호': g.sig, '기준일': mon[mon.length - 1].date, '판매이평': round_(g.xma), '차트': chart_(mon) });
   });
   return { rows: rows };
+}
+
+// 최근 5년 배당 {코드: [[배당락일 'yyyy-MM-dd', 주당 배당(그 종목 통화)], …]}(오래된 순), 25개까지. 배당이 없으면 빈 목록, 못 받은 종목은 뺌(화면이 둘을 가름).
+// 다 받았으면 6시간, 빠진 종목이 있으면 1분만 기억(야후가 잠깐 안 될 때의 답이 오래 남지 않게). .KS가 빈 답이면 .KQ에 배당이 있는지까지 보고 정함(2026-12-30 Duet)
+function divRows_(list) {
+  var codes = codes_(list, 25).filter(function (c) { return /^[A-Z0-9.\-]{1,14}$/.test(c); }); var all = function (o) { return codes.every(function (c) { return o[c]; }) ? 21600 : 60; };
+  return shortCache_('dv:' + codes.join(','), all, function () {
+    var none = {}, out = yahooEach_(codes, 'range=5y&interval=1mo&events=div', function (r, y) {
+      var D = (r.events && r.events.dividends) || {}, off = r.meta.gmtoffset || 0;
+      var L = Object.keys(D).map(function (k) { return [new Date((+D[k].date + off) * 1000).toISOString().slice(0, 10), +D[k].amount]; }).filter(function (x) { return x[1] > 0; }).sort();
+      if (!L.length) { none[y] = 1; return null; } return L;
+    });
+    codes.forEach(function (c) { if (!out[c] && ['', '.KS', '.KQ'].some(function (x) { return none[c + x]; })) out[c] = []; }); return out;
+  });
+}
+
+// 지난 날(yyyy-MM-dd)의 원/달러 {fx 종가, on 그 값의 날짜}. 쉬는 날이면 바로 앞 거래일, 못 받으면 빈 답. 이틀 넘게 지난 날은 6시간, 어제·그제는 10분, 못 받은 답은 1분 기억
+function fxRows_(day) {
+  day = txt_(day); if (!/^20\d\d-\d\d-\d\d$/.test(day)) return {}; var t = Date.parse(day + 'T00:00:00Z') / 1000; if (!(t > 0)) return {};
+  return shortCache_('fx:' + day, function (o) { return !o.fx ? 60 : Date.now() / 1000 - t > 3 * 86400 ? 21600 : 600; }, function () {
+    return yahooEach_(['KRW=X'], 'period1=' + (t - 10 * 86400) + '&period2=' + (t + 2 * 86400) + '&interval=1d', function (r) {
+      var q = r.indicators.quote[0].close, at = function (k) { var s = r.timestamp[k]; return new Date((s + (s % 86400 === 82800 ? 3600 : 0)) * 1000).toISOString().slice(0, 10); };   // 환율 봉은 런던 0시라 여름 시간인 달은 전날 23시 정각(UTC)으로 옴 → 그것만 1시간을 더함(모두 더하면 '지금 시각'으로 오는 오늘 봉이 한국 아침에 다음 날로 넘어감)
+      for (var k = q.length - 1; k >= 0; k--) if (q[k] > 0 && at(k) <= day) return { fx: round_(q[k]), on: at(k) }; return null;
+    })['KRW=X'] || {};
+  });
 }
 
 // 이번 달 외국인·기관 순매수 금액(원) {코드: {fv, iv, days}}, 한국 코드 12개까지, 60초 기억. update.gs flowCheck_와 같은 계산(flowSum_)

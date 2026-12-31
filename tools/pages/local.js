@@ -213,12 +213,67 @@ function bigNum(v, us) {
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 // o = {이름: 값, …}, 값이 null이면 지움. 저장 공간이 모자라면 거기서 멈추고 false
 function lsPut(o) { try { for (var k in o) { if (o[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, o[k]); } return true; } catch (e) { return false; } }
-// '내 일지'를 보는 중인가: 주소가 ?x=1이면 켜고 ?x=0이면 끔(기억해 둠), 주소에 없으면 기억한 것
-function myMode() {
-  var m = /[?&]x=([01])(&|$)/.exec(location.search), on = m ? m[1] === '1' : lsGet('jx') === '1';
-  if (m) lsPut({ jx: on ? '1' : null });
-  return on;
+// '내 일지'를 보는 중인가: 주소에 ?x=1이 있을 때만. 기억하지 않음(전에는 한 번 열면 일반 화면에서 눌러도 내 일지로 넘어갔음, 2026-12-31 사용자 "직링크 아니면 안넘어가게 해줘")
+function myMode() { return /[?&]x=1(&|$)/.test(location.search); }
+
+//@font 글꼴이 갈아 끼워지며 글자 자리가 흔들리지 않게(2026-12-30 사용자 "지금도 새로고침하면 자료가 흔들렸다가 제자리로와"): 기기 글꼴로 먼저 그렸다가 웹 글꼴이 읽히면 이름·점수 자리가 몇 픽셀씩 밀렸음.
+// 글꼴 표(css)를 이 기기에 두고 → 다음부터는 머리에서 바로 넣고(fontUse) → 글꼴까지 갖춘 뒤에 보임(fontShow). 처음 온 기기는 전처럼 먼저 보이고 나중에 바뀜. 가리는 모양은 theme.css의 .x-open
+var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
+var FONT_LATE=false;                         // 3초가 지나 먼저 보였나(그 뒤에는 자리를 다시 맞추지 않음)
+var FONT_HOLD=null, FONT_END=null;           // 그리기를 막아 두는 것 둘: 글꼴 css(fontHold) · 쪽 끝까지 읽기(#page-end)
+function fontOpen(late){                     // 가린 것과 글꼴 막음을 풀어 보임. late = 3초가 지나도 못 보인 때(setTimeout에서): js 파일 하나가 늦으면 쪽 끝을 못 읽어 #page-end가 안 풀리므로 그것도 치움(2026-12-30 Duet: 6초 늦으면 화면도 6초 늦었음)
+  // 보통 때는 #page-end를 그냥 둠: 미리 치우면 브라우저가 보던 자리로 되돌리기 전에 한 번 칠해 다른 자리가 비침(2026-12-30 Duet, 종목 미국 탭)
+  document.documentElement.classList.remove('x-open'); if(FONT_HOLD) FONT_HOLD.remove(); if(late===true){ FONT_LATE=true; if(FONT_END) FONT_END.remove(); }
 }
+function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U = 주소들)이 다 올 때까지 그리기를 막음 → 그동안 새로고침 전 화면이 그대로 남음. 내용을 숨기고 기다리면(visibility·display) 숨긴 만큼 빈 화면이 나옴(2026-12-30 사용자 "빈 화면 갔다가 그려짐")
+  // 브라우저가 기다려 주는 것은 '다 못 받은 css'뿐이라, 그 파일들을 부르는 css를 둠(글꼴은 css가 아니라 버려지고, 받는 것은 위 fontPre와 같은 파일이라 한 번). 글꼴 쪽이 먼저 끝나게 작은 css 몇 개를 거쳐 조금 늦게 부름
+  if(!U.length) return;
+  try{ for(var n=12,u='';n--;) u=URL.createObjectURL(new Blob([u?'@import url('+u+');':U.map(function(x){ return '@import url("'+x+'");'; }).join('')],{type:'text/css'}));
+    var l=FONT_HOLD=document.createElement('link'); l.rel='stylesheet'; l.setAttribute('blocking','render'); l.href=u; document.head.appendChild(l); }catch(e){}
+}
+function fontUse(){                          // 머리에서 부름
+  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true; fontHold(fontPre(s.sheet.cssRules));
+  // 다 읽을 때까지 한 번도 칠하지 않게(쪽 끝의 #page-end까지): 브라우저는 새 쪽을 처음 칠할 때까지 옛 화면을 두므로, 새로고침이 깜박이지 않고 바로 바뀜(2026-12-30 사용자 "새로고침하면 깜박하고 다시 화면이 돌아옴"). 모르는 브라우저는 그냥 넘어감
+  var l=FONT_END=document.createElement('link'); l.rel='expect'; l.href='#page-end'; l.setAttribute('blocking','render'); document.head.appendChild(l);
+  h.classList.add('x-open'); setTimeout(fontOpen,3000,true);      // 화면 코드가 고장 나거나 파일이 늦어도 3초 뒤엔 보임
+}
+function fontCss(l){                         // 글꼴 표를 받음(link의 onload): 처음이면 바로 쓰고, 다음을 위해 적어 둠
+  l.onload=null; if(!FONT_ON) l.rel='stylesheet';
+  fetch(l.href).then(function(r){ return r.ok?r.text():''; }).then(function(t){ if(/@font-face/.test(t)&&t!==lsGet('gfcss')) lsPut({gfcss:t}); }).catch(function(){});
+}
+function fontKey(f){ return f.family+f.weight+f.unicodeRange; }
+function fontList(){ var L=[]; document.fonts.forEach(function(f){ L.push(f); }); return L; }
+function fontPre(R){                         // 지난번에 쓴 글꼴 조각(한글은 백여 조각으로 나뉘어 있음)을 쪽을 읽는 동안 미리 부름 → 다 읽었을 때 바로 보일 수 있게. 그 파일 주소들을 돌려줌(R = 글꼴 표의 규칙, 조각과 같은 차례)
+  var U, out=[]; try{ U=JSON.parse(lsGet('gfuse')); }catch(e){} if(!U) return out;
+  fontList().forEach(function(f,i){ if(U.indexOf(fontKey(f))<0) return; f.load().catch(function(){}); var m=R[i]&&/url\("?([^")]+)/.exec(R[i].style.getPropertyValue('src')); if(m) out.push(m[1]); });
+  return out;
+}
+function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠. 아직 받는 중인 것도(빼면 다음에 안 기다려 빈 화면이 나왔음, 2026-12-30 Duet) — 떠나는 순간 받던 것은 'error'로 바뀌어 있어 부른 적이 있는 것은 모두
+  if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return f.status!=='unloaded'; }).map(fontKey))});
+}
+function fontShow(first){                    // 다 그린 뒤 부름: 드는 글꼴이 다 읽혔으면 바로, 아니면 읽힐 때(길어야 1.2초) first(자리 맞추기)를 하고 보임
+  var done=false, show=function(){ if(done) return; done=true; if(first) first(); var d=document.getElementById('my-dock'); if(d) d.parentNode.insertBefore(d,d.nextSibling);      // 숨겨 둔 큰 창은 보이는 순간 아래가 덜 칠해져 잘려 보였음(2026-12-30 사용자) → 새로 올리면 다 칠한 뒤 보임
+    fontOpen(); };
+  if(!FONT_ON){ show(); return; }
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') fontKeep(); });
+  var wait=function(){ document.body.offsetHeight; var L=fontList().filter(function(f){ return f.status==='loading'; });      // 자리를 한 번 잡아 봐야 어느 조각이 드는지 앎
+    if(!L.length) show(); else Promise.all(L.map(function(f){ return f.loaded.catch(function(){}); })).then(function(){ if(!done) wait(); }); };
+  wait(); setTimeout(show,1200);
+}
+
+//@seat 보던 자리 적고 읽기(이 탭에만): 브라우저에 맡기면 새로고침 때 짐작이 틀려 다른 자리가 먼저 비쳤음(2026-12-30 Duet, 종목 미국 탭). 쓰는 쪽은 history.scrollRestoration='manual' + 떠날 때 seatPut, 열 때 seatGet. name = 적는 이름, k = 어느 탭인가
+function seatTop(q){ var e=document.querySelector(q); return e?Math.round(e.getBoundingClientRect().top+window.scrollY):null; }
+function seatNow(k,marks){                   // 지금 자리 {k, y, end 맨 아래인가, m 가장 가까운 칸과 거기서 떨어진 만큼, t 적은 때}. marks(칸 고르개들)를 주면 위쪽 글이 늘거나 줄어도 그 칸을 기준으로 되돌림(안 주면 y 그대로)
+  var y=Math.round(window.scrollY), m=null; (marks||[]).forEach(function(q){ var d=seatTop(q); if(d!==null&&(!m||Math.abs(d-y)<Math.abs(m[1]))) m=[q,d-y]; });
+  return {k:k,y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4,m:y>0?m:null,t:Date.now()};      // 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
+}
+function seatStore(name,s){ try{ sessionStorage.setItem(name,JSON.stringify(s)); }catch(e){} }
+function seatPut(name,k){ seatStore(name,seatNow(k)); }
+function seatRead(name){ try{ return JSON.parse(sessionStorage.getItem(name)); }catch(e){ return null; } }      // 없거나 막혔거나 깨졌으면 null
+function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 자리, 아니면 null(링크로 새로 열면 처음 자리)
+  var s=seatRead(name), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s;
+}
+function seatGo(s){ var d=s.m&&seatTop(s.m[0]); window.scrollTo(0,s.end?document.documentElement.scrollHeight:d!=null?d-s.m[1]:s.y); }
 
 //@stat 장부에서 계산한 숫자(tools/learn/11_site.js → result/site_stats.json)로 화면의 [data-st] 글자를 바꿈. 파일이 없거나 깨졌으면 HTML에 적힌 값 그대로
 function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
@@ -239,8 +294,9 @@ function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+
 function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
 // 그래프 판 준비: 화면 배율에 맞춰 크기를 잡고 지움 → {g: 붓, W2: 폭, H: 높이}
 function cvReady(cv, H) {
-  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d');
-  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
+  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d', { willReadFrequently: true });      // 그래픽 장치 대신 바로 칠함: 글과 같은 순간에 나와, 다시 그려도 잠깐 비지 않음(2026-12-30 사용자 "이 창은 아직 깜박여")
+  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; if (cv.style.backgroundImage) requestAnimationFrame(function () { cv.style.backgroundImage = ''; });      // 적어 둔 그림(매매일지 snapHtml)은 새 그림이 나온 뒤에 치움
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
   return { g: g, W2: W2, H: H };
 }
 // 지금 바탕(밝게·어둡게)에 맞는 색
@@ -261,10 +317,10 @@ function barTip(cv, head, v, prev, m6, m10, us) {
 
 //@chk 새 판 확인 켜기: 열고 3초 뒤·돌아올 때 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(pb)과 다르면 한 번만 새로 받아 새로고침(공통 pgVer).
 // 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거")
+function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open') || !!(window.pgDraft && pgDraft()); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림·커서는 뺐지만 적어 둔 것이 남음 = 쪽이 정한 pgDraft). 매매일지의 장부 확인(keptChk)도 씀
 function verOn(pb) {
   var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
-  function busy() { return pgTyping() || !!document.querySelector('#sc-modal.open'); }
-  function chk() { pgVer({ ver: pb, file: f, key: 'ssBuild' + f, busy: busy }); }
+  function chk() { pgVer({ ver: pb, file: f, key: 'ssBuild' + f, busy: pgBusy }); }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') chk(); });
   addEventListener('pageshow', function (e) { if (e.persisted) { pgVer.t = 0; chk(); } }); setTimeout(chk, 3000);
 }

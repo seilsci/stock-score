@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,num,esc,tap,score,cut,txt,keep,stat,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,wide,num,esc,tap,score,cut,txt,keep,font,seat,stat,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
@@ -13,6 +13,7 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
     if(!/^[0-9a-f]{8}$/.test(t)||t===o.ver)return;
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
     if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
+function pgWide(fn){var w=innerWidth;addEventListener('resize',function(){if(innerWidth===w)return;w=innerWidth;fn();});}
 function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
 function pgEsc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
 function $(id){return document.getElementById(id);}
@@ -202,11 +203,58 @@ function bigNum(v, us) {
 }
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsPut(o) { try { for (var k in o) { if (o[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, o[k]); } return true; } catch (e) { return false; } }
-function myMode() {
-  var m = /[?&]x=([01])(&|$)/.exec(location.search), on = m ? m[1] === '1' : lsGet('jx') === '1';
-  if (m) lsPut({ jx: on ? '1' : null });
-  return on;
+function myMode() { return /[?&]x=1(&|$)/.test(location.search); }
+var FONT_ON=false;                           // 받아 둔 글꼴 표로 그리는 중
+var FONT_LATE=false;                         // 3초가 지나 먼저 보였나(그 뒤에는 자리를 다시 맞추지 않음)
+var FONT_HOLD=null, FONT_END=null;           // 그리기를 막아 두는 것 둘: 글꼴 css(fontHold) · 쪽 끝까지 읽기(#page-end)
+function fontOpen(late){                     // 가린 것과 글꼴 막음을 풀어 보임. late = 3초가 지나도 못 보인 때(setTimeout에서): js 파일 하나가 늦으면 쪽 끝을 못 읽어 #page-end가 안 풀리므로 그것도 치움(2026-12-30 Duet: 6초 늦으면 화면도 6초 늦었음)
+  document.documentElement.classList.remove('x-open'); if(FONT_HOLD) FONT_HOLD.remove(); if(late===true){ FONT_LATE=true; if(FONT_END) FONT_END.remove(); }
 }
+function fontHold(U){                        // 지난번에 쓴 글꼴 파일(U = 주소들)이 다 올 때까지 그리기를 막음 → 그동안 새로고침 전 화면이 그대로 남음. 내용을 숨기고 기다리면(visibility·display) 숨긴 만큼 빈 화면이 나옴(2026-12-30 사용자 "빈 화면 갔다가 그려짐")
+  if(!U.length) return;
+  try{ for(var n=12,u='';n--;) u=URL.createObjectURL(new Blob([u?'@import url('+u+');':U.map(function(x){ return '@import url("'+x+'");'; }).join('')],{type:'text/css'}));
+    var l=FONT_HOLD=document.createElement('link'); l.rel='stylesheet'; l.setAttribute('blocking','render'); l.href=u; document.head.appendChild(l); }catch(e){}
+}
+function fontUse(){                          // 머리에서 부름
+  var c=lsGet('gfcss'), s, h=document.documentElement; if(!c||!document.fonts) return; s=document.createElement('style'); s.textContent=c; document.head.appendChild(s); FONT_ON=true; fontHold(fontPre(s.sheet.cssRules));
+  var l=FONT_END=document.createElement('link'); l.rel='expect'; l.href='#page-end'; l.setAttribute('blocking','render'); document.head.appendChild(l);
+  h.classList.add('x-open'); setTimeout(fontOpen,3000,true);      // 화면 코드가 고장 나거나 파일이 늦어도 3초 뒤엔 보임
+}
+function fontCss(l){                         // 글꼴 표를 받음(link의 onload): 처음이면 바로 쓰고, 다음을 위해 적어 둠
+  l.onload=null; if(!FONT_ON) l.rel='stylesheet';
+  fetch(l.href).then(function(r){ return r.ok?r.text():''; }).then(function(t){ if(/@font-face/.test(t)&&t!==lsGet('gfcss')) lsPut({gfcss:t}); }).catch(function(){});
+}
+function fontKey(f){ return f.family+f.weight+f.unicodeRange; }
+function fontList(){ var L=[]; document.fonts.forEach(function(f){ L.push(f); }); return L; }
+function fontPre(R){                         // 지난번에 쓴 글꼴 조각(한글은 백여 조각으로 나뉘어 있음)을 쪽을 읽는 동안 미리 부름 → 다 읽었을 때 바로 보일 수 있게. 그 파일 주소들을 돌려줌(R = 글꼴 표의 규칙, 조각과 같은 차례)
+  var U, out=[]; try{ U=JSON.parse(lsGet('gfuse')); }catch(e){} if(!U) return out;
+  fontList().forEach(function(f,i){ if(U.indexOf(fontKey(f))<0) return; f.load().catch(function(){}); var m=R[i]&&/url\("?([^")]+)/.exec(R[i].style.getPropertyValue('src')); if(m) out.push(m[1]); });
+  return out;
+}
+function fontKeep(){                         // 떠날 때 쓴 조각을 적어 둠. 아직 받는 중인 것도(빼면 다음에 안 기다려 빈 화면이 나왔음, 2026-12-30 Duet) — 떠나는 순간 받던 것은 'error'로 바뀌어 있어 부른 적이 있는 것은 모두
+  if(FONT_ON) lsPut({gfuse:JSON.stringify(fontList().filter(function(f){ return f.status!=='unloaded'; }).map(fontKey))});
+}
+function fontShow(first){                    // 다 그린 뒤 부름: 드는 글꼴이 다 읽혔으면 바로, 아니면 읽힐 때(길어야 1.2초) first(자리 맞추기)를 하고 보임
+  var done=false, show=function(){ if(done) return; done=true; if(first) first(); var d=document.getElementById('my-dock'); if(d) d.parentNode.insertBefore(d,d.nextSibling);      // 숨겨 둔 큰 창은 보이는 순간 아래가 덜 칠해져 잘려 보였음(2026-12-30 사용자) → 새로 올리면 다 칠한 뒤 보임
+    fontOpen(); };
+  if(!FONT_ON){ show(); return; }
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='hidden') fontKeep(); });
+  var wait=function(){ document.body.offsetHeight; var L=fontList().filter(function(f){ return f.status==='loading'; });      // 자리를 한 번 잡아 봐야 어느 조각이 드는지 앎
+    if(!L.length) show(); else Promise.all(L.map(function(f){ return f.loaded.catch(function(){}); })).then(function(){ if(!done) wait(); }); };
+  wait(); setTimeout(show,1200);
+}
+function seatTop(q){ var e=document.querySelector(q); return e?Math.round(e.getBoundingClientRect().top+window.scrollY):null; }
+function seatNow(k,marks){                   // 지금 자리 {k, y, end 맨 아래인가, m 가장 가까운 칸과 거기서 떨어진 만큼, t 적은 때}. marks(칸 고르개들)를 주면 위쪽 글이 늘거나 줄어도 그 칸을 기준으로 되돌림(안 주면 y 그대로)
+  var y=Math.round(window.scrollY), m=null; (marks||[]).forEach(function(q){ var d=seatTop(q); if(d!==null&&(!m||Math.abs(d-y)<Math.abs(m[1]))) m=[q,d-y]; });
+  return {k:k,y:y,end:y>0&&y>=document.documentElement.scrollHeight-window.innerHeight-4,m:y>0?m:null,t:Date.now()};      // 맨 아래면 그렇게 적어, 길이가 달라져도 맨 아래로
+}
+function seatStore(name,s){ try{ sessionStorage.setItem(name,JSON.stringify(s)); }catch(e){} }
+function seatPut(name,k){ seatStore(name,seatNow(k)); }
+function seatRead(name){ try{ return JSON.parse(sessionStorage.getItem(name)); }catch(e){ return null; } }      // 없거나 막혔거나 깨졌으면 null
+function seatGet(name,k){                    // 새로고침이나 뒤로 가기로 열었고 같은 탭이면 적어 둔 자리, 아니면 null(링크로 새로 열면 처음 자리)
+  var s=seatRead(name), n=performance.getEntriesByType('navigation')[0]; return !s||n&&n.type==='navigate'||s.k!==k?null:s;
+}
+function seatGo(s){ var d=s.m&&seatTop(s.m[0]); window.scrollTo(0,s.end?document.documentElement.scrollHeight:d!=null?d-s.m[1]:s.y); }
 function siteStats(then) {     // then(S) = 글자 말고 더 바꿀 것
   fetch('tools/learn/result/site_stats.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (S) {
     if (!S) return;
@@ -218,8 +266,9 @@ function cssv(n) { return getComputedStyle(document.documentElement).getProperty
 function barRow(x) { var c = +x[4], o = +x[1] || c; return [+x[0], o, Math.max(+x[2] || 0, o, c), Math.min(+x[3] || Infinity, o, c), c, +x[5] || 0]; }
 function maAt(cs, i, n) { if (i < n - 1) return null; var t = 0; for (var k = i - n + 1; k <= i; k++) t += cs[k]; return t / n; }
 function cvReady(cv, H) {
-  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d');
-  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
+  var W2 = cv.clientWidth || 600, dpr = window.devicePixelRatio || 1, g = cv.getContext('2d', { willReadFrequently: true });      // 그래픽 장치 대신 바로 칠함: 글과 같은 순간에 나와, 다시 그려도 잠깐 비지 않음(2026-12-30 사용자 "이 창은 아직 깜박여")
+  cv.width = W2 * dpr; cv.height = H * dpr; cv.style.height = H + 'px'; if (cv.style.backgroundImage) requestAnimationFrame(function () { cv.style.backgroundImage = ''; });      // 적어 둔 그림(매매일지 snapHtml)은 새 그림이 나온 뒤에 치움
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W2, H);
   return { g: g, W2: W2, H: H };
 }
 function cvInk() { return { fg: cssv('--fg'), mut: cssv('--mut'), line: cssv('--line'), buy: cssv('--buy'), sell: cssv('--sell'), maC: cssv('--ma'), seg: cssv('--seg'), card: cssv('--card') || '#fff' }; }
@@ -234,10 +283,10 @@ function barTip(cv, head, v, prev, m6, m10, us) {
     (m6 != null ? row('6이평', px(m6), than(m6)) : '') + (m10 != null ? row('10이평', px(m10), than(m10)) : '') + '</div>';
   cv._info.style.display = 'block';
 }
+function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open') || !!(window.pgDraft && pgDraft()); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림·커서는 뺐지만 적어 둔 것이 남음 = 쪽이 정한 pgDraft). 매매일지의 장부 확인(keptChk)도 씀
 function verOn(pb) {
   var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
-  function busy() { return pgTyping() || !!document.querySelector('#sc-modal.open'); }
-  function chk() { pgVer({ ver: pb, file: f, key: 'ssBuild' + f, busy: busy }); }
+  function chk() { pgVer({ ver: pb, file: f, key: 'ssBuild' + f, busy: pgBusy }); }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') chk(); });
   addEventListener('pageshow', function (e) { if (e.persisted) { pgVer.t = 0; chk(); } }); setTimeout(chk, 3000);
 }
@@ -267,34 +316,32 @@ LITE_P.catch(function () {});
 if (!lsGet('dataChU')) { CH_P = getT(API + '?ch=1', chOf); CH_P.catch(function () {}); }
 </script>
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 theme.css → 글꼴 CSS를 다 받아야 첫 화면이 그려짐). 글꼴이 늦으면 기본 글꼴로 먼저 보임 -->
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
+<script>fontUse()</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="fontCss(this)"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{--ma:#f59e0b;--bg:#f6f7f9;--card:#fff;--fg:#1b1f24;--mut:#6b7280;--line:#e5e7eb;--seg:#e9ebef;--chip:#f0f1f3;--buy:#d9363e;--sell:#2563eb}
 @media (prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1e24;--fg:#e8eaed;--mut:#9aa1ab;--line:#2a2f37;--seg:#22272e;--chip:#262b33;--buy:#ff6b6b;--sell:#6ea8ff}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
-main{max-width:640px;margin:0 auto}
-header{padding:16px 16px 8px}
-h1{font-size:20px;margin:0}
-.sub{color:var(--mut);font-size:12.5px;margin-top:4px}
-.tabs{display:flex;gap:8px;padding:8px 16px}
+main{max-width:680px;margin:0 auto}
+.tabs{display:flex;gap:8px;padding:8px 16px 0}
 .tab{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
 .tab.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
-.navtabs{padding:8px 16px 0}.navtabs .tab{display:block;text-align:center;text-decoration:none}
-.seg{display:flex;margin:8px 16px;background:var(--seg);border-radius:10px;padding:3px}
+.navtabs{display:flex}main>div.navtabs:not(.tabs){margin:0 0 4px !important}.ntab{flex:1;padding:10px;color:var(--fg);line-height:1.5;text-align:center;text-decoration:none}      /* 맨 위 탭: 나머지 모양은 theme.css, 네 화면이 같음(2026-12-31 사용자) */
+.seg{display:flex;margin:0 16px 8px;background:var(--seg);border-radius:10px;padding:3px}
 .seg button{flex:1;padding:8px;border:0;background:none;border-radius:8px;font:inherit;font-weight:600;color:var(--mut);cursor:pointer}
 .seg button.on{background:var(--card)}
 .seg button.on.b{color:var(--buy)}.seg button.on.s{color:var(--sell)}.seg button.on.t{color:#7c3aed}
 .list{margin:8px 16px 16px;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--line)}
-.row{display:grid;grid-template-columns:28px 1fr auto;gap:8px;padding:11px 12px;border-top:1px solid var(--line);align-items:center}
+.row{display:grid;grid-template-columns:minmax(16px,auto) minmax(0,1fr) auto;gap:8px;padding:11px 12px 11px 4px;border-top:1px solid var(--line);align-items:center}
 .score{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;font-size:12px;font-weight:700;background:var(--chip);color:var(--mut)}
 .row:first-child{border-top:0}
-.rk{color:var(--mut);font-size:13px;text-align:right}
+.rk{color:var(--mut);font-size:13px;text-align:right}      /* 차례 칸은 숫자만큼만: 왼쪽 빈 곳을 줄여 배당까지 한 줄에(2026-12-31 사용자) */
 .nm{font-weight:600;word-break:keep-all}
 .cd{color:var(--mut);font-size:12px;font-weight:400;margin-left:4px}
 .meta{color:var(--mut);font-size:12.5px}
-.tag{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--chip);color:var(--mut);margin-left:4px;font-weight:600}
+.nm .cd{margin-right:5px}
+.tag{display:inline-block;white-space:nowrap;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--chip);color:var(--mut);margin-right:4px;font-weight:600}
 .r{text-align:right;white-space:nowrap;display:flex;align-items:center;justify-content:flex-end;gap:10px}.r-v{text-align:right}     /* 가격·10이평 오른쪽에 점수 */
 .px{font-weight:600}
 .gap.b{color:var(--buy)}.gap.s{color:var(--sell)}
@@ -307,10 +354,11 @@ h1{font-size:20px;margin:0}
 .ch-ctl{display:flex;justify-content:flex-end;align-items:center;gap:4px;padding:0 2px 6px}.rng{display:inline-flex;gap:4px;margin-right:2px}.rng .fold-b.on{background:var(--fg);color:var(--bg)}
 .fold-b{font:inherit;font-size:11px;font-weight:700;color:var(--mut);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 9px;cursor:pointer;white-space:nowrap;flex:none;align-self:center;line-height:1.5}
 .chart.folded>:not(.ch-h){display:none!important}
-.ch-l{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11.5px;color:var(--mut);padding:2px 2px 0}
+.ch-l{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:clamp(10px,2.95vw,11.5px);color:var(--mut);padding:2px 2px 0}
 .ch-l span{white-space:nowrap}
 .ch-l i{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
-canvas{display:block;width:100%;height:230px}
+:root{--ch:230px}@media(max-width:560px){:root{--ch:161px}}      /* 그래프 높이: 폰은 70%(2026-12-31 사용자). 그리는 쪽(drawChart)도 이 값을 읽음 */
+canvas{display:block;width:100%;height:var(--ch)}
 .cinfo{display:none;margin-top:6px;padding:6px 10px;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:10px;font-size:12px;font-variant-numeric:tabular-nums}
 .cinfo .ci-h{margin-bottom:3px}
 .cinfo .ci-g{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
@@ -351,7 +399,7 @@ a{color:inherit}
 .tr-v{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 .tr-v.p{color:var(--buy)}.tr-v.n{color:var(--sell)}
 .sc-note{font-size:11px;color:var(--mut);margin-top:14px;line-height:1.6}
-#hint{font-size:12px;color:var(--mut);margin:0 6px 12px;line-height:1.5}
+.rule{margin:16px 14px 0;font-size:12px;line-height:1.7;color:var(--mut)}
 
 .inf{padding:6px 14px 34px}
 .inf-h{font-size:15px;margin:22px 2px 10px;display:flex;align-items:center;gap:8px}
@@ -411,16 +459,12 @@ a{color:inherit}
 .dq .mo{margin-top:10px;text-align:center;font-size:12px;color:var(--mut)}
 .dq .mo b{color:var(--fg)}
 </style>
-<link rel="stylesheet" href="theme.css?v=1223a">
+<link rel="stylesheet" href="theme.css?v=1231b">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
 <body>
 <main>
-  <div class="tabs navtabs"><a class="tab on" href="index.html">📈 종목</a><a class="tab" id="tj" href="journal.html#log">📒 매매일지</a><a class="tab" id="tr" href="journal.html#ret">📊 수익률</a><a class="tab" href="backtest.html">🧪 백테스트</a></div>
-  <header>
-    <h1 class="one">월봉 이평 돌파 후 +10% · 정배열 매수<small style="display:block;white-space:normal;overflow-wrap:anywhere;font-size:12px;font-weight:600;color:var(--mut);margin-top:3px;letter-spacing:0">매수: 한국·미국 모두 10이평 돌파<br>매도: 한국 6이평 · 미국 10이평 이탈(유예 2달, 금리 오르면 즉시) · 10이평의 2배 익절 트레일</small></h1>
-    <div class="sub" id="upd">불러오는 중…</div>
-  </header>
+  <div class="navtabs"><a class="ntab on" href="index.html">📈 종목</a><a class="ntab" href="journal.html#log">📒 매매일지</a><a class="ntab" href="journal.html#ret">📊 수익률</a><a class="ntab" href="backtest.html">🧪 백테스트</a></div>
   <div class="tabs">
     <button class="tab on" data-m="KR">🇰🇷 한국</button>
     <button class="tab" data-m="US">🇺🇸 미국</button>
@@ -430,15 +474,18 @@ a{color:inherit}
     <button data-s="매도" id="ss">매도 대상</button>
     <button data-s="익절" id="st">익절 2배</button>
   </div>
-  <div class="hint" id="hint"></div>
   <div class="chartbox">
   <div class="ch-ctl"><span class="rng" id="rng"><button type="button" class="fold-b on" data-n="36">3년</button><button type="button" class="fold-b" data-n="120">10년</button><button type="button" class="fold-b" data-n="9999">전체</button></span><button type="button" class="fold-b" id="fold-b">접기</button></div>
   <div class="chart">
     <div class="ch-h"><div class="ch-n" id="cn">&nbsp;</div><div class="ch-p" id="cp"></div></div>
     <canvas id="cv"></canvas>
-    <div class="ch-l"><span><i style="background:var(--ma)"></i><span id="ma-lg">월 10이평</span></span><span id="ma-lg6" hidden><i style="background:#0ea5a4"></i>월 6이평(한국 판매 기준)</span><span><span id="rng-lg">월봉 3년</span> · 아래는 거래대금(≈월 거래량×종가)</span></div>
+    <div class="ch-l"><span><i style="background:var(--ma)"></i><span id="ma-lg">월 10이평</span></span><span id="ma-lg6" hidden><i style="background:#0ea5a4"></i>월 6이평</span><span><span id="rng-lg">월봉 3년</span> · 아래는 거래대금</span></div>
   </div></div>
   <div class="list" id="L"><div class="msg">불러오는 중…</div></div>
+  <div class="rule"><!-- 종목을 다 보인 뒤에: 기준일과, 바로 아래 그림에 없는 규칙만(2026-12-31 사용자 "아래 그림에 있으니 너가 보기에 필요한 문구만 남겨줘") -->
+    <div id="upd">불러오는 중…</div>
+    <div class="hint" id="hint"></div>
+  </div>
   <section class="inf">
     <h2 class="inf-h"><span class="dot d1"></span>어떻게 사나요</h2>
     <div class="inf-card">
@@ -458,7 +505,8 @@ a{color:inherit}
         <div class="inf-st"><b>2</b><div><strong>돌파 다음 달 시가 대비 +10%</strong><span>그 시가에 샀다면 지금 +10% 이상</span></div></div>
         <div class="inf-st"><b>3</b><div><strong>5 &gt; 10 &gt; 20 정배열</strong><span>단기·중기·장기 이평이 위에서부터 차례로</span></div></div>
         <div class="inf-st"><b>4</b><div><strong>이번 달 처음 충족</strong><span>그 사이 익절·유예 만료로 팔렸을 종목, 이미 10이평의 2배 이상 오른 종목은 제외</span></div></div>
-        <div class="inf-st" style="grid-column:1/-1"><b>5</b><div><strong>🇰🇷 외국인·기관 수급이 엇갈릴 것</strong><span>그달 외국인·기관이 둘 다 샀거나 둘 다 팔았으면 제외 (한국 종목만)</span></div></div>
+        <div class="inf-st"><b>5</b><div><strong>🇰🇷 외국인·기관 수급이 엇갈릴 것</strong><span>그달 외국인·기관이 둘 다 샀거나 둘 다 팔았으면 제외 (한국 종목만)</span></div></div>
+        <div class="inf-st"><b>6</b><div><strong>🇰🇷 6이평 위에 있을 것</strong><span>판매 기준인 6이평 아래면 제외 (한국 종목만)</span></div></div>
       </div>
       <div class="inf-go">말일에 확정 <i>→</i> <b>같은 날(말일) 종가</b>에 판매하고 바로 점수 상위 4종목을 같은 금액으로 (정수 주)</div>
     </div>
@@ -498,7 +546,6 @@ a{color:inherit}
 <div id="sc-modal"><div id="sc-box"><div id="sc-body"></div></div></div>
 <script>
 var DATA = null, M = 'KR', S = '매수', SEL = null, LIST = [], CH_LOADING = false, SC_WAIT = null;
-if (myMode()) { $('tj').href = 'journal.html?x=1#log'; $('tr').href = 'journal.html?x=1#ret'; }
 M = lsGet('m') || M; S = lsGet('s') || S;
 
 // 확인 후보는 월말 종가로 확정됨 → 기준일이 그 달 마지막 날이 아니면 잠정(월 중 가격으로 조건을 넘긴 것, 월말에 빠질 수 있음)
@@ -522,16 +569,16 @@ function gapTxt(r) {                      // '10이평 +3.2%': 종가가 이평�
 }
 
 /* ───── 목록: 시장·탭 단추 → 보일 줄 → 고른 종목 ───── */
-// 탭마다의 규칙: on 단추 색 · gap 이평 차이 글의 색 · has 보일 신호 · ord 차례(앞의 값이 큰 것 먼저, 같으면 뒤의 값) · hint 위 설명 · none 빈 목록 글
+// 탭마다의 규칙: on 단추 색 · gap 이평 차이 글의 색 · has 보일 신호 · ord 차례(앞의 값이 큰 것 먼저, 같으면 뒤의 값) · hint 목록 뒤의 설명(아래 그림에 없는 것만) · none 빈 목록 글
 var TAB = {
   '매수': { on: 'b', gap: 'b', has: ['확인'], ord: function (r) { var v = scoreOf(r); return [v == null ? -1 : v, r['시총']]; },
-    hint: '월봉 10이평을 돌파한 뒤, 돌파 다음 달 시가보다 +10% 이상 올랐고 5>10>20 이평 정배열인 종목(이번 달 처음 조건을 채운 종목, 점수 높은 순). 이번 달 말일에 확정되면 그날 판매와 함께 바로 삽니다(한국장 시간에 판매·구매). 한국 종목은 그달 외국인·기관 수급이 같은 방향(둘 다 순매수 또는 둘 다 순매도)이면 후보에서 빠집니다. 종가가 이미 10이평의 2배 이상이면(익절 구간), 한국 종목은 6이평(판매 기준) 아래면 후보에서 뺍니다.',
+    hint: '',
     none: '지금은 매수 조건(돌파 후 +10% · 정배열)을 채운 종목이 없어요.' },
   '매도': { on: 's', gap: 's', has: ['매도', '유예'], ord: function (r) { return [r['신호'] === '매도' ? 1 : 0, r['시총']]; },
-    hint: '판매 기준 이평(한국 6이평 · 미국 10이평) 아래로 내려온 뒤 2개월째에도 아래면 매도(국채 10년 금리가 오르는 중이면 내려온 즉시 매도). 첫 달은 유예.',
+    hint: '',
     none: '오늘은 매도 대상이 없어요.' },
   '익절': { on: 't', gap: 'b', has: ['익절'], ord: function (r) { return [r['익절상태'] === '하락' ? 1 : 0, r['배율']]; },      // 하락(이번 달 말 익절 매도) 먼저, 그다음 10이평 대비 배율 큰 순
-    hint: '월봉 종가가 10이평의 2배 이상까지 오른 종목(도달)과, 직전 달 2배 선 위에 있다가 이번 달 그 아래로 내려온 종목(하락). 산 종목이 2배 선에 한 번 닿은 뒤 처음 그 선 아래로 내려오면 월말에 익절 매도합니다(보유 기준 규칙을 시장 전체에 적용한 목록).',
+    hint: '보유 종목이 아니라, 시장 전체에 같은 규칙을 적용한 목록입니다.',
     none: '지금은 10이평의 2배에 닿은 종목이 없어요. (시트(Apps Script)를 새 버전으로 배포하고 updateAll을 한 번 실행하면 이 탭이 채워져요.)' }
 };
 if (!TAB[S]) S = '매수';                 // 기기에 남은 탭 이름이 없는 것이면
@@ -566,7 +613,7 @@ function render() {                       // 단추·설명 → (자료가 왔�
   $('hint').textContent = TAB[S].hint;     // 자료를 기다리지 않고 먼저 씀(2026-12-15 PageSpeed: 가장 큰 글이 자료 도착까지 늦게 그려지던 것)
   if (!DATA) return;
   var rows = DATA.rows.filter(function (r) { return isKr(r) === (M === 'KR'); }); countShow(rows); LIST = listOf(rows);
-  SEL = LIST.filter(function (r) { return SEL && keyOf(r) === keyOf(SEL); })[0] || LIST[0] || null;      // 고른 종목이 목록에 없으면 맨 위 것
+  var was = SEL ? keyOf(SEL) : selLast(); SEL = LIST.filter(function (r) { return keyOf(r) === was; })[0] || LIST[0] || null;      // 고른 종목이 목록에 없으면 맨 위 것
   $('L').innerHTML = LIST.map(rowHtml).join('') || '<div class="msg">' + TAB[S].none + '</div>';
   drawChart();
 }
@@ -574,12 +621,12 @@ function render() {                       // 단추·설명 → (자료가 왔�
 $('L').onclick = function (e) {
   var row = e.target.closest('.row'); if (!row) return;
   if (e.target.closest('.score')) { showScore(LIST[+row.dataset.i]); return; }
-  SEL = LIST[+row.dataset.i];
-  if (IFOLD) { IFOLD = false; foldApply(); }                                      // 품목을 누르면 접혀 있던 그래프도 다시 펼쳐서 보여 줌
+  SEL = LIST[+row.dataset.i]; try { sessionStorage.setItem('sel', keyOf(SEL)); } catch (e) {}
+  if (IFOLD) { IFOLD = false; lsPut({ ifold: null }); foldApply(); }                                      // 품목을 누르면 접혀 있던 그래프도 다시 펼쳐서 보여 줌
   document.querySelectorAll('.row').forEach(function (x) { x.classList.toggle('sel', x === row); });
   drawChart();
 };
-window.addEventListener('resize', function () { drawChart(); });
+pgWide(function () { drawChart(); });
 
 /* ───── 월봉 차트(캔버스): 머리 글 → 보일 달(chSpan) → 자리 셈(chLay) → 눈금 → 캔들·거래대금 → 이평선. P = 그릴 때 쓰는 붓·색·값·자리를 모은 것 ───── */
 function fmtP(v, kr) {                    // 오른쪽 눈금의 가격
@@ -591,7 +638,7 @@ function chHead(r) {                      // 그래프 위: 이름·코드 | 가
   $('cp').innerHTML = r ? pxS(r['최근종가'], !isKr(r)) + ' <span class="meta gap ' + (r['신호'] === '확인' ? 'b' : 's') + '">' + gapTxt(r) + '</span>' : '';
 }
 function chNote(kr) {                     // 그래프 아래 선 설명
-  $('ma-lg').textContent = kr ? '월 10이평(매수·익절)' + (S === '익절' ? ' · 점선 = 10이평의 2배' : '') : '월 10이평'; $('ma-lg6').hidden = !kr;
+  $('ma-lg').textContent = '월 10이평' + (kr && S === '익절' ? ' · 점선 = 10이평의 2배' : ''); $('ma-lg6').hidden = !kr;
 }
 function chSpan(P, kr, D) {               // 월봉 전체 D에서 보일 달(기간 단추 RNG)과 그 이평: 10이평은 늘(매수 돌파·익절 기준), 한국은 6이평(판매 기준)도, 익절 탭은 10이평의 2배도
   var N = Math.min(RNG, D.length), from = D.length - N, bars = D.slice(from), cs = D.map(function (x) { return x[4]; });
@@ -637,7 +684,7 @@ function chTwice(P) {                     // 익절 탭: 10이평의 2배 선(�
 }
 function chOther(cv, key) { if (cv._key === key) return; cv._key = key; cv._hi = null; if (cv._info) cv._info.style.display = 'none'; }      // 다른 종목으로 바뀌면 가리킨 달과 값 상자를 지움
 function drawChart() {                    // 고른 종목(SEL)의 월봉 그래프
-  var cv = $('cv'), r = SEL, d = r && chart(r), P = cvReady(cv, 230); cv._g = null; chHead(r); chOther(cv, r && keyOf(r)); if (!r) return;
+  var cv = $('cv'), r = SEL, d = r && chart(r), P = cvReady(cv, parseFloat(cssv('--ch')) || 230); cv._g = null; chHead(r); chOther(cv, r && keyOf(r)); if (!r) return;
   if (!d || !d.length) { P.g.fillStyle = cssv('--mut'); P.g.font = '13px sans-serif'; P.g.textAlign = 'center'; P.g.fillText(CH_LOADING ? '차트 불러오는 중…' : '차트 데이터 없음', P.W2 / 2, P.H / 2); return; }
   chNote(isKr(r)); chSpan(P, isKr(r), d.map(barRow)); chLay(P); chGrid(P); chYears(P);
   if (cv._hi != null && cv._hi < P.N) { P.g.fillStyle = 'rgba(128,128,128,.16)'; P.g.fillRect(cv._hi * P.step, 0, P.step, P.H - 12); }      // 가리킨 달 강조
@@ -659,15 +706,39 @@ $('cv').style.touchAction = 'pan-y'; $('cv').addEventListener('pointermove', chP
 $('cv').addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') hideTip(); });
 document.addEventListener('pointerdown', function (e) { if (e.target.tagName !== 'CANVAS' && e.pointerType !== 'touch') hideTip(); });
 // 기간 단추: 월봉 3년(36)·10년(120)·2003년부터 전체
-var RNG = 36;
+// 새로고침해도 보던 종목과 그래프 기간 그대로(2026-12-30 사용자 "어디서 새로고침하던 마지막 화면이 나와야해"): 고른 종목은 이 탭에서만, 기간은 이 기기에
+// 보던 자리: 떠날 때 저장소에(seatPut), 스크롤이 멈출 때마다 방문 기록(history.state)에 적어 둘 중 최근 것으로 되돌림. 방문 기록만으로는 새로고침 때 떠나는 순간 적은 것이 안 남고, 저장소만으로는 막힌 브라우저에서 못 적음(2026-12-30 Duet)
+var SEAT_MARKS = ['#L', '.rule', 'section.inf'], SEAT_WAIT = false, SEAT_HAND = false, SEAT_T = 0;      // MARKS 자리의 기준이 될 칸(그래프는 스크롤을 따라 붙어 다녀 못 씀) · WAIT 목록이나 그래프가 아직 없음 → 온 뒤 한 번 더 맞춤 · HAND 사용자가 옮겼거나 다른 것을 눌렀음(그 뒤로는 안 건드림)
+var SEAT = (history.state || {}).seat || { id: Math.random().toString(36).slice(2, 9) };      // 이 방문 {id 이름, pos 자리}: 같은 쪽을 두 번 들렀어도 따로
+var SEAT_POS = [SEAT.pos, seatRead('iseat-' + SEAT.id)].filter(Boolean).sort(function (a, b) { return b.t - a.t; })[0];
+function seatNote(pos) { try { SEAT.pos = pos; history.replaceState(Object.assign({}, history.state, { seat: SEAT }), ''); } catch (e) {} }
+function seatKeep() {                     // 지금 적을 자리: 손을 안 댔고 되돌린 자리에서 조금만 움직였으면(글꼴·늦은 파일 때문) 되돌린 자리 그대로 → 거듭 새로고침해도 안 쌓임(2026-12-30 Duet)
+  var n = seatNow('', SEAT_MARKS); return SEAT_POS && !SEAT_HAND && Math.abs(n.y - SEAT_POS.y) <= 40 ? Object.assign({}, SEAT_POS, { t: n.t }) : n;
+}
+function seatBack() {                     // 새로고침이나 뒤로 가기면 보던 자리로(새로 연 것이면 방문 기록이 비어 맨 위)
+  if (!DATA || !CH) SEAT_WAIT = true; if (DATA && !SEAT_HAND && SEAT_POS) seatGo(SEAT_POS);
+}
+function seatHand(e) {                    // 손으로 옮겼나: 밀기 · 휠 · 자판 · 막대 끌기 · 단추나 줄 누르기. 빈 곳을 톡 친 것은 아님
+  if (e.type === 'click' ? e.target.closest('button,a,.row,.tab') : e.type !== 'pointerdown' || e.clientX >= document.documentElement.clientWidth) SEAT_HAND = true;
+}
+history.scrollRestoration = 'manual'; seatNote(SEAT_POS);
+['touchmove', 'wheel', 'keydown', 'pointerdown', 'click'].forEach(function (t) { addEventListener(t, seatHand, { passive: true, capture: true }); });
+addEventListener('scroll', function () { clearTimeout(SEAT_T); SEAT_T = setTimeout(function () { if (DATA) seatNote(seatKeep()); }, 150); }, { passive: true });
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && DATA) { var n = seatKeep(); seatStore('iseat-' + SEAT.id, n); seatNote(n); } });      // 저장소가 막혔어도 다른 쪽에 갔다 올 때는 방문 기록에 남음
+function selLast() { try { return sessionStorage.getItem('sel'); } catch (e) { return null; } }
+var RNG = +lsGet('rng') || 36; rngShow();
+function rngShow() {      // 기간 단추와 그래프 아래 글
+  $('rng').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', +x.dataset.n === RNG); });
+  $('rng-lg').textContent = '월봉 ' + (RNG === 36 ? '3년' : RNG === 120 ? '10년' : '2003년부터 전체');
+}
 onTap($('rng'), 'button', function (b) {
-  RNG = +b.dataset.n; $('cv')._hi = null; $('rng').querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
-  $('rng-lg').textContent = '월봉 ' + (RNG === 36 ? '3년' : RNG === 120 ? '10년' : '2003년부터 전체'); drawChart();
+  RNG = +b.dataset.n; lsPut({ rng: RNG }); $('cv')._hi = null; rngShow(); drawChart();
 });
 /* 그래프 접기/열기: 오른쪽 위 버튼으로만 접고 열어요(그래프를 눌러도 접히지 않음). 접은 상태는 기억하지 않고 새로 열면 항상 펼쳐진 상태 */
-var IFOLD = false;
+var IFOLD = lsGet('ifold') === '1';      // 그래프를 접어 둔 것도 기억
+if (IFOLD) foldApply();
 function foldApply() { document.querySelector('.chart').classList.toggle('folded', IFOLD); $('fold-b').textContent = IFOLD ? '열기' : '접기'; }
-$('fold-b').onclick = function () { IFOLD = !IFOLD; foldApply(); if (!IFOLD) drawChart(); };      // 펼칠 때 폭에 맞게 다시 그림
+$('fold-b').onclick = function () { IFOLD = !IFOLD; lsPut({ ifold: IFOLD ? '1' : null }); foldApply(); if (!IFOLD) drawChart(); };      // 펼칠 때 폭에 맞게 다시 그림
 
 /* ───── 점수 설명: 기준값 + 지표별 가감 = 예측값 → 순위 → 점수 (나무) ───── */
 var W = null;
@@ -731,13 +802,13 @@ function loadCharts(p) {
   CH_LOADING = true;
   (p || getT(API + '?ch=1', chOf)).then(function (c) {
     if (!c || !c.charts) throw 0;
-    CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); drawChart();
+    CH_LOADING = false; CH = c; CHU = JSON.stringify(c.updated); drawChart(); if (SEAT_WAIT) requestAnimationFrame(seatBack);
     var mo = document.getElementById('sc-modal');
     if (SC_WAIT && mo.classList.contains('open')) showScore(SC_WAIT);
     if (!lsPut({ dataCh: c.t, dataChU: CHU })) lsPut({ dataCh: null, dataChU: null });   // 저장 공간이 모자라면 다음에 다시 받음
   }).catch(function () { CH_LOADING = false; drawChart(); if (SC_WAIT) { var w = SC_WAIT; SC_WAIT = null; showScore(w); } });
 }
-render();
+render(); seatBack();                                                                               // 뒤의 js 파일이 늦어도 보일 때부터 보던 자리(2026-12-30 Duet)
 if (CH_P) loadCharts(CH_P);
 if (cached) document.getElementById('upd').textContent += ' · 새 데이터 확인 중…';
 // 목록 받기. 받은 글자가 지금 그린 것과 같으면 다시 그리지 않고 '확인 중' 글만 지움(2026-12-14, 순위컷과 같음)
@@ -749,7 +820,7 @@ function loadLite(p) {
     LITE_LOADING = false; loadedAt = Date.now();
     if (t === LT && DATA) { var u = document.getElementById('upd'); u.textContent = u.textContent.replace(' · 새 데이터 확인 중…', '').replace(' (새로고침 실패, 지난 데이터)', ''); }
     else {
-      DATA = d; LT = t; render();
+      DATA = d; LT = t; render(); if (SEAT_WAIT) requestAnimationFrame(seatBack);      // 바로 하면 tidy.js가 그다음에 설명 글을 줄바꿈해 한 줄 밀림 → 칠하기 바로 앞에
       lsPut({ dataLite: t });
     }
     if (!CH_LOADING && JSON.stringify(d.updated) !== CHU) loadCharts();       // 차트는 시트가 새로 갱신됐을 때만 다시 받음(받는 중이면 그대로)
@@ -779,8 +850,10 @@ window.addEventListener('focus', refreshIfStale);
 window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt = 0; refreshIfStale(); } });
 </script>
 <script>siteStats();</script>
-<script defer src="tidy.js"></script>
-<script defer src="fab.js?v=1127m"></script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='ab99c0d2';verOn(PB)})();</script>
+<script src="tidy.js"></script>
+<script src="fab.js?v=1127m"></script>
+<script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c45d4214';verOn(PB)})();</script>
+<i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

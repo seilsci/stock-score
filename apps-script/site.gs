@@ -38,7 +38,7 @@ function sigObj_(S, all) {
     if (tp[0]) rows.push(Object.assign({}, o, { '신호': '익절', '익절상태': tp[0], '배율': +tp[1], '익절월': tp[2] }));
     if (cf) { cf = cf.split('|'); rows.push(Object.assign({}, o, { '신호': '확인', '돌파월': cf[0], '점수': +cf[1] })); }   // 점수 = 돌파 달 점수
   });
-  return { updated: S.updated, rows: rows, rateUp: rateAt_(0) };
+  return { updated: S.updated, rows: rows, rateUp: rateAt_(0), picks: picks_() };   // picks = 달마다 적어 둔 말일 후보(update.gs pickKeep_)
 }
 function liteObj_(sig) { return { updated: sig.updated, rows: sig.rows.map(function (o) { var l = Object.assign({}, o); delete l['차트']; return l; }), rateUp: sig.rateUp, b: BUILD_ }; }   // b = 판 번호(배포가 새 판이 답하는지 봄)
 function chObj_(sig) { var ch = {}; sig.rows.forEach(function (o) { if (o['신호'] !== '매수' && o['차트']) ch[o['시장'] + '|' + o['코드']] = o['차트']; }); return { updated: sig.updated, charts: ch }; }

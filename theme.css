@@ -23,13 +23,8 @@ input,select,textarea{border:none !important;border-bottom:1.5px solid var(--fg)
 /* 글씨 정리: 단어 단위 줄바꿈, 설명 글은 작고 느슨하게 */
 body{word-break:keep-all;overflow-wrap:break-word}
 .amt-note,.st-note,.mt-note,.jf p,.jf-foot,.inf-note p,.inf-foot,.hint,.jf-step span{font-size:12px !important;line-height:1.7 !important;color:var(--mut)}
-h1.one{font-size:clamp(14px,5.2vw,22px);white-space:nowrap;letter-spacing:-.5px}
-h1.one{display:table;margin-left:auto;margin-right:auto;text-align:center}
 #pg-title{display:block;text-align:center}
-.sub{font-size:12px}
 .subtabs button{white-space:nowrap;font-size:13px !important;padding-left:0;padding-right:0}
-.sub>div{white-space:nowrap;font-size:clamp(9.5px,2.85vw,12px)}
-.sub>div{text-align:center}
 .sd-s .c2{text-align:right}.sd-s .c3{white-space:nowrap}.sd-s .c4{overflow:hidden;text-overflow:ellipsis}
 .navtabs{gap:4px !important}.navtabs .tab,.navtabs .ntab{white-space:nowrap;font-size:clamp(11px,3.3vw,15px) !important;letter-spacing:-.3px;padding-left:1px !important;padding-right:1px !important;flex:1;min-width:0}
 /* 맨 위 탭 줄(종목·매매일지·수익률·백테스트): 스크롤해도 화면 맨 위에 고정 */
@@ -44,3 +39,5 @@ div.navtabs:not(.tabs){margin:-16px -16px 12px !important;padding:10px 16px 0 !i
 .jf-c,#amt-card,#pane-log .nav,#sum-card,#hold-panel,#sold-list{border-top:none !important}   /* 매매방법·거래내역·매도 거래 내역 화면의 굵은 검은 줄 없앰(탭 밑줄·제목 줄은 유지) */
 .navtabs ~ h1{margin-top:-2px !important;padding-bottom:13px !important}   /* 제목을 위 탭 줄과 아래 이중 줄 사이 가운데에 */
 .jf-foot{margin:8px 0 0 !important;padding-bottom:8px !important}   /* 맨 아래 문구를 위 줄과 아래 줄 사이 가운데로 */
+/* 그릴 것(보던 모습·글꼴)을 갖출 때까지 모두 가림(▲▼ 하나라도 먼저 칠하면 옛 화면이 사라져 깜박임): 매매일지 snapOpen·viewOpen, 공통 fontUse */
+.x-open body{visibility:hidden}
