@@ -2709,6 +2709,7 @@ function noSc(why){ return ' <span class="lr-sc no">-</span> <small style="displ
 function recFit(host){                        // 추천 줄의 이름이 길어 '미국'이나 점수가 다음 줄로 가면 글자를 줄여 한 줄로(12.5 → 9.5px). 그래도 넘치면 이름 끝만 …로(cut, 미국·점수는 다 보임). 가려진 동안은 못 재므로 탭을 열 때도 부름
   host.querySelectorAll('.rc-r>.rc-1').forEach(function(e){ if(!e.offsetWidth) return; e.style.fontSize=''; e.classList.remove('cut'); pgFit(e,.25,9.5); if(e.scrollWidth>e.clientWidth) e.classList.add('cut'); });
 }
+document.addEventListener('toggle',function(e){ if(e.target.matches&&e.target.matches('.rc-keep')) recFit(e.target); },true);      // 접힌 묶음(계속 보유) 속 줄은 접힌 동안 못 재므로 펼칠 때 잼(안 재면 긴 이름이 점수를 칸 밖으로 밂, 2027-01-02 사용자 "숫자가 밀리고")
 function recNote(t){ return '<div class="rc-r"><div>'+t+'</div></div>'; }
 function recFold(id,cls,t,h){                 // 접어 두는 묶음: 제목 t만 보이고 누르면 줄 h가 펼쳐짐(2026-12-31 사용자 "계속 보유 아닌것만 표시", "체크한건 접어줘"). 펼쳤는지는 칸 id에 있는 것을 읽으므로 다시 그려도 보던 대로
   var d=document.querySelector('#'+id+' .rc-keep'); return '<details class="rc-keep"'+(d&&d.open?' open':'')+'><summary class="rc-g '+cls+'">'+t+'</summary>'+h+'</details>';
@@ -3320,8 +3321,8 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
-try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='d7f4caca';verOn(PB)})();</script>
+try{ document.fonts.addEventListener('loadingdone',function(){ mtFit(); recFit(document); }); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet). 추천 줄의 이름도 같음(2027-01-02)</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='70c1cd1e';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
