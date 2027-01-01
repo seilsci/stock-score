@@ -42,7 +42,7 @@ function myEval_(open, px, fx, at) {
   open.forEach(function (p) {
     var x = p.code && px[myYahoo_(p.code)], q = x && at ? x[at] : x, won = x && x.cur === 'KRW'; if (!q || !(q.px > 0)) { out.miss.push(p.code || '(코드 없음)'); return; }
     if (!won && !(fx > 0)) { noFx = true; return; }
-    out.value += p.qty * q.px * (won ? 1 : fx); out.n++; if (!out.asof || q.date < out.asof) out.asof = q.date;
+    var v = p.qty * q.px * (won ? 1 : fx); out.value += v; out.n++; if (at) (out.items = out.items || []).push([p.name || p.code, p.qty, Math.round(p.cost), Math.round(v)]); if (!out.asof || q.date < out.asof) out.asof = q.date;
   });
   if (noFx || (open.length && !out.n)) return null;
   out.value = Math.round(out.value); return out;
@@ -56,8 +56,9 @@ function myLast_(d) {
   return { ym: end.slice(0, 7), day: day };
 }
 // 지난달 몫의 체결까지 가진 것을 마감 기준 날까지의 마지막 종가·환율로 평가 {ym, value, n, miss, asof, put 그때까지 넣은 돈}(사용자 "평가수익은 12월 종가기준으로 계산 돼야해"). 그 종가를 못 구했으면 null
+// items = 종목마다 [이름, 수량, 산 돈, 평가금액](원) — 가계부의 지난달 주식 창 '상세'(2027-01-01 사용자 "주식당 가치를 각각 보여줘서 차이를 수정가능하게")
 function myPrev_(d, px, fx, last, buys) {
-  var k = px['KRW=X'], out = myEval_(myOpen_(d, last.day), px, k && k.end && k.end.px, 'end'); if (!out || out.miss.length) return null;
+  var k = px['KRW=X'], out = myEval_(myOpen_(d, last.day, fx), px, k && k.end && k.end.px, 'end'); if (!out || out.miss.length) return null;
   out.ym = last.ym; out.put = buys.reduce(function (a, b) { return b[0] <= last.day ? a + b[1] : a; }, 0); return out;
 }
 // 날마다 주식에 넣은 돈(산 돈 + 수수료 − 판 돈 + 수수료·세금) [[날, 원], …] 날짜 차례 — 가계부가 '주식변동'에서 이만큼을 뺌(새로 산 돈은 오른 것이 아님, 2027-01-01 사용자). 달러 체결에 환율이 안 적혔으면 지금 환율 fx
@@ -73,13 +74,15 @@ function myTrades_(d) {   // 지우지 않은 매수·매도 체결만(배당 D�
   var del = {}; (d.del || []).forEach(function (x) { del[x] = 1; });
   return (d.trades || []).filter(function (t) { return !del[t.id] && t.side !== 'D'; });
 }
-// 체결(side B 매수·S 매도, D 배당은 뺌) → 아직 가진 것 [{code, qty}]. 가진 것보다 많이 판 체결은 0까지만. upto = 그날까지의 체결만(없으면 모두)
-function myOpen_(d, upto) {
+// 체결(side B 매수·S 매도, D 배당은 뺌) → 아직 가진 것 [{code, name, qty, cost}]. 가진 것보다 많이 판 체결은 0까지만. upto = 그날까지의 체결만(없으면 모두)
+// cost = 남은 것을 산 돈(원, 수수료 포함, 매매일지처럼 평균 단가로 줄임). 달러 체결에 환율이 안 적혔으면 fx
+function myOpen_(d, upto, fx) {
   var P = {};
   myTrades_(d).filter(function (t) { return !upto || t.d <= upto; }).sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id; }).forEach(function (t) {
     var k = String(t.code || t.name || '').toUpperCase().replace(/\s+/g, ''); if (!k) return;
-    var p = P[k] || (P[k] = { code: '', qty: 0 }); if (t.code) p.code = String(t.code).toUpperCase();
-    p.qty += t.side === 'B' ? t.qty : -Math.min(t.qty, p.qty);
+    var p = P[k] || (P[k] = { code: '', name: '', qty: 0, cost: 0 }); if (t.code) p.code = String(t.code).toUpperCase(); if (t.name) p.name = String(t.name);
+    if (t.side !== 'B') { var q = Math.min(t.qty, p.qty); p.cost -= p.qty > 0 ? p.cost * q / p.qty : 0; p.qty -= q; return; }
+    p.qty += t.qty; p.cost += t.qty * (+t.px || 0) * (t.cur === 'USD' ? +t.fx || fx || 0 : 1) + (+t.fee || 0);
   });
   return Object.keys(P).map(function (k) { return P[k]; }).filter(function (p) { return p.qty > 1e-9; });
 }
