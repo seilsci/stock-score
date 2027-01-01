@@ -56,7 +56,7 @@ run15(){
   return $rc
 }
 # 묶음 28: 종목 범위(시총 상위 개수)를 바꿔 events를 다시 만들어 시험(코스피·코스닥·미국 개수). 첫 줄 '기본'은 events를 다시 만들어도 지금 결과와 같은지 확인용
-run61(){          # 미국 ETF 넣기/빼기: 같은 새 규칙(AD9_REAL=1)으로 events를 ETF 포함/제외로 각각 만들어 기준 3가지 + 실제 거래의 미국 ETF 몫을 비교
+run61(){          # 미국 ETF 넣기/빼기: 같은 지금 규칙으로 events를 ETF 포함/제외로 각각 만들어 기준 3가지 + 실제 거래의 미국 ETF 몫을 비교
   [ -f data/events_keep.csv ] && cp data/events_keep.csv data/events.csv
   cp data/events.csv data/events_keep.csv || return 1
   trap 'cp data/events_keep.csv data/events.csv 2>/dev/null' EXIT
@@ -64,7 +64,7 @@ run61(){          # 미국 ETF 넣기/빼기: 같은 새 규칙(AD9_REAL=1)으�
   for c in "미국 ETF 포함(지금):0" "미국 ETF 제외:1"; do
     lab=${c%%:*}; ne=${c##*:}
     echo "   · $lab events 다시 만드는 중 $(date '+%H:%M')"
-    if env $BUILD_ENV NO_US_ETF=$ne node 3_build.js >> data/exp_run_61.log 2>&1 && NO_US_ETF=$ne CAP_LABEL="$lab" AD9_REAL=1 AD9=28 node 7_backtest.js >> data/exp_run_61.log 2>&1; then
+    if env $BUILD_ENV NO_US_ETF=$ne node 3_build.js >> data/exp_run_61.log 2>&1 && NO_US_ETF=$ne CAP_LABEL="$lab" AD9=28 node 7_backtest.js >> data/exp_run_61.log 2>&1; then
       { echo "---- $lab ----"; awk '/^## (확인 매수 후속 28|28 )/{p=1} /^## 체결 가정/{p=0} p' data/backtest.txt
         node -e "const L=require('./data/ledger.json'),E=new Set(require('./us_etf.json').etfs.map(e=>e.y));let n=0,w=0,p=0,t=0,tp=0;for(const m of Object.values(L.months))for(const s of m.sells){t++;tp+=s.amt-s.basis;if(E.has(s.y)){n++;p+=s.amt-s.basis;if(s.ret>0)w++}}const k=Object.keys(L.months).sort(),l=L.months[k.at(-1)];console.log('장부: 최종 평가액 '+(Math.round((l.cash+l.holdVal)/1e6)/100)+'억 · 거래 '+t+'건 · 그중 미국 ETF '+n+'건(이긴 '+w+', 손익 '+Math.round(p/1e4)+'만원) · 전체 판매 손익 '+Math.round(tp/1e4)+'만원')"; } >> data/bt61.txt
     else rc=1; echo "---- $lab 실행 오류 ----" >> data/bt61.txt; tr '\r' '\n' < data/exp_run_61.log | tail -5 >> data/bt61.txt; fi
@@ -240,8 +240,7 @@ for B in $BATCHES; do
   RPFX=0; case "$B" in R*) RPFX=1; B=${B#R};; esac
   TB=$(date +%s); BB=$B; RE=$RPFX; [ "$RE" = 1 ] && BB=$((B%100))      # r105 = 105번(새 규칙) = (번호−100)번 묶음을 새 규칙(양도세 5월 납부·4월 미리 확보·배당 세후)으로 다시. 그 밖의 번호는 exp_order.txt의 코드
   SN=$(awk -v c="$B" '$2==c{print $1}' exp_order.txt 2>/dev/null | head -1); SN=${SN:-$B}; [ "$RPFX" = 1 ] && SN="r$B"; SEQ=""
-  if [ "$RE" = 1 ]; then export AD9_REAL=1; else unset AD9_REAL; fi
-  case "$BB" in 202|203|204|211|302|304|305|306|307|308|309|310|311|312|313|314|315|316) export AD9_REAL=1;; esac      # 옛 2·3·4·11번을 지금 규칙(새 규칙: 배당·양도세 5월 납부)으로 다시 만든 묶음
+  case "$BB" in 50|69|81|97|98) export AD9_REAL=0;; *) unset AD9_REAL;; esac      # 시험은 모두 지금 규칙(양도세 5월 납부·4월 말 미리 확보·종합과세·세후 배당)이 기본(7_backtest.js REALX). 해외·옛 미국 시험만 배당·세금 없이 현지 통화로 서로 견줌
   if [ "$BB" = 64 ]; then if [ -n "$DART_KEY" ]; then echo "── DART 한국 재무제표 받기(이어받기, 하루 요청 한도에 걸리면 멈추고 내일 이어받음) $(date '+%H:%M')"; node 2n_dart.js 2>&1; else echo "── DART_KEY 없음: 재무 받기 건너뜀(결과는 '자료 없음'으로 나옴)"; fi; fi
   if [ "$BB" = 94 ]; then if [ -n "$DART_KEY" ]; then echo "── DART 한국 재무 기업코드·증자·사채 공시 받기(이어받기, 하루 한도에 걸리면 멈추고 내일 이어받음) $(date '+%H:%M')"; node 2q_dart_issue.js 2>&1; else echo "── DART_KEY 없음: 증자·사채 받기 건너뜀(결과는 '자료 없음'으로 나옴)"; fi; fi
   if [ "$BB" = 96 ]; then if [ -n "$DART_KEY" ]; then echo "── DART 한국 지분·자사주·무상증자·감자 공시 받기(이어받기, 하루 한도에 걸리면 멈추고 내일 이어받음, 처음이면 30~60분) $(date '+%H:%M')"; node 2t_dart_event.js 2>&1; else echo "── DART_KEY 없음: 지분·자사주 공시 받기 건너뜀(결과는 '자료 없음'으로 나옴)"; fi; fi

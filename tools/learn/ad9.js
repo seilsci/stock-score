@@ -23,7 +23,7 @@ function build(c, which) {
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
   const sdOf = a => { const m = mean(a); return Math.sqrt(mean(a.map(x => (x - m) ** 2))); };
   let BENCH = {}; try { BENCH = JSON.parse(fs.readFileSync(path.join(DATA, 'bench.json'), 'utf8')); } catch (e) {}
-  const { ixTrade, finExtra } = pagePart('ix', ['ixTrade', 'finExtra']);          // 비교 지수를 우리와 같은 조건으로(화면과 같은 셈)
+  const { ixTrade, finExtra } = pagePart('ix', ['ixTrade', 'finExtra']), { usTaxYear } = pagePart('deal', ['usTaxYear']);          // 비교 지수를 우리와 같은 조건으로(화면과 같은 셈)
   const idxAt = (key, k) => (BENCH[key] || {})[ymOf(k)];
   const idxMa = (key, k, n) => { let s = 0; for (let j = k; j > k - n; j--) { const v = idxAt(key, j); if (!v) return null; s += v; } return s / n; };
   const idxBelow = (key, k) => { const a = idxAt(key, k), m = idxMa(key, k, 10); return a && m ? a < m : null; };
@@ -35,8 +35,9 @@ function build(c, which) {
   const rule10 = { tp: 2, grace: 2, rate: true, rateFn: chg('dgs10', 6) };
   const mk = (q, rule) => pool({ thr: 0.1, rule: rule || rule10, rateName: (rule && rule.rateName) || '국채10년 6개월', ...q });
   const candOf = m => ym => m.get(ym) || [];
-  const mBase = mk({});
-  try { const pr = new Set(); mBase.forEach(arr => arr.forEach(e => { if (isKR(e.r.y)) pr.add(String(e.r.y).slice(0, 6) + '|' + ymOf(e.cj)); })); fs.writeFileSync(path.join(DATA, 'kr_cand_pairs.txt'), [...pr].sort().join('\n')); } catch (e) {}          // 키움 대차·신용 받기(2s_kiwoom_kr.js)가 읽는 후보 목록
+  const mBase = mk({}), OLD10 = { exitMaFn: null };      // mBase = 지금 규칙의 후보(2배·6이평·수급 거르기까지). OLD10 = 2026-11-27 전 판매 기준(한국도 10이평) — '지금 규칙 · …'으로 견주는 짝만 씀
+  const mFree = mk({ off: 'flow' });                                          // 수급 거르기만 뺀 후보(수급을 바꿔 보는 시험용)
+  try { const pr = new Set(); mk({ off: 'x2,k6,flow' }).forEach(arr => arr.forEach(e => { if (isKR(e.r.y)) pr.add(String(e.r.y).slice(0, 6) + '|' + ymOf(e.cj)); })); fs.writeFileSync(path.join(DATA, 'kr_cand_pairs.txt'), [...pr].sort().join('\n')); } catch (e) {}          // 키움 대차·신용 받기(2s_kiwoom_kr.js)가 읽는 후보 목록
   V.push({ sec: '기준', name: 'A 지금(확인 매수·tp2x·유예2·금리·상위 4)', cand: candOf(mBase), rule: rule10 });
   const add = (sec, name, extra) => { V.push({ sec, name, rule: rule10, ...extra }); };
   const addPool = (sec, name, q, extra = {}, rule) => { const m = mk(q, rule); add(sec, name, { cand: candOf(m), ...(rule ? { rule } : {}), ...extra }); return m; };
@@ -239,7 +240,7 @@ function build(c, which) {
     add(S('61 지수가 약할 때'), '그 시장 지수가 10이평 아래면 유예 없이 즉시 판매', { cand: cm, o: { graceN2: (h, k) => (idxBelow(isKR(h.y) ? 'ks' : 'sp', k) === true ? 1 : undefined) } });
     [6, 12].forEach(n => add(S('62 재매수 금지'), `판 뒤 ${n}개월은 같은 종목 재매수 금지`, { cand: cm, o: { banMonths: n } }));
     addPool(S('63 재매수 허용'), '팔린 뒤 조건을 다시 채우면 같은 돌파 종목도 다시 삼', { ck: 'rb', rebuy: true });
-    add(S('64 세금 늦추기'), '12월 말 판매될 미국 이익 종목은 1월로 미룸', { cand: cm, o: { taxDefer: true } });
+    add(S('64 세금 늦추기'), '11월 말 판매될 미국 이익 종목은 12월로 미룸(결제가 1월이라 세금이 한 해 늦어짐)', { cand: cm, o: { taxDefer: true } });
   }
 
   // ═════ 묶음 6: 자금·비용·세금
@@ -260,7 +261,7 @@ function build(c, which) {
     add(S('73 양도세 공제'), '미국 양도세 공제 500만원(부부 분산)', { cand: cm, C: Cx(x => { x.us.cg_exemption_krw = 5000000; }) });
     add(S('73 양도세 공제'), '미국 양도세 공제 750만원(3인 분산)', { cand: cm, C: Cx(x => { x.us.cg_exemption_krw = 7500000; }) });
     const dv = { divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154, divSkipBuy: true };
-    add(S('74 배당 포함 재확인'), '지금 규칙 + 배당(세후)', { cand: cm, o: dv });
+    add(S('74 배당 포함 재확인'), '배당을 빼고(기준에는 세후 배당이 들어 있음)', { cand: cm, o: { divFn: null } });
     [[0, 2], [3, 2], [2, 1], [2, 3]].forEach(([tp, g]) => { const rule = { tp, grace: g, rate: true, rateFn: chg('dgs10', 6), rateName: '국채10년 6개월' };
       addPool(S('74 배당 포함 재확인'), `배당(세후) + 익절 ${tp ? tp + '배' : '없음'} · 유예 ${g}달`, { ck: 'dv' + tp + g }, { o: dv }, rule); });
   }
@@ -414,7 +415,7 @@ function build(c, which) {
     [1.5, 2.5, 4].forEach(tp => { const r = mkRule(5, 2, true, tp), m = PL('x5t' + tp, r); A('D 5이평 × 익절', `5이평 · 익절 ${tp}배`, candOf(m), r, { exitMaN: 5 }); });
     // E 보유 종목 수
     [2, 3, 5, 6, 8].forEach(n => R5('E 5이평 × 종목 수', `5이평 · ${n}종목`, { nFn: () => n }));
-    [3, 5, 6, 8].forEach(n => R10('E 5이평 × 종목 수', `10이평(지금) · ${n}종목`, { nFn: () => n }));
+    [3, 5, 6, 8].forEach(n => R10('E 5이평 × 종목 수', `지금 규칙 · ${n}종목`, { nFn: () => n }));
     // F 확인 문턱·정배열
     [0.05, 0.15, 0.2].forEach(t => { const m = PL('x5th' + t, r5, { thr: t }); A('F 5이평 × 확인 조건', `5이평 · 확인 문턱 +${t * 100}%`, candOf(m), r5, { exitMaN: 5 }); });
     { const m = PL('x5al0', r5, { alignFn: () => true }); A('F 5이평 × 확인 조건', '5이평 · 정배열 조건 없음', candOf(m), r5, { exitMaN: 5 }); }
@@ -431,8 +432,8 @@ function build(c, which) {
     R5('I 남는 현금', '5이평 + 남는 현금 코스피', cashIdx('ks'));
     R5('I 남는 현금', '5이평 + 남는 현금 S&P500·코스피 절반씩', cashMix);
     R5('I 남는 현금', '5이평 + 남는 현금 S&P500 + 고점 −25%', { ...cashIdx('sp'), ...dd(0.25) });
-    R10('I 남는 현금', '10이평(지금) + 남는 현금 S&P500', cashIdx('sp'));
-    R10('I 남는 현금', '10이평(지금) + 남는 현금 나스닥100', cashIdx('nq'));
+    R10('I 남는 현금', '지금 규칙 + 남는 현금 S&P500', cashIdx('sp'));
+    R10('I 남는 현금', '지금 규칙 + 남는 현금 나스닥100', cashIdx('nq'));
     A('I 남는 현금', '한국 5이평(미국 10이평) + 남는 현금 S&P500', candOf(mBase), rule10, { exitMaFn: (h, k) => maAtN(h.px, k, isKR(h.y) ? 5 : 10), ...cashIdx('sp') });
     // J 후보 순위(5이평 풀)
     add(S('J 5이평 × 후보 순위'), '5이평 · 변동성(12개월) 낮은 순', { cand: sortBy(m5, e => -(e.r.x[X.volat12] ?? 9), 1), rule: r5, o: { exitMaN: 5 } });
@@ -443,17 +444,17 @@ function build(c, which) {
     R5('K 5이평 × 타이밍', '5이평 · 판매를 다음 달 첫날 종가에', { sellDelay: 1, sellFd: true });
     R5('K 5이평 × 타이밍', '5이평 · 판매를 한 달 늦게', { sellDelay: 1 });
     R5('K 5이평 × 타이밍', '5이평 · 구매를 한 달 늦게', { buyDelay: 1 });
-    [1, 2].forEach(sd => { R5('K 5이평 × 달 건너뛰기', `5이평 · 무작위 1/6의 달 구매 건너뜀(${sd})`, { buyBlock: k => hash01('sk|' + k + '|' + sd) < 1 / 6 }); R10('K 5이평 × 달 건너뛰기', `10이평(지금) · 무작위 1/6의 달 구매 건너뜀(${sd})`, { buyBlock: k => hash01('sk|' + k + '|' + sd) < 1 / 6 }); });
+    [1, 2].forEach(sd => { R5('K 5이평 × 달 건너뛰기', `5이평 · 무작위 1/6의 달 구매 건너뜀(${sd})`, { buyBlock: k => hash01('sk|' + k + '|' + sd) < 1 / 6 }); R10('K 5이평 × 달 건너뛰기', `지금 규칙 · 무작위 1/6의 달 구매 건너뜀(${sd})`, { buyBlock: k => hash01('sk|' + k + '|' + sd) < 1 / 6 }); });
     // L 시장·종류
     R5('L 5이평 × 시장', '5이평 · 한국 종목만 거래', { skipFn: r => !isKR(r.y) });
     R5('L 5이평 × 시장', '5이평 · 미국 종목만 거래', { skipFn: r => isKR(r.y) });
-    R10('L 5이평 × 시장', '10이평(지금) · 한국 종목만 거래', { skipFn: r => !isKR(r.y) });
-    R10('L 5이평 × 시장', '10이평(지금) · 미국 종목만 거래', { skipFn: r => isKR(r.y) });
+    R10('L 5이평 × 시장', '지금 규칙 · 한국 종목만 거래', { skipFn: r => !isKR(r.y) });
+    R10('L 5이평 × 시장', '지금 규칙 · 미국 종목만 거래', { skipFn: r => isKR(r.y) });
     R5('L 5이평 × 시장', '5이평 · ETF 제외', { skipFn: r => r.x[ETF] === 1 });
     // M 점수가 5이평에서도 쓸모 있나: 후보 순위를 무작위로(씨앗 5개)
     [1, 2, 3, 4, 5].forEach(sd => { const rnd = m => wrap(m, a => [...a].sort((x, y) => hash01('rk|' + sd + '|' + x.r.y + x.r.ym) - hash01('rk|' + sd + '|' + y.r.y + y.r.ym)));
       add(S('M 무작위 순위'), `5이평 · 후보 순위 무작위(${sd})`, { cand: rnd(m5), rule: r5, o: { exitMaN: 5 } });
-      add(S('M 무작위 순위'), `10이평(지금) · 후보 순위 무작위(${sd})`, { cand: rnd(mBase), rule: rule10, o: {} }); });
+      add(S('M 무작위 순위'), `지금 규칙 · 후보 순위 무작위(${sd})`, { cand: rnd(mBase), rule: rule10, o: {} }); });
     posts.push(() => post12('13-', '13 판매 규칙 2'));
   }
 
@@ -471,7 +472,7 @@ function build(c, which) {
     const alt = (name, opts, ck) => {
       const m2 = rescore(opts), old = scored[kA]; scored[kA] = m2;
       let pm, pm5; try { pm = mk({ ck: 'y' + ck }); pm5 = mk({ ck: 'y5' + ck }, r5); } finally { scored[kA] = old; }
-      add(S('10이평(지금) 규칙'), name, { cand: candOf(pm) });
+      add(S('지금 규칙'), name, { cand: candOf(pm) });
       add(S('5이평 규칙'), name, { cand: candOf(pm5), rule: r5, o: { exitMaN: 5 } });
     };
     { const m5b = mk({ ck: 'y5base' }, r5); add(S('5이평 규칙'), '점수 모델 그대로(기준)', { cand: candOf(m5b), rule: r5, o: { exitMaN: 5 } }); }
@@ -491,7 +492,8 @@ function build(c, which) {
   if (on(15)) {
     const MAN = +process.env.MA_N || 10, S = n => `15-신호 ${MAN}이평`;
     const mkr = N => ({ tp: 2, grace: 2, rate: true, rateFn: chg('dgs10', 6), rateName: '국채10년 6개월', exitMaN: N });
-    V[0].name = `A 신호 ${MAN}이평 · 판매도 ${MAN}이평(기준 재계산)`;
+    V[0].name = `A 신호 ${MAN}이평 · 판매도 ${MAN}이평(기준 재계산)`; V[0].o = OLD10;      // 판매 기준이 신호 이평을 따라가는 짝
+    add(S(), `신호 ${MAN}이평 · 판매 한국6·미국10(지금 규칙)`, { cand: candOf(mBase) });
     [5, 7, 10, 15].filter(N => N !== MAN).forEach(N => { const r = mkr(N), m = mk({ ck: 'sg' + N }, r); add(S(), `신호 ${MAN}이평 · 판매 ${N}이평`, { cand: candOf(m), rule: r, o: { exitMaN: N } }); });
     [[2, '유예 2달'], [1, '즉시']].forEach(([g, nm]) => { const r = { ...mkr(MAN), grace: g }, m = mk({ ck: 'sgg' + g }, r); add(S(), `신호 ${MAN}이평 · 판매 ${MAN}이평 · ${nm}`, { cand: candOf(m), rule: r, o: { exitMaN: MAN } }); });
     posts.push(() => post12('15-', '15 신호 이평 길이'));
@@ -533,7 +535,7 @@ function build(c, which) {
     add(S('기준'), '월봉 규칙 그대로(기준, 일봉 안 봄) 10이평', { cand: candOf(mBase), rule: rule10 });
     add(S('기준'), '월봉 규칙 그대로(기준, 일봉 안 봄) 5이평', { cand: candOf(m5), rule: r5, o: { exitMaN: 5 } });
     [false, true].forEach(five => {
-      const T = five ? '5이평 + ' : '10이평(지금) + ';
+      const T = five ? '5이평 + ' : '지금 규칙 + ';
       [0.15, 0.2, 0.25, 0.3, 0.4].forEach(p => base('A 일봉 고점 대비 손절(종가)', `${T}일봉 종가가 고점 종가 −${p * 100}%면 그날 종가에 판매`, { stopPeak: p }, five));
       [0.15, 0.2, 0.25, 0.3].forEach(p => base('B 일봉 고점 대비 손절(저가 기준, 손절가에 판매 — 종가가 더 낮으면 종가)', `${T}일봉 저가가 고점 종가 −${p * 100}%면 손절가(종가가 더 낮으면 종가)에 판매`, { stopLow: p }, five));
       [0.15, 0.2, 0.3].forEach(p => base('C 일봉 매수가 대비 손절', `${T}일봉 종가가 매수가 −${p * 100}%면 그날 종가에 판매`, { stopBuy: p }, five));
@@ -541,14 +543,14 @@ function build(c, which) {
       [[1.5, 0.15], [2, 0.15], [2, 0.2], [2, 0.25], [3, 0.2]].forEach(([u, q]) => base('E 일봉 익절 뒤 하락', `${T}매수가의 ${u}배를 넘긴 뒤 고점 −${q * 100}%면 판매`, { armUp: u, armStop: q }, five));
     });
     // F 일봉 이평 이탈(월봉 이탈에 더함: 일봉 이평 아래 종가가 days일 연속이면 그날 판매) — 월봉 판단은 그대로 남음
-    [[50, 1], [50, 5], [100, 1], [100, 5], [100, 10], [150, 5], [200, 1], [200, 5], [200, 10]].forEach(([n, d]) => base('F 일봉 이평 이탈(월봉 판단에 더함)', `10이평(지금) + 일봉 ${n}일 이평 아래 종가 ${d}일 연속이면 판매`, { ma: n, days: d }, false));
+    [[50, 1], [50, 5], [100, 1], [100, 5], [100, 10], [150, 5], [200, 1], [200, 5], [200, 10]].forEach(([n, d]) => base('F 일봉 이평 이탈(월봉 판단에 더함)', `지금 규칙 + 일봉 ${n}일 이평 아래 종가 ${d}일 연속이면 판매`, { ma: n, days: d }, false));
     [[50, 5], [100, 5], [200, 5]].forEach(([n, d]) => base('F 일봉 이평 이탈(월봉 판단에 더함)', `5이평 + 일봉 ${n}일 이평 아래 종가 ${d}일 연속이면 판매`, { ma: n, days: d }, true));
     // G 일봉 이평만 쓰고 월봉 이탈 판단은 끔(익절 트레일만 남음)
     [[50, 5], [100, 5], [150, 5], [200, 5], [100, 1], [200, 10]].forEach(([n, d]) => base('G 일봉 이평만(월봉 이탈 끔)', `일봉 ${n}일 이평 아래 종가 ${d}일 연속이면 판매, 월봉 이탈 판단 없음`, { ma: n, days: d }, false, { exitMaFn: () => 0 }));
     // H 조합
-    base('H 조합', '10이평 + 일봉 100일 이평 5일 연속 + 고점 −25%', { ma: 100, days: 5, stopPeak: 0.25 }, false);
+    base('H 조합', '지금 규칙 + 일봉 100일 이평 5일 연속 + 고점 −25%', { ma: 100, days: 5, stopPeak: 0.25 }, false);
     base('H 조합', '5이평 + 일봉 100일 이평 5일 연속 + 고점 −25%', { ma: 100, days: 5, stopPeak: 0.25 }, true);
-    base('H 조합', '10이평 + 매수가 −20% + 고점 −25% + 익절 뒤 −20%(2배)', { stopBuy: 0.2, stopPeak: 0.25, armUp: 2, armStop: 0.2 }, false);
+    base('H 조합', '지금 규칙 + 매수가 −20% + 고점 −25% + 익절 뒤 −20%(2배)', { stopBuy: 0.2, stopPeak: 0.25, armUp: 2, armStop: 0.2 }, false);
     posts.push(() => { post12('16-', '16 일봉 판단'); post16(); });
     function post16() {                                                       // 일봉 규칙이 실제로 판 거래: 이유별 건수·평균 수익, 그리고 일봉을 쓴/못 쓴 달 수
       const mine = V.filter((v, i) => String(v.sec).startsWith('16-'));
@@ -588,8 +590,8 @@ function build(c, which) {
     let have = 0, total = 0; mBase.forEach(a => a.forEach(e => { if (!isKR(e.r.y)) { total++; if (shPct(e.r.y, e.cj) != null) have++; } }));
     const keep = (m, f) => wrap(m, a => a.filter(e => { const p = shPct(e.r.y, e.cj); return p == null || f(p, e); }));       // 자료 없는 종목은 거르지 않음
     const rankBy = (m, f, dir) => wrap(m, a => { const rows = a.map(e => { const p = shPct(e.r.y, e.cj); return [e, p == null ? 0.5 : p]; }); rows.sort((x, y) => dir * (x[1] - y[1])); return rows.map(x => x[0]); });
-    const both = (sec, name, mk10, mk5) => { add(S(sec), '10이평 · ' + name, { cand: mk10, rule: rule10 }); add(S(sec), '5이평 · ' + name, { cand: mk5, rule: r5, o: { exitMaN: 5 } }); };
-    add(S('기준'), '10이평(지금) 기준', { cand: candOf(mBase), rule: rule10 });
+    const both = (sec, name, mk10, mk5) => { add(S(sec), '지금 규칙 · ' + name, { cand: mk10, rule: rule10 }); add(S(sec), '5이평 · ' + name, { cand: mk5, rule: r5, o: { exitMaN: 5 } }); };
+    add(S('기준'), '지금 규칙 기준', { cand: candOf(mBase), rule: rule10 });
     add(S('기준'), '5이평 기준', { cand: candOf(m5), rule: r5, o: { exitMaN: 5 } });
     [0.1, 0.2, 0.3].forEach(q => both('A 공매도 비율 높은 종목 제외', `그 달 미국 종목 중 공매도 비율 상위 ${q * 100}% 제외`, keep(mBase, p => p < 1 - q), keep(m5, p => p < 1 - q)));
     [0.5, 0.7].forEach(q => both('B 공매도 비율 낮은 종목만', `공매도 비율 하위 ${q * 100}% 안인 미국 종목만(한국·자료 없음은 그대로)`, keep(mBase, p => p <= q), keep(m5, p => p <= q)));
@@ -605,10 +607,10 @@ function build(c, which) {
     function post17b() {                                                      // 공매도 자료가 있는 해(2019~)만 따로: 같은 규칙 기준 대비 연평균
       const ys = YEARS_ALL.filter(y => y >= 2019); if (!ys.length) return;
       log(''); log(`## 17 공매도 자료가 있는 ${ys[0]}~${ys[ys.length - 1]}만 본 연평균(자료는 2018-08부터) — 같은 규칙 기준 대비`);
-      const base = { '10이평': V.find(v => v.name === '10이평(지금) 기준'), '5이평': V.find(v => v.name === '5이평 기준') };
+      const base = { '지금 규칙': V.find(v => v.name === '지금 규칙 기준'), '5이평': V.find(v => v.name === '5이평 기준') };
       const b = Object.fromEntries(Object.entries(base).map(([k2, v]) => [k2, v && v.full && v.full.yearly ? cagrOver(v.full.yearly, ys) : null]));
-      log(`기준: 10이평 ${b['10이평'] == null ? '-' : pc(b['10이평'])} · 5이평 ${b['5이평'] == null ? '-' : pc(b['5이평'])}`);
-      V.filter(v => String(v.sec).startsWith('17-') && !String(v.sec).startsWith('17-기준')).forEach(v => { if (!v.full || !v.full.yearly) return; const k2 = v.name.startsWith('5이평') ? '5이평' : '10이평', c0 = cagrOver(v.full.yearly, ys); log(`${v.name.slice(0, 56).padEnd(56)} ${pc(c0).padStart(7)}  (기준 대비 ${b[k2] == null ? '-' : (c0 - b[k2] >= 0 ? '+' : '') + ((c0 - b[k2]) * 100).toFixed(1) + '%p'})`); });
+      log(`기준: 지금 규칙 ${b['지금 규칙'] == null ? '-' : pc(b['지금 규칙'])} · 5이평 ${b['5이평'] == null ? '-' : pc(b['5이평'])}`);
+      V.filter(v => String(v.sec).startsWith('17-') && !String(v.sec).startsWith('17-기준')).forEach(v => { if (!v.full || !v.full.yearly) return; const k2 = v.name.startsWith('5이평') ? '5이평' : '지금 규칙', c0 = cagrOver(v.full.yearly, ys); log(`${v.name.slice(0, 56).padEnd(56)} ${pc(c0).padStart(7)}  (기준 대비 ${b[k2] == null ? '-' : (c0 - b[k2] >= 0 ? '+' : '') + ((c0 - b[k2]) * 100).toFixed(1) + '%p'})`); });
     }
     function post17() {                                                       // 실제 거래를 공매도 비율 순위 구간별로 나눠 봄(신호 달 = 구매 전달 말)
       safe('17 연결 진단', () => {                                              // 어디가 비었나: 연도별로 공매도 자료가 있는 달 수 / 그 해 미국 후보 중 값이 연결된 비율(달은 있는데 비율이 낮으면 종목 이름이 안 맞는 것, 달이 비면 받기가 덜 된 것)
@@ -636,7 +638,7 @@ function build(c, which) {
     const m5 = mk({ ck: 'g5' }, r5);
     const A5 = (sec, name, cand, o = {}) => add(S(sec), name, { cand, rule: r5, o: { exitMaN: 5, ...o } });
     const A10 = (sec, name, cand, o = {}) => add(S(sec), name, { cand, rule: rule10, o });
-    add(S('기준'), '10이평(지금) 기준', { cand: candOf(mBase), rule: rule10 });
+    add(S('기준'), '지금 규칙 기준', { cand: candOf(mBase), rule: rule10 });
     A5('기준', '5이평 기준', candOf(m5));
     // B 판매 기준 EMA(지수이동평균): 같은 길이의 단순이평보다 최근 값에 가중
     const emaCache = new Map();
@@ -671,7 +673,7 @@ function build(c, which) {
     const altModel = (name, opts, ck) => {
       const m2 = rescore(opts), old = scored[kA]; scored[kA] = m2;
       let pm, pm5; try { pm = mk({ ck: 'q' + ck }); pm5 = mk({ ck: 'q5' + ck }, r5); } finally { scored[kA] = old; }
-      A10('C 쌍별 순위 학습', '10이평 · ' + name, candOf(pm)); A5('C 쌍별 순위 학습', '5이평 · ' + name, candOf(pm5));
+      A10('C 쌍별 순위 학습', '지금 규칙 · ' + name, candOf(pm)); A5('C 쌍별 순위 학습', '5이평 · ' + name, candOf(pm5));
     };
     altModel('쌍별 순위 학습(기본, 벌점 0.001)', { fitFn: pairFit() }, 'pw1');
     altModel('쌍별 순위 학습(벌점 0.01)', { fitFn: pairFit({ lam: 0.01 }) }, 'pw2');
@@ -681,7 +683,7 @@ function build(c, which) {
     { const keep = {}; rescore({ keep });
       const sc2 = (e, avg) => { const Y = Math.floor(e.r.ym / 100), M = keep[Y]; if (!M) return e.s; const x2 = featAt(px(e.r.y), e.cj, e.r.x); if (!x2) return e.s; const s2 = score(M.w, z({ x: x2 }, M.P)); return avg ? (s2 + e.s) / 2 : s2; };
       [[false, '확인 달 지표로 다시 계산한 점수 순'], [true, '돌파 때 점수와 확인 달 점수의 평균 순']].forEach(([avg, nm]) => {
-        A10('D 확인 시점 지표', '10이평 · ' + nm, wrap(mBase, a => [...a].sort((x, y) => sc2(y, avg) - sc2(x, avg))));
+        A10('D 확인 시점 지표', '지금 규칙 · ' + nm, wrap(mBase, a => [...a].sort((x, y) => sc2(y, avg) - sc2(x, avg))));
         A5('D 확인 시점 지표', '5이평 · ' + nm, wrap(m5, a => [...a].sort((x, y) => sc2(y, avg) - sc2(x, avg)))); }); }
     // E 업종 분산 · F S&P500 편입 전후
     let SIC = {}, SPM = {}; try { SIC = JSON.parse(fs.readFileSync(path.join(DATA, 'sic.json'), 'utf8')); } catch (e) {} try { SPM = JSON.parse(fs.readFileSync(path.join(DATA, 'sp500.json'), 'utf8')); } catch (e) {}
@@ -691,11 +693,11 @@ function build(c, which) {
     const spAddedYm = y => { if (isKR(y)) return undefined; const a = SPN.get(normSym(y)); if (!a) return undefined; const d = String(a.added || '').match(/^(\d{4})-(\d{2})/); return d ? +d[1] * 100 + +d[2] : 0; };    // undefined = 목록에 없음, 0 = 편입일 모름
     let nUs = 0, nSic = 0, nSp = 0; mBase.forEach(a => a.forEach(e => { if (!isKR(e.r.y)) { nUs++; if (sicGroup(e.r.y) != null) nSic++; if (spAddedYm(e.r.y) !== undefined) nSp++; } }));
     const diversify = (m, cap) => wrap(m, a => { const cnt = new Map(), first = [], rest = []; for (const e of a) { const g = sicGroup(e.r.y); if (g == null) { first.push(e); continue; } const c = cnt.get(g) || 0; if (c < cap) { first.push(e); cnt.set(g, c + 1); } else rest.push(e); } return first.concat(rest); });
-    [1, 2].forEach(cap => { A10('E 업종 분산', `10이평 · 같은 업종(SIC 앞 2자리)은 한 달에 ${cap}종목까지 먼저 고르고 나머지는 뒤로`, diversify(mBase, cap)); A5('E 업종 분산', `5이평 · 같은 업종(SIC 앞 2자리)은 한 달에 ${cap}종목까지 먼저 고르고 나머지는 뒤로`, diversify(m5, cap)); });
+    [1, 2].forEach(cap => { A10('E 업종 분산', `지금 규칙 · 같은 업종(SIC 앞 2자리)은 한 달에 ${cap}종목까지 먼저 고르고 나머지는 뒤로`, diversify(mBase, cap)); A5('E 업종 분산', `5이평 · 같은 업종(SIC 앞 2자리)은 한 달에 ${cap}종목까지 먼저 고르고 나머지는 뒤로`, diversify(m5, cap)); });
     [['미래에 S&P500에 들어갈 종목은 제외(그 시점엔 편입 전)', (d, y) => !(d !== undefined && d > 0 && d > y)], ['S&P500에 이미 들어가 있던 미국 종목만(한국은 그대로, 편입 안 된 미국 종목 제외)', (d, y) => d === undefined ? false : d <= y], ['아직 S&P500 편입 전이던 종목만(대조, 한국은 그대로)', (d, y) => d !== undefined && d > y]].forEach(([nm, f], i) => {
       const f2 = (d, y) => d === undefined && !(nm.startsWith('S&P500에 이미') || nm.startsWith('아직')) ? true : f(d, y);
       const g2 = (m) => wrap(m, a => a.filter(e => isKR(e.r.y) ? true : f2(spAddedYm(e.r.y), ymOf(e.cj))));
-      A10('F S&P500 편입 전후', '10이평 · ' + nm, g2(mBase)); A5('F S&P500 편입 전후', '5이평 · ' + nm, g2(m5)); });
+      A10('F S&P500 편입 전후', '지금 규칙 · ' + nm, g2(mBase)); A5('F S&P500 편입 전후', '5이평 · ' + nm, g2(m5)); });
     posts.push(() => { post12('18-', '18 남은 시험'); post18(); });
     function post18() {
       log(''); log(`## 18 연결 상태 — 미국 후보 ${nUs}건 중 업종(SIC) 값 ${nSic}건(${nUs ? (nSic / nUs * 100).toFixed(0) : 0}%) · S&P500 현재 편입 종목 ${nSp}건(${nUs ? (nSp / nUs * 100).toFixed(0) : 0}%)` + (nSic === 0 ? ' → 업종 자료 없음: node 2i_sic.js' : '') + (nSp === 0 ? ' → S&P500 자료 없음: node 2j_sp500.js' : ''));
@@ -731,7 +733,7 @@ function build(c, which) {
     const m5 = mk({ ck: 'h5' }, r5);
     const A5 = (sec, name, cand) => add(S(sec), name, { cand, rule: r5, o: { exitMaN: 5 } });
     const A10 = (sec, name, cand) => add(S(sec), name, { cand, rule: rule10 });
-    A10('기준', '10이평(지금) 기준', candOf(mBase)); A5('기준', '5이평 기준', candOf(m5));
+    A10('기준', '지금 규칙 기준', candOf(mBase)); A5('기준', '5이평 기준', candOf(m5));
     const indModel = (name, f) => {                                           // 정답을 0/1(손실이었나·크게 올랐나)로 바꿔 해마다 학습 → (종목|신호월) → 예측 값
       const m2 = rescore({ trainFn: Y => trainFiltered(null)(Y).map(r => ({ ...r, t: f(r.t) ? 1 : 0 })) }), mp = new Map();
       m2.forEach(a => a.forEach(x => mp.set(x.r.y + '|' + x.r.ym, x.s))); return mp;
@@ -741,7 +743,7 @@ function build(c, which) {
     const vetoBy = (m, MP, q) => wrap(m, a => { if (a.length < 5) return a; const sc = a.map(e => MP.get(key(e)) ?? 0), idx = a.map((e, i) => i).sort((i, j) => sc[j] - sc[i]), drop = new Set(idx.slice(0, Math.floor(a.length * q))); return a.filter((e, i) => !drop.has(i)); });
     const rk = (a, f) => { const r = new Map(), s2 = [...a].sort((x, y) => f(y) - f(x)); s2.forEach((e, i) => r.set(e, i)); return r; };
     const blend = (m, wl, wg, lossMp) => wrap(m, a => { if (a.length < 2) return a; const r0 = rk(a, e => e.s), rl = rk(a, e => -(lossMp.get(key(e)) ?? 0)), rg = rk(a, e => GAIN50.get(key(e)) ?? 0); return [...a].sort((x, y) => (r0.get(x) + wl * rl.get(x) + wg * rg.get(x)) - (r0.get(y) + wl * rl.get(y) + wg * rg.get(y))); });
-    [[mBase, A10, '10이평'], [m5, A5, '5이평']].forEach(([m, A, nm]) => {
+    [[mBase, A10, '지금 규칙'], [m5, A5, '5이평']].forEach(([m, A, nm]) => {
       [0.1, 0.2, 0.3].forEach(q => A('A 손실 위험 높은 후보 제외', `${nm} · 손실(−10% 이하) 위험 예측 상위 ${q * 100}% 제외`, vetoBy(m, LOSS10, q)));
       A('A 손실 위험 높은 후보 제외', `${nm} · 큰 손실(−20% 이하) 위험 예측 상위 20% 제외`, vetoBy(m, LOSS20, 0.2));
       A('B 점수 + 손실 위험', `${nm} · 점수 순위 + 0.5 × 손실 위험 낮은 순위`, blend(m, 0.5, 0, LOSS10)); A('B 점수 + 손실 위험', `${nm} · 점수 순위 + 1 × 손실 위험 낮은 순위`, blend(m, 1, 0, LOSS10));
@@ -803,8 +805,8 @@ function build(c, which) {
     const tired = (h, k, p) => { const v = sc(h, k); return !!(v && v.risk >= v.M.q[p]); };
     const fresh = (h, k, p) => { const v = sc(h, k); return !!(v && v.risk <= v.M.q[p]); };
     const lowExp = (h, k) => { const v = sc(h, k); return !!(v && v.exp <= v.M.e[10]); };
-    add(S('기준'), '10이평(지금) 기준', { cand: candOf(mBase), rule: rule10 }); add(S('기준'), '5이평 기준', { cand: candOf(m5), rule: r5, o: { exitMaN: 5 } });
-    [[mBase, rule10, {}, '10이평'], [m5, r5, { exitMaN: 5 }, '5이평']].forEach(([m, rule, o0, nm]) => {
+    add(S('기준'), '지금 규칙 기준', { cand: candOf(mBase), rule: rule10 }); add(S('기준'), '5이평 기준', { cand: candOf(m5), rule: r5, o: { exitMaN: 5 } });
+    [[mBase, rule10, {}, '지금 규칙'], [m5, r5, { exitMaN: 5 }, '5이평']].forEach(([m, rule, o0, nm]) => {
       const A = (sec, name, extra) => add(S(sec), `${nm} · ${name}`, { cand: candOf(m), rule, o: { ...o0, ...extra } });
       [[20, '상위 20%'], [10, '상위 10%'], [5, '상위 5%']].forEach(([p, t]) => A('A 지쳤으면 이평 위여도 판매', `다음 달 큰 하락 위험이 ${t}이면 판매`, { exitFn: (h, k) => (tired(h, k, p) ? 'tired' : null) }));
       A('A 지쳤으면 이평 위여도 판매', '다음 3개월 기대 수익이 하위 10%면 판매', { exitFn: (h, k) => (lowExp(h, k) ? 'tired' : null) });
@@ -847,7 +849,7 @@ function build(c, which) {
       return [...first, ...big, ...a.filter(e => !chosen.has(e))];
     });
     const gainR = e => GAIN50.get(key(e)) ?? 0, gain100R = e => GAIN100.get(key(e)) ?? 0, volR = e => e.r.x[VOL] ?? 0, rngR = e => e.r.x[RNG] ?? 0, rndR = e => hash01('bb|' + e.r.y + '|' + e.sym);
-    [[mBase, rule10, {}, '10이평'], [m5, r5, { exitMaN: 5 }, '5이평']].forEach(([m, rule, o0, nm]) => {
+    [[mBase, rule10, {}, '지금 규칙'], [m5, r5, { exitMaN: 5 }, '5이평']].forEach(([m, rule, o0, nm]) => {
       const A = (sec, name, cand, extra = {}) => add(S(sec), `${nm} · ${name}`, { cand, rule, o: { ...o0, ...extra } });
       A('기준', '점수 순 4종목(지금)', candOf(m));
       A('A 대박 칸 1개', '점수 3 + 대박(+50%↑ 가능성) 1', barbell(m, 1, gainR));
@@ -870,7 +872,7 @@ function build(c, which) {
     const S = n => `22-${n}`;
     const X = (sec, name, q, extra = {}, candFn) => {
       const ck = 'z22' + sec + name, m = q && Object.keys(q).length ? mk({ ck, ...q }) : mBase, cand = candFn ? candFn(m) : candOf(m);
-      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } });
+      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...OLD10, ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } });
     };
     X('기준', '기준', {});
     const pct = (arr, p) => pctl(arr.filter(Number.isFinite), p);
@@ -919,10 +921,10 @@ function build(c, which) {
   if (on(73)) {                                                                // ═════ 묶음 73: 이미 많이 오른 종목(확인 달 종가가 10이평의 2배 근처 이상)을 후보에서 뺀다 — 사용자 지적(2026-12-01): 매수 대상인데 익절 2배 '도달·트레일 중'인 종목(예 지니언스, 10이평 +113%)이 후보로 나옴
     const S = n => `73-${n}`;
     const X = (sec, name, cond) => {
-      const ck = 'z73' + sec + name, m = mk({ ck, cond }), cand = candOf(m);
-      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: {} }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6 } });
+      const ck = 'z73' + sec + name, m = mk({ ck, cond, off: 'x2' }), cand = candOf(m);
+      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: OLD10 }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6 } });
     };
-    X('기준', '기준(지금 규칙)', () => true);
+    X('기준', '기준(2배 거르기 없음)', () => true);
     const gapOf = (o, j) => { const m = maAtN(o, j, 10), c = cl(o, j); return m && c ? c / m - 1 : null; };
     [[2.0, '2배(+100%)'], [1.8, '+80%'], [1.6, '+60%'], [1.5, '+50%'], [1.3, '+30%']].forEach(([lim, nm]) =>
       X('A 10이평 대비 너무 높음 제외', `확인 달 종가가 10이평의 ${lim}배(${nm}) 이상이면 제외`, ({ o, j }) => { const g = gapOf(o, j); return g == null || g + 1 < lim; }));
@@ -932,30 +934,30 @@ function build(c, which) {
     X('C 대조', '10이평의 2배 이상인 종목만 삼(반대로 해 보기)', ({ o, j }) => { const g = gapOf(o, j); return g != null && g + 1 >= 2.0; });
     posts.push(() => { log(''); log('## 73 채택 기준(미리 정함): 연평균·해마다 이긴 해(≥10/14)·낙폭·3·5년 최악 창·상위 10거래 뺀 평균이 모두 좋아지고, 거래 평균도 나빠지지 않을 때만 채택. 결과를 보고 기준을 바꾸지 않음. 제외 조건은 확인 달 값(월말에 알 수 있는 값)만 사용. 사용자 지적 사례 하나가 계기라 과적합 위험이 큼(한 건 때문에 규칙을 바꾸지 않음).'); });
     posts.push(() => post12('73-', '73 이미 많이 오른 종목 제외'));
-    posts.push(() => safe('73 진단', () => { let t = 0, h2 = 0, h15 = 0; mBase.forEach(arr => arr.forEach(e => { const o = px(e.r.y), j = mi(e.cj); const g = gapOf(o, j); if (g == null) return; t++; if (g + 1 >= 2) h2++; if (g + 1 >= 1.5) h15++; })); log(''); log(`## 73 진단 — 확인 후보 ${t}건 중 확인 달 종가가 10이평의 2배 이상 ${h2}건(${t ? (h2 / t * 100).toFixed(1) : 0}%), 1.5배 이상 ${h15}건(${t ? (h15 / t * 100).toFixed(1) : 0}%)`); }));
+    posts.push(() => safe('73 진단', () => { let t = 0, h2 = 0, h15 = 0; mk({ off: 'x2' }).forEach(arr => arr.forEach(e => { const o = px(e.r.y), j = e.cj; const g = gapOf(o, j); if (g == null) return; t++; if (g + 1 >= 2) h2++; if (g + 1 >= 1.5) h15++; })); log(''); log(`## 73 진단 — 확인 후보 ${t}건 중 확인 달 종가가 10이평의 2배 이상 ${h2}건(${t ? (h2 / t * 100).toFixed(1) : 0}%), 1.5배 이상 ${h15}건(${t ? (h15 / t * 100).toFixed(1) : 0}%)`); }));
   }
 
   if (on(74)) {                                                                // ═════ 묶음 74: 한국 후보가 실제 판매 기준(6이평)을 이미 밑돌면 후보에서 뺀다 — 후보 풀의 가상 포지션은 10이평 기준이라 '10이평 위·6이평 아래'인 종목이 매수 대상이면서 유예 대상이 될 수 있는 틈
     const S = n => `74-${n}`;
     const X = (sec, name, cond) => {
-      const ck = 'z74' + sec + name, m = mk({ ck, cond }), cand = candOf(m);
-      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: {} }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6 } });
+      const ck = 'z74' + sec + name, m = mk({ ck, cond, off: 'k6' }), cand = candOf(m);
+      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: OLD10 }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6 } });
     };
-    X('기준', '기준(지금 규칙)', () => true);
+    X('기준', '기준(6이평 거르기 없음)', () => true);
     const below6 = ({ o, j, r }) => { if (!isKR(r.y)) return false; const m6 = maAtN(o, j, 6), c = cl(o, j); return !!(m6 && c && c < m6); };
     X('A 판매 이평 아래 제외', '한국: 확인 달 종가가 6이평 아래면 제외(미국은 10이평=판매 기준이라 이미 위)', c => !below6(c));
     X('B 여유 두기', '한국: 확인 달 종가가 6이평의 1.03배 이상일 때만(바로 유예에 걸리지 않게)', ({ o, j, r }) => { if (!isKR(r.y)) return true; const m6 = maAtN(o, j, 6), c = cl(o, j); return !(m6 && c) || c >= m6 * 1.03; });
     X('C 대조', '한국: 6이평 아래인 종목만 삼(반대로 해 보기)', c => below6(c) || !isKR(c.r.y));
     posts.push(() => { log(''); log('## 74 채택 기준(미리 정함): 연평균·해마다 이긴 해(≥10/14)·낙폭·3·5년 최악 창·상위 10거래 뺀 평균이 모두 좋아지고, 거래 평균도 나빠지지 않을 때만 채택. 성적이 같으면(±0.3%p) 논리 정리 목적으로 넣을지 사용자 판단. 결과를 보고 기준을 바꾸지 않음.'); });
     posts.push(() => post12('74-', '74 한국 판매 이평(6이평) 아래 후보 제외'));
-    posts.push(() => safe('74 진단', () => { let t = 0, b6 = 0; mBase.forEach(arr => arr.forEach(e => { if (!isKR(e.r.y)) return; const o = px(e.r.y), j = mi(e.cj), m6 = maAtN(o, j, 6), c = cl(o, j); if (!(m6 && c)) return; t++; if (c < m6) b6++; })); log(''); log(`## 74 진단 — 한국 확인 후보 ${t}건 중 확인 달 종가가 6이평 아래 ${b6}건(${t ? (b6 / t * 100).toFixed(1) : 0}%)`); }));
+    posts.push(() => safe('74 진단', () => { let t = 0, b6 = 0; mk({ off: 'k6' }).forEach(arr => arr.forEach(e => { if (!isKR(e.r.y)) return; const o = px(e.r.y), j = e.cj, m6 = maAtN(o, j, 6), c = cl(o, j); if (!(m6 && c)) return; t++; if (c < m6) b6++; })); log(''); log(`## 74 진단 — 한국 확인 후보 ${t}건 중 확인 달 종가가 6이평 아래 ${b6}건(${t ? (b6 / t * 100).toFixed(1) : 0}%)`); }));
   }
 
 
   // ═════ 묶음 23: 후보 순위 2 — 지표 하나씩 순위(양방향)·추세 매끄러움·위험조정·가속·베타·업종 모멘텀·한미 백분위·국면별·시장 우선·시총 섞기·종목 성적 기억·환율 국면 (10이평 · 한국6/미국10 규칙)
   if (on(23)) {
     const S = n => `23-${n}`;
-    const Y = (sec, name, candFn) => { const cand = candFn(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rule10 }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6 } }); };
+    const Y = (sec, name, candFn) => { const cand = candFn(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: OLD10 }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6 } }); };
     Y('기준', '기준(점수 순)', m => candOf(m));
     const sortKey = (m, f, dir) => wrap(m, a => { const rows = a.map(e => { const v = f(e); return [e, v == null || !Number.isFinite(v) ? null : v]; }); rows.sort((x, y) => (x[1] == null) - (y[1] == null) || (x[1] == null ? 0 : dir * (y[1] - x[1]))); return rows.map(x => x[0]); });
     const mixKey = (m, f, w) => wrap(m, a => { const rk = (g) => { const r = new Map(), s2 = [...a].sort((x, y) => (g(y) ?? -1e18) - (g(x) ?? -1e18)); s2.forEach((e, i) => r.set(e, i)); return r; }; const r0 = rk(e => e.s), r1 = rk(f); return [...a].sort((x, y) => (r0.get(x) + w * r1.get(x)) - (r0.get(y) + w * r1.get(y))); });
@@ -996,10 +998,10 @@ function build(c, which) {
     const alt = (name, opts, ck) => {
       const m2 = rescore(opts), old = scored[kA]; scored[kA] = m2;
       let pm; try { pm = mk({ ck: 'q24' + ck }); } finally { scored[kA] = old; }
-      add(S('점수 모델'), '10이평 · ' + name, { cand: candOf(pm), rule: rule10 }); add(S('점수 모델'), '한국6·미국10 · ' + name, { cand: candOf(pm), rule: rule10, o: { exitMaFn: KR6 } });
+      add(S('점수 모델'), '10이평 · ' + name, { cand: candOf(pm), rule: rule10, o: OLD10 }); add(S('점수 모델'), '한국6·미국10 · ' + name, { cand: candOf(pm), rule: rule10, o: { exitMaFn: KR6 } });
       return m2;
     };
-    add(S('기준'), '10이평 · 점수 모델 그대로(기준)', { cand: candOf(mBase), rule: rule10 }); add(S('기준'), '한국6·미국10 · 점수 모델 그대로(기준)', { cand: candOf(mBase), rule: rule10, o: { exitMaFn: KR6 } });
+    add(S('기준'), '10이평 · 점수 모델 그대로(기준)', { cand: candOf(mBase), rule: rule10, o: OLD10 }); add(S('기준'), '한국6·미국10 · 점수 모델 그대로(기준)', { cand: candOf(mBase), rule: rule10, o: { exitMaFn: KR6 } });
     const gbmModel = opt => (Z, t, ym, w, P, trr) => { const cols = P.map(p => p.j), model = gbm.fit(trr.map(r => r.x), t, cols, opt); return (zx, x) => gbm.predict(model, x); };
     alt('GBM 트리(깊이 3, 300번)', { modelFn: gbmModel({}) }, 'g1');
     alt('GBM 트리(깊이 2, 200번)', { modelFn: gbmModel({ depth: 2, rounds: 200 }) }, 'g2');
@@ -1042,7 +1044,7 @@ function build(c, which) {
       [['릿지+k-최근접+분위 회귀', [p1, p2, p3]], ['릿지+GBM', [p1, p4]], ['릿지+k-최근접+분위+GBM', [p1, p2, p3, p4]]].forEach(([nm, ps], i) => {
         const bl = new Map(); mk1.forEach((arr, ym) => { const a2 = arr.map(x => ({ r: x.r, s: mean(ps.map(p => p.get(x.r.y + '|' + ym) ?? 0.5)) })); a2.sort((x, y) => y.s - x.s); bl.set(ym, a2); });
         const old = scored[kA]; scored[kA] = bl; let pm; try { pm = mk({ ck: 'q24bl' + i }); } finally { scored[kA] = old; }
-        add(S('점수 섞기'), '10이평 · ' + nm + ' 백분위 평균', { cand: candOf(pm), rule: rule10 }); add(S('점수 섞기'), '한국6·미국10 · ' + nm + ' 백분위 평균', { cand: candOf(pm), rule: rule10, o: { exitMaFn: KR6 } }); }); }
+        add(S('점수 섞기'), '10이평 · ' + nm + ' 백분위 평균', { cand: candOf(pm), rule: rule10, o: OLD10 }); add(S('점수 섞기'), '한국6·미국10 · ' + nm + ' 백분위 평균', { cand: candOf(pm), rule: rule10, o: { exitMaFn: KR6 } }); }); }
     posts.push(() => post12('24-', '24 점수 모델 2'));
   }
 
@@ -1050,7 +1052,7 @@ function build(c, which) {
   // ═════ 묶음 25: 비중·포트폴리오 2 — 불타기·물타기·지수 상태별 종목 수·VIX별 현금·변동성 목표·낙폭 회로 차단·낙폭 때 절반 현금·수익곡선 이탈 때 지수로·부진 때 종목 수 줄이기·코어·위성 비율·레버리지 (10이평 · 한국6/미국10)
   if (on(25)) {
     const S = n => `25-${n}`;
-    const Z = (sec, name, extra, candFn) => { const cand = (candFn || candOf)(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } }); };
+    const Z = (sec, name, extra, candFn) => { const cand = (candFn || candOf)(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...OLD10, ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } }); };
     Z('기준', '기준', {});
     const spR = k => { const a = idxAt('sp', k), b2 = idxAt('sp', k - 1); return a && b2 ? (a * fx(k)) / (b2 * fx(k - 1)) - 1 : 0; };
     // A 불타기·물타기
@@ -1090,7 +1092,7 @@ function build(c, which) {
   if (on(26)) {
     const S = n => `26-${n}`;
     const VOLF = fi('volat12');
-    const W = (sec, name, extra, rule) => { const rl = rule || rule10, cand = rule ? candOf(mk({ ck: 'w26' + sec + name }, rl)) : candOf(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rl, o: { ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rl, o: { exitMaFn: KR6, ...extra } }); };
+    const W = (sec, name, extra, rule) => { const rl = rule || rule10, cand = rule ? candOf(mk({ ck: 'w26' + sec + name }, rl)) : candOf(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rl, o: { ...OLD10, ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rl, o: { exitMaFn: KR6, ...extra } }); };
     W('기준', '기준', {});
     // A 손절·익절 규칙
     [2, 3, 4].forEach(kk => W('A 변동폭 트레일·손절', `ATR(14개월) ${kk}배 트레일: 고점 종가에서 ${kk}×ATR 내려오면 판매`, { exitFn: (h, k) => { const a = atrK(h.px, k); return a && h.last <= h.peak - kk * a ? 'atr' : null; } }));
@@ -1149,7 +1151,7 @@ function build(c, which) {
   // ═════ 묶음 27: 체결·운용·검증·비교 전략 — 결정 주기·매수일(2·3·5·10거래일·15일·첫 5일 평균·반반)·적립 방식(성장·낙폭 2배·가치평균)·은퇴 인출·배당락·미국 선거 주기·판매 이평×유예×문턱×익절 격자(걸어가며 고르기·PBO·보정 샤프)·가격 잡음·한국/미국 따로 이평·단순 전략 비교(평균회귀·저변동성·시총 상위 보유)
   if (on(27)) {
     const S = n => `27-${n}`;
-    const T = (sec, name, extra, candFn, vx = {}) => { const cand = (candFn || candOf)(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rule10, ...vx, o: { ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, ...vx, o: { exitMaFn: KR6, ...extra } }); };
+    const T = (sec, name, extra, candFn, vx = {}) => { const cand = (candFn || candOf)(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rule10, ...vx, o: { ...OLD10, ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, ...vx, o: { exitMaFn: KR6, ...extra } }); };
     T('기준', '기준', {});
     // A 결정 주기·매수일
     [2, 3].forEach(n => T('A 결정 주기', `${n}개월에 한 번만 사고팔기(그 사이엔 판매 판단도 쉼)`, { decideEvery: n, buyBlock: (k) => (k - mi(201112)) % n !== 0 }));
@@ -1237,7 +1239,7 @@ function build(c, which) {
   // ═════ 묶음 28: 종목 범위(시총 상위 개수) — exp.sh가 3_build.js를 CAP_KOSPI·CAP_KOSDAQ·CAP_US로 다시 돌려 만든 events에서 같은 규칙을 시험(결과는 설정마다 따로 붙음). '기본'은 다시 만들어도 지금 결과와 같은지 확인용
   if (on(28)) {
     const lab = process.env.CAP_LABEL || '기본', S = n => `28-${n}`;
-    add(S('범위'), `${lab} · 10이평(지금)`, { cand: candOf(mBase), rule: rule10 });
+    add(S('범위'), `${lab} · 10이평(예전)`, { cand: candOf(mBase), rule: rule10, o: OLD10 });
     add(S('범위'), `${lab} · 한국6·미국10`, { cand: candOf(mBase), rule: rule10, o: { exitMaFn: KR6 } });
     add(S('범위'), `${lab} · 5이평`, { cand: candOf(mk({ ck: 'r28' }, { ...rule10, exitMaN: 5 })), rule: { ...rule10, exitMaN: 5 }, o: { exitMaN: 5 } });
     posts.push(() => post12('28-', '28 종목 범위 ' + lab));
@@ -1246,7 +1248,7 @@ function build(c, which) {
   // ═════ 묶음 29: 5번 후보 확인 — (A) 지수 아래+금리 상승이면 보유 전부 판매(위험 회피)와 (B) 불타기를 강도별로 흔들고, 합치고, 지수 이평·금리 기간·절반 판매·매수 쉼으로 분해 (10이평 · 한국6·미국10 각각)
   if (on(29)) {
     const S = n => `29-${n}`;
-    const Z = (sec, name, extra) => { const cand = candOf(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } }); };
+    const Z = (sec, name, extra) => { const cand = candOf(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...OLD10, ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } }); };
     const below = (key, k, n) => { const a = idxAt(key, k), m = idxMa(key, k, n); return a && m ? a < m : null; };
     const rj = mo => (mo === 6 ? rateJ : chg('dgs10', mo));
     const off = (n, mo, which) => (h, k) => { const b = below(IDXKEY(h.y), k, n), r = rj(mo)(k); const ok = which === 'idx' ? b === true : which === 'rate' ? r === true : (b === true && r === true); return ok ? 'riskoff' : null; };
@@ -1275,7 +1277,7 @@ function build(c, which) {
   // ═════ 묶음 30: 29 후속 — (A) 판매 없이 "신규 매수만 쉼"(지수 둘 다 이평 아래 + 금리 상승)의 지수 이평 × 금리 기간 민감도·분해, (B) 한국6·미국10 불타기 강도 곡선·합치기 (3·5년 창·절반 되풀이는 post12가 같이 냄)
   if (on(30)) {
     const S = n => `30-${n}`;
-    const Z = (sec, name, extra) => { const cand = candOf(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } }); };
+    const Z = (sec, name, extra) => { const cand = candOf(mBase); add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...OLD10, ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } }); };
     const below = (key, k, n) => { const a = idxAt(key, k), m = idxMa(key, k, n); return a && m ? a < m : null; };
     const rj = mo => (mo === 6 ? rateJ : chg('dgs10', mo));
     const blk = (n, mo, mode) => (k) => { const s1 = below('sp', k, n) === true, s2 = below('ks', k, n) === true, r = rj(mo)(k) === true; return mode === 'any' ? ((s1 || s2) && r) : mode === 'idx' ? (s1 && s2) : mode === 'rate' ? r : (s1 && s2 && r); };
@@ -1344,7 +1346,7 @@ function build(c, which) {
     const S = n => `32-${n}`;
     const X = (sec, name, q, extra = {}) => {
       const ck = 'z32' + sec + name, m = q && Object.keys(q).length ? mk({ ck, ...q }) : mBase, cand = candOf(m);
-      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } });
+      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...OLD10, ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } });
     };
     const body = (o, k) => { const a = o.op.get(k), c = o.m.get(k); return a > 0 && c > 0 ? c / a - 1 : null; };          // 월봉 몸통(종가÷시가−1)
     X('기준', '기준', {});
@@ -1363,7 +1365,7 @@ function build(c, which) {
     const S = n => `33-${n}`;
     const X = (sec, name, q, extra = {}) => {
       const ck = 'z33' + sec + name, m = q && Object.keys(q).length ? mk({ ck, ...q }) : mBase, cand = candOf(m);
-      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } });
+      add(S(sec), '10이평 · ' + name, { cand, rule: rule10, o: { ...OLD10, ...extra } }); add(S(sec), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6, ...extra } });
     };
     const cn = (o, k) => { const op = o.op.get(k), c = o.m.get(k), h = o.hi.get(k), l = o.lo.get(k); if (!(op > 0 && c > 0 && h > 0 && l > 0 && h > l)) return null; const rg = h - l; return { up: c > op, body: Math.abs(c - op) / rg, upw: (h - Math.max(c, op)) / rg, loww: (Math.min(c, op) - l) / rg, len: rg / op, bodyP: c / op - 1 }; };
     const cc = (f) => ({ cond: ({ o, j }) => { const x = cn(o, j); return !!(x && x.up && f(x)); } });
@@ -1387,7 +1389,7 @@ function build(c, which) {
     const grp = (names) => y => { const n = CO_NAME.get(y); if (n) for (const [re, k] of names) if (re.test(n)) return 'IDX:' + k; return null; };
     const gAll = grp([[reKR, '코스피대형'], [reKQ, '코스닥150'], [reSP, 'S&P500'], [reNQ, '나스닥100']]), gKR = grp([[reKR, '코스피대형']]);
     const mkFn = g => y => g(y) || coKey(y);
-    const Z = (name, extra) => { add(S('A 같은 지수 ETF'), '10이평 · ' + name, { cand: candOf(mBase), rule: rule10, o: { ...extra } }); add(S('A 같은 지수 ETF'), '한국6·미국10 · ' + name, { cand: candOf(mBase), rule: rule10, o: { exitMaFn: KR6, ...extra } }); };
+    const Z = (name, extra) => { add(S('A 같은 지수 ETF'), '10이평 · ' + name, { cand: candOf(mBase), rule: rule10, o: { ...OLD10, ...extra } }); add(S('A 같은 지수 ETF'), '한국6·미국10 · ' + name, { cand: candOf(mBase), rule: rule10, o: { exitMaFn: KR6, ...extra } }); };
     Z('기준(같은 회사만 하나)', {});
     Z('코스피 대형주 지수 ETF(200·200TR·코스피·코스피100·MSCI Korea)는 하나만', { coKeyFn: mkFn(gKR) });
     Z('코스피 대형주·코스닥150·S&P500·나스닥100 ETF는 지수마다 하나만', { coKeyFn: mkFn(gAll) });
@@ -1548,11 +1550,11 @@ function build(c, which) {
     const fRatio = (y, k) => { const a = rowOf(y, k, 'f'); return a && a[2] + a[3] > 0 ? a[1] / (a[2] + a[3]) : null; };
     const fPct = (y, k) => { const r = fRatio(y, k); return r == null ? null : pOf(flMonth(k).pf, r); };
     const fiPct = (y, k) => { const a = rowOf(y, k, 'f'), b = rowOf(y, k, 'i'); if (!a && !b) return null; const s2 = (a ? a[2] + a[3] : 0) + (b ? b[2] + b[3] : 0); return s2 > 0 ? pOf(flMonth(k).pfi, ((a ? a[1] : 0) + (b ? b[1] : 0)) / s2) : null; };
-    const X = (sec, name, cand) => { add(S(sec), '10이평 · ' + name, { cand: cand(mBase), rule: rule10 }); add(S(sec), '한국6·미국10 · ' + name, { cand: cand(mBase), rule: rule10, o: { exitMaFn: KR6 } }); };
+    const X = (sec, name, cand) => { add(S(sec), '10이평 · ' + name, { cand: cand(mFree), rule: rule10, o: OLD10 }); add(S(sec), '한국6·미국10 · ' + name, { cand: cand(mFree), rule: rule10, o: { exitMaFn: KR6 } }); };
     const drop = f => m => wrap(m, a => a.filter(e => { const v = f(e.r.y, e.cj); return v == null || !v; }));        // f가 참인 한국 종목을 뺌(자료 없음·미국은 그대로)
     const only = f => m => wrap(m, a => a.filter(e => { if (!isKR(e.r.y)) return true; const v = f(e.r.y, e.cj); return v == null || v; }));   // 한국 종목은 f가 참인 것만
     const mixBy = g => m => wrap(m, a => { const rk = f => { const r = new Map(); [...a].sort((x, y) => f(y) - f(x)).forEach((e, i) => r.set(e, i)); return r; }; const r1 = rk(e => e.s), r2 = rk(e => g(e.r.y, e.cj) ?? 0.5); return [...a].sort((x, y) => (r1.get(x) + r2.get(x)) - (r1.get(y) + r2.get(y))); });
-    let have = 0, total = 0; mBase.forEach(a => a.forEach(e => { if (isKR(e.r.y)) { total++; if (has(e.r.y, e.cj)) have++; } }));
+    let have = 0, total = 0; mFree.forEach(a => a.forEach(e => { if (isKR(e.r.y)) { total++; if (has(e.r.y, e.cj)) have++; } }));
     if (on(35)) {
     X('기준', '기준', m => candOf(m));
     X('A 순매도 제외', '확인 달 외국인 순매도인 한국 종목 제외', drop((y, k) => { const v = net(y, k, 'f'); return v == null ? null : v < 0; }));
@@ -1618,7 +1620,7 @@ function build(c, which) {
         add(S('A 지금 규칙'), N === 1 ? '한국6·미국10+수급 · 한 번에(지금)' : `한국6·미국10+수급 · 매도 대금 ${N}달에 나눠 넣기`, { cand: flowOK, rule: rule10, o: { exitMaFn: KR6, splitN: N } });
       });
       [1, 3, 6, 12].forEach(N => {
-        add(S('B 수급 규칙 없이'), N === 1 ? '한국6·미국10 · 한 번에' : `한국6·미국10 · 매도 대금 ${N}달에 나눠 넣기`, { cand: candOf(mBase), rule: rule10, o: { exitMaFn: KR6, splitN: N } });
+        add(S('B 수급 규칙 없이'), N === 1 ? '한국6·미국10 · 한 번에' : `한국6·미국10 · 매도 대금 ${N}달에 나눠 넣기`, { cand: candOf(mFree), rule: rule10, o: { exitMaFn: KR6, splitN: N } });
       });
       posts.push(() => post12('39-', '39 매도 대금 나눠 넣기'));
     }
@@ -1627,8 +1629,8 @@ function build(c, which) {
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
       const flowOK = drop(isSame)(mBase);
       add(S('A 규칙'), '지금 규칙(한국6·미국10 + 수급)', { cand: flowOK, rule: rule10, o: { exitMaFn: KR6 } });
-      add(S('A 규칙'), '한국6·미국10(수급 없이)', { cand: candOf(mBase), rule: rule10, o: { exitMaFn: KR6 } });
-      add(S('A 규칙'), '10이평 판매(예전 규칙)', { cand: candOf(mBase), rule: rule10 });
+      add(S('A 규칙'), '한국6·미국10(수급 없이)', { cand: candOf(mFree), rule: rule10, o: { exitMaFn: KR6 } });
+      add(S('A 규칙'), '10이평 판매·수급 없이(예전 규칙)', { cand: candOf(mFree), rule: rule10, o: OLD10 });
       posts.push(() => safe('44 기간', () => {
         const mine = V.filter(v => String(v.sec).startsWith(P + '-') && v.full && v.full.yearly);
         const ys = YEARS_ALL.slice();
@@ -1651,9 +1653,9 @@ function build(c, which) {
       PFX = '49';
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
       const flowOK = drop(isSame)(mBase);
-      add(S('A 12월 말 납부(예전 가정)'), '12월 말 납부 · 모자라면 비율 판매', { cand: flowOK, rule: rule10, o: { exitMaFn: KR6 } });
-      add(S('A 12월 말 납부(예전 가정)'), '12월 말 납부 · 11월 말 모자란 만큼만 미리 판다', { cand: flowOK, rule: rule10, o: { exitMaFn: KR6, taxPresell: true } });
-      add(S('B 5월 납부(실제)'), '5월 납부 · 모자라면 5월 말 비율 판매', { cand: flowOK, rule: rule10, o: { exitMaFn: KR6, taxMay: true } });
+      add(S('A 12월 말 납부(예전 가정)'), '12월 말 납부 · 모자라면 비율 판매', { cand: flowOK, rule: rule10, o: { exitMaFn: KR6, taxMay: false, taxPresell: false } });
+      add(S('A 12월 말 납부(예전 가정)'), '12월 말 납부 · 11월 말 모자란 만큼만 미리 판다', { cand: flowOK, rule: rule10, o: { exitMaFn: KR6, taxMay: false, taxPresell: true } });
+      add(S('B 5월 납부(실제)'), '5월 납부 · 모자라면 5월 말 비율 판매', { cand: flowOK, rule: rule10, o: { exitMaFn: KR6, taxMay: true, taxPresell: false } });
       add(S('B 5월 납부(실제)'), '5월 납부 · 4월 말 모자란 만큼만 미리 판다', { cand: flowOK, rule: rule10, o: { exitMaFn: KR6, taxMay: true, taxPresell: true } });
       const V0name = {}; try { JSON.parse(require('fs').readFileSync(require('path').join(process.env.DATA || 'data', 'lists.json'), 'utf8')).forEach(x => { V0name[x.y] = x.name; }); } catch (e) { }
       posts.push(() => safe('49 세금 몫', () => {
@@ -1896,9 +1898,9 @@ function build(c, which) {
       const F = (sec, name, cand, o) => add(S(sec), name, { cand, rule: rule10, o: { exitMaFn: KR6, ...(o || {}) } });
       if (on(90)) {                                                                       // 신호 방식: SIG_MODE = base · ens2 · ensany · hi12 · ema10 (3_build.js가 events를 그 방식으로 만든 상태에서 돌아감)
         PFX = '90'; const MODE = process.env.SIG_MODE || 'base';
-        V[0].name = `A 신호 ${MODE} · 10이평 판매(기준 재계산)`;
+        V[0].name = `A 신호 ${MODE} · 10이평 판매(기준 재계산)`; V[0].o = OLD10;
         F(`신호 ${MODE}`, `신호 ${MODE} · 지금 규칙(한국6·미국10 + 수급)`, flowOK);
-        posts.push(() => { let nc = 0; mBase.forEach(a => { nc += a.length; }); log(''); log(`## 90 신호 ${MODE}: 돌파 이벤트 ${ALL.length}건 → 확인 매수 후보 ${nc}건(수급 거르기 전)`); post12('90-', '90 신호 바꾸기'); });
+        posts.push(() => { let nc = 0; mBase.forEach(a => { nc += a.length; }); log(''); log(`## 90 신호 ${MODE}: 돌파 이벤트 ${ALL.length}건 → 확인 매수 후보 ${nc}건(2배·6이평·수급 거른 뒤)`); post12('90-', '90 신호 바꾸기'); });
       }
       if (on(91) || on(92) || on(93)) {
         // 후보(확인 달 cj)의 월별 백분위: valFn(y,k)이 준 값을 그 달 미국 후보끼리 비교한 위치(0=가장 낮음, 1=가장 높음). 값 없는 종목·한국은 null(중립). 후보가 8개 미만인 달은 null
@@ -2386,7 +2388,7 @@ function build(c, which) {
         PFX = '시험4';
         A('기준', '지금: 손실 종목 미리 팔지 않음');
         A('세금 줄이기(이익이 공제 넘을 때만)', '11월 말: 손실 난 미국 종목을 세금이 0이 될 때까지 판매', { o: { tlh: { months: [11] } } });
-        A('세금 줄이기(이익이 공제 넘을 때만)', '12월 말(세금 계산 직전)', { o: { tlh: { months: [12] } } });
+        A('세금 줄이기(이익이 공제 넘을 때만)', '12월 말(결제가 1월이라 다음 해 몫)', { o: { tlh: { months: [12] } } });
         A('세금 줄이기(이익이 공제 넘을 때만)', '11월 말 + 12월 말', { o: { tlh: { months: [11, 12] } } });
         A('세금 줄이기(이익이 공제 넘을 때만)', '10월 말', { o: { tlh: { months: [10] } } });
         A('대조(이익과 상관없이 손실 종목 전부)', '11월 말 손실 난 미국 종목 모두 판매', { o: { tlh: { months: [11], always: true } } });
@@ -2404,14 +2406,14 @@ function build(c, which) {
         A('배당 반영', '배당 없음(가격만)', { o: { divFn: null } });
         A('배당 반영', '배당 세후(미국 15%·한국 15.4%), 구매 달 제외', { o: { divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154, divSkipBuy: true } });
         A('배당 반영', '배당 세후, 구매 달 포함(지금 새 규칙)', { o: { divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154 } });
-        A('배당 반영', '배당 세전(위쪽 한계), 구매 달 포함', { o: { divFn: divOf } });
+        A('배당 반영', '배당 세전(위쪽 한계), 구매 달 포함', { o: { divFn: divOf, divTaxUS: 0, divTaxKR: 0 } });
         posts.push(() => post12('시험11-', '시험 11 배당 반영'));
       }
     }
     if (on(300) || on(301)) {                                                    // ═════ 시험 104(코드 300)·105(코드 301): 점수 순위 효과가 거르기 단계에 가려졌나 — 104: 거르기 단계별(옛 규칙 → +한국6·미국10 판매 → +수급 거르기) 무작위 순위 대조 · 105: 후보 수 분포와 후보 5개 이상인 달만(상위 4 vs 5~8위 vs 무작위)
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
-      const cFlow = drop(isSame)(mBase), N3 = +process.env.R104 || 60;
-      const STG = [['S0 옛 규칙(10이평 판매·수급 없음)', ym => mBase.get(ym) || [], {}], ['S1 + 한국6·미국10 판매', ym => mBase.get(ym) || [], { exitMaFn: KR6 }], ['S2 + 수급 거르기(지금 규칙)', cFlow, { exitMaFn: KR6 }]];
+      const cFlow = drop(isSame)(mBase), cOld = candOf(mk({ off: 'x2,k6,flow' })), N3 = +process.env.R104 || 60;
+      const STG = [['S0 옛 규칙(10이평 판매·거르기 없음)', cOld, OLD10], ['S1 + 한국6·미국10 판매', cOld, { exitMaFn: KR6 }], ['S2 + 2배·6이평·수급 거르기(지금 규칙)', cFlow, { exitMaFn: KR6 }]];
       const segs = [['전체', YEARS_ALL], ['2012~16', YEARS_ALL.filter(y => y <= 2016)], ['2017~21', YEARS_ALL.filter(y => y >= 2017 && y <= 2021)], ['2022~25', YEARS_ALL.filter(y => y >= 2022 && y <= 2025)]];
       if (on(300)) {
         PFX = '시험104';
@@ -2517,7 +2519,7 @@ function build(c, which) {
         return use * (1 - Object.values(w).reduce((x, y2) => x + y2, 0)); };
       // 전략 하나를 진짜 계좌로: 매달 같은 입금 · 수수료·환전 · 배당세 떼고 다시 삼 · 이듬해 5월 양도세(미국 상장 ETF 차익 250만원 공제 22%)와 종합과세 → {m 달마다 수익률, y 해마다}
       const netRun = wf => { const pos = {}, usG = {}, F = {}, W = {}, m = [], y = {}; let net = 0;
-        for (let k = K0; k <= K1; k++) { const tot = net + DEP, Y = yOf(k); net = rebal(pos, wf(k) || {}, tot, yOf(k - 1), usG);
+        for (let k = K0; k <= K1; k++) { const tot = net + DEP, Y = yOf(k); net = rebal(pos, wf(k) || {}, tot, usTaxYear(ymOf(k - 1)), usG);
           Object.keys(pos).forEach(a => { const p = pos[a], got = p.v * dvAt(a, k), tax = got * (a === 'ks' ? 0.154 : 0.15); plus(F, Y, got); plus(W, Y, tax); p.v = p.v * (1 + (R(a, k) ?? 0)) - tax; p.c += got - tax; net += p.v; });
           if (CS && ymOf(k) % 100 === 5) net -= CS.us.cg_tax_rate * Math.max(0, (usG[Y - 1] || 0) - CS.us.cg_exemption_krw) + finExtra(F[Y - 1] || 0, W[Y - 1] || 0, CS.kr);
           m.push(net / tot - 1); y[Y] = (y[Y] || 1) * (net / tot); }
@@ -2757,12 +2759,12 @@ function build(c, which) {
     if (on(40) || on(41)) {                                                    // ═════ 묶음 40: 후보 전 종목에 100만원씩(점수·4종목 제한 없이) vs 지금(점수 상위 4) — 거래마다 100만원 기준 누적·연평균(IRR)
       PFX = on(41) ? '41' : '40'; const B41 = on(41);
       const isSame = (y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); };
-      const flowOK = drop(isSame)(mBase), allC = candOf(mBase);
+      const flowOK = drop(isSame)(mBase), allC = candOf(mFree);
       const V40 = [
         ['지금 규칙 · 점수 상위 4(기준, 장부와 같은 방식)', flowOK, { exitMaFn: KR6 }, false],
         ['지금 규칙 · 후보 전부 100만원씩(한국6·미국10+수급)', flowOK, { exitMaFn: KR6 }, true],
       ];
-      if (!B41) V40.push(['후보 전부 100만원씩 · 수급 규칙 없이(한국6·미국10)', allC, { exitMaFn: KR6 }, true], ['후보 전부 100만원씩 · 10이평 판매·수급 없이', allC, {}, true]);
+      if (!B41) V40.push(['후보 전부 100만원씩 · 수급 규칙 없이(한국6·미국10)', allC, { exitMaFn: KR6 }, true], ['후보 전부 100만원씩 · 10이평 판매·수급 없이', allC, OLD10, true]);
       if (B41) {                                                               // 묶음 41: 점수 하위를 빼고 나머지 후보 전부 100만원씩(점수는 손실 피하기에 일한다는 묶음 40 결과 확인)
         const byRank = q => ym => { const a = [...flowOK(ym)].sort((x, y) => y.s - x.s); return a.slice(0, Math.ceil(a.length * (1 - q))); };
         const allS = []; for (const [ym] of mBase) for (const e of flowOK(ym)) allS.push(e.s); allS.sort((a, b) => a - b);
@@ -2775,30 +2777,30 @@ function build(c, which) {
       }
       posts.push(() => safe('40 전 종목', () => {
         const irr = fl => { let lo = -0.9, hi = 1; const npv = r => { let t = 0; for (const [k, v] of fl) t += v / Math.pow(1 + r, k); return t; }; for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (npv(m) > 0) lo = m; else hi = m; } return Math.pow(1 + lo, 12) - 1; };
-        log(''); log('## ' + PFX + ' 후보 전 종목 100만원씩 — 거래마다 100만원(비용·한국 거래세 포함, 미국 양도세는 매도 연도별 250만원 공제 후 22%, 세후 배당·환율 포함, 비교 지수도 같은 조건), 아직 보유 중인 종목은 마지막 달 종가로 평가');
+        log(''); log('## ' + PFX + ' 후보 전 종목 100만원씩 — 거래마다 100만원(비용·한국 거래세 포함, 미국 양도세는 해마다 250만원 공제 후 22%를 다음 해 5월에, 세후 배당·환율 포함, 비교 지수도 같은 조건), 아직 보유 중인 종목은 마지막 달 종가로 평가');
         log('방식                                                     거래 수  보유중  이긴 거래  평균    중앙값   누적(투입 대비)  연평균(IRR)  동시 보유 최대  투입 합계 | 같은 날짜에 지수로: 누적  연평균  지수보다 나은 거래');
         const RES40 = [];
         const wonR = (y, b, e, r) => isKR(y) ? r : (1 + r) * fx(e) / fx(b) - 1;                                    // 미국 종목의 달러 수익률 → 원화
         const divR = (y, b, e, p) => { let t = 0; for (let k = b + 1; k <= e; k++) t += (divOf(y, k) || 0) * (isKR(y) ? 0.846 : 0.85 * fx(k) / fx(b)); return p > 0 ? t / p : 0; };      // 산 다음 달부터 받은 세후 배당 ÷ 산 값(원화)
-        const capTax = rs => { const Y = {}; rs.filter(x => x.us && !x.open).forEach(x => { Y[x.Y] = (Y[x.Y] || 0) + x.g * 1e6; }); return Object.entries(Y).map(([y, g]) => [+y, Math.max(0, g - 2.5e6) * 0.22]); };      // 판 해마다 미국 양도세
+        const capTax = rs => { const Y = {}; rs.filter(x => x.us && !x.open).forEach(x => { Y[x.Y] = (Y[x.Y] || 0) + x.g * 1e6; }); return Object.entries(Y).map(([y, g]) => [+y, Math.max(0, g - 2.5e6) * 0.22]); };      // 해마다 미국 양도세(12월 매매일에 판 것은 다음 해 몫), 내는 달은 그다음 해 5월
         for (const [nm, cand, o, all] of V40) {
           const opt = { ...simOpt(rule10, o), cand, log: true };
           if (all) opt.perFixed = 1e6;
           const sm = all ? simulate(ym => cand(ym), 100000, C1, opt, 0) : simulate(ym => cand(ym).slice(0, 4), 4, C1, opt, DEP);
           const tr = (sm.trades || []).filter(t => t.ret != null && t.buyYm && t.sellYm);
           const last = sm.snapshots ? [...sm.snapshots.keys()].sort().pop() : null, open = last ? sm.snapshots.get(last) : [];
-          const rows = tr.map(t => ({ y: t.y, b: mi(t.buyYm), s: mi(t.sellYm), r: wonR(t.y, mi(t.buyYm), mi(t.sellYm), t.ret), dv: divR(t.y, mi(t.buyYm), mi(t.sellYm), t.buyPx), us: !isKR(t.y), Y: Math.floor(t.sellYm / 100) }))
+          const rows = tr.map(t => ({ y: t.y, b: mi(t.buyYm), s: mi(t.sellYm), r: wonR(t.y, mi(t.buyYm), mi(t.sellYm), t.ret), dv: divR(t.y, mi(t.buyYm), mi(t.sellYm), t.buyPx), us: !isKR(t.y), Y: usTaxYear(t.sellYm) }))
             .concat((open || []).filter(h => h.buyPx > 0 && h.curPx > 0).map(h => ({ y: h.y, b: mi(h.buyYm), s: mi(+last) + 1, r: wonR(h.y, mi(h.buyYm), mi(+last), h.curPx / h.buyPx - 1), dv: divR(h.y, mi(h.buyYm), mi(+last), h.buyPx), us: !isKR(h.y), Y: Math.floor(+last / 100), open: 1 })));
           RES40.push({ nm, all, rows, fd: !!opt.firstDay });
           rows.forEach(x => { x.g = x.r; x.r += x.dv; });                        // g = 사고판 차익(양도세는 여기에만), r = 배당까지
           const fl = new Map(), k0 = Math.min(...rows.map(x => x.b)), addF = (k, v) => fl.set(k - k0, (fl.get(k - k0) || 0) + v);
           rows.forEach(x => { addF(x.b, -1e6); addF(x.s, 1e6 * (1 + x.r)); });
-          let tax = 0; for (const [Y, tx] of capTax(rows)) { tax += tx; addF(Y * 12 + 12, -tx); }
+          let tax = 0; for (const [Y, tx] of capTax(rows)) { tax += tx; addF(Y * 12 + 17, -tx); }
           const rs = rows.map(x => x.r).sort((a, b) => a - b), n = rs.length, inv = n * 1e6, prof = rs.reduce((a, b) => a + b, 0) * 1e6 - tax;
           let maxC = 0; const ev = []; rows.forEach(x => { ev.push([x.b, 1], [x.s, -1]); }); ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]); let c = 0; ev.forEach(e => { c += e[1]; maxC = Math.max(maxC, c); });
           const ixT = x => ixTrade(BENCH, x.us ? 'sp' : 'ks', ymOf(x.b - SIG), ymOf(x.open ? x.s - 1 : x.s), ym => fx(mi(+ym)), x.open ? 0 : null), ixR = x => { const T = ixT(x); return T ? T.gain + T.div : null; };      // 같은 때 사서 같은 때 판 지수(아직 안 판 것은 우리처럼 평가금)
           const ixRows = rows.map(x => { const T = ixT(x); return { ...x, g: T ? T.gain : 0, ir: T ? T.gain + T.div : null }; }).filter(x => x.ir != null);
-          const fl2 = new Map(), addI = (k, v) => fl2.set(k - k0, (fl2.get(k - k0) || 0) + v); ixRows.forEach(x => { addI(x.b, -1e6); addI(x.s, 1e6 * (1 + x.ir)); }); for (const [Y, tx] of capTax(ixRows)) addI(Y * 12 + 12, -tx);
+          const fl2 = new Map(), addI = (k, v) => fl2.set(k - k0, (fl2.get(k - k0) || 0) + v); ixRows.forEach(x => { addI(x.b, -1e6); addI(x.s, 1e6 * (1 + x.ir)); }); for (const [Y, tx] of capTax(ixRows)) addI(Y * 12 + 17, -tx);
           const ixProf = ixRows.reduce((a, x) => a + x.ir, 0) / ixRows.length, beat = ixRows.filter(x => x.r > x.ir).length / ixRows.length;
           log(`${nm.slice(0, 54).padEnd(54)} ${String(tr.length).padStart(6)}  ${String(n - tr.length).padStart(5)}  ${(rs.filter(x => x > 0).length / n * 100).toFixed(0).padStart(7)}%  ${pc(rs.reduce((a, b) => a + b, 0) / n).padStart(7)}  ${pc(rs[Math.floor(n / 2)]).padStart(7)}  ${pc(prof / inv).padStart(12)}  ${pc(irr([...fl])).padStart(10)}  ${String(maxC).padStart(10)}종목  ${(inv / 1e8).toFixed(2)}억 | ${pc(ixProf).padStart(7)}  ${pc(irr([...fl2])).padStart(7)}  ${(beat * 100).toFixed(0)}%`);
           { const big = rows.filter(x => x.r >= 1).length, loss = rows.filter(x => x.r <= -0.2).length; log(`   큰 손실(−20% 이하) ${(loss / n * 100).toFixed(1)}% · 대박(+100% 이상) ${(big / n * 100).toFixed(1)}% · 지수 대비 연 ${((irr([...fl]) - irr([...fl2])) * 100).toFixed(1)}%p`); }
@@ -2859,24 +2861,24 @@ function build(c, which) {
       PFX = '37';
       const rI = (y, k, who, n) => { let t = 0, d = 0; for (let q = 0; q < n; q++) { const a = rowOf(y, k - q, who); if (a) { t += a[1]; d += a[2] + a[3]; } } return d > 0 ? t / d : 0; };     // n개월 매수 우위 비율(거래 없으면 0)
       const same = (t, n = 1) => (y, k) => { if (!has(y, k)) return null; const a = rI(y, k, 'f', n), b = rI(y, k, 'i', n); return (a > t && b > t) || (a < -t && b < -t); };   // 외국인·기관이 같은 방향(문턱 t 넘게)
-      const two = (name, cand, o = {}) => { add(S(o.sec || '기준'), '10이평 · ' + name, { cand, rule: rule10, ...(o.tag || {}) }); add(S(o.sec || '기준'), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6 }, ...(o.tag ? { ...o.tag, k6: 1 } : {}) }); };
-      two('기준', candOf(mBase));
-      [0, 0.01, 0.02, 0.05, 0.1].forEach(t => two(`같은 방향(둘 다 매수 우위 비율 ±${t * 100}% 넘게)이면 제외 · 1개월`, drop(same(t))(mBase), { sec: 'A 문턱' }));
-      [2, 3].forEach(n => two(`같은 방향이면 제외 · 최근 ${n}개월 합`, drop(same(0, n))(mBase), { sec: 'B 기간' }));
+      const two = (name, cand, o = {}) => { add(S(o.sec || '기준'), '10이평 · ' + name, { cand, rule: rule10, o: OLD10, ...(o.tag || {}) }); add(S(o.sec || '기준'), '한국6·미국10 · ' + name, { cand, rule: rule10, o: { exitMaFn: KR6 }, ...(o.tag ? { ...o.tag, k6: 1 } : {}) }); };
+      two('기준', candOf(mFree));
+      [0, 0.01, 0.02, 0.05, 0.1].forEach(t => two(`같은 방향(둘 다 매수 우위 비율 ±${t * 100}% 넘게)이면 제외 · 1개월`, drop(same(t))(mFree), { sec: 'A 문턱' }));
+      [2, 3].forEach(n => two(`같은 방향이면 제외 · 최근 ${n}개월 합`, drop(same(0, n))(mFree), { sec: 'B 기간' }));
       // C 큰 수익 종목 빼기(규칙마다 기준 거래 수익 상위 K종목을 후보에서 뺀 뒤 기준 vs 엇갈린 종목만)
-      [['10이평', {}], ['한국6·미국10', { exitMaFn: KR6 }]].forEach(([rn, eo]) => {
-        const base = candOf(mBase), tr = simulate(ym => base(ym).slice(0, 4), 4, C1, { ...simOpt(rule10, eo), cand: base, log: true }, DEP).trades.filter(t => t.ret != null && t.y);
+      [['10이평', OLD10], ['한국6·미국10', { exitMaFn: KR6 }]].forEach(([rn, eo]) => {
+        const base = candOf(mFree), tr = simulate(ym => base(ym).slice(0, 4), 4, C1, { ...simOpt(rule10, eo), cand: base, log: true }, DEP).trades.filter(t => t.ret != null && t.y);
         const seen = new Set(), tops = []; tr.slice().sort((a, b) => b.ret - a.ret).forEach(t => { if (!seen.has(t.y)) { seen.add(t.y); tops.push(t.y); } });
         posts.push(() => { log(''); log(`## 37-C ${rn} 기준 거래 수익 상위 종목: ` + tops.slice(0, 10).join(', ')); });
         [0, 3, 5, 10].forEach(K => { const ex = new Set(tops.slice(0, K)), f = c => ym => c(ym).filter(e => !ex.has(e.r.y)), tg = K ? `수익 상위 ${K}종목 뺌` : '전체 종목';
           add(S('C 큰 수익 종목 빼기'), `${rn} · ${tg} · 기준`, { cand: f(base), rule: rule10, o: eo, cK: K, cR: rn, cKind: 'b' });
-          add(S('C 큰 수익 종목 빼기'), `${rn} · ${tg} · 엇갈린 종목만`, { cand: f(drop(same(0))(mBase)), rule: rule10, o: eo, cK: K, cR: rn, cKind: 'x' }); });
+          add(S('C 큰 수익 종목 빼기'), `${rn} · ${tg} · 엇갈린 종목만`, { cand: f(drop(same(0))(mFree)), rule: rule10, o: eo, cK: K, cR: rn, cKind: 'x' }); });
       });
       // D 대조: 같은 비율의 한국 후보를 무작위로 빼면?(빼는 것 자체의 효과인지 확인) — 씨앗 5개
-      let nK = 0, nX = 0; mBase.forEach(a => a.forEach(e => { if (isKR(e.r.y) && has(e.r.y, e.cj)) { nK++; if (same(0)(e.r.y, e.cj)) nX++; } }));
+      let nK = 0, nX = 0; mFree.forEach(a => a.forEach(e => { if (isKR(e.r.y) && has(e.r.y, e.cj)) { nK++; if (same(0)(e.r.y, e.cj)) nX++; } }));
       const frac = nK ? nX / nK : 0;
       posts.push(() => { log(''); log(`## 37-D 같은 방향(제외 대상) 비율: 수급 있는 한국 후보 ${nK}건 중 ${nX}건(${(frac * 100).toFixed(0)}%) → 같은 비율로 무작위 제외`); });
-      [1, 2, 3, 4, 5].forEach(sd => two(`무작위로 한국 후보 ${(frac * 100).toFixed(0)}% 제외(씨앗 ${sd})`, drop((y, k) => has(y, k) ? hash01(y + '|' + k + '|r' + sd) < frac : null)(mBase), { sec: 'D 무작위 대조', tag: { rnd: 1 } }));
+      [1, 2, 3, 4, 5].forEach(sd => two(`무작위로 한국 후보 ${(frac * 100).toFixed(0)}% 제외(씨앗 ${sd})`, drop((y, k) => has(y, k) ? hash01(y + '|' + k + '|r' + sd) < frac : null)(mFree), { sec: 'D 무작위 대조', tag: { rnd: 1 } }));
       posts.push(() => { post12('37-', '37 엇갈린 종목 튼튼한가');
         safe('37 요약', () => {
           log(''); log('## 37-C 큰 수익 종목을 빼도 엇갈린 종목만의 이득이 남는가 (연평균 · 기준 대비)');
@@ -2899,7 +2901,7 @@ function build(c, which) {
       log(''); log('## 79 달별(2004-09~2005-12) — 돌파 이벤트 수 · 그중 점수 있는 수 · 그 달의 확인 매수 후보 수(점수 순, 수급 거름 전)');
       log('달       돌파 이벤트   점수 있음   점수 없음   확인 후보');
       for (let k = mi(200409); k <= mi(200512); k++) {
-        const ym = ymOf(k), a = ev.filter(e => e.ym === +ym), h = a.filter(e => e.has).length, n = (candOf(mBase)(ym) || []).length;
+        const ym = ymOf(k), a = ev.filter(e => e.ym === +ym), h = a.filter(e => e.has).length, n = (candOf(mFree)(ym) || []).length;
         log(`${ym}  ${String(a.length).padStart(10)}  ${String(h).padStart(9)}  ${String(a.length - h).padStart(9)}  ${String(n).padStart(8)}${k === mi(200501) ? '   ← 후보 0개였던 달' : ''}`);
       }
       log(''); log(`## 79 판정: 2004년 돌파 이벤트 ${ev.filter(e => e.y === 2004).length}건 중 점수 있는 것 ${ev.filter(e => e.y === 2004 && e.has).length}건` + (ev.filter(e => e.y === 2004 && e.has).length === 0 && ev.some(e => e.y === 2004) ? ' → 2004년 돌파는 전부 점수가 없어 2005-01 확인 후보가 될 수 없음(시험 시작 효과 확인)' : ' → 점수 있는 2004년 돌파가 있음: 다른 원인 확인 필요'));
@@ -2973,7 +2975,7 @@ function build(c, which) {
         log(`  1. 돌파 이벤트(최근 24개월): ${ev.length ? [...new Set(ev)].join(' ') : '없음 → 종목 범위(시총 근사 상위)·월봉 단계에서 이미 빠짐'}`);
         const sc = []; scored[kA].forEach(a => a.forEach(e => { if (e.r.y === y && mi(e.r.ym) >= k - 24 && mi(e.r.ym) <= k) sc.push(`${e.r.ym}(점수 ${(+e.s).toFixed(4)})`); }));
         log(`  2. 점수가 있는 이벤트: ${sc.length ? sc.join(' ') : '없음 → 학습 자료 부족 등으로 점수가 안 매겨짐'}`);
-        const pool0 = candOf(mBase)(ym), me = pool0.find(e => e.r.y === y);
+        const pool0 = candOf(mFree)(ym), me = pool0.find(e => e.r.y === y);
         log(`  3. 후보 풀(돌파 후 +10%·정배열 처음 충족, 수급 거르기 전) ${ym}: ${me ? `있음(돌파 ${me.sym}, 점수 ${(+me.s).toFixed(4)}, 후보 ${pool0.length}개 중 ${pool0.indexOf(me) + 1}위)` : `없음(그달 후보 ${pool0.length}개 중 이 종목 없음)`}`);
         if (kr) {
           [k - 1, k, k + 1].forEach(q => { const m = ymOf(q), pr = FL.pair(code, m), sm = FL.same(code, m); log(`  4. 수급 ${m}: 자료 ${FL.src(m) || '없음'} · ${pr ? `외국인 ${Math.round(pr[0] / 1e6)}백만 · 기관 ${Math.round(pr[1] / 1e6)}백만` : '이 종목 값 없음'} → ${sm === true ? '같은 방향(제외됨)' : sm === false ? '엇갈림(통과)' : '판단 불가(그대로 삼)'}`); });

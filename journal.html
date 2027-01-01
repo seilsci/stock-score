@@ -318,6 +318,8 @@ function dealDay(ym) {                   // → 'YYYY-MM-DD'(말일 앞의 마�
   return d.toISOString().slice(0, 10);
 }
 function dealAt(ym, hm, n) { return Date.now() >= Date.parse(dealDay(ym) + 'T' + hm + ':00+09:00') + (n || 0) * 864e5; }      // 지금이 매매일 hm(한국 시각)의 n일 뒤보다 늦은가
+function usTaxYear(ym) { return Math.floor(ym / 100) + (ym % 100 === 12 ? 1 : 0); }      // 미국 주식을 판 달 → 양도세가 어느 해 몫인가. 세금은 결제일로 가르고 한국 결제는 2영업일 뒤라, 12월 매매일(D) 밤에 판 것은 다음 해 몫(2027-01-02)
+function usTaxYearD(day) { var d = new Date(day + 'T00:00:00Z'), n = 2; while (n) { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCDay() % 6) n--; } return d.getUTCFullYear(); }      // 실제로 판 날짜(YYYY-MM-DD)로: 2영업일 뒤 결제일의 해(12/29에 팔면 그해, 12/30이면 다음 해)
 function dealSet(us, up, day, ym) { return us ? String(up || '') >= dealDay(ym) + ' 06' : String(day || '') >= dealDay(ym); }
 function ixPrev(ym) { ym = +ym; return String(ym % 100 === 1 ? ym - 89 : ym - 1); }      // 전달
 function finExtra(F, wh, K) {      // 금융소득종합과세 추가 납부액(백테스트와 같은 계산): 금융소득 F가 전부 소득이라고 보고 (2,000만원×14% + (초과분−기본공제)×누진세율)×1.1 − 이미 뗀 세금 wh. K = costs.json의 kr
@@ -1812,8 +1814,8 @@ var DIVS={};                                                               // �
 var ETF_TAXRE=/미국|나스닥|S&P|필라델피아|글로벌|월드|선진국|신흥|차이나|중국|항셍|일본|니케이|인도|니프티|베트남|유럽|대만|브라질|러시아|국고채|회사채|금융채|특수은행채|채권|단기채|머니마켓|CD금리|KOFR|TDF|금현물|금선물|KRX금|은선물|원유|구리|WTI|골드|커버드콜|인버스|레버리지/;
 function etfTaxable(name){ return ETF_TAXRE.test(name||''); }      // 국내 상장 ETF 중 국내주식형이 아닌 것(해외·채권·금·커버드콜 등)은 팔 때 매매차익에 15.4%(백테스트 7_backtest.js와 같은 규칙)
 function etfGainTax(name,etf,netGot,basis){ var r=COSTS.kr&&COSTS.kr.etf_gain_tax; return (etf&&r&&etfTaxable(name))?Math.max(0,netGot-basis)*r:0; }
-function usGainOfYear(Y){                 // Y년 한 해 미국 주식 실현 이익(판매금 - 구매금액). 양도세는 다음 해 5월에 이 값으로 계산
-  var g=0; Object.keys(LED.months).forEach(function(ym){ if(+ym.slice(0,4)===+Y) LED.months[ym].sells.forEach(function(x){ if(x.us) g+=x.amt-x.basis; }); }); return g;
+function usGainOfYear(Y){                 // Y년 몫 미국 주식 실현 이익(판매금 - 구매금액, 12월 매매일에 판 것은 결제가 1월이라 다음 해 몫). 양도세는 다음 해 5월에 이 값으로 계산
+  var g=0; Object.keys(LED.months).forEach(function(ym){ if(usTaxYear(+ym)===+Y) LED.months[ym].sells.forEach(function(x){ if(x.us) g+=x.amt-x.basis; }); }); return g;
 }
 
 function isFD(){ return !!(LED0&&LED0.meta&&LED0.meta.firstDay); }                // 장부가 '다음 달 첫날 구매'(돌파 후 +10%·정배열) 방식이면 true. 옛 장부(월말 구매)는 false라 예전 그대로 동작
@@ -2026,9 +2028,9 @@ function simDivs(W,M){                           // 그달 배당락이 있는 �
     M.divs.push({y:h.y,name:h.name,us:h.us,sh:h.sh,per:d,gross:Math.round(got),tax:Math.round(tax),net:Math.round(got-tax)});
   });
 }
-function simSold(W,M,x){                         // 판 것 적기: 현금, 그해 미국 실현 이익, ETF 차익(금융소득)
+function simSold(W,M,x){                         // 판 것 적기: 현금, 미국 실현 이익(양도세가 몫인 해에), ETF 차익(금융소득)
   if(x.etfTax>0) simFinAdd(W,M.Y,x.etfTax/COSTS.kr.etf_gain_tax,x.etfTax);
-  if(x.us) W.gain[M.Y]=(W.gain[M.Y]||0)+x.amt-x.basis;
+  if(x.us){ var gY=usTaxYear(+M.ym); W.gain[gY]=(W.gain[gY]||0)+x.amt-x.basis; }
   if(x.us&&M.k.t){ var b=barsOf(x.y), t=b&&b.t&&b.t[b.pos[M.ym]]; if(t) M.night=Math.max(M.night,(t[4]||0)+1); }      // 모두 팔린 다음 밤부터 삼
   M.sells.push(x); W.cash+=x.amt; if(M.k.t) usdSold(W,x,M.fx);
 }
@@ -2948,10 +2950,10 @@ function myAvgFx(key){                           // 달러 종목의 평균 매�
   myTradesOf(key).forEach(function(t){ if(t.cur!=='USD'||!(t.fx>0)) return; if(t.side==='B'){ q+=t.qty; c+=t.qty*t.px; k+=t.qty*t.px*t.fx; } else { var r=q>0?Math.min(1,t.qty/q):0; c-=c*r; k-=k*r; q-=t.qty; if(q<1e-9){ q=0; c=0; k=0; } } });
   return q>1e-9&&c>0?k/c:null;
 }
-function mySellNet(open,R,fxBase){               // '지금 전부 판다면' 받을 돈: 환전 우대 스프레드·판매 수수료·한국 거래세·해외형 ETF 세금·미국 양도세(올해 실현분과 합쳐 추가로 나올 몫)를 뺌 → {종목키:{net,fxc,fee,krt,etft,ust}}
+function mySellNet(open,R,fxBase){               // '지금 전부 판다면' 받을 돈: 환전 우대 스프레드·판매 수수료·한국 거래세·해외형 ETF 세금·미국 양도세(지금 팔면 몫인 해의 실현분과 합쳐 추가로 나올 몫, 해는 결제일로 가름)를 뺌 → {종목키:{net,fxc,fee,krt,etft,ust}}
   var C=COSTS, out={}; if(!C) return out;
-  var ymNow=myThisYm(), yr=String(ymNow).slice(0,4), usReal=0, posSum=0, usUn=0;
-  (R.rlist||[]).forEach(function(r){ if(r.us&&String(r.d).slice(0,4)===yr) usReal+=r.pl; });
+  var ymNow=myThisYm(), yr=usTaxYearD(new Date(Date.now()+324e5).toISOString().slice(0,10)), usReal=0, posSum=0, usUn=0;
+  (R.rlist||[]).forEach(function(r){ if(r.us&&usTaxYearD(String(r.d).slice(0,10))===yr) usReal+=r.pl; });
   open.forEach(function(p){
     var i=myPxInfo(p); if(i.px==null) return; var isUS=i.isUS, gross=p.qty*i.px*(isUS?fxBase:1), etf=myEtf(p.name);
     var fxc=isUS?gross*MYFX_EFF:0, fee=gross*(isUS?C.us.commission:C.kr.commission), krt=gross*sellTax(isUS,C.kr.etf_exempt&&etf,ymNow), after=gross-fxc-fee-krt;
@@ -3319,7 +3321,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='e6fc9f77';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='d7f4caca';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

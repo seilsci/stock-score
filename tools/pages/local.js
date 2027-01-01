@@ -321,6 +321,8 @@ function dealDay(ym) {                   // → 'YYYY-MM-DD'(말일 앞의 마�
   return d.toISOString().slice(0, 10);
 }
 function dealAt(ym, hm, n) { return Date.now() >= Date.parse(dealDay(ym) + 'T' + hm + ':00+09:00') + (n || 0) * 864e5; }      // 지금이 매매일 hm(한국 시각)의 n일 뒤보다 늦은가
+function usTaxYear(ym) { return Math.floor(ym / 100) + (ym % 100 === 12 ? 1 : 0); }      // 미국 주식을 판 달 → 양도세가 어느 해 몫인가. 세금은 결제일로 가르고 한국 결제는 2영업일 뒤라, 12월 매매일(D) 밤에 판 것은 다음 해 몫(2027-01-02)
+function usTaxYearD(day) { var d = new Date(day + 'T00:00:00Z'), n = 2; while (n) { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCDay() % 6) n--; } return d.getUTCFullYear(); }      // 실제로 판 날짜(YYYY-MM-DD)로: 2영업일 뒤 결제일의 해(12/29에 팔면 그해, 12/30이면 다음 해)
 // 시트 값이 그 달 매매를 정한 것인가. us = 미국, up = 그 시장을 갱신한 때('YYYY-MM-DD HH:MM'), day = 그 종목의 기준일
 function dealSet(us, up, day, ym) { return us ? String(up || '') >= dealDay(ym) + ' 06' : String(day || '') >= dealDay(ym); }
 

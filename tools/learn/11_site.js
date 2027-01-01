@@ -3,7 +3,7 @@
 // 장부·설명·비용이 서로 맞는지 점검해 data/site_check.txt 로 남긴다 (run.sh가 매번 실행, result/로 같이 올라감).
 // 페이지는 [data-st] 요소의 글자를 이 파일 값으로 바꿔 보여 줌(이 파일이 없거나 실패하면 HTML에 적힌 값이 그대로 보임).
 // 사용: node 11_site.js [--strict]  (--strict면 ⚠가 있으면 종료코드 1)
-const { fs, path, DATA, pagePart } = require('./common'), { ixAcct, ixTrade } = pagePart('ix', ['ixAcct', 'ixTrade']);
+const { fs, path, DATA, pagePart } = require('./common'), { ixAcct, ixTrade } = pagePart('ix', ['ixAcct', 'ixTrade']), { usTaxYear } = pagePart('deal', ['usTaxYear']);
 const ROOT = path.join(__dirname, '..', '..');
 const rd = f => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'));
 const L = rd('ledger.json'), T = (() => { try { return rd('trades.json'); } catch (e) { return null; } })();
@@ -84,11 +84,11 @@ function shareCgTax(R, gain, out) {          // R 거래들의 미국 차익(R[i
   R.forEach(r => { r[out] = 0; if (r.us) { const y = Y[r.y] || (Y[r.y] = { net: 0, up: 0 }); y.net += r[gain]; y.up += Math.max(0, r[gain]); } });
   R.forEach(r => { if (r.us && r[gain] > 0) r[out] = C.cg_tax_rate * Math.max(0, Y[r.y].net - C.cg_exemption_krw) * r[gain] / Y[r.y].up; });
 }
-function pairTrades(B) {                     // 판 거래마다 {us, y 판 해, strong 산 때 시장이 강했나, ret 우리, ixr 지수}
+function pairTrades(B) {                     // 판 거래마다 {us, y 양도세가 몫인 해, strong 산 때 시장이 강했나, ret 우리, ixr 지수}
   const keys = {}, D = divPerShare(), R = [], ma10 = (ix, ym) => { const a = keys[ix] || (keys[ix] = Object.keys(B[ix]).sort()), i = a.indexOf(String(ym)); return i < 9 ? null : a.slice(i - 9, i + 1).reduce((t, m) => t + B[ix][m], 0) / 10; };
   for (const sm of ms) for (const s of M[sm].sells || []) {
     const ix = s.us ? 'sp' : 'ks', T = ixTrade(B, ix, s.buyYm, sm, fxAt, s.feeRate), mm = ma10(ix, s.buyYm); if (!T || mm == null || !(s.basis > 0)) continue;
-    R.push({ us: s.us, y: sm.slice(0, 4), strong: B[ix][s.buyYm] > mm, basis: s.basis, mine: s.amt - s.basis, div: s.sh * ms.filter(m => +m > +s.buyYm && m <= sm).reduce((t, m) => t + (D[m][s.y] || 0), 0), its: T.gain * s.basis, idiv: T.div * s.basis });
+    R.push({ us: s.us, y: usTaxYear(+sm), strong: B[ix][s.buyYm] > mm, basis: s.basis, mine: s.amt - s.basis, div: s.sh * ms.filter(m => +m > +s.buyYm && m <= sm).reduce((t, m) => t + (D[m][s.y] || 0), 0), its: T.gain * s.basis, idiv: T.div * s.basis });
   }
   shareCgTax(R, 'mine', 'tax'); shareCgTax(R, 'its', 'itax');
   R.forEach(r => { r.ret = (r.mine + r.div - r.tax) / r.basis; r.ixr = (r.its + r.idiv - r.itax) / r.basis; }); return R;
@@ -173,7 +173,7 @@ try {
 try { const C = JSON.parse(fs.readFileSync(path.join(__dirname, 'costs.json'), 'utf8')), usFee = C.us.commission + C.us.fx_spread, krFee = C.kr.commission; let badF = 0, badT = 0;
   for (const m of ms) for (const b of M[m].buys) { const r = b.us ? usFee : krFee; if (Math.abs((b.feeRate ?? r) - r) > 1e-9 || Math.abs(b.fee - b.amt * r) > 2) badF++; }
   if (badF) warn.push(`구매 수수료가 costs.json과 다른 거래 ${badF}건`); else say('구매 수수료 재검산 일치');
-  if (meta.taxMay) for (const y of years) { const b = M[(+y + 1) + '05']; if (!b) continue; let g = 0; for (const m of ms) if (m.slice(0, 4) === y) for (const s2 of M[m].sells) if (s2.us) g += s2.amt - s2.basis; const exp = C.us.cg_tax_rate * Math.max(0, g - C.us.cg_exemption_krw); if (Math.abs(b.tax - exp) > Math.max(10000, exp * 0.01)) { badT++; warn.push(`${+y + 1}-05 양도세 ${Math.round(b.tax / 1e4)}만원 ≠ ${y}년 미국 매도 이익으로 계산한 ${Math.round(exp / 1e4)}만원`); } }
+  if (meta.taxMay) for (const y of years) { const b = M[(+y + 1) + '05']; if (!b) continue; let g = 0; for (const m of ms) if (usTaxYear(+m) === +y) for (const s2 of M[m].sells) if (s2.us) g += s2.amt - s2.basis; const exp = C.us.cg_tax_rate * Math.max(0, g - C.us.cg_exemption_krw); if (Math.abs(b.tax - exp) > Math.max(10000, exp * 0.01)) { badT++; warn.push(`${+y + 1}-05 양도세 ${Math.round(b.tax / 1e4)}만원 ≠ ${y}년 미국 매도 이익으로 계산한 ${Math.round(exp / 1e4)}만원`); } }
   if (!badT) say('5월 양도세 재검산 일치(작년 미국 매도 이익 − 250만원, 22%)'); } catch (e) { info.push('비용·세금 재검산 못 함: ' + e.message); }
 // 5. 페이지 HTML에 적힌 값(오프라인 대체값) ↔ 이번 계산값
 for (const f of ['backtest.html', 'index.html']) {
