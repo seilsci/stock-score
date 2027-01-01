@@ -1693,12 +1693,12 @@ function build(c, which) {
         const ok = (f) => (y, k) => { const v = dartM(y, k); if (!v) return null; const r = f(v); return r == null ? null : r; };   // f가 true면 통과
         const A1 = ok(v => v.oi == null ? null : v.oi >= 0), A2 = ok(v => v.ni == null ? null : v.ni >= 0), A3 = ok(v => v.oi == null || v.ni == null ? null : v.oi > 0 && v.ni > 0);
         const B1 = ok(v => v.debt == null ? null : v.debt <= 2), B2 = ok(v => v.debt == null ? null : v.debt <= 4);
-        const C1 = ok(v => v.margin == null ? null : v.margin >= 0.05), C2 = ok(v => v.margin == null ? null : v.margin >= 0.10);
+        const ov5 = ok(v => v.margin == null ? null : v.margin >= 0.05), ov10 = ok(v => v.margin == null ? null : v.margin >= 0.10);
         const D1 = ok(v => v.growth == null ? null : v.growth > 0);
         F('기준', '지금 규칙(한국6·미국10 + 수급) 기준', flowOK);
         F('A 흑자', '영업이익 적자인 한국 종목 제외', filt(A1)); F('A 흑자', '순이익 적자인 한국 종목 제외', filt(A2)); F('A 흑자', '영업이익·순이익 둘 다 흑자인 한국 종목만', filt(A3));
         F('B 부채', '부채비율 200% 넘는 한국 종목 제외', filt(B1)); F('B 부채', '부채비율 400% 넘는 한국 종목 제외', filt(B2));
-        F('C 이익률', '영업이익률 5% 미만 한국 종목 제외', filt(C1)); F('C 이익률', '영업이익률 10% 미만 한국 종목 제외', filt(C2));
+        F('C 이익률', '영업이익률 5% 미만 한국 종목 제외', filt(ov5)); F('C 이익률', '영업이익률 10% 미만 한국 종목 제외', filt(ov10));
         F('D 증가', '영업이익이 전년보다 줄어든(또는 적자 전환) 한국 종목 제외', filt(D1));
         F('E 순위', '점수 순위와 영업이익률 순위의 평균(한국만, 높을수록 좋게)', mixOwn((y, k) => { const v = dartM(y, k); return v && v.margin != null ? v.margin : null; }));
         F('F 대조', '영업이익 흑자인 한국 종목 제외(적자만 삼) — 대조', filt((y, k) => { const r = A1(y, k); return r == null ? null : !r; }));

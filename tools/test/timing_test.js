@@ -1,6 +1,8 @@
 // 매매 시점 시험(tools/learn/timing.js와 그것을 쓰는 백테스트): ① 규칙 셈 — 확정가·LOC 체결·달 넘김·이평·다시 받을 때 ② --sim: 가짜 자료로 백테스트를 돌려 장부만 보고 현금을 따로 다시 셈, TIMING=old는 새 자료가 없는 것과 같은 결과
-// 언제: timing.js·7_backtest.js의 사고파는 부분(simulate·fillOrders)을 고친 뒤(2027-01-01 사용자 "추천대로 주식 매매 시점 바꿔줘"로 시점을 바꾸며 만듦)
-// 쓰는 법: node tools/test/timing_test.js [--sim]   (바깥에 안 나감. ① 0.1초, ② 40초쯤) · 통과 기준: 마지막 줄 '모두 맞음'
+//   ③(--sim) 매매일지의 '시작 시점 바꾸기'(journal.html simulateFrom)를 첫 달부터 다시 셈한 것이 백테스트 장부와 같은지(새 시점·옛 시점 장부 모두)
+// 언제: timing.js·7_backtest.js의 사고파는 부분(simulate·fillOrders)이나 journal.html의 같은 부분(fillBuys·simMonth)·8_bars.js를 고친 뒤(2027-01-01 사용자 "추천대로 주식 매매 시점 바꿔줘"로 시점을 바꾸며 만듦)
+// 쓰는 법: node tools/test/timing_test.js [--sim]   (바깥에 안 나감. ① 0.1초, ②·③ 50초쯤) · 통과 기준: 마지막 줄 '모두 맞음'
+/* global LED0, FIRST_YM, loadBars, loadCosts, simulateFrom */
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn, execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..'), LEARN = path.join(ROOT, 'tools', 'learn'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-'));
 let bad = 0; const ok = (nm, a, b) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) { bad++; console.log('✗ ' + nm + '\n   나온 값 ' + x + '\n   맞는 값 ' + y); } else console.log('✓ ' + nm); };
@@ -57,6 +59,22 @@ function audit(M) {
   }
   return { off, over, used: later > 0 && us > 0 && held > 0 };
 }
+// 화면에서: 장부 첫 달부터 기본 금액으로 다시 셈해 달마다 견줌. 종목·까닭은 똑같아야 하고 돈은 합계의 만분의 1까지(월봉 묶음의 비율을 일곱 자리로 줄여, 싼 주식 한 주가 갈리는 달이 있음)
+async function inPage() {
+  await new Promise(z => loadBars(() => loadCosts(z))); const A = LED0.months, B = simulateFrom(FIRST_YM).months, bad = [], who = (L, f) => L.map(f).sort().join(); let worst = 0;
+  for (const ym in A) { const a = A[ym], b = B[ym], t = a.cash + a.holdVal; worst = Math.max(worst, Math.abs(b.cash + b.holdVal - t) / t); if (who(a.buys, x => x.y) !== who(b.buys, x => x.y) || who(a.sells, x => x.y + x.reason) !== who(b.sells, x => x.y + x.reason)) bad.push(ym); }
+  return { months: Object.keys(A).length > 100, bad: bad.slice(0, 5), close: worst < 1e-4 };
+}
+// ③ 장부 d를 넣은 매매일지를 진짜 브라우저로 열어 견줌
+async function journal(d, nm) {
+  const w = path.join(d, 'web'), R = path.join(w, 'tools', 'learn'); fs.mkdirSync(R, { recursive: true }); execFileSync('node', ['8_bars.js'], { cwd: LEARN, env: { ...process.env, DATA: d }, stdio: 'ignore' });
+  fs.readdirSync(ROOT).filter(f => /\.(html|js|css|json|svg|png|woff2)$/.test(f)).forEach(f => fs.copyFileSync(path.join(ROOT, f), path.join(w, f)));
+  fs.copyFileSync(path.join(LEARN, 'costs.json'), path.join(R, 'costs.json')); fs.cpSync(path.join(LEARN, 'result'), path.join(R, 'result'), { recursive: true });
+  ['bars', 'ledger', 'trades', 'divs', 'bench'].forEach(f => fs.copyFileSync(path.join(d, f + '.json'), path.join(R, 'result', f + '.json')));
+  const { openPage, web } = require('./page'), s = await web(w), P = await openPage({}, { url: s.url + 'journal.html?x=0', now: '2027-01-05T10:00:00+09:00', flow: true });
+  await P.p.waitForFunction(() => typeof LED0 !== 'undefined' && LED0 && FIRST_YM, null, { timeout: 30000 });
+  ok('매매일지를 첫 달부터 다시 셈한 것 = 장부(' + nm + ')', await P.p.evaluate(inPage), { months: true, bad: [], close: true }); s.close(); await P.close();
+}
 // ② 가짜 자료 세 벌(새 시점 · TIMING=old · 새 자료 없음)로 백테스트를 돌려 견줌
 async function sim() {
   const base = path.join(TMP, 'base'); fs.mkdirSync(base); execFileSync('tar', ['xzf', path.join(ROOT, 'tools/dev/fakedata.tgz'), '-C', base]);
@@ -64,6 +82,7 @@ async function sim() {
   const r = await Promise.all([backtest(a, {}), backtest(b, { TIMING: 'old' }), backtest(c, {})]);
   ok('백테스트 셋 모두 끝까지 돎', r.map(x => x.c), [0, 0, 0]); r.forEach(x => { if (x.c) console.log(x.t.slice(-600)); });
   ok('새 시점 장부의 현금을 따로 셈한 것과 같음(달러·다음 날 산 한국 주식이 있는 장부)', audit(ledger(a)), { off: 0, over: 0, used: true });
-  ok('TIMING=old = 새 자료가 없을 때', ledger(b), ledger(c)) ;
+  ok('TIMING=old = 새 자료가 없을 때', ledger(b), ledger(c));
+  await journal(a, '새 시점'); await journal(c, '옛 시점');
 }
 (async () => { try { rules(); if (process.argv.includes('--sim')) await sim(); } catch (e) { bad++; console.log('✗ 오류 ' + (e.stack || e)); } finally { fs.rmSync(TMP, { recursive: true, force: true }); } console.log(bad ? `틀린 것 ${bad}` : '모두 맞음'); process.exit(bad ? 1 : 0); })();

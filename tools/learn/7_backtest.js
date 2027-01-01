@@ -242,6 +242,8 @@ function coKey(y) {
 }
 // ── 시뮬레이션
 function krTax(C, Y) { const t = C.kr.sell_tax, nm = x => x < 10000 ? x * 100 + 1 : x, yy = Y < 10000 ? Y * 100 + 12 : Y; let v = 0; Object.keys(t).map(Number).sort((a, b) => nm(a) - nm(b)).forEach(y => { if (nm(y) <= yy) v = t[y]; }); return v; }     // 키: 연도(YYYY, 그 해 1월부터) 또는 연월(YYYYMM, 그 달 말 매도부터). Y: 연도 또는 연월
+// 다음 한국 거래일(다음 달 첫날) 값. 자료가 없거나 안 맞으면 그날 값
+const nextPx = (h, k) => { const p = fdPx(h.y, k + 1), hi = h.px.hi.get(k + 1), lo = h.px.lo.get(k + 1); return p > 0 && !(hi > 0 && p > hi * 1.03) && !(lo > 0 && p < lo * 0.97) ? p : h.buyPx; };
 function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   const T = TM.ON;                                         // 새 매매 시점: 그달 안에 사고팔기가 끝나므로 '다음 달 첫날 체결'은 첫날을 일부러 보는 시험(fdKeep·fdOpen·fdPxFn)에서만 씀
   if (T && opt.firstDay && !opt.fdKeep && !opt.fdOpen && !opt.fdPxFn) opt = { ...opt, firstDay: false };
@@ -351,7 +353,6 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   };
   // 미국 LOC 주문은 한도(+5%) 값으로 주 수를 정함 → 그 배수(다른 주문은 1)
   const ordUp = (o, k) => T && !opt.firstDay && o.buy && o.buy.has(k) ? 1 + TM.LOC : 1;
-  const nextPx = (h, k) => { const p = fdPx(h.y, k + 1), hi = h.px.hi.get(k + 1), lo = h.px.lo.get(k + 1); return p > 0 && !(hi > 0 && p > hi * 1.03) && !(lo > 0 && p < lo * 0.97) ? p : h.buyPx; };      // 다음 한국 거래일(다음 달 첫날) 값. 자료가 없거나 안 맞으면 그날 값
   // 이번 달 새 주문을 실제 체결로 바꿈(새 시점만): 미국은 그날 밤 LOC 값으로(끝내 안 되면 취소), 한국은 지금 쓸 수 있는 원화만큼 그날, 이번 달에 판 달러로 사는 몫은 다음 거래일 값으로
   const fillOrders = k => {
     const N1 = holds.filter(h => h.buyK === k && !h.paid), F = fxf(k); if (!T || !N1.length) return;
@@ -2320,7 +2321,7 @@ const journalSim = simulate(ym => jCand(ym).slice(0, 4), 4, C1, { tpTrail: 2, gr
 const listData = JSON.parse(fs.readFileSync(path.join(DATA, 'lists.json')));
 const nameMap = new Map(listData.map(s => [s.y, { name: s.name, market: s.mk, code: s.code }]));
 const journal = {
-  meta: { flowRule: JOURNAL_FLOW, taxPresell: JOURNAL_PRESELL, taxMay: JOURNAL_TAXMAY, finTax: JOURNAL_FINTAX && JOURNAL_TAXMAY, etfTax: !!C1.kr.etf_gain_tax, dividends: JOURNAL_DIV, strategy: JOURNAL_STRAT === 'confirm' ? '10이평 돌파 후 +10% 이상 + 5>10>20 정배열 매수' + (JOURNAL_FLOW ? '(외국인·기관 같은 방향인 한국 종목 제외)' : '') + ' · tp2x트레일 · 한국 6이평/미국 10이평 이탈 금리유예2달' + (JOURNAL_FD ? ' · 다음 달 첫날 구매' : ' · 말일 종가에 판매·구매(같은 날)') : 'A4 tp2x트레일+금리유예2달', firstDay: JOURNAL_FD, dep: 1000000, made: new Date().toISOString() },
+  meta: { flowRule: JOURNAL_FLOW, taxPresell: JOURNAL_PRESELL, taxMay: JOURNAL_TAXMAY, finTax: JOURNAL_FINTAX && JOURNAL_TAXMAY, etfTax: !!C1.kr.etf_gain_tax, dividends: JOURNAL_DIV, strategy: JOURNAL_STRAT === 'confirm' ? '10이평 돌파 후 +10% 이상 + 5>10>20 정배열 매수' + (JOURNAL_FLOW ? '(외국인·기관 같은 방향인 한국 종목 제외)' : '') + ' · tp2x트레일 · 한국 6이평/미국 10이평 이탈 금리유예2달' + (JOURNAL_FD ? ' · 다음 달 첫날 구매' : (TM.ON ? ' · 한국 그달 마지막 거래일에 판매·구매(미국은 그날 밤 LOC)' : ' · 말일 종가에 판매·구매(같은 날)')) : 'A4 tp2x트레일+금리유예2달', firstDay: JOURNAL_FD, dep: 1000000, made: new Date().toISOString() },
   features: F,
   trades: (journalSim.trades || []).map(t => ({
     y: t.y, name: nameMap.get(t.y)?.name || t.y, market: nameMap.get(t.y)?.market || '',
@@ -2345,7 +2346,7 @@ progress('매매일지', 1); process.stdout.write('\n');
   const nm = y => nameMap.get(y)?.name || y, r0 = x => Math.round(x);
   const months = {};
   const CAND_N = 12;
-  const candsOf = (ymKey, k) => jCand(ymKey).slice(0, CAND_N).map(e => { const o = px(e.r.y), p = JOURNAL_FD ? (fdPx(e.r.y, k + 1) ?? undefined) : o.m.get(k); return p === undefined ? null : { y: e.r.y, name: nm(e.r.y), us: e.r.x[US] === 1, etf: e.r.x[ETF] === 1, px: p, score: +e.s.toFixed(4), brk: e.brk || null }; }).filter(Boolean);   // confirm이면 px = 다음 달 첫날 종가(그 달 말에 확정된 후보를 다음 달 첫날 삼)
+  const candsOf = (ymKey, k) => jCand(ymKey).slice(0, CAND_N).map(e => { const o = px(e.r.y), p = JOURNAL_FD ? (fdPx(e.r.y, k + 1) ?? undefined) : o.m.get(k); return p === undefined ? null : { y: e.r.y, name: nm(e.r.y), us: e.r.x[US] === 1, etf: e.r.x[ETF] === 1, px: p, score: +e.s.toFixed(4), brk: e.brk || null, ...(TM.ON && e.r.x[US] !== 1 ? { nx: nextPx({ y: e.r.y, px: o, buyPx: p }, k) } : {}) }; }).filter(Boolean);   // confirm이면 px = 다음 달 첫날 종가(그 달 말에 확정된 후보를 다음 달 첫날 삼)
   for (const [ym, m] of (journalSim.ledger || new Map())) {
     months[ym] = {
       dep: m.dep, tax: r0(m.tax), finTax: r0(m.finTax || 0), cash: r0(m.cash), holdVal: r0(m.holdVal), ...(m.usd ? { usd: +m.usd.toFixed(2) } : {}), ...(m.fxFee ? { fxFee: r0(m.fxFee) } : {}), fx: +m.fx.toFixed(2),
@@ -2360,7 +2361,7 @@ progress('매매일지', 1); process.stdout.write('\n');
       order: m.order || []
     };
   }
-  fs.writeFileSync(path.join(DATA, 'ledger.json'), JSON.stringify({ meta: { excludeHeld: true, firstDay: JOURNAL_FD, taxPresell: JOURNAL_PRESELL, taxMay: JOURNAL_TAXMAY, finTax: JOURNAL_FINTAX && JOURNAL_TAXMAY, etfTax: !!C1.kr.etf_gain_tax, dividends: JOURNAL_DIV, strategy: JOURNAL_STRAT, dep: DEP, made: new Date().toISOString(), orders: '정수 주(한국·미국), 못 사면 다음 점수 순위, 추천이 모자라면 있는 만큼 나눔' }, months }));
+  fs.writeFileSync(path.join(DATA, 'ledger.json'), JSON.stringify({ meta: { excludeHeld: true, firstDay: JOURNAL_FD, ...(TM.ON ? { timing: 'D' } : {}), taxPresell: JOURNAL_PRESELL, taxMay: JOURNAL_TAXMAY, finTax: JOURNAL_FINTAX && JOURNAL_TAXMAY, etfTax: !!C1.kr.etf_gain_tax, dividends: JOURNAL_DIV, strategy: JOURNAL_STRAT, dep: DEP, made: new Date().toISOString(), orders: '정수 주(한국·미국), 못 사면 다음 점수 순위, 추천이 모자라면 있는 만큼 나눔' }, months }));
   if (JOURNAL_DIV) {                                       // 일지 화면용 배당(divs.json): 장부의 후보·구매 종목별 월별 주당 배당(그 종목 통화). 시작 시점을 바꿔 다시 계산할 때 보유 종목의 배당을 구하는 데 씀
     const syms = new Set(); Object.values(months).forEach(m => { m.cands.forEach(c => syms.add(c.y)); m.buys.forEach(b => syms.add(b.y)); });
     const dv = {}; syms.forEach(y => { divOf(y, 0); const m = DIVC.get(y); if (!m || !m.size) return; const o = {}; for (const [kk, a] of m) o[ymOf(kk)] = +a.toPrecision(5); dv[y] = o; });
