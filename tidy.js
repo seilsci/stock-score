@@ -1,6 +1,6 @@
 /* 설명 글 정리: 문장마다 줄바꿈(…요. …다.) — 글자(텍스트) 노드만 바꿈 */
 (function(){
-  var SEL='.amt-note,.st-note,.mt-note,.jf p,.jf-foot,.jf-step span,.inf-note p,.inf-foot,.hint,.my-sync span,.sd-l2';
+  var SEL='.amt-note,.st-note,.mt-note,.jf p,.jf-foot,.inf-note p,.inf-foot,.hint,.my-sync span,.sd-l2';
   var RE=/([요다음]\.|[요다]\)\.?)\s+(?=\S)/g;
   function tidy(el){
     if(el.getAttribute('data-tidy')==='1'&&el.getAttribute('data-tl')===String(el.textContent.length)) return;

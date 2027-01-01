@@ -646,25 +646,28 @@ canvas{display:block;width:100%;height:230px}
 .jf{margin:26px 0 30px}
 .jf-h{font-size:15px;margin:0 2px 10px;display:flex;align-items:center;gap:8px}
 .jf-dot{width:10px;height:10px;border-radius:50%;background:var(--acc);display:inline-block}
-.jf-tl{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px 12px 16px;position:relative}
-.jf-day{display:flex;align-items:center;gap:8px;font-size:13px;margin:2px 0 8px}
-.jf-day i{font-style:normal;font-size:16px}.jf-day b{background:var(--chip);border-radius:999px;padding:3px 10px;font-size:12.5px}
-.jf-day.nx{margin-top:14px}.jf-day.nx b{background:var(--buy);color:#fff}
-.jf-step{display:flex;gap:10px;align-items:flex-start;padding:7px 0 7px 2px;position:relative}
-.jf-step:not(:last-child):not(.nx)::before{content:"";position:absolute;left:11px;top:30px;bottom:-8px;border-left:2px dashed var(--line)}
-.jf-step em{flex:none;transform:translateY(-1.8px);width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-style:normal;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px;z-index:1}
-.jf-step.nx em{background:var(--buy)}
-.jf-step strong{display:block;font-size:13.5px}
-.jf-step span{display:block;font-size:12px;color:var(--mut);line-height:1.55;margin-top:2px}
-.jf-step span b{color:var(--fg)}
-.jf-mini{display:flex;flex-direction:column;gap:5px;margin-top:8px}
-.jf-mini u{text-decoration:none;background:var(--chip);border-radius:10px;padding:5px 9px;font-size:11.5px;color:var(--fg)}
-.jf-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}
-.jf-c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px 11px;position:relative}
-.jf-c strong{font-size:13px}.jf-c p{margin:5px 0 0;font-size:11.5px;color:var(--mut);line-height:1.55}
-.jf-ic{font-size:20px;margin-bottom:3px}
+/* 매매방법 인포그래픽(2027-01-02 사용자 "이 페이지 전부다 인포그래픽으로"): hw-s 칸 · hw-t 제목 · hw-day 시간 줄 · hw-b 작은 그래프 · hw-br 갈림 · hw-yr 열두 달 · hw-bar 공제와 내는 몫 · hw-fn 거르기 · hw-ox 됨/안 됨 · hw-4 네 몫 · hw-if 이럴 때 → 이렇게 · hw-tb 나라 표 · hw-fl 차례 · hw-d 접어 둔 원문. 규칙이 바뀌면 글과 그림을 같이 */
+.hw{padding:0 2px}.hw *{box-sizing:border-box}
+.hw-s{border-top:1px solid var(--line);padding:16px 0 18px}.hw-s:first-of-type{border-top:0}
+.hw-t{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin:0 0 12px;line-height:22px}.hw-t em{flex:none;width:22px;height:22px;border-radius:50%;background:var(--acc);color:var(--bg);font:700 12px/22px 'Noto Sans KR',sans-serif;text-align:center}.hw-t small{margin-left:auto;font-size:11.5px;font-weight:400;color:var(--mut)}
+.hw svg{display:block;width:100%;height:auto}.hw .px{fill:none;stroke:var(--fg);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.hw .ma{fill:none;stroke:var(--ma);stroke-width:1.6}.hw .gd{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3}.hw svg text{font-size:10.5px;fill:var(--mut)}.hw svg .k{fill:var(--sell);font-weight:700;font-size:11px}
+.hw-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.hw-b{background:var(--chip);border-radius:12px;padding:10px}.hw-b>b{display:block;font-size:12.5px;line-height:18px}.hw-b>span{display:block;font-size:11.5px;line-height:17px;color:var(--mut)}
+.hw-day{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative;text-align:center}.hw-day:before{content:"";position:absolute;left:12.5%;right:12.5%;top:41px;border-top:2px solid var(--line)}
+.hw-day div{position:relative;font-size:11.5px;line-height:16px;color:var(--mut)}.hw-day i{display:block;font:400 18px/24px sans-serif}.hw-day u{display:block;width:12px;height:12px;border-radius:50%;background:var(--acc);margin:12px auto 8px}.hw-day b{display:block;font-size:12.5px;color:var(--fg);line-height:18px}.hw-day .if u{background:var(--bg);border:2px dashed var(--sell)}
+.hw-br{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}.hw-br div{border-radius:12px;padding:9px 10px;font-size:11.5px;line-height:17px;color:var(--mut);border:1.5px solid var(--line)}.hw-br b{display:block;font-size:13px;color:var(--sell)}
+.hw-big{font-size:26px;font-weight:700;line-height:32px;font-variant-numeric:tabular-nums}.hw-in{display:flex;align-items:center;justify-content:center;gap:12px;background:var(--chip);border-radius:12px;padding:10px}.hw-big i{font-style:normal}.hw-in span{font-size:12px;color:var(--mut)}
+.hw-yr{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;margin-bottom:10px;text-align:center;font-size:11px;line-height:24px;color:var(--mut)}.hw-yr i{font-style:normal;background:var(--chip);border-radius:6px}.hw-yr .a{background:var(--ma);color:var(--bg);font-weight:700}.hw-yr .p{background:var(--acc);color:var(--bg);font-weight:700}
+.hw-lg{display:flex;gap:14px;font-size:11.5px;color:var(--mut);margin:-4px 0 12px;line-height:17px}.hw-lg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.hw-bar{display:flex;height:26px;border-radius:7px;overflow:hidden;font-size:11.5px;font-weight:700;line-height:26px;text-align:center;color:var(--fg);background:var(--chip)}.hw-bar .x{background:var(--acc);color:var(--bg)}.hw-cap{font-size:12px;line-height:18px;margin:10px 0 4px}.hw-cap:first-child{margin-top:0}.hw-cap small{color:var(--mut);font-size:11.5px}
+.hw-fn{display:grid;gap:5px;justify-items:center}.hw-fn div{background:var(--chip);border-radius:9px;padding:7px 10px;font-size:12px;line-height:18px;text-align:center}.hw-fn .e{background:var(--acc);color:var(--bg);font-weight:700}
+.hw-ox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.hw-ox div{display:flex;align-items:center;justify-content:space-between;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;font-size:11.5px;line-height:17px;color:var(--mut)}.hw-ox b{font-size:13px;color:var(--fg)}.hw-ox .no b{color:var(--mut)}
+.hw-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}.hw-4 div{background:var(--acc);color:var(--bg);border-radius:9px;padding:8px 0;font-size:11.5px;line-height:17px}.hw-4 b{display:block;font-size:16px;line-height:22px}
+.hw-if{display:grid;gap:0;margin-top:10px}.hw-if div{display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,1.15fr);gap:6px;align-items:center;font-size:12px;line-height:17px;padding:8px 2px;border-bottom:1px dashed var(--line)}.hw-if div:last-child{border:0}.hw-if i{font-style:normal;color:var(--acc);text-align:center}.hw-if span{color:var(--mut)}
+.hw-tb{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.hw-tb th{font-size:12px;color:var(--fg);padding:0 0 6px;font-weight:700}.hw-tb td{padding:7px 0;border-top:1px solid var(--line);text-align:center;font-weight:700}.hw-tb td:first-child{text-align:left;font-weight:400;color:var(--mut)}.hw-tb .n{color:var(--line)}
+.hw-fl{display:flex;align-items:stretch;gap:4px;margin-top:10px}.hw-fl div{flex:1 1 0;background:var(--chip);border-radius:10px;padding:8px 4px;text-align:center;font-size:11.5px;line-height:16px;min-width:0}.hw-fl div i{display:block;font:400 17px/22px sans-serif}.hw-fl>s{align-self:center;text-decoration:none;color:var(--acc);font-size:12px}
+.hw-d{margin-top:10px;font-size:11.5px;color:var(--mut)}.hw-d summary{cursor:pointer}.hw-d p{margin:6px 0 0}
+.hw-b svg{max-width:180px;margin:0 auto}
 .jf-foot{text-align:center;font-size:11.5px;color:var(--mut);margin:14px 0 0}
-@media(max-width:380px){.jf-grid{grid-template-columns:minmax(0,1fr)}}
 
 .amt-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;margin-bottom:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
 .amt-card label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
@@ -682,7 +685,7 @@ canvas{display:block;width:100%;height:230px}
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
 <script>fontUse()</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="fontCss(this)"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="theme.css?v=0102a">
+<link rel="stylesheet" href="theme.css?v=0102b">
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 </head>
 <body><script>if(!myMode()||lsGet('jview')){ document.documentElement.classList.add('x-open'); setTimeout(fontOpen,3000,true); }      // 일반 일지는 늘(다른 탭을 보다 새로고침하면 틀에 든 매매일지가 비쳤음, 2026-12-30 사용자), 내 일지: 저장해 둔 값으로 그릴 때까지(viewOpen, 0.1~0.3초) 일반 일지의 첫 모양이 비치지 않게. 화면 코드가 고장 나도 3초 뒤엔 보임</script>
@@ -703,26 +706,38 @@ canvas{display:block;width:100%;height:230px}
   <button id="sold-more" hidden>더 보기</button>
   </div>
   <div id="view-how" hidden>
-  <section class="jf">
-    <h2 class="jf-h"><span class="jf-dot"></span>일지는 이렇게 계산해요</h2>
-    <div class="jf-tl">
-      <div class="jf-day"><i>🗓</i><b>한국 그 달 마지막 거래일</b></div>
-      <div class="jf-step"><em>1</em><div><strong>판매 판단</strong><span>보유 종목이 <b>익절 트레일</b>(10이평의 2배 도달 후 하락)이거나<br><b>판매 기준 이평 아래</b>(한국 6이평 · 미국 10이평)로 내려왔으면 판다.<br>금리가 오르는 중이면 즉시, 아니면 2개월째에 판다</span></div></div>
-      <div class="jf-step"><em>2</em><div><strong>입금</strong><span>매달 <b id="jf-dep">100만원</b>이 들어온다</span></div></div>
-      <div class="jf-step"><em>3</em><div><strong>세금</strong><span>다음 해 <b>5월</b>에 작년 미국 주식 이익에서 <b>250만원 공제 후 22%</b>를 내고, 작년 금융소득(배당+해외형 ETF 차익)이 <b>2,000만원을 넘으면 종합과세 추가분</b>도 같이 낸다.<br>4월 말에 현금이 모자라면 모자란 세금만큼만 <b>미리 팔아</b> 마련해 둔다</span></div></div>
-      <div class="jf-step"><em>4</em><div><strong>후보 확정</strong><span class="nw">돌파 후 +10%·5&gt;10&gt;20 정배열을 <b>이번 달 처음</b> 채우면 후보<br>🇰🇷 한국은 외국인·기관 수급이 <b>같은 방향이면 제외</b></span></div></div>
-      <div class="jf-day nx"><i>🛒</i><b>같은 날 주문</b></div>
-      <div class="jf-step nx"><em>5</em><div><strong>점수 상위 4종목 구매</strong><span>현금을 4종목에 <b>똑같이 나눠 배정</b>하고 <b>정수 주</b>만 산다(소수점 없음)</span>
-        <div class="jf-mini"><u>🇰🇷 한국은 15:20 값으로 정해 바로 주문</u><u>🇺🇸 미국은 그날 아침 06:00에 끝난 종가로 정해 밤에 LOC 주문(살 때 +5%, 팔 때 −5%). 안 되면 다음 거래일에 다시</u><u>미국 주식을 팔 것이 있는 달은 첫째 밤에 팔기만 하고, 모두 팔린 다음 밤에 정해 둔 미국 종목을 한꺼번에 삼</u><u>미국 주식을 판 돈으로 사는 한국 주식만 다음 거래일 15:20에</u><u>1주 값이 몫(현금 ÷ 4)보다 비싸면 → 다음 순위</u><u>그렇게 해서 4종목이 안 차면 → 비싼 종목도 1주만 사서 채우고, 남은 돈을 나머지가 똑같이 나눔</u><u>후보가 4개보다 적으면 → 있는 종목끼리 나눔</u><u>살 수 있는 종목끼리 같은 금액 → 정수 주</u><u>남는 돈 → 몫에 못 미친 종목부터 1주씩, 그래도 남으면 현금으로 이월</u></div></div></div>
-    </div>
-    <div class="jf-grid">
-      <div class="jf-c"><div class="jf-ic">💸</div><strong>비용·세금</strong><p>수수료(한국 0.015%, 미국 0.25% + 환전할 때 0.05%), 한국 매도 거래세(연도별), 미국 양도세(다음 해 5월 납부)는 모두 반영. 해외·채권·금 등 국내주식형이 아닌 ETF는 팔 때 매매차익 15.4%도 반영(국내주식형 ETF는 비과세). 배당은 받는 달에 세후(미국 15%·한국 15.4%)로 현금에 넣고, 배당+해외형 ETF 차익이 연 2,000만원을 넘으면 종합과세 추가분(금융소득만 있다고 가정, 기본공제 150만원)을 5월에 계산해 현금에서 냅니다(건강보험료는 제외). 미국 종목은 마지막 거래일 환율로 원화 환산. 미국 주식을 판 돈은 달러로 남겨 다음 미국 구매에 먼저 쓰고 모자란 만큼만 환전합니다. 백테스트의 한국 주식은 15:20 값 대신 그날 종가로 셈합니다</p></div>
-      <div class="jf-c"><div class="jf-ic">📊</div><strong>지수와 비교</strong><p>같은 입금으로 코스피·S&amp;P500·나스닥100(원화 환산)을 매달 말에 샀다면의 평가금 (<span id="bn-note">가격 지수, 배당·수수료·세금 제외</span>)</p></div>
-      <div class="jf-c"><div class="jf-ic">🔁</div><strong>시작 시점 바꾸기</strong><p>고른 달부터 빈손으로 시작해 같은 규칙으로 다시 계산. 시작한 달 마지막 거래일에도 첫달 투자금으로 같은 규칙대로 구매(후보가 없으면 현금으로 두고), 이후 마지막 거래일마다 같은 규칙으로 판매·구매</p></div>
-      <div class="jf-c"><div class="jf-ic">🔮</div><strong>예정 달(잠정)</strong><p>지금 가격에 사고판다고 보고 미리 계산한 값. 매매일까지 가격·후보에 따라 바뀔 수 있음</p></div>
-    </div>
-    <p class="jf-foot">백테스트 기록이며 앞으로의 수익을 보장하지 않습니다.</p>
-  </section>
+  <section class="jf hw"><h2 class="jf-h"><span class="jf-dot"></span>일지는 이렇게 계산해요</h2>
+<div class="hw-s"><div class="hw-t">🗓 매매하는 날<small>한국 그 달 마지막 거래일</small></div>
+ <div class="hw-day"><div><i>🇺🇸</i><u></u><b>06:00</b>종가로<br>종목 확정</div><div><i>🇰🇷</i><u></u><b>15:20</b>그 값으로<br>바로 주문</div><div><i>🇺🇸</i><u></u><b>그날 밤</b>LOC 주문<br>살 때 +5%<br>팔 때 −5%</div><div class="if"><i>🌙</i><u></u><b>다음 밤</b>미국을 판 달은<br>이때 한꺼번에 삼</div></div>
+ <div class="hw-if"><div><span>LOC가 안 됐으면</span><i>→</i>다음 거래일에 다시</div><div><span>미국 판 돈으로 사는 한국 주식</span><i>→</i>다음 거래일 15:20</div></div></div>
+<div class="hw-s"><div class="hw-t"><em>1</em>판매<small>둘 중 하나면 판다</small></div>
+ <div class="hw-2"><div class="hw-b"><svg viewBox="0 0 160 92"><line class="gd" x1="0" y1="24" x2="160" y2="24"/><text x="2" y="18">10이평 × 2</text><path class="ma" d="M0 82 C50 78 110 66 160 52"/><path class="px" d="M0 78 L30 66 L60 50 L90 30 L112 12 L136 34"/><circle cx="136" cy="34" r="5" fill="var(--sell)"/><text class="k" x="146" y="40">팖</text></svg><b>익절 트레일</b><span>2배 도달 후 하락</span></div>
+ <div class="hw-b"><svg viewBox="0 0 160 92"><path class="ma" d="M0 62 C50 48 110 46 160 50"/><text x="2" y="80">판매 기준 이평</text><path class="px" d="M0 44 L30 26 L60 18 L90 34 L112 46 L136 68"/><circle cx="136" cy="68" r="5" fill="var(--sell)"/><text class="k" x="146" y="74">팖</text></svg><b>이평 아래로</b><span>🇰🇷 6이평 · 🇺🇸 10이평</span></div></div>
+ <div class="hw-cap" style="margin-top:12px">이평 아래로 내려왔을 때 <small>익절 트레일은 바로 판다</small></div><div class="hw-br" style="margin-top:4px"><div>📈 금리가 오르는 중<b>즉시 판다</b></div><div>그 밖에는 기다렸다가<b>2개월째에 판다</b></div></div></div>
+<div class="hw-s"><div class="hw-t"><em>2</em>입금</div><div class="hw-in"><span>매달</span><b class="hw-big">+<i id="jf-dep">100만원</i></b></div></div>
+<div class="hw-s"><div class="hw-t"><em>3</em>세금<small>작년 몫을 다음 해에</small></div>
+ <div class="hw-yr"><i>1</i><i>2</i><i>3</i><i class="a">4</i><i class="p">5</i><i>6</i><i>7</i><i>8</i><i>9</i><i>10</i><i>11</i><i>12</i></div>
+ <div class="hw-lg"><span><i style="background:var(--ma)"></i>현금이 모자라면 그만큼만 미리 팖</span><span><i style="background:var(--acc)"></i>냄</span></div>
+ <div class="hw-cap">🇺🇸 미국 주식 이익</div><div class="hw-bar"><span style="flex:45">250만원 공제</span><span class="x" style="flex:55">넘는 만큼 22%</span></div>
+ <div class="hw-cap">금융소득 <small>배당 + 해외형 ETF 차익</small></div><div class="hw-bar"><span style="flex:60">2,000만원까지</span><span class="x" style="flex:40">종합과세 추가</span></div></div>
+<div class="hw-s"><div class="hw-t"><em>4</em>후보 확정<small>모두 통과해야 후보</small></div>
+ <div class="hw-fn"><div style="width:100%">돌파 후 <b>+10%</b></div><div style="width:86%"><b>5 &gt; 10 &gt; 20</b> 정배열</div><div style="width:72%"><b>이번 달 처음</b> 채움</div><div class="e" style="width:44%">후보</div></div>
+ <div class="hw-ox"><div><span>🇰🇷 외국인·기관<br>서로 다른 방향</span><b>⭕ 후보</b></div><div class="no"><span>🇰🇷 둘 다 ▲<br>🇰🇷 둘 다 ▼</span><b>✕ 제외</b></div></div></div>
+<div class="hw-s"><div class="hw-t"><em>5</em>점수 상위 4종목 구매<small>같은 금액 · 정수 주</small></div>
+ <div class="hw-4"><div>1위<b>¼</b></div><div>2위<b>¼</b></div><div>3위<b>¼</b></div><div>4위<b>¼</b></div></div>
+ <div class="hw-if"><div><span>1주가 ¼보다 비쌈</span><i>→</i>다음 순위</div><div><span>그래도 넷이 안 참</span><i>→</i><span style="color:inherit">비싼 종목도 1주만<br>남은 돈은 나머지가 똑같이</span></div><div><span>후보가 4개보다 적음</span><i>→</i>있는 종목끼리 나눔</div><div><span>돈이 남음</span><i>→</i><span style="color:inherit">덜 찬 종목부터 1주씩<br>그래도 남으면 이월</span></div></div></div>
+<div class="hw-s"><div class="hw-t">💸 비용·세금<small>모두 반영</small></div>
+ <table class="hw-tb"><tr><th></th><th>🇰🇷 한국</th><th>🇺🇸 미국</th></tr><tr><td>수수료</td><td>0.015%</td><td>0.25%</td></tr><tr><td>환전</td><td class="n">–</td><td>0.05%</td></tr><tr><td>매도 거래세</td><td>연도별</td><td class="n">–</td></tr><tr><td>양도세</td><td class="n">–</td><td>22% (5월)</td></tr><tr><td>배당세</td><td>15.4%</td><td>15%</td></tr><tr><td>ETF 차익세</td><td>국내주식형 0 · 그 밖 15.4%</td><td class="n">–</td></tr></table>
+ <div class="hw-fl"><div><i>🇺🇸</i>미국 판 돈</div><s>▶</s><div><i>💵</i>달러로 둠</div><s>▶</s><div><i>🛒</i>다음 미국 구매</div><s>▶</s><div><i>💱</i>모자란 만큼만 환전</div></div>
+ <details class="hw-d"><summary>자세한 글</summary><p>수수료(한국 0.015%, 미국 0.25% + 환전할 때 0.05%), 한국 매도 거래세(연도별), 미국 양도세(다음 해 5월 납부)는 모두 반영. 해외·채권·금 등 국내주식형이 아닌 ETF는 팔 때 매매차익 15.4%도 반영(국내주식형 ETF는 비과세). 배당은 받는 달에 세후(미국 15%·한국 15.4%)로 현금에 넣고, 배당+해외형 ETF 차익이 연 2,000만원을 넘으면 종합과세 추가분(금융소득만 있다고 가정, 기본공제 150만원)을 5월에 계산해 현금에서 냅니다(건강보험료는 제외). 미국 종목은 마지막 거래일 환율로 원화 환산. 미국 주식을 판 돈은 달러로 남겨 다음 미국 구매에 먼저 쓰고 모자란 만큼만 환전합니다. 백테스트의 한국 주식은 15:20 값 대신 그날 종가로 셈합니다</p></details></div>
+<div class="hw-s"><div class="hw-t">📊 지수와 비교<small id="bn-note">가격 지수, 배당·수수료·세금 제외</small></div>
+ <div class="hw-fl" style="margin-top:0"><div><i>💰</i>같은 입금</div><s>▶</s><div><i>🗓</i>매달 말에 삼</div><s>▶</s><div style="flex:1.6">코스피<br>S&amp;P500 · 나스닥100<br><span style="color:var(--mut)">원화 환산</span></div></div></div>
+<div class="hw-s"><div class="hw-t">🔁 시작 시점 바꾸기</div>
+ <div class="hw-fl" style="margin-top:0"><div><i>🏁</i>고른 달<br>빈손으로</div><s>▶</s><div><i>🛒</i>첫달 투자금<br>으로 구매</div><s>▶</s><div><i>🔁</i>매달 같은 규칙<br>판매·구매</div></div>
+ <div class="hw-if" style="margin-top:4px"><div><span>첫달에 후보가 없음</span><i>→</i>현금으로 둠</div></div></div>
+<div class="hw-s"><div class="hw-t">🔮 예정 달(잠정)</div>
+ <div class="hw-fl" style="margin-top:0"><div><i>💹</i>지금 가격으로<br>미리 계산</div><s>▶</s><div><i>🔄</i>가격·후보 따라<br>바뀔 수 있음</div><s>▶</s><div><i>✅</i>매매일에<br>확정</div></div></div>
+<p class="jf-foot">백테스트 기록이며 앞으로의 수익을 보장하지 않습니다.</p></section>
   </div>
 
   <div id="start-card"></div>
@@ -3281,7 +3296,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='e7ddfced';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='4fc3cf59';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

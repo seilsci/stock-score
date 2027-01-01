@@ -5,7 +5,7 @@
 body{font-family:'Noto Sans KR',sans-serif !important;background:var(--bg) !important}
 h1,.sec-title,.rc-t,.st-t,.my-t,.ch-n,.rc-g{font-family:'Noto Serif KR',serif !important;font-weight:700;letter-spacing:-.2px}
 h1{font-size:24px;border-bottom:3px double var(--fg);padding-bottom:8px}
-.nav,.amt-card,.my-card,#start-card,#cum-card,#yr-card,#ret-card,#mt-card,#sum-card,#hold-panel,#sold-list,.chart,.list,.jf-c,.jf-tl,.inf-card,.inf-note,.jf{border:none !important;border-top:2px solid var(--fg) !important;border-bottom:1px solid var(--line) !important;border-radius:0 !important;box-shadow:none !important;background:transparent !important}
+.nav,.amt-card,.my-card,#start-card,#cum-card,#yr-card,#ret-card,#mt-card,#sum-card,#hold-panel,#sold-list,.chart,.list,.inf-card,.inf-note,.jf{border:none !important;border-top:2px solid var(--fg) !important;border-bottom:1px solid var(--line) !important;border-radius:0 !important;box-shadow:none !important;background:transparent !important}
 .tab,.ntab,.yr-btn,.mo-btn,.my-seg button,.mt-tabs button,.sd-btn,.seg button{border:none !important;border-bottom:2px solid transparent !important;border-radius:0 !important;background:transparent !important;font-family:'Noto Serif KR',serif;font-weight:700}
 .seg{background:transparent !important;border-bottom:1px solid var(--line) !important;border-radius:0 !important}
 .tab.on,.ntab.on,.yr-btn.sel,.mo-btn.sel,.sd-btn.sel,.mt-tabs button.on,.seg button.on{background:transparent !important;color:var(--acc) !important;border-bottom:3px solid var(--acc) !important}
@@ -22,7 +22,7 @@ input,select,textarea{border:none !important;border-bottom:1.5px solid var(--fg)
 @media (max-width:480px){.mo-btn.plan{font-size:11px !important}}
 /* 글씨 정리: 단어 단위 줄바꿈, 설명 글은 작고 느슨하게 */
 body{word-break:keep-all;overflow-wrap:break-word}
-.amt-note,.st-note,.mt-note,.jf p,.jf-foot,.inf-note p,.inf-foot,.hint,.jf-step span{font-size:12px !important;line-height:1.7 !important;color:var(--mut)}
+.amt-note,.st-note,.mt-note,.jf p,.jf-foot,.inf-note p,.inf-foot,.hint{font-size:12px !important;line-height:1.7 !important;color:var(--mut)}
 /* 글자 크기가 다른 회색 설명 글도 줄 간격은 위와 같게(2027-01-02 사용자 "같은 유형의 글인데 줄간격이 다른경우야") */
 .sum-note,.sc-note,.sc-sub,.inf-steps .inf-st span,.inf-sell p,.bt-x>span,.lg-c p,.if-c p,.if-c ul,.lg-c ul{line-height:1.7 !important}
 #pg-title{display:block;text-align:center}
@@ -36,9 +36,9 @@ div.navtabs:not(.tabs){margin:-16px -16px 12px !important;padding:10px 16px 0 !i
 #fab-ud button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:15px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.18);opacity:.92;padding:0;cursor:pointer}
 #fab-ud button.off{opacity:.35}
 .chartbox{top:var(--nav-h,43px) !important}                       /* 고정된 탭 줄 바로 아래에 종목명·접기 줄이 붙게 */
-.jf{border-top:none !important}.jf-tl{border-top:none !important}   /* 일지 설명 제목 위·아래 굵은 검은 줄 없앰 */
+.jf{border-top:none !important}   /* 일지 설명 제목 위·아래 굵은 검은 줄 없앰 */
 #start-card{border-top:none !important}   /* 거래내역 보기 탭 바로 아래 굵은 검은 줄 없앰 */
-.jf-c,#amt-card,#pane-log .nav,#sum-card,#hold-panel,#sold-list{border-top:none !important}   /* 매매방법·거래내역·매도 거래 내역 화면의 굵은 검은 줄 없앰(탭 밑줄·제목 줄은 유지) */
+#amt-card,#pane-log .nav,#sum-card,#hold-panel,#sold-list{border-top:none !important}   /* 매매방법·거래내역·매도 거래 내역 화면의 굵은 검은 줄 없앰(탭 밑줄·제목 줄은 유지) */
 .navtabs ~ h1{margin-top:-2px !important;padding-bottom:13px !important}   /* 제목을 위 탭 줄과 아래 이중 줄 사이 가운데에 */
 .jf-foot{margin:8px 0 0 !important;padding-bottom:8px !important}   /* 맨 아래 문구를 위 줄과 아래 줄 사이 가운데로 */
 /* 그릴 것(보던 모습·글꼴)을 갖출 때까지 모두 가림(▲▼ 하나라도 먼저 칠하면 옛 화면이 사라져 깜박임): 매매일지 snapOpen·viewOpen, 공통 fontUse */
