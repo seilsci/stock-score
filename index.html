@@ -356,6 +356,7 @@ main{max-width:680px;margin:0 auto}
 .meta{color:var(--mut);font-size:12.5px}
 .nm .cd{margin-right:5px}
 .nm.one{white-space:nowrap;line-height:22px;height:24px}.nm.one .cd{font-size:.75em}.nm.one .tag{font-size:.69em}      /* 이름이 길면 줄 전체를 같이 줄임(nmFit). 끝 딱지의 오른쪽 틈은 뺌 */.nm.one .tag:last-child{margin-right:0}.nm.cut{display:flex;align-items:baseline}.nm.cut .nn{min-width:0;overflow:hidden;text-overflow:ellipsis}.nm.cut>*{flex:none}.nm.cut .nn{flex:0 1 auto}
+.nm.us{display:flex;align-items:baseline;gap:5px;white-space:nowrap;line-height:22px;height:24px}.nm.us .cd{flex:none;width:var(--cw);margin:0}.nm.us .nn{flex:0 1 auto;width:var(--nw);min-width:0;overflow:hidden;text-overflow:ellipsis}.nm.us .tg{flex:none}.nm.us .tag:last-child{margin-right:0}.tight .nm.us .cd{font-size:10.5px}.tight .nm.us .tag{font-size:10px;margin-right:2px}.raw .nm.us>*{flex:none;width:auto}      /* 미국 줄: 칸 폭은 usFit이 재서 넣음(raw = 재는 동안) */
 .tag{display:inline-block;white-space:nowrap;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--chip);color:var(--mut);margin-right:4px;font-weight:600}
 .r{text-align:right;white-space:nowrap;display:flex;align-items:center;justify-content:flex-end;gap:10px}.r-v{text-align:right}     /* 가격·10이평 오른쪽에 점수 */
 .px{font-weight:600}
@@ -617,13 +618,17 @@ function rowTags(r) {                     // 이름 옆 딱지: 종류(ETF 등) 
   var s = r['신호'], kind = r['종류'], brk = String(r['돌파월'] || ''), h = kind && kind !== 'stock' ? tagHtml(esc(String(kind).toUpperCase())) : '';
   if (s === '유예') h += tagHtml('유예 1개월째', true);
   if (s === '익절') h += r['익절상태'] === '하락' ? tagHtml('2배 아래 · 매매일에 매도', true) : tagHtml('2배 도달 · 트레일 중');
-  if (s === '확인') h += (brk ? tagHtml(brkTxt(brk, r['기준일'])) : '') + ({ true: tagHtml('확정'), false: tagHtml('잠정', true) }[fixed(r)] || '');
+  if (s === '확인') { var b = (brk ? tagHtml(brkTxt(brk, r['기준일'])) : '') + ({ true: tagHtml('확정'), false: tagHtml('잠정', true) }[fixed(r)] || ''); h = isKr(r) ? h + b : b + h; }      // 미국은 돌파 딱지가 먼저(ADR이 붙은 줄도 돌파의 시작이 같게)
   return h;
+}
+function nmHtml(r) {                      // 이름 줄. 한국은 이름 · 코드 · 딱지, 미국은 단축명 · 이름 · 딱지(2027-01-02 사용자 "미국 종목만 단축명을 종목명 왼쪽으로 보내서 … 시작 위치를 같게", 자리는 usFit이 맞춤)
+  var nn = '<span class="nn">' + esc(r['이름']) + '</span>', cd = '<span class="cd">' + esc(r['코드']) + '</span>';
+  return isKr(r) ? '<div class="nm">' + nn + cd + rowTags(r) + '</div>' : '<div class="nm us">' + cd + nn + '<span class="tg">' + rowTags(r) + '</span></div>';
 }
 function rowHtml(r, i) {                  // 목록 한 줄: 차례 · 이름과 딱지 · 시총·배당 | 가격 · 이평 차이(익절은 10이평의 몇 배) · 점수
   var sc = S === '매수' ? scoreOf(r) : null, mk = { KOSPI: '코스피 · ', KOSDAQ: '코스닥 · ' }[r['시장']] || '', div = +r['배당률'];
   return '<div class="row' + (r === SEL ? ' sel' : '') + '" data-i="' + i + '"><div class="rk">' + (i + 1) + '</div><div>' +
-    '<div class="nm"><span class="nn">' + esc(r['이름']) + '</span><span class="cd">' + esc(r['코드']) + '</span>' + rowTags(r) + '</div>' +
+    nmHtml(r) +
     '<div class="meta">' + mk + '시총 ' + cap(r) + (div > 0 ? ' · 배당 ' + div.toFixed(2) + '%' : '') + locTxt(r) + '</div></div>' +
     '<div class="r"><div class="r-v"><div class="px">' + pxS(r['최근종가'], !isKr(r)) + '</div>' +
     '<div class="meta gap ' + TAB[S].gap + '">' + (S === '익절' ? (r['익절상태'] === '하락' ? '직전 달 ×' : '10이평의 ×') + (+r['배율']).toFixed(2) : gapTxt(r)) + '</div></div>' +
@@ -631,7 +636,28 @@ function rowHtml(r, i) {                  // 목록 한 줄: 차례 · 이름과
 }
 // 목록의 이름 줄(이름·코드·딱지)이 칸을 넘으면 글자를 줄여 한 줄로(2027-01-01 사용자 "미국 두 종목도 한 줄이 되도록 해줘"). 12px로도 넘치면 이름 끝을 …로(cut, 코드·딱지는 다 보임. 누르면 그래프 제목에 이름이 나옴). 글꼴이 늦게 오거나 폭이 바뀌면 다시 부름
 function nmFit() {
-  document.querySelectorAll('#L .nm').forEach(function (e) { e.style.fontSize = ''; e.classList.add('one'); e.classList.remove('cut'); pgFit(e, .5, 12); if (e.scrollWidth > e.clientWidth) e.classList.add('cut'); });
+  usFit([].slice.call(document.querySelectorAll('#L .nm.us')));
+  document.querySelectorAll('#L .nm:not(.us)').forEach(function (e) { e.style.fontSize = ''; e.classList.add('one'); e.classList.remove('cut'); pgFit(e, .5, 12); if (e.scrollWidth > e.clientWidth) e.classList.add('cut'); });
+}
+// 미국 줄의 칸 맞추기: 단축명 칸 = 가장 긴 단축명, 이름 칸(매수 대상만) = 남는 폭 안에서 가장 긴 이름 → 세 칸의 시작이 모두 같음. 매도·익절은 딱지 길이가 제각각이라 딱지를 이름 바로 뒤에 둠(칸을 맞추면 이름이 다 잘림).
+// 이름이 칸보다 길면 그 이름만 줄이고(10px까지, 그래도 길면 끝을 …로), 12px 아래로 내려갈 만큼 좁으면 단축명·딱지 글자부터 줄임(tight). 줄마다 재고 쓰면 느려 한 번에 재고 한 번에 씀
+function usMeasure(A) {                    // 줄마다 [단축명, 이름, 딱지, 줄] 폭
+  var w = function (e) { return Math.ceil(e.getBoundingClientRect().width); };
+  return A.map(function (e) { var c = e.children; return [w(c[0]), w(c[1]), w(c[2]), e.clientWidth]; });
+}
+function usRoom(W) {                       // 칸 폭 셈: cw 단축명 · room 줄마다 이름에 남는 폭 · nw 매수 대상의 이름 칸
+  var top = function (k) { return Math.max.apply(null, W.map(function (x) { return x[k]; })); }, cw = top(0), room = W.map(function (x) { return x[3] - cw - x[2] - 10; }), all = Math.min.apply(null, room.concat(top(1)));
+  return { cw: cw, nw: all, room: S === '매수' ? room.map(function () { return all; }) : room, long: top(1) };
+}
+function usFit(A) {
+  if (!A.length) return;
+  var c = $('L').classList, v = $('L').style;
+  c.remove('tight'); c.add('raw'); A.forEach(function (e) { e.children[1].style.fontSize = ''; });
+  var px = parseFloat(getComputedStyle(A[0]).fontSize), W = usMeasure(A), R = usRoom(W);
+  if (S === '매수' && R.nw < R.long * 12 / px) { c.add('tight'); W = usMeasure(A); R = usRoom(W); }
+  v.setProperty('--cw', R.cw + 'px'); v.setProperty('--nw', S === '매수' ? R.nw + 'px' : 'auto');
+  A.forEach(function (e, i) { if (W[i][1] > R.room[i]) e.children[1].style.fontSize = Math.max(10, Math.floor(px * R.room[i] / W[i][1] * 4) / 4) + 'px'; });
+  c.remove('raw');
 }
 function render() {                       // 단추·설명 → (자료가 왔으면) 개수·기준일 → 목록 → 고른 종목의 그래프
   document.querySelectorAll('.tab[data-m]').forEach(function (t) { t.classList.toggle('on', t.dataset.m === M); });
@@ -883,7 +909,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { nmFit(); if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='db5b5432';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='e7432174';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
