@@ -57,6 +57,7 @@ function audit(M) {
   }
   return { off, over, used: later > 0 && us > 0 && held > 0 };
 }
+// ② 가짜 자료 세 벌(새 시점 · TIMING=old · 새 자료 없음)로 백테스트를 돌려 견줌
 async function sim() {
   const base = path.join(TMP, 'base'); fs.mkdirSync(base); execFileSync('tar', ['xzf', path.join(ROOT, 'tools/dev/fakedata.tgz'), '-C', base]);
   const dir = n => { const d = path.join(TMP, n); fs.cpSync(path.join(base, 'd'), d, { recursive: true }); return d; }, a = dir('new'), b = dir('old'), c = dir('none'); addEom(a); addEom(b);
