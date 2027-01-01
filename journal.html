@@ -714,7 +714,7 @@ canvas{display:block;width:100%;height:230px}
       <div class="jf-c"><div class="jf-ic">💸</div><strong>비용·세금</strong><p>수수료(한국 0.015%, 미국 0.25% + 환전할 때 0.05%), 한국 매도 거래세(연도별), 미국 양도세(다음 해 5월 납부)는 모두 반영. 해외·채권·금 등 국내주식형이 아닌 ETF는 팔 때 매매차익 15.4%도 반영(국내주식형 ETF는 비과세). 배당은 받는 달에 세후(미국 15%·한국 15.4%)로 현금에 넣고, 배당+해외형 ETF 차익이 연 2,000만원을 넘으면 종합과세 추가분(금융소득만 있다고 가정, 기본공제 150만원)을 5월에 계산해 현금에서 냅니다(건강보험료는 제외). 미국 종목은 마지막 거래일 환율로 원화 환산. 미국 주식을 판 돈은 달러로 남겨 다음 미국 구매에 먼저 쓰고 모자란 만큼만 환전합니다. 백테스트의 한국 주식은 15:20 값 대신 그날 종가로 셈합니다</p></div>
       <div class="jf-c"><div class="jf-ic">📊</div><strong>지수와 비교</strong><p>같은 입금으로 코스피·S&amp;P500·나스닥100(원화 환산)을 매달 말에 샀다면의 평가금 (<span id="bn-note">가격 지수, 배당·수수료·세금 제외</span>)</p></div>
       <div class="jf-c"><div class="jf-ic">🔁</div><strong>시작 시점 바꾸기</strong><p>고른 달부터 빈손으로 시작해 같은 규칙으로 다시 계산. 시작한 달 마지막 거래일에도 첫달 투자금으로 같은 규칙대로 구매(후보가 없으면 현금으로 두고), 이후 마지막 거래일마다 같은 규칙으로 판매·구매</p></div>
-      <div class="jf-c"><div class="jf-ic">🔮</div><strong>예정 달(잠정)</strong><p>지금 가격에 사고판다고 보고 미리 계산한 값. 월말까지 가격·후보에 따라 바뀔 수 있음</p></div>
+      <div class="jf-c"><div class="jf-ic">🔮</div><strong>예정 달(잠정)</strong><p>지금 가격에 사고판다고 보고 미리 계산한 값. 매매일까지 가격·후보에 따라 바뀔 수 있음</p></div>
     </div>
     <p class="jf-foot">백테스트 기록이며 앞으로의 수익을 보장하지 않습니다.</p>
   </section>
@@ -3252,7 +3252,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='196a3c9c';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c1231ea4';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

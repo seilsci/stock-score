@@ -47,6 +47,7 @@ const RULES = {
   'stock-score': [
     [/^([^/]+\.(html|css|js)$|tools\/(pages\/|dev\/pages|test\/page))/, 'node tools/dev/pages.js', '세 페이지 화면 점검(pages.js)', PW],
     [/^((index|journal)\.html$|tools\/pages\/|tools\/test\/(page|page_fail)\.js)/, 'node tools/test/page_fail.js', '서버·자료가 안 될 때의 화면(page_fail)', PW],
+    [/^(apps-script\/signal\.gs|journal\.html|tools\/(pages\/local\.js|test\/timing_test\.js|learn\/(timing|7_backtest|8_bars)\.js))$/, 'node tools/test/timing_test.js --sim', '매매 시점: 백테스트 장부 = 매매일지, 서버 매매일 = 화면(timing_test, 50초)', PW],
     [/^(backtest\.html|tools\/check_page\.js)$/, 'node tools/check_page.js', '시험 카드 점검(check_page)'],
     [/^(apps-script\/.*\.gs|tools\/pages\/local\.js|tools\/test\/score_same\.js|tools\/learn\/3_build\.js)$/, 'node tools/test/score_same.js', '서버 점수 = 화면 점수 = 학습 점수(score_same)'],
     [GS, 'node tools/test/gs_check.js && node tools/test/same_result.js - stock', '서버 이름 겹침·저장해 둔 결과와 같은지(뜻한 변경이면 --save)'],

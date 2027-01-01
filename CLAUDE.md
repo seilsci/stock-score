@@ -55,7 +55,7 @@
 | 무엇 | 자리 | 먼저 볼 시험(push 때 훅이 저절로) |
 |---|---|---|
 | 서버 | apps-script/ 들어오는 곳 main · 종목 범위·칸 이름 config · 미국 ETF 목록 us_etf · 시세 받기 market · 신호 signal · 점수 score · 하루 한 번 갱신 update · 사이트 답 site · 지금 값 live · 내 일지 journal · 주문 알림 order | `node tools/test/gs_check.js`·`node tools/test/same_result.js - stock` |
-| 화면 | index.html 첫 화면 · journal.html 매매일지(내 일지 `?x=1`) · backtest.html 시험 카드 — 셈 → 그리기 → 누르기 연결, 파일 안 구역 제목(`/* ── … */`) 아래에. 따로 둔 파일: 모양 theme.css · 오른쪽 아래 ▲▼ fab.js(세 쪽 모두) · 설명 글을 문장마다 줄바꿈 tidy.js(첫 화면·일지) · 미국 종목 이름 뒤 티커 tk.js(일지) | `node tools/dev/pages.js`·`node tools/test/page_fail.js` |
+| 화면 | index.html 첫 화면 · journal.html 매매일지(내 일지 `?x=1`) · backtest.html 시험 카드 — 셈 → 그리기 → 누르기 연결, 파일 안 구역 제목(`/* ── … */`) 아래에. 따로 둔 파일: 모양 theme.css · 오른쪽 아래 ▲▼ fab.js(세 쪽 모두) · 설명 글을 문장마다 줄바꿈 tidy.js(첫 화면·일지) · 미국 종목 이름 뒤 티커 tk.js(일지) | `node tools/dev/pages.js`·`node tools/test/page_fail.js`·매매 시점은 `node tools/test/timing_test.js --sim` |
 | 두 쪽이 같이 쓰는 화면 코드 | 페이지에 베끼지 않고 tools/pages/local.js의 `//@이름` 구역에: 점수 풀이·설명 나무 score · 큰 자료 잘라 쓰기 cut · 글자 txt · 이 기기에 기억하기 keep · 글꼴을 갖춘 뒤 보이기 font · 장부 숫자 채우기 stat · 색 css · 월봉 붓질·값 상자 bar · 매매일(그달 한국 마지막 거래일) deal · 새 판 확인 켜기 chk | `node tools/test/score_same.js`(서버 = 화면 = 학습 점수) |
 | 여러 저장소 공통 | apps-common/ 5개·tools/pages/common.js·훅·시험·배포 도구 — 원본은 household-ledger라 여기서 고치지 않음 | |
 | 학습·시험 / 자동 주문(멈춤) | tools/learn/(PC에서만, 새 시험은 스킬 stock-experiment) / tools/kiwoom/(notes/06) | 사는 금액 나누기는 `node tools/test/alloc_same.js`(매매일지 = 백테스트) |
@@ -73,8 +73,9 @@
 - 자료 받기는 실패 때 1.5초 뒤 2번 더 + 원인·다시 불러오기 단추, 돌아오면 5분 지난 것만 새로(index getT·journal fetchJ, notes/09). 매매일지의 장부 다섯 파일은 받아 둔 것(상자 `jkept`)으로 먼저 그리고 뒤에서 확인(`keptJ`·`keptChk`, 다섯을 한 벌로만 바꿈 — 받아 둔 것을 no-cache·reload로 확인하지 말 것: 끊기면 지워짐, notes/09 맨 아래). 어느 탭이든 새로고침하면 보던 모습·자리 그대로 먼저, 다 오면 한 번만 바꿈(내 일지 `jview`, 일반 일지 `jsnap-`, 자리 `jseat`) — 새 칸을 만들면 `SNAP_IDS`(일반)나 `viewSave`(내 일지), 고르는 단추면 `pickSave`에도.
 
 ## 지금 (2026-12-31)
-- **이어 할 일은 household-ledger CLAUDE.md의 '지금'(인수인계)**. 12월 구매 체결은 모두 매매일지에 들어감(2027-01-01). 규칙 한 줄(자세히 notes/13): 월봉 10이평 돌파 후보 → 점수 상위 4종목 균등 구매(네 자리가 안 차면 비싼 종목도 1주만 사서 채움) → 한국 6이평·미국 10이평 아래 유예 2달 등으로 판매. 현실 기대 연 +10~14%. 2026-11부터 실제 구매는 tools/learn/pins.json에 고정.
-- 자동 주문 멈춤(방법만 notes/06 맨 아래). 시험 110~119 끝(2026-12-24 PC): 110 채택 안 함(notes/04 맨 아래), 111~119는 지금 규칙을 바로 바꿀 만큼 확실한 것 없음 — 1순위였던 '통장 셋을 석 달에 한 번씩 번갈아 사기'도 채택 안 함, 지금 규칙 그대로(2026-12-27 사용자 "지금 이 좋아", notes/15). exp_batches.txt는 다음 시험 때 바꿈. 108·109는 채택 안 함(notes/10).
+- **이어 할 일은 household-ledger CLAUDE.md의 '지금'(인수인계)**. 12월 구매 체결은 모두 매매일지에 들어감(2027-01-01). 규칙 한 줄(자세히 notes/13): 월봉 10이평 돌파 후보 → 한국 그달 마지막 거래일에 점수 상위 4종목 균등 구매(미국은 그날 아침 06:00 종가로 정해 밤에 LOC, 네 자리가 안 차면 비싼 종목도 1주만 사서 채움) → 한국 6이평·미국 10이평 아래 유예 2달 등으로 판매. 현실 기대 연 +10~14%. 2026-11부터 실제 구매는 tools/learn/pins.json에 고정.
+- **매매 시점을 바꾼 것(2027-01-01)의 PC 결과를 기다림**: 사용자가 stock_learn.bat → stock_exp.bat(시험 1~119)을 돌려 올리면 카드·notes의 숫자를 새로(그전까지 사이트 숫자는 옛 시점 것, notes/13 맨 아래).
+- 자동 주문 멈춤(방법만 notes/06 맨 아래). 시험 110~119 끝(2026-12-24 PC): 110 채택 안 함(notes/04 맨 아래), 111~119는 지금 규칙을 바로 바꿀 만큼 확실한 것 없음 — 1순위였던 '통장 셋을 석 달에 한 번씩 번갈아 사기'도 채택 안 함, 지금 규칙 그대로(2026-12-27 사용자 "지금 이 좋아", notes/15). 108·109는 채택 안 함(notes/10).
 - 2026-12 리팩토링 세 번(구조변경·최적화·함수 나누기)에서 바꾼 것·속도 전후·지운 것·되돌리는 법은 household-ledger notes/리팩토링/의 '저장소별 한 일'. 시트 탭은 한국·미국·로그·내일지 4개뿐(모두 코드가 씀).
 
 ## 기록 규칙 (토큰 아끼기, 7곳 공통)

@@ -1,7 +1,7 @@
 // 매매 시점 시험(tools/learn/timing.js와 그것을 쓰는 백테스트): ① 규칙 셈 — 확정가·LOC 체결·달 넘김·이평·다시 받을 때 ② --sim: 가짜 자료로 백테스트를 돌려 장부만 보고 현금을 따로 다시 셈, TIMING=old는 새 자료가 없는 것과 같은 결과
 //   ③(--sim) 매매일지의 '시작 시점 바꾸기'(journal.html simulateFrom)를 첫 달부터 다시 셈한 것이 백테스트 장부와 같은지(새 시점·옛 시점 장부 모두)
 // 언제: timing.js·7_backtest.js의 사고파는 부분(simulate·fillOrders)이나 journal.html의 같은 부분(fillBuys·simMonth)·8_bars.js를 고친 뒤(2027-01-01 사용자 "추천대로 주식 매매 시점 바꿔줘"로 시점을 바꾸며 만듦)
-// 쓰는 법: node tools/test/timing_test.js [--sim]   (바깥에 안 나감. ① 0.1초, ②·③ 50초쯤) · 통과 기준: 마지막 줄 '모두 맞음'
+// 쓰는 법: node tools/test/timing_test.js [--sim]   (--eom <자료 폴더> = 시험은 안 하고 그 폴더에 가짜 매매 시점 값만 넣음, tools/dev/smoke.sh가 부름. 바깥에 안 나감. ① 0.1초, ②·③ 50초쯤) · 통과 기준: 마지막 줄 '모두 맞음'
 /* global LED0, FIRST_YM, loadBars, loadCosts, simulateFrom */
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn, execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..'), LEARN = path.join(ROOT, 'tools', 'learn'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-'));
@@ -88,4 +88,5 @@ async function sim() {
   ok('TIMING=old = 새 자료가 없을 때', ledger(b), ledger(c));
   await journal(a, '새 시점'); await journal(c, '옛 시점');
 }
-(async () => { try { rules(); if (process.argv.includes('--sim')) await sim(); } catch (e) { bad++; console.log('✗ 오류 ' + (e.stack || e)); } finally { fs.rmSync(TMP, { recursive: true, force: true }); } console.log(bad ? `틀린 것 ${bad}` : '모두 맞음'); process.exit(bad ? 1 : 0); })();
+const EOM = process.argv.indexOf('--eom');
+(async () => { try { if (EOM > 0) return addEom(process.argv[EOM + 1]), void console.log('매매 시점 가짜 값을 넣음'); rules(); if (process.argv.includes('--sim')) await sim(); } catch (e) { bad++; console.log('✗ 오류 ' + (e.stack || e)); } finally { fs.rmSync(TMP, { recursive: true, force: true }); } console.log(bad ? `틀린 것 ${bad}` : '모두 맞음'); process.exit(bad ? 1 : 0); })();
