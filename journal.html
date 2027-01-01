@@ -2858,13 +2858,27 @@ function myDock(show){                           // 내 보유 종목: 화면 �
 function myDockPad(){ var d=document.getElementById('my-dock'); if(!d) return; var col=d.classList.contains('c'), a=document.getElementById('my-dock-a'); if(a&&!d.hidden) a.textContent=col?'펼치기 ▲':'접기 ▼'; document.body.style.paddingBottom=d.hidden?'':(d.offsetHeight+12)+'px'; }
 var MY_VIEW=lsGet('jmyview')==='list'?'list':'card';
 function myPxS(t){ return t.cur==='USD'?'$'+pgNum(t.px):pgNum(t.px)+'원'; }
-var MYJ_Y=null;
-function myJumpHtml(T){                          // 카드 목록 위 연월 이동(거래가 있는 연·월만). 한 줄(가로로 밀기), 목록이 끝나기 전까지 화면 위에 붙어 따라옴
-  var by={}; T.forEach(function(t){ var y=String(t.d).slice(0,4), m=String(t.d).slice(5,7); (by[y]=by[y]||{})[m]=1; });
-  var ys=Object.keys(by).sort(); if(!ys.length) return '';
-  if(!MYJ_Y||!by[MYJ_Y]) MYJ_Y=ys[ys.length-1];
-  return '<div class="my-jump"><div class="my-jy">'+ys.map(function(y){ return '<button type="button" data-y="'+y+'"'+(y===MYJ_Y?' class="on"':'')+'>'+y+'</button>'; }).join('')+'</div><i class="my-js"></i>'
-    +'<div class="my-jm">'+Object.keys(by[MYJ_Y]).sort().map(function(m){ return '<button type="button" data-ym="'+MYJ_Y+'-'+m+'" title="'+(+m)+'월" aria-label="'+(+m)+'월">'+(+m)+'</button>'; }).join('')+'</div></div>';
+var MYJ_Y=null, MYJ_GO=0;                       // MYJ_Y 불이 켜진 해 · MYJ_GO 월 단추를 눌러 미는 중(그동안은 불을 안 바꿈)
+function myJumpDraw(el){                         // 목록 위 연월 이동 줄(거래가 있는 연·월만, 달 제목에서 읽음)의 단추를 그리고 이음. 이 줄만 바꿔 열어 둔 그래프가 안 닫힘. 목록이 끝나기 전까지 화면 위에 붙어 따라옴
+  var jump=el.querySelector('.my-jump'), by={}; if(!jump) return;
+  el.querySelectorAll('.my-mh').forEach(function(h){ var y=h.dataset.ym.slice(0,4); (by[y]=by[y]||[]).push(h.dataset.ym); });
+  var ys=Object.keys(by); if(!by[MYJ_Y]) MYJ_Y=ys[ys.length-1];
+  jump.innerHTML='<div class="my-jy">'+ys.map(function(y){ return '<button type="button" data-y="'+y+'"'+(y===MYJ_Y?' class="on"':'')+'>'+y+'</button>'; }).join('')+'</div><i class="my-js"></i>'
+    +'<div class="my-jm">'+by[MYJ_Y].map(function(ym){ var m=+ym.slice(5); return '<button type="button" data-ym="'+ym+'" title="'+m+'월" aria-label="'+m+'월">'+m+'</button>'; }).join('')+'</div>';
+  onTap(jump,'.my-jy button',function(b){ MYJ_Y=b.dataset.y; myJumpDraw(el); });
+  onTap(jump,'.my-jm button',function(b){ var to=el.querySelector('.my-mh[data-ym="'+b.dataset.ym+'"]'); if(!to) return; myJumpHold(500); window.scrollTo({top:to.getBoundingClientRect().top+window.pageYOffset-myJumpEnd(jump)-8,behavior:'smooth'}); });      // 그 달 제목이 위쪽 띠와 연월 줄 바로 아래로 오게 밀기
+}
+function myJumpEnd(jump){ var bar=$('topbar'); return (bar?bar.offsetHeight:54)+jump.offsetHeight; }      // 위에 붙은 띠와 연월 줄의 아래 끝
+function myJumpHold(ms){ clearTimeout(MYJ_GO); MYJ_GO=setTimeout(function(){ MYJ_GO=0; },ms); }      // ms 동안 불을 그대로 둠
+function myJumpSee(){                            // 지금 보고 있는 해(연월 줄 바로 아래에 걸린 달의 해, 맨 아래면 마지막 해)로 불과 월 단추를 바꿈
+  var el=$('my-list'), jump=el&&el.querySelector('.my-jump'); if(!jump||!jump.offsetWidth) return;
+  var H=el.querySelectorAll('.my-mh'), end=myJumpEnd(jump)+16, i=H.length-1, page=document.documentElement;
+  if(window.pageYOffset+window.innerHeight<page.scrollHeight-4) while(i>0&&H[i].getBoundingClientRect().top>end) i--;
+  var y=H[i]&&H[i].dataset.ym.slice(0,4); if(y&&y!==MYJ_Y){ MYJ_Y=y; myJumpDraw(el); }
+}
+if(XMODE){                                       // 목록을 밀면 연도 단추의 불이 보고 있는 해로 따라감(2027-01-02 사용자 "따라가게 해줘"). 한 화면에 한 번만 셈
+  var MYJ_F=0; window.addEventListener('scroll',function(){ if(MYJ_GO){ myJumpHold(150); return; } if(!MYJ_F) MYJ_F=requestAnimationFrame(function(){ MYJ_F=0; myJumpSee(); }); },{passive:true});
+  ['touchstart','wheel'].forEach(function(t){ document.addEventListener(t,function(){ clearTimeout(MYJ_GO); MYJ_GO=0; },{passive:true}); });      // 손을 대면 미는 중이 끝난 것
 }
 function myRowsHtml(T){                          // 목록 보기(예전 모양). 분배금(D)도 한 줄로. 달 제목(이동용)을 넣음. 수수료나 세금이 있는 거래는 늘 '='부터 다음 줄(2027-01-02 사용자 "수수료 항목이 있냐 없냐")
   var cm2='';
@@ -3065,15 +3079,12 @@ function myHoldBind(L){                          // 보유 종목 누르기: 줄
 }
 function myList(){                               // 체결 목록(오래된 순): 보기 단추·건수 → 연월 이동 줄 → 카드나 목록. 시세가 올 때마다 불리므로 체결이 그대로면 손대지 않음
   var el=$('my-list'), T=MY.filter(function(t){ return t.side!=='D'; }).concat(myDivTrades()).sort(byDayId), div=T.filter(function(t){ return t.side==='D'; }).length;
-  if(putHtml(el,'<div class="my-vt">'+[['card','카드'],['list','목록']].map(function(v){ return '<button type="button" data-v="'+v[0]+'"'+(MY_VIEW===v[0]?' class="on"':'')+'>'+v[1]+'</button>'; }).join('')+'<span class="my-vn">체결 '+(T.length-div)+'건'+(div?' · 배당 '+div+'건':'')+'</span></div>'+myJumpHtml(T)+(MY_VIEW==='card'?myCardsHtml(T):myRowsHtml(T)))) myListBind(el);
+  if(putHtml(el,'<div class="my-vt">'+[['card','카드'],['list','목록']].map(function(v){ return '<button type="button" data-v="'+v[0]+'"'+(MY_VIEW===v[0]?' class="on"':'')+'>'+v[1]+'</button>'; }).join('')+'<span class="my-vn">체결 '+(T.length-div)+'건'+(div?' · 배당 '+div+'건':'')+'</span></div>'+(T.length?'<div class="my-jump"></div>':'')+(MY_VIEW==='card'?myCardsHtml(T):myRowsHtml(T)))) myListBind(el);
 }
 function myListBind(el){                         // 체결 목록 누르기: 종목 이름 → 월봉 그래프(내 구매 빨간 점선·판매 파란 점선), 연·월 이동, 보기 바꾸기, 체결 지우기
   el.querySelectorAll('.lr[data-tid]').forEach(function(card){ var nm=card.querySelector('.my-cn'), box=card.querySelector('.lr-c'); if(!nm||!box) return;
     nm.onclick=function(){ var t=MY.filter(function(z){ return z.id===+card.dataset.tid; })[0]; if(t&&box.classList.toggle('open')) myChartOpen(box,t); }; });
-  onTap(el,'.my-jy button',function(b){ MYJ_Y=b.dataset.y; VIEW.list=false; renderMy(); });
-  onTap(el,'.my-jm button',function(b){                                          // 그 달 제목이 위쪽 띠와 연월 줄 바로 아래로 오게 밀기
-    var to=el.querySelector('.my-mh[data-ym="'+b.dataset.ym+'"]'), bar=$('topbar'), jump=el.querySelector('.my-jump'); if(!to) return;
-    window.scrollTo({top:to.getBoundingClientRect().top+window.pageYOffset-((bar?bar.offsetHeight:54)+(jump?jump.offsetHeight:36)+8),behavior:'smooth'}); });
+  myJumpDraw(el);
   onTap(el,'.my-vt button',function(b){ MY_VIEW=b.dataset.v; lsPut({jmyview:MY_VIEW}); VIEW.list=false; renderMy(); });
   onTap(el,'[data-del]',function(b){ var ids=myDivTwins(+b.dataset.del); if(myDropAsk('이 체결을 지울까요?',ids)) myDrop(ids); });
 }
@@ -3270,7 +3281,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='79ea4b80';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='e7ddfced';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
