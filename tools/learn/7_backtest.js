@@ -353,12 +353,26 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   };
   // 미국 LOC 주문은 한도(+5%) 값으로 주 수를 정함 → 그 배수(다른 주문은 1)
   const ordUp = (o, k) => T && !opt.firstDay && o.buy && o.buy.has(k) ? 1 + TM.LOC : 1;
+  // 시험 120(opt.onMiss): 첫날 밤 LOC를 놓친 미국 종목 h를 다음 거래일에 어떻게 할지. onMiss(h, k, holds) = undefined 지금처럼 같은 종목 다시 · 후보 목록(앞에서부터 1주라도 살 수 있는 것으로 바꿈, h 자신이 먼저면 다시, 끝까지 없으면 취소)
+  const swapMissed = (h, k) => {
+    const nt = h.us && h.px.nt && h.px.nt.get(k); if (!nt || h.px.buy.get(k) === nt[0]) return;
+    const list = opt.onMiss(h, k, holds), ckf = opt.coKeyFn || coKey; if (!list) return;
+    for (const { r, s } of list) {
+      if (r.y === h.y) return; if (holds.some(x => x !== h && (x.y === r.y || ckf(x.y) === ckf(r.y)))) continue;
+      const o = px(r.y), us = r.x[US] === 1, n2 = us && o.nt ? o.nt.get(k) : null, p = us ? n2 && n2[0] : o.m.get(k); if (!(p > 0)) continue;      // 미국은 첫날 밤 종가를 기준으로 둘째 밤부터, 한국은 다음 거래일 값(fillOrders의 later)
+      const sh = Math.floor(h.basis * (1 - (us ? usFee : C.kr.commission)) / (p * (us ? fxf(k) * (1 + TM.LOC) : 1))); if (sh < 1) continue;
+      const b = cur && cur.buys.find(x => x.y === h.y); if (b) Object.assign(b, { y: r.y, us, fx: us ? fxf(k) : null, px: p, score: s });
+      Object.assign(h, { px: o, y: r.y, us, etf: r.x[ETF] === 1, last: o.m.get(k), sh, sellK: null, buyPx: p, buyScore: s, buyFeats: r.x, ask: us ? TM.locFill(p, n2.slice(1), 'buy') : undefined, wait: !us }); return;
+    }
+    h.ask = null;
+  };
   // 이번 달 새 주문을 실제 체결로 바꿈(새 시점만): 미국은 그날 밤 LOC 값으로(끝내 안 되면 취소), 한국은 지금 쓸 수 있는 원화만큼 그날, 이번 달에 판 달러로 사는 몫은 다음 거래일 값으로
   const fillOrders = k => {
     const N1 = holds.filter(h => h.buyK === k && !h.paid), F = fxf(k); if (!T || !N1.length) return;
+    if (opt.onMiss) N1.forEach(h => swapMissed(h, k));
     let U = 0, plan = 0;
     for (const h of N1) {
-      cash += h.basis; h.paid = true; const up = ordUp(h.px, k), ask = up > 1 ? h.px.buy.get(k) : h.buyPx;
+      cash += h.basis; h.paid = true; const up = ordUp(h.px, k), ask = h.ask !== undefined ? h.ask : up > 1 ? h.px.buy.get(k) : h.buyPx;
       if (!h.us) { plan += h.basis; continue; }
       const one = ask === null ? Infinity : ask * F / (1 - usFee); h.sh = ask === null ? 0 : h.frac ? h.sh * h.buyPx * up / ask : Math.min(h.sh, Math.floor(h.basis / one + 1e-9));
       h.cost = h.sh ? h.sh * one : 0; U += h.cost; if (h.sh) h.buyPx = ask;
@@ -366,7 +380,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
     const D = usd * F; let krNow = opt.firstDay ? Infinity : Math.max(0, cash - D - Math.max(0, U - D) + Math.min(D - usNew * F, Math.max(0, D - U)));
     for (const h of N1) if (h.us) { h.basis = spend(true, h.cost, k); delete h.cost; }
     for (const h of N1) if (!h.us) {
-      const one = h.buyPx / (1 - C.kr.commission), all = h.sh, n1 = h.frac ? Math.min(all, krNow / one) : Math.min(all, Math.floor(krNow / one + 1e-9)), rest = all - n1; plan -= h.basis; krNow -= n1 * one;
+      const one = h.buyPx / (1 - C.kr.commission), all = h.sh, n1 = h.wait ? 0 : h.frac ? Math.min(all, krNow / one) : Math.min(all, Math.floor(krNow / one + 1e-9)), rest = all - n1; plan -= h.basis; krNow -= n1 * one;
       let cost = h.frac && !rest ? h.basis : n1 * one;
       if (rest > 0) { const p2 = nextPx(h, k), one2 = p2 / (1 - C.kr.commission), n2 = h.frac ? rest * one / one2 : Math.max(0, Math.min(rest, Math.floor((cash - plan - cost) / one2 + 1e-9))); h.later = { sh: n2, px: p2 }; h.sh = n1 + n2; cost += n2 * one2; if (h.sh) h.buyPx = (n1 * h.buyPx + n2 * p2) / h.sh; }
       h.basis = spend(false, cost, k);

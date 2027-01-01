@@ -59,15 +59,15 @@ function locFill(ref, nights, side) {
 let cal = null; try { cal = JSON.parse(fs.readFileSync(CAL)); } catch (e) {}
 const ON = !!cal && process.env.TIMING !== 'old';
 const fxD = new Map(); if (ON) for (const ym in cal) if (cal[ym][1]) fxD.set(mi(+ym), cal[ym][1]);   // 달 번호 → D의 환율
-// 월봉 종가 raw(Map: 달 번호 → 종가)에 새 시점을 얹음 → {m 확정가(판단), a 실제 달 종가(지난달 이평), buy·sell LOC 체결가, mk D 밤 종가(평가)}. 미국이 아니거나 자료가 없으면 null
+// 월봉 종가 raw(Map: 달 번호 → 종가)에 새 시점을 얹음 → {m 확정가(판단), a 실제 달 종가(지난달 이평), buy·sell LOC 체결가, mk D 밤 종가(평가), nt 밤마다 종가(시험 120)}. 미국이 아니거나 자료가 없으면 null
 // 일봉과 월봉의 조정 방식이 달라도 되게 비율로만 씀
 function usPx(y, raw) {
   if (!ON || !isUS(y)) return null; let L; try { L = JSON.parse(fs.readFileSync(fileOf(y))); } catch (e) { return null; } if (!L.length) return null;
-  const o = { m: new Map(raw), a: raw, buy: new Map(), sell: new Map(), mk: new Map() };
+  const o = { m: new Map(raw), a: raw, buy: new Map(), sell: new Map(), mk: new Map(), nt: new Map() };
   for (const [ym, c, conf, nights] of L) {
     const k = mi(ym), q = raw.get(k) / c; if (!(q > 0)) continue;
     o.m.set(k, conf * q); if (!nights.length) continue;
-    const b = locFill(conf, nights, 'buy'); o.buy.set(k, b === null ? null : b * q); o.sell.set(k, locFill(conf, nights, 'sell') * q); o.mk.set(k, nights[0] * q);
+    const b = locFill(conf, nights, 'buy'); o.buy.set(k, b === null ? null : b * q); o.sell.set(k, locFill(conf, nights, 'sell') * q); o.mk.set(k, nights[0] * q); o.nt.set(k, nights.map(v => v * q));
   }
   return o;
 }
