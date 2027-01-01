@@ -2342,7 +2342,7 @@ function myDivList(){                         // 모든 배당 [{…예상 것, 
 function myDivSum(ym){ return myDivList().reduce(function(s,e){ return s+(ym&&e.ym!==ym?0:e.amt); },0); }      // 세금 뺀 배당 합(ym을 주면 그 달 것만)
 /* 받을 배당(할 일처럼 체크) */
 function myDay(ago){ return new Date(Date.now()+324e5-(ago||0)*864e5).toISOString().slice(0,10); }      // 한국 날짜 'yyyy-mm-dd'(ago일 전)
-function myDivWhat(e){ var u=e.us; return +e.d.slice(5,7)+'월 '+ +e.d.slice(8)+'일 배당락'+(e.per==null?'':' · '+pgNum(+e.qty.toFixed(4))+'주 × '+(u?'$'+e.per:pgNum(e.per)+'원')+(e.tax?' − 세금 '+pgNum(e.tax)+'원':'')); }      // 어떻게 셈했나(배당 자료를 못 받았으면 날짜만)
+function myDivWhat(e,sep){ var u=e.us; return +e.d.slice(5,7)+'월 '+ +e.d.slice(8)+'일 배당락'+(e.per==null?'':(sep||' · ')+pgNum(+e.qty.toFixed(4))+'주 × '+(u?'$'+e.per:pgNum(e.per)+'원')+(e.tax?' − 세금 '+pgNum(e.tax)+'원':'')); }      // 어떻게 셈했나(배당 자료를 못 받았으면 날짜만). sep = 배당락과 셈 사이(체결 카드는 <br>로 줄을 나눔)
 function myDivRow(e){                         // 한 줄: 네모 · 이름과 셈 · 오른쪽 금액. 누르면 그 아래에 실제 입금액 칸
   var on=!!e.got, open=MYDIV_OPEN===e.ex;
   return '<div class="dv-r'+(on?' on':'')+'"><button type="button" class="dv-c" data-ex="'+esc(e.ex)+'" role="checkbox" aria-checked="'+on+'" aria-label="'+esc(e.name)+' 배당 받음">'+(on?'✓':'')+'</button><div class="dv-t"><b>'+esc(e.name)+'</b>'+usIn(e.us)+'<small>'+(on?esc(e.got.d)+' 받음'+(e.est==null?'':' · 예상 '+pgNum(e.est)+'원'):myDivWhat(e))+'</small></div><div class="dv-a">'+(on?'':'<small>예상</small> ')+'<b>'+won(e.amt)+'</b></div></div>'
@@ -2928,7 +2928,7 @@ function myCardsHtml(T,noHead){                  // 카드 보기: 매매일지 
     var ym=String(t.d).slice(0,7); if(ym!==cm){ cm=ym; if(!noHead) h+='<div class="my-mh" data-ym="'+ym+'">'+ym+'</div>'; }
     var nm='<span class="my-nm">'+esc(t.name||t.code)+'</span>'+(t.cur==='USD'?' <span class="lr-b">미국</span>':'')+myTradeChip(t), inf=MYINFO[t.id]||{}, det='', right='', sub='', cls='', kind='';
     var del='<button type="button" class="x my-xx" data-del="'+t.id+'" aria-label="삭제">삭제</button>';
-    if(t.side==='D'){ cls='div'; kind='배당'; right=(t.est?'<small>예상</small> ':'')+'+'+pgNum(Math.round(t.amt||0))+'원'; sub=''; if(t.est) del=''; det=t.est?myDivWhat(t.dv):esc(t.d)+' 받음'+(t.dv&&t.dv.per!=null?' · '+myDivWhat(t.dv):' · 세금 뺀 입금액'); }
+    if(t.side==='D'){ cls='div'; kind='배당'; right=(t.est?'<small>예상</small> ':'')+'+'+pgNum(Math.round(t.amt||0))+'원'; sub=''; if(t.est) del=''; det=t.est?myDivWhat(t.dv,'<br>'):esc(t.d)+' 받음'+(t.dv&&t.dv.per!=null?' · '+myDivWhat(t.dv,'<br>'):' · 세금 뺀 입금액'); }
     else {
       var a=myAmt(t), fee=t.fee||0, tax=t.tax||0, calc=pgNum(t.qty.toFixed(4))+'주 × '+myPxS(t)+(t.cur==='USD'?' × '+pgNum(Math.round(t.fx))+'원/$':'')+' = <b>'+won(a)+'</b>'+(fee||tax?'<br>수수료 '+pgNum(Math.round(fee))+'원'+(tax?' · 세금 '+pgNum(Math.round(tax))+'원':''):'');
       if(t.side==='B'){ cls='buy'; kind='구매'; right='−'+pgNum(Math.round(a+fee))+'원'; sub=inf.qty?'보유 '+pgNum(inf.qty.toFixed(4))+'주 · 평단 '+pgNum(Math.round(inf.avg))+'원':''; det=esc(t.d)+'<br>'+calc; }
@@ -3260,7 +3260,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='2237cfcf';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c651a083';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
