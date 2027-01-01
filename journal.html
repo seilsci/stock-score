@@ -455,7 +455,7 @@ h1{font-size:18px;margin:0 0 2px;font-weight:700}
 .rc-rt{display:flex;align-items:baseline;gap:10px;white-space:nowrap}.rc-pct{font-size:11.5px;font-weight:700;color:var(--acc)}
 .rc-r.clk{cursor:pointer}.rc-nm{font-weight:600}.my-rec .lr-c{padding:6px 0 10px}
 .rc-g{font-size:12px;font-weight:700;margin:10px 0 4px}.rc-g.s{color:var(--sell)}.rc-g.b{color:var(--buy)}.rc-g.w{color:var(--ma)}.rc-g.k{color:var(--mut)}
-.rc-r{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}.rc-r small{display:block;color:var(--mut);font-size:11.5px}.rc-r>div:first-child{flex:1 1 0;min-width:0}.rc-r>small{flex:0 0 100%}.rc-r>.rc-1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rc-r .rc-one{display:flex}.rc-one>span:first-child{flex:0 1 auto}.rc-fee{flex:1 1 0;min-width:0;height:1.6em;overflow:hidden}.rc-fee::before{content:'';display:inline-block;width:1px}.rc-fee>span{display:inline-block;white-space:nowrap}.rc-r b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.rc-r{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}.rc-r small{display:block;color:var(--mut);font-size:11.5px}.rc-r>div:first-child{flex:1 1 0;min-width:0}.rc-r>small{flex:0 0 100%}.rc-r>.rc-1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rc-1.cut{display:flex;align-items:baseline;gap:.3em}.rc-1.cut>*{flex:none}.rc-1.cut>.rc-nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.rc-r .rc-one{display:flex}.rc-one>span:first-child{flex:0 1 auto}.rc-fee{flex:1 1 0;min-width:0;height:1.6em;overflow:hidden}.rc-fee::before{content:'';display:inline-block;width:1px}.rc-fee>span{display:inline-block;white-space:nowrap}.rc-r b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .my-auto{font-style:normal;font-size:10.5px;font-weight:700;color:var(--acc);margin-left:6px}.my-form label>em.my-auto{position:absolute;right:2px;top:0}.my-form label{position:relative}
 .my-form.h{display:none}.my-sbt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.my-sync button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .my-sync{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--mut);margin:-2px 0 10px}.my-sync button{padding:4px 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap}
@@ -2667,8 +2667,8 @@ function myCashShow(now){                    // 내 현금 칸: 저장된 값(�
   b.textContent=CASHSIGN<0?'−':'+'; b.classList.toggle('neg',CASHSIGN<0);
 }
 function noSc(why){ return ' <span class="lr-sc no">-</span> <small style="display:inline">'+why+'</small>'; }      // 점수를 못 구한 종목의 칩과 까닭
-function recFit(host){                        // 추천 줄의 이름이 길어 '미국'이나 점수가 다음 줄로 가면 글자를 줄여 한 줄로(12.5 → 9.5px). 가려진 동안은 못 재므로 탭을 열 때도 부름
-  host.querySelectorAll('.rc-r>.rc-1').forEach(function(e){ if(!e.offsetWidth) return; e.style.fontSize=''; pgFit(e,.25,9.5); });
+function recFit(host){                        // 추천 줄의 이름이 길어 '미국'이나 점수가 다음 줄로 가면 글자를 줄여 한 줄로(12.5 → 9.5px). 그래도 넘치면 이름 끝만 …로(cut, 미국·점수는 다 보임). 가려진 동안은 못 재므로 탭을 열 때도 부름
+  host.querySelectorAll('.rc-r>.rc-1').forEach(function(e){ if(!e.offsetWidth) return; e.style.fontSize=''; e.classList.remove('cut'); pgFit(e,.25,9.5); if(e.scrollWidth>e.clientWidth) e.classList.add('cut'); });
 }
 function recNote(t){ return '<div class="rc-r"><div>'+t+'</div></div>'; }
 function recFold(id,cls,t,h){                 // 접어 두는 묶음: 제목 t만 보이고 누르면 줄 h가 펼쳐짐(2026-12-31 사용자 "계속 보유 아닌것만 표시", "체크한건 접어줘"). 펼쳤는지는 칸 id에 있는 것을 읽으므로 다시 그려도 보던 대로
@@ -3273,7 +3273,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='3e23ade5';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='14849a96';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

@@ -691,11 +691,11 @@ siteStats(function(S){                           // 글자 말고 막대 너비(
 </script>
 <script src="fab.js?v=1127m"></script>
 <script>
-// 글 안의 가운뎃점(·)을 앞 낱말에 붙임: 줄이 바뀔 때 다음 줄이 ·로 시작하지 않게(2027-01-01). 보이기 전에 한 번만
+// 글 안의 가운뎃점(·)을 앞 낱말에 붙임(띄운 것은 안 끊기는 빈칸으로, '원주·ADR'처럼 붙여 쓴 것은 폭 없는 이음표로): 줄이 바뀔 때 다음 줄이 ·로 시작하지 않게(2027-01-01). 보이기 전에 한 번만
 (function(){ var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null), n;
-  while((n=w.nextNode())) if(/[ \u00a0]·/.test(n.nodeValue)&&n.parentNode.nodeName!=='SCRIPT') n.nodeValue=n.nodeValue.replace(/[ \u00a0]+·[ \u00a0]+/g,'\u00a0· '); })();
+  while((n=w.nextNode())) if(n.nodeValue.indexOf('·')>=0&&n.parentNode.nodeName!=='SCRIPT') n.nodeValue=n.nodeValue.replace(/[ \u00a0]+·[ \u00a0]+/g,'\u00a0· ').replace(/([^\u00a0\u2060]|^)·/g,'$1\u2060·'); })();
 fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='02c713c1';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='5f017141';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
