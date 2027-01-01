@@ -1,6 +1,8 @@
 // 월별 첫 거래일 가격(시가·종가) 받기: 야후 일봉 → data/first/<종목>.json = [[YYYYMM, 시가, 종가], ...]
+//   미국 종목은 같은 답으로 새 매매 시점의 확정가·체결 밤 종가도(data/eom, 뜻은 timing.js)
 //   이미 받은 종목은 건너뜀(끊겨도 다시 돌리면 이어서). 이번 달까지 들어 있지 않고 20일 넘게 지난 파일은 새로 받음.
 const { fs, path, DATA, getJSON, pool } = require('./common');
+const TM = require('./timing');
 const list = JSON.parse(fs.readFileSync(path.join(DATA, 'lists.json')));
 const DIR = path.join(DATA, 'first'); fs.mkdirSync(DIR, { recursive: true });
 const file = y => path.join(DIR, y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json');
@@ -20,16 +22,17 @@ function firstDays(j) {
   return [...by.entries()].sort((a, b) => a[0] - b[0]).map(([ym, v]) => [ym, v.o, v.c]);
 }
 (async () => {
+  let cal = null; try { cal = await TM.calendar(); } catch (e) { console.log('※ 한국 거래일 달력을 못 받음(' + e.message + ') → 새 매매 시점 자료는 이번에 안 만듦'); }
   await pool(list, +process.env.CONC || 6, async s => {
     const f = file(s.y);
     if (fs.existsSync(f)) {
       let last = 0; try { const a = JSON.parse(fs.readFileSync(f)); last = a.length ? a[a.length - 1][0] : 0; } catch (e) {}
       const age = Date.now() - fs.statSync(f).mtimeMs;
-      if (last >= CUR || age < 20 * 86400000 || last === 0) { skip++; return; }   // 최신이거나, 최근에 받았거나, 자료 없음으로 표시된 종목
+      if (!(cal && TM.stale(s.y)) && (last >= CUR || age < 20 * 86400000 || last === 0)) { skip++; return; }   // 최신이거나, 최근에 받았거나, 자료 없음으로 표시된 종목
     }
     try {
       const j = await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(s.y)}?period1=${process.env.FD_P1 || 1199145600}&period2=${P2}&interval=1d`);
-      const m = firstDays(j);
+      const m = firstDays(j); if (cal && TM.isUS(s.y)) TM.saveRows(s.y, j, cal);
       fs.writeFileSync(f, JSON.stringify(m || []));
       m && m.length ? ok++ : none++;
     } catch (e) { fail++; }

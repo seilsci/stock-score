@@ -11,9 +11,9 @@ LOST=""   # 못 받아서 영향받는 것 목록
 if [ ! -f data/events.csv ] || [ ! -d data/raw2 ]; then say "바탕 자료(events·월봉)가 없어 stock_learn(run.sh --no-push)을 먼저 돌립니다(오래 걸림)"; bash ./run.sh --no-push || LOST="$LOST [바탕 자료 못 만듦: 모든 시험이 빠짐]"; fi
 # 2) 작은 바탕 자료: 지수 비교·금리·배당·첫날 가격·거시
 [ -f data/bench.json ] || { say "지수 비교 자료"; node 8b_bench.js >/dev/null 2>&1 || LOST="$LOST [지수 비교 자료: 지수·남는 현금 시험]"; }
-[ -f data/rates.json ] || { say "미국 금리"; node 2e_rates.js 2>&1 | tail -1 || LOST="$LOST [금리]"; }
+grep -q dgs10d data/rates.json 2>/dev/null || { say "미국 금리"; node 2e_rates.js 2>&1 | tail -1 || LOST="$LOST [금리]"; }
 [ -d data/div ] || { say "배당(처음이면 10분 안팎)"; node 2f_div.js 2>&1 | tail -1 || LOST="$LOST [배당: 새 규칙 시험]"; }
-[ -d data/first ] || { say "월별 첫날 가격"; node 2c_firstday.js 2>&1 | tail -1 || LOST="$LOST [첫날 가격]"; }
+{ [ -d data/first ] && [ -f data/eom/_cal.json ]; } || { say "월별 첫날 가격·매매 시점 값(미국 종목을 다시 받음, 처음이면 10~20분)"; node 2c_firstday.js 2>&1 | tail -1 || LOST="$LOST [첫날 가격]"; }
 [ -f data/macro.json ] || { say "거시 자료"; node 2b_macro.js 2>&1 | tail -1 || true; }
 # 3) 한국 수급: 거의 모든 현재 규칙 시험의 기준이 이 자료로 '같은 방향 수급 거르기'를 함 → 없으면 기준값이 달라지므로 가장 중요
 say "한국 수급 최근 달 채우기(네이버, 로그인 불필요, 이어받기)"; node 2m_flow_naver.js 2>&1 | tail -2
@@ -22,7 +22,7 @@ if [ ! -d data/krx_flow ] || [ -z "$(ls data/krx_flow 2>/dev/null | head -1)" ];
   if [ -z "$(ls data/krx_flow 2>/dev/null | head -1)" ]; then LOST="$LOST [★한국 수급 자료 없음(KRX_COOKIE 필요): 수급 거르기가 빠진 기준으로 돌아 숫자가 평소와 달라짐]"; fi
 fi
 # 4) 옛 기간 자료(2005~): 시험 44~47·62·75~80과 옛 기간 새 규칙 묶음
-if anyof 44 45 46 47 48 62 302 75 76 77 78 79 80 144 145 146 147; then [ -d data_2003 ] || { say "옛 기간 자료 data_2003 만들기(처음이면 오래 걸림)"; bash ./mk_data2003.sh >/dev/null 2>&1 || LOST="$LOST [data_2003 못 만듦: 옛 기간 시험 44~48·62·75~80]"; }; fi
+if anyof 44 45 46 47 48 62 302 75 76 77 78 79 80 144 145 146 147; then [ -f data_2003/eom/_cal.json ] || { say "옛 기간 자료 data_2003 만들기(처음이면 오래 걸림)"; bash ./mk_data2003.sh >/dev/null 2>&1 || LOST="$LOST [data_2003 못 만듦: 옛 기간 시험 44~48·62·75~80]"; }; fi
 # 4-1) 채권·금 ETF 월봉: 시험 116(코드 312)과 그 결과를 이어 쓰는 118 — data/etf나 data_2003/etf 가운데 하나만 있으면 됨
 if anyof 312 314 && [ ! -f data/etf/TLT.json ] && [ ! -f data_2003/etf/TLT.json ]; then say "채권·금 ETF 월봉(1분 안팎)"; node 2n_etf.js 2>&1 | tail -1; [ -n "$PREP_DRY" ] || [ -f data/etf/TLT.json ] || LOST="$LOST [채권·금 ETF: 시험 116의 채권·금 규칙이 건너뛰어짐]"; fi
 has 315 && [ ! -f data_1990/events.csv ] && say "시험 119는 옛 미국 자료(data_1990)를 그 묶음 앞에서 만듦(처음이면 20~30분)"

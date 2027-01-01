@@ -1,0 +1,68 @@
+// 매매 시점 시험(tools/learn/timing.js와 그것을 쓰는 백테스트): ① 규칙 셈 — 확정가·LOC 체결·달 넘김·이평·다시 받을 때 ② --sim: 가짜 자료로 백테스트를 돌려 장부만 보고 현금을 따로 다시 셈, TIMING=old는 새 자료가 없는 것과 같은 결과
+// 언제: timing.js·7_backtest.js의 사고파는 부분(simulate·fillOrders)을 고친 뒤(2027-01-01 사용자 "추천대로 주식 매매 시점 바꿔줘"로 시점을 바꾸며 만듦)
+// 쓰는 법: node tools/test/timing_test.js [--sim]   (바깥에 안 나감. ① 0.1초, ② 40초쯤) · 통과 기준: 마지막 줄 '모두 맞음'
+const fs = require('fs'), path = require('path'), os = require('os'), { spawn, execFileSync } = require('child_process');
+const ROOT = path.join(__dirname, '..', '..'), LEARN = path.join(ROOT, 'tools', 'learn'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'timing-'));
+let bad = 0; const ok = (nm, a, b) => { const x = JSON.stringify(a), y = JSON.stringify(b); if (x !== y) { bad++; console.log('✗ ' + nm + '\n   나온 값 ' + x + '\n   맞는 값 ' + y); } else console.log('✓ ' + nm); };
+const day = s => Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6)) / 1000 + 20 * 3600;
+// 야후 일봉 답 꼴(미국 시차 −5시간)
+const answer = L => ({ chart: { result: [{ meta: { gmtoffset: -18000 }, timestamp: L.map(x => day(String(x[0]))), indicators: { quote: [{ close: L.map(x => x[1]) }] } }] } });
+
+// ① 규칙 셈
+function rules() {
+  const D = path.join(TMP, 'u'), cal = { 202611: [20261130, 1400], 202612: [20261230, 1450] };
+  fs.mkdirSync(path.join(D, 'eom'), { recursive: true }); fs.writeFileSync(path.join(D, 'eom', '_cal.json'), JSON.stringify(cal)); process.env.DATA = D; delete process.env.TIMING;
+  const TM = require(path.join(LEARN, 'timing.js')), { locFill, closeAt } = TM;
+  ok('LOC 구매: 한도(+5%) 안이면 첫날 밤 종가', locFill(100, [105, 90], 'buy'), 105);
+  ok('LOC 구매: 넘으면 그 종가를 기준으로 다음 밤에', locFill(100, [106, 111, 120], 'buy'), 111);
+  ok('LOC 구매: 다섯 밤 모두 넘으면 취소', locFill(100, [106, 112, 118, 125, 132], 'buy'), null);
+  ok('LOC 판매: 한도(−5%) 밖이면 다음 밤에', locFill(100, [94, 90], 'sell'), 90);
+  ok('LOC 판매: 끝까지 밀리면 마지막 밤 종가', locFill(100, [94, 88, 82, 77, 72], 'sell'), 72);
+  const rows = TM.eomRows(answer([[20261127, 10], [20261130, 11], [20261201, 12], [20261229, 20], [20261230, 21], [20261231, 22], [20270104, 23], [20270105, 24], [20270106, 25]]), cal);
+  ok('확정가 = D 전날 종가, 체결 밤 = D부터 5거래일(해를 넘김)', rows, [[202611, 11, 10, [11, 12, 20, 21, 22]], [202612, 22, 20, [21, 22, 23, 24, 25]]]);
+  ok('그달 확정가가 없는(그달에 상장) 종목은 그달을 뺌', TM.eomRows(answer([[20261230, 21], [20261231, 22]]), cal), []);
+  fs.writeFileSync(path.join(D, 'eom', 'AAA.json'), JSON.stringify(rows));
+  const k = 2026 * 12 + 12, raw = new Map([[k - 1, 5.5], [k, 11]]), o = TM.usPx('AAA', raw);      // 월봉은 일봉의 절반 값(액면 조정이 다른 꼴)
+  ok('월봉에 비율로 얹음: 판단 10 · 실제 11 · 산 값 10.5 · 평가 10.5', [o.m.get(k), o.a.get(k), o.buy.get(k), o.mk.get(k)], [10, 11, 10.5, 10.5]);
+  ok('이평: 이번 달은 확정가, 지난달은 실제 달 종가', [closeAt(o, k, k), closeAt(o, k - 1, k)], [10, 5.5]);
+  ok('한국·지수·다른 나라는 그대로', [TM.usPx('005930.KS', raw), TM.usPx('^GSPC', raw), TM.isUS('BRK-B')], [null, null, true]);
+  ok('환율 = D의 값', TM.fxD.get(k), 1450);
+}
+
+// 가짜 자료에 매매 시점 값을 붙임(확정가 ±3%, 밤마다 ±2.5%·가끔 ±15%)
+function addEom(d) {
+  let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, rd = f => JSON.parse(fs.readFileSync(path.join(d, f))), cal = {};
+  for (let y = 2000; y <= 2100; y++) for (let m = 1; m <= 12; m++) cal[y * 100 + m] = [(y * 100 + m) * 100 + 28, Math.round((1000 + 300 * R()) * 100) / 100];
+  fs.mkdirSync(path.join(d, 'eom')); fs.writeFileSync(path.join(d, 'eom', '_cal.json'), JSON.stringify(cal));
+  for (const x of rd('lists.json')) {
+    if (!/^[A-Z0-9\-]+$/.test(x.y)) continue;
+    const o = rd('raw2/' + x.y + '.json').filter(q => q[4] > 0).map(q => { const conf = q[4] * (1 + (R() - .5) * .06), N = []; let v = conf; for (let i = 0; i < 5; i++) { v *= 1 + (R() - .5) * (R() < .1 ? .3 : .05); N.push(v); } return [q[0], q[4], conf, N]; });
+    fs.writeFileSync(path.join(d, 'eom', x.y + '.json'), JSON.stringify(o));
+  }
+  const r = rd('rates.json'); for (const k in r) if (r[k].dgs10 != null) r[k].dgs10d = r[k].dgs10 + (R() - .5) * .1; fs.writeFileSync(path.join(d, 'rates.json'), JSON.stringify(r));
+}
+// 백테스트 한 번(장부까지만)
+function backtest(d, env) {
+  const E = { ...process.env, DATA: d, BT_START: '2011', BT_START_YM: '201101', BENCH_FROM: '201101', FD_P1: '1136073600', SEEDS: '2', NODE_NO_WARNINGS: '1', ...env }; for (let i = 3; i <= 14; i++) E['STAGE' + i] = '0';
+  return new Promise(res => { let t = ''; const p = spawn('node', ['7_backtest.js'], { cwd: LEARN, env: E }); p.stdout.on('data', x => { t += x; }); p.stderr.on('data', x => { t += x; }); p.on('close', c => res({ c, t })); });
+}
+const ledger = d => JSON.parse(fs.readFileSync(path.join(d, 'ledger.json'))).months;
+// 장부 검산: 앞달 현금 + 달러의 환율 변동 + 입금 + 판 돈 + 배당 − 산 돈 − 세금 − 환전 비용 = 이달 현금, 달러는 현금보다 많을 수 없음
+function audit(M) {
+  let cash = 0, usd = 0, fx = 0, off = 0, over = 0, later = 0, us = 0, held = 0; const sum = (L, k) => L.reduce((t, x) => t + x[k], 0);
+  for (const ym of Object.keys(M).sort()) {
+    const m = M[ym], want = cash + (fx ? usd * (m.fx - fx) : 0) + m.dep + sum(m.sells, 'amt') + sum(m.divs, 'net') - sum(m.buys, 'amt') - m.tax - m.finTax - (m.fxFee || 0);
+    if (Math.abs(m.cash - want) > 60) { off++; if (off < 4) console.log('   ' + ym + ' 장부 ' + m.cash + ' · 다시 셈 ' + Math.round(want)); }
+    cash = m.cash; usd = m.usd || 0; fx = m.fx; if (usd * fx > cash + 60) over++; if (usd > 1) held++; m.buys.forEach(b => { if (b.later) later++; if (b.us) us++; });
+  }
+  return { off, over, used: later > 0 && us > 0 && held > 0 };
+}
+async function sim() {
+  const base = path.join(TMP, 'base'); fs.mkdirSync(base); execFileSync('tar', ['xzf', path.join(ROOT, 'tools/dev/fakedata.tgz'), '-C', base]);
+  const dir = n => { const d = path.join(TMP, n); fs.cpSync(path.join(base, 'd'), d, { recursive: true }); return d; }, a = dir('new'), b = dir('old'), c = dir('none'); addEom(a); addEom(b);
+  const r = await Promise.all([backtest(a, {}), backtest(b, { TIMING: 'old' }), backtest(c, {})]);
+  ok('백테스트 셋 모두 끝까지 돎', r.map(x => x.c), [0, 0, 0]); r.forEach(x => { if (x.c) console.log(x.t.slice(-600)); });
+  ok('새 시점 장부의 현금을 따로 셈한 것과 같음(달러·다음 날 산 한국 주식이 있는 장부)', audit(ledger(a)), { off: 0, over: 0, used: true });
+  ok('TIMING=old = 새 자료가 없을 때', ledger(b), ledger(c)) ;
+}
+(async () => { try { rules(); if (process.argv.includes('--sim')) await sim(); } catch (e) { bad++; console.log('✗ 오류 ' + (e.stack || e)); } finally { fs.rmSync(TMP, { recursive: true, force: true }); } console.log(bad ? `틀린 것 ${bad}` : '모두 맞음'); process.exit(bad ? 1 : 0); })();

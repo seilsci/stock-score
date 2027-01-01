@@ -37,7 +37,7 @@ for(const [seq,code,,...nm] of ord){
 }
 console.log('시험 | 코드 | 정적 점검 | 이름');rows.forEach(r=>console.log(r));
 // 공통 자료
-const common=['data/events.csv','data/bars.json','data/bench.json','data/lists.json','data/first','data/rates.json','data/divs.json'];
+const common=['data/events.csv','data/bars.json','data/bench.json','data/lists.json','data/first','data/eom/_cal.json','data/rates.json','data/divs.json'];
 console.log('\n공통 자료:');common.forEach(f=>console.log((has(f)?'✓ ':'✗ ')+f));
 ['3_build.js','7_backtest.js','ad9.js','eta.js','2z_india.js','mk_data1990.sh','mk_data2003.sh','2u_intl.js','2w_em.js','2x_more.js','2g_daily.js','2o_flow_daily.js','2h_short.js','2d_sec.js','2r_insider.js','2n_dart.js','2q_dart_issue.js','2t_dart_event.js','2p_kiwoom_short.js','2s_kiwoom_kr.js','2o_krx_short.js','2i_sic.js','2j_sp500.js','cmp86.js','2l_flow_naver.js'].forEach(f=>{if(!has(f))console.log('✗ 스크립트 없음: '+f)});
 console.log(`\n정적 점검 실패 ${bad}/${ord.length}`);process.exit(bad?1:0);

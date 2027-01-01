@@ -2,6 +2,7 @@
 // 매달 말 입금 → 그달 매수 신호 중 고른 종목에 균등 매수 → 월말 종가가 10이평 아래면 매도 → 현금은 다음 달 재투자
 // 연도별 수익률 = 그해 마지막 거래일(12월 월봉 종가) 기준 시간가중(입금액 영향 제외), 누적 = 곱
 const { fs, path, DATA, RAW, progress } = require('./common');
+const TM = require('./timing');                                       // 매매 시점(확정가·LOC 체결가·한국 마지막 거래일 환율)
 const { prep, z, fitRidge, score } = require('./ml');
 const { load, trainSet, trainSetL, modelDefs } = require('./data');
 const GBM = require('./gbm');
@@ -52,7 +53,8 @@ const EARLYC = new Map();
 function earlyPx(o, y, n) {
   const key = y + '|' + n; if (EARLYC.has(key)) return EARLYC.get(key);
   const D = dailyOf(y); let r = o;
-  if (D) { const m = new Map(o.m); D.month.forEach((rg, kk) => { const a = rg[1] - 1 - n, b = rg[1] - 1; if (a >= rg[0] && o.m.has(kk) && D.c[a] > 0 && D.c[b] > 0) m.set(kk, o.m.get(kk) * D.c[a] / D.c[b]); }); r = { ...o, m }; }
+  const raw = o.a || o.m;
+  if (D) { const m = new Map(raw); D.month.forEach((rg, kk) => { const a = rg[1] - 1 - n, b = rg[1] - 1; if (a >= rg[0] && raw.has(kk) && D.c[a] > 0 && D.c[b] > 0) m.set(kk, raw.get(kk) * D.c[a] / D.c[b]); }); r = { ...o, m, a: undefined, buy: undefined, sell: undefined, mk: undefined }; }
   EARLYC.set(key, r); return r;
 }
 // 그 종목이 그달에 준 배당(주당)
@@ -82,6 +84,7 @@ function px(y) {
   let o = PXC.get(y); if (o) return o;
   o = { m: new Map(), op: new Map(), hi: new Map(), lo: new Map(), vol: new Map(), lastK: 0, lastC: 0 };
   try { JSON.parse(fs.readFileSync(rawFile(y))).forEach(b => { if (b[4] > 0) { const k = mi(b[0]); o.m.set(k, b[4]); if (b[1] > 0) o.op.set(k, b[1]); if (b[2] > 0) o.hi.set(k, b[2]); if (b[3] > 0) o.lo.set(k, b[3]); if (b[5] > 0) o.vol.set(k, b[5]); if (k >= o.lastK) { o.lastK = k; o.lastC = b[4]; } } }); } catch (e) {}
+  if (TM.ON) Object.assign(o, TM.usPx(y, o.m));                       // 미국: m = 확정가, a = 실제 달 종가, buy·sell = LOC 체결가, mk = 그날 밤 종가
   PXC.set(y, o); return o;
 }
 let FX = {}; try { FX = JSON.parse(fs.readFileSync(path.join(DATA, 'fx.json'))); } catch (e) {}
@@ -89,6 +92,7 @@ const hasFx = Object.keys(FX).length > 0, fxC = new Map();
 // 그달 원/달러(없으면 앞 여덟 달 안에서 가장 가까운 것)
 function fx(k) {
   if (!hasFx) return 1; if (fxC.has(k)) return fxC.get(k);
+  if (TM.fxD.has(k)) { fxC.set(k, TM.fxD.get(k)); return fxC.get(k); }      // 새 시점: 한국 마지막 거래일의 환율
   let v = 1; for (let j = k; j > k - 8; j--) if (FX[ymOf(j)]) { v = FX[ymOf(j)]; break; }
   fxC.set(k, v); return v;
 }
@@ -108,18 +112,20 @@ function fdOpen(y, k) {
   if (!m) { m = new Map(); try { JSON.parse(fs.readFileSync(path.join(DATA, 'first', y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json'))).forEach(b => { if (b[1] > 0) m.set(mi(b[0]), b[1]); }); } catch (e) {} FDO.set(y, m); }
   return m.get(k);
 }
+// ── 새 매매 시점(timing.js, 2027-01-01 확정): 미국은 한국 마지막 거래일 아침 종가로 판단해 그날 밤 LOC, 한국은 그날 종가. 자료(data/eom)가 없거나 TIMING=old면 옛 시점 그대로
 const hash01 = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
-const maAtN = (o, k, n) => { let s = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; s += p; } return s / n; };
+const maAtN = (o, k, n) => { let s = 0; for (let j = k; j > k - n; j--) { const p = TM.closeAt(o, j, k); if (p === undefined) return null; s += p; } return s / n; };
 const FXFLAT = (() => { try { return fx(mi(START_Y * 100 + 1)); } catch (e) { return 1; } })();       // 환율 효과 빼기 시험: 시작 시점 환율로 고정
 const US = fi('us'), TURN = fi('turn'), ETF = fi('etf');
 const MAN = +process.env.MA_N || 10;                                  // 이동평균 길이(달), 3_build.js와 같게
-const ma10 = (o, k) => { let s = 0; for (let j = k; j > k - MAN; j--) { const p = o.m.get(j); if (p === undefined) return null; s += p; } return s / MAN; };
+const ma10 = (o, k) => { let s = 0; for (let j = k; j > k - MAN; j--) { const p = TM.closeAt(o, j, k); if (p === undefined) return null; s += p; } return s / MAN; };
 // 거시 지표 (ff_chg12 등) — ymOf(k) → ym 형태로 lookup
 let MACRO = {}; try { MACRO = JSON.parse(fs.readFileSync(path.join(DATA, 'macro.json'))); } catch (e) {}
 const ffChg12 = k => { const m = MACRO[ymOf(k)]; return m && m.ff_chg12 != null ? m.ff_chg12 : null; };
 // 일지·장부가 쓰는 금리 판단(2026-11-25 채택): 미국 국채 10년 금리(그 달 마지막 거래일 값)가 6개월 전 달말보다 높으면 "금리 상승 중" → 유예 없이 즉시 매도. data/rates.json(2e_rates.js)이 없으면 예전 규칙(기준금리 12개월 변화)으로 대신함
 let RATES_J = null; try { RATES_J = JSON.parse(fs.readFileSync(path.join(DATA, 'rates.json'))); } catch (e) { console.log('※ data/rates.json 없음(2e_rates.js): 금리 판단을 예전 규칙(기준금리 12개월 변화)으로 대신함'); }
-const rateJ = k => { if (!RATES_J) { const f = ffChg12(k); return f == null ? null : f > 0; } const a = (RATES_J[ymOf(k)] || {}).dgs10, b = (RATES_J[ymOf(k - 6)] || {}).dgs10; return a != null && b != null ? a > b : null; };
+const dgsAt = k => { const r = RATES_J[ymOf(k)] || {}; return TM.ON && r.dgs10d != null ? r.dgs10d : r.dgs10; };      // 그달 판단 때 알던 10년 금리(새 시점이면 한국 마지막 거래일 아침까지의 값)
+const rateJ = k => { if (!RATES_J) { const f = ffChg12(k); return f == null ? null : f > 0; } const a = dgsAt(k), b = (RATES_J[ymOf(k - 6)] || {}).dgs10; return a != null && b != null ? a > b : null; };
 const krChg12 = k => { const m = MACRO[ymOf(k)]; return m && m.kr_rate_chg12 != null && m.kr_rate_chg12 !== '' ? m.kr_rate_chg12 : null; };   // 한국 금리 12개월 변화(2b_macro.js, 없으면 null)
 
 // ── 시험 연도마다 "그때까지 알던 것"으로 학습 → 그해 모든 신호에 점수 (미래 정보 없음)
@@ -237,6 +243,8 @@ function coKey(y) {
 // ── 시뮬레이션
 function krTax(C, Y) { const t = C.kr.sell_tax, nm = x => x < 10000 ? x * 100 + 1 : x, yy = Y < 10000 ? Y * 100 + 12 : Y; let v = 0; Object.keys(t).map(Number).sort((a, b) => nm(a) - nm(b)).forEach(y => { if (nm(y) <= yy) v = t[y]; }); return v; }     // 키: 연도(YYYY, 그 해 1월부터) 또는 연월(YYYYMM, 그 달 말 매도부터). Y: 연도 또는 연월
 function simulate(pickFn, N, C, opt = {}, dep = DEP) {
+  const T = TM.ON;                                         // 새 매매 시점: 그달 안에 사고팔기가 끝나므로 '다음 달 첫날 체결'은 첫날을 일부러 보는 시험(fdKeep·fdOpen·fdPxFn)에서만 씀
+  if (T && opt.firstDay && !opt.fdKeep && !opt.fdOpen && !opt.fdPxFn) opt = { ...opt, firstDay: false };
   // opt.tp: 익절 배수 (종가 ≥ 매수가 × tp 이면 다음달 매도). opt.tpSame: true면 당월 즉시 매도.
   let cash = 0, holds = [], prevAfter = 0, deposits = 0; const rets = [], usGain = {}, krGain = {}, banUntil = new Map();
   const fxf = opt.fxFlat ? (() => FXFLAT) : fx;
@@ -246,17 +254,28 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   let cur = null;                                         // 지금 처리 중인 달의 장부
   // opt.live(손실 줄이기 시험 111~119, exp_loss.js): 그달 월말 값으로 본 계좌 — stNow().L = { k, items[{ h, p, v }], hv 보유 평가액, cash, asset, r 이번 달 수익률(입금 전), eq 시간가중 지수, dd 최고점 대비, sold·soldLoss 판 돈·손실로 판 돈, sells 판 수익률들, holds 살 때의 보유, bought·nb 산 돈·새로 산 종목 수, left 구매 뒤 남은 현금 }, stNow().H = 월 → 같은 것(지난달들까지)
   const LV = opt.live ? { cur: null, hist: new Map() } : null;
-  const usFee = C.us.commission + C.us.fx_spread, val = (h, k) => (h.deadK && k >= h.deadK) ? 0 : h.sh * h.last * (h.us ? fxf(k) : 1);
+  const usFee = C.us.commission + C.us.fx_spread, val = (h, k, p = h.last) => (h.deadK && k >= h.deadK) ? 0 : h.sh * p * (h.us ? fxf(k) : 1);
+  // 달러(새 시점만): cash는 원화로 친 모든 현금, usd는 그 안의 달러. 미국 주식을 판 돈은 달러로 남아 다음 미국 구매에 먼저 쓰고 모자란 만큼만 환전(환전 비용 fx_spread). usNew = 이번 달에 판 달러(한국 주식은 다음 거래일에야 살 수 있음), aside = 잠깐 빼 둔 현금(세금 몫 등)
+  const usSell = T ? C.us.commission : usFee; let usd = 0, usNew = 0, aside = 0;
+  const sellPx = (h, k) => { const p = T && h.us && !h.fixed && h.px.sell && h.px.sell.get(k); return p > 0 ? p : h.last; };      // 파는 값: 미국은 LOC 체결가(일봉 시험이 정한 값 h.fixed는 그대로)
+  const fit = k => {                                       // 원화가 모자라면 모자란 만큼 달러를 원화로 바꿈
+    const F = fxf(k), lack = usd * F - (cash + aside); if (!(lack > 0)) return;
+    const cost = Math.min(lack * C.us.fx_spread, Math.max(0, cash)); cash -= cost; if (cur) cur.fxFee = (cur.fxFee || 0) + cost; usd = Math.max(0, usd - (lack + cost) / F); usNew = Math.min(usNew, usd);
+  };
+  const spend = (us, a, k) => {                            // a원(수수료·환전 비용 모두 든 값)어치를 삼 → 실제로 쓴 돈. 미국은 가진 달러부터 쓰고 그만큼은 환전 비용이 없음
+    if (T && us) { const F = fxf(k), u = Math.min(usd * F, a); usd -= u / F; usNew = Math.min(usNew, usd); a -= u * C.us.fx_spread; }
+    cash -= a; if (T) fit(k); return a;
+  };
   const sellCash = (h, k, reason) => {                   // 한 종목을 팔아 현금으로: 수수료·거래세·(미국) 손익 기록
-    const v = val(h, k);
+    const sp = sellPx(h, k), v = val(h, k, sp);
     if (opt.banMonths && !h._part) banUntil.set(h.y, k + opt.banMonths);
     let got, taxR = 0, etfTx = 0;
-    if (h.us) { const pr = v * (1 - usFee), Y = yOfK(k); usGain[Y] = (usGain[Y] || 0) + pr - h.basis; got = pr; }
+    if (h.us) { const pr = v * (1 - usSell), Y = yOfK(k); usGain[Y] = (usGain[Y] || 0) + pr - h.basis; got = pr; if (T) { usd += pr / fxf(k); usNew += pr / fxf(k); } }
     else { taxR = (h.etf && C.kr.etf_exempt ? 0 : krTax(C, ymOf(k))); got = v * (1 - C.kr.commission - taxR); if (h.etf && C.kr.etf_gain_tax && etfTaxable(h.y)) { etfTx = Math.max(0, got - h.basis) * C.kr.etf_gain_tax; got -= etfTx; const Yf = yOfK(k); finInc[Yf] = (finInc[Yf] || 0) + etfTx / C.kr.etf_gain_tax; finWh[Yf] = (finWh[Yf] || 0) + etfTx; } if (opt.krGainTax) krGain[yOfK(k)] = (krGain[yOfK(k)] || 0) + got - h.basis; }
-    if (cur) cur.sells.push({ y: h.y, buyYm: h.buyYm, us: h.us, sh: h.sh, px: h.last, fx: h.us ? fxf(k) : null, gross: v,
-      feeRate: h.us ? usFee : C.kr.commission, fee: v * (h.us ? usFee : C.kr.commission), taxRate: taxR, tax: v * taxR, etfTax: etfTx,
+    if (cur) cur.sells.push({ y: h.y, buyYm: h.buyYm, us: h.us, sh: h.sh, px: sp, fx: h.us ? fxf(k) : null, gross: v,
+      feeRate: h.us ? usSell : C.kr.commission, fee: v * (h.us ? usSell : C.kr.commission), taxRate: taxR, tax: v * taxR, etfTax: etfTx,
       amt: got, basis: h.basis, ret: got / h.basis - 1, reason: reason || 'ma10' });
-    if (trades && h.buyYm) trades.push({ y: h.y, buyYm: h.buyYm, sellYm: ymOf(k), buyPx: h.buyPx, sellPx: h.last,
+    if (trades && h.buyYm) trades.push({ y: h.y, buyYm: h.buyYm, sellYm: ymOf(k), buyPx: h.buyPx, sellPx: sp,
       ret: got / h.basis - 1, score: h.buyScore, feats: h.buyFeats, reason: reason || 'ma10' });
     if (opt.splitN > 1) soldAt.set(k, (soldAt.get(k) || 0) + got);           // 나눠 넣기 시험: 그달 판 돈 기록
     if (LV && LV.cur) { LV.cur.sold += got; if (got < h.basis) LV.cur.soldLoss += got; LV.cur.sells.push(got / h.basis - 1); }
@@ -330,6 +349,34 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
     }
     return { set: new Map(), per: 0, held: 0 };
   };
+  // 미국 LOC 주문은 한도(+5%) 값으로 주 수를 정함 → 그 배수(다른 주문은 1)
+  const ordUp = (o, k) => T && !opt.firstDay && o.buy && o.buy.has(k) ? 1 + TM.LOC : 1;
+  const nextPx = (h, k) => { const p = fdPx(h.y, k + 1), hi = h.px.hi.get(k + 1), lo = h.px.lo.get(k + 1); return p > 0 && !(hi > 0 && p > hi * 1.03) && !(lo > 0 && p < lo * 0.97) ? p : h.buyPx; };      // 다음 한국 거래일(다음 달 첫날) 값. 자료가 없거나 안 맞으면 그날 값
+  // 이번 달 새 주문을 실제 체결로 바꿈(새 시점만): 미국은 그날 밤 LOC 값으로(끝내 안 되면 취소), 한국은 지금 쓸 수 있는 원화만큼 그날, 이번 달에 판 달러로 사는 몫은 다음 거래일 값으로
+  const fillOrders = k => {
+    const N1 = holds.filter(h => h.buyK === k && !h.paid), F = fxf(k); if (!T || !N1.length) return;
+    let U = 0, plan = 0;
+    for (const h of N1) {
+      cash += h.basis; h.paid = true; const up = ordUp(h.px, k), ask = up > 1 ? h.px.buy.get(k) : h.buyPx;
+      if (!h.us) { plan += h.basis; continue; }
+      const one = ask === null ? Infinity : ask * F / (1 - usFee); h.sh = ask === null ? 0 : h.frac ? h.sh * h.buyPx * up / ask : Math.min(h.sh, Math.floor(h.basis / one + 1e-9));
+      h.cost = h.sh ? h.sh * one : 0; U += h.cost; if (h.sh) h.buyPx = ask;
+    }
+    const D = usd * F; let krNow = opt.firstDay ? Infinity : Math.max(0, cash - D - Math.max(0, U - D) + Math.min(D - usNew * F, Math.max(0, D - U)));
+    for (const h of N1) if (h.us) { h.basis = spend(true, h.cost, k); delete h.cost; }
+    for (const h of N1) if (!h.us) {
+      const one = h.buyPx / (1 - C.kr.commission), all = h.sh, n1 = h.frac ? Math.min(all, krNow / one) : Math.min(all, Math.floor(krNow / one + 1e-9)), rest = all - n1; plan -= h.basis; krNow -= n1 * one;
+      let cost = h.frac && !rest ? h.basis : n1 * one;
+      if (rest > 0) { const p2 = nextPx(h, k), one2 = p2 / (1 - C.kr.commission), n2 = h.frac ? rest * one / one2 : Math.max(0, Math.min(rest, Math.floor((cash - plan - cost) / one2 + 1e-9))); h.later = { sh: n2, px: p2 }; h.sh = n1 + n2; cost += n2 * one2; if (h.sh) h.buyPx = (n1 * h.buyPx + n2 * p2) / h.sh; }
+      h.basis = spend(false, cost, k);
+    }
+    if (cur) cur.buys = cur.buys.filter(b => {
+      const h = N1.find(x => x.y === b.y); if (!h) return true; const gross = h.sh * h.buyPx * (h.us ? F : 1);
+      if (!h.sh) { cur.skipped.push({ y: b.y, us: b.us, px: b.px, pKrw: b.px * (b.us ? F : 1), per: b.amt }); return false; }
+      Object.assign(b, { sh: h.sh, px: h.buyPx, amt: h.basis, gross, fee: h.basis - gross, feeRate: 1 - gross / h.basis }, h.later ? { later: h.later } : {}); return true;
+    });
+    holds = holds.filter(h => h.sh > 0);
+  };
   const doBuys0 = (sigK, k, priceAt) => {      // sigK: 신호가 난 달, k: 체결하는 달, priceAt: 체결가(월말 종가 또는 다음 달 첫날 종가)
     // 보유 종목에 추가 매수(opt.addFrac: 현금의 몇 %를 보유 종목에, opt.addGroup: all 전체 · win 수익 중인 것만 · lose 손실 중인 것만). 대상에게 같은 금액씩, 정수 주만. 대상이 없거나 못 사는 돈은 아래 신규 매수로 감
     if (opt.addFrac > 0 && holds.length) {
@@ -347,13 +394,14 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
           const per = budget * e.w / wsum;
           const fee = e.h.us ? usFee : C.kr.commission, lots = Math.floor(Math.min(per, cash) * (1 - fee) / e.pk);
           if (lots < 1) continue;
-          const a = Math.min(lots * e.pk / (1 - fee), cash); e.h.sh += lots; e.h.basis += a; cash -= a;
+          const a = Math.min(lots * e.pk / (1 - fee), cash); e.h.sh += lots; e.h.basis += spend(e.h.us, a, k);
         }
       }
     }
     const picks = pickFn(ymOf(sigK));
     // opt.fill: 점수 순위대로 후보(opt.cand)를 보며 1주도 못 사는 종목은 건너뛰고 다음 순위를 산다. 종목 수가 N에 못 미치면 있는 종목끼리 현금을 나눔
-    const fill = !!(opt.fill && opt.cand), list = fill ? opt.cand(ymOf(sigK)) : picks;
+    const fill = !!(opt.fill && opt.cand), list0 = fill ? opt.cand(ymOf(sigK)) : picks;
+    const list = T && !opt.firstDay ? list0.filter(e => { if (e.cj !== undefined || e.brk !== undefined) return true; const o = px(e.r.y), ma = o.a && o.buy.has(k) ? ma10(o, k) : null; return !(ma && o.m.get(k) <= ma); }) : list0;      // 돌파한 달에 바로 사는 옛 방식: 미국은 확정가가 아직 이평 아래면(그 뒤 며칠에 돌파) 그때는 몰랐던 신호라 뺌
     if (list.length) {
       const NN = opt.nFn ? opt.nFn(ymOf(sigK), list, stNow()) : (N || picks.length);
       const per0 = cash / NN;
@@ -371,7 +419,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
           const o = px(r.y), p = priceAt(o, r); if (p === undefined || !(p > 0)) continue;
           if (opt.firstDay) { const hi = o.hi.get(k), lo = o.lo.get(k); if (hi > 0 && lo > 0 && (p > hi * 1.03 || p < lo * 0.97)) continue; }
           if (opt.candOk && !opt.candOk(r, o, p, k, holds, stE, E)) continue;       // 시험용: 이번 달 살 목록에서 뺌(돈은 다음 순위로)
-          const us = r.x[US] === 1; E.push({ y: r.y, pk: p * (us ? fxf(k) : 1), fee: us ? usFee : C.kr.commission, co: opt.oneCo !== false ? ck : undefined,
+          const us = r.x[US] === 1; E.push({ y: r.y, pk: p * (us ? fxf(k) : 1) * ordUp(o, k), fee: us ? usFee : C.kr.commission, co: opt.oneCo !== false ? ck : undefined,
             cap: opt.capFn ? opt.capFn(r, o, p, k, stE, holds) : undefined, mul: opt.mulFn ? opt.mulFn(r, k, stE) : undefined });
         }
         eqSel = eqSelect(E, cash, slots, lim);
@@ -396,7 +444,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         const us = r.x[US] === 1, fee = us ? usFee : C.kr.commission;
         if (opt.skipFn && opt.skipFn(r, o, p, k, holds)) continue;       // 시험용 건너뛰기 조건(종목 범위 제한 등)
         if (opt.mktCap) { let tot = 0, usv = 0; for (const hh of holds) { const v0 = val(hh, k); tot += v0; if (hh.us) usv += v0; } const sh0 = tot > 0 ? usv / tot : 0; if ((us && sh0 > opt.mktCap) || (!us && 1 - sh0 > opt.mktCap)) continue; }      // 한 시장이 보유의 mktCap을 넘으면 그 시장은 안 삼
-        const pKrw = p * (us ? fxf(k) : 1);                // 원화 환산 주가
+        const pKrw = p * (us ? fxf(k) : 1) * ordUp(o, k);      // 주문 한 주 값(원화). 미국 LOC는 한도 값
         // 주식 단위 제한(opt.lotSize): 미국은 소수점 허용, 한국은 1주 단위
         let sh, a;
         if (opt.lotSize && (!us || opt.lotAll)) {           // lotAll: 미국도 정수 주만(실제 주문 가능한 수량)
@@ -419,7 +467,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         const bScore = list[li].s ?? ((scored[kA].get(ymOf(sigK)) || []).find(e => e.r.y === r.y)?.s ?? 0);        // 후보 자신의 점수(확인 매수는 돌파 시점 점수)
         if (opt.oneCo !== false) pickedCo.add((opt.coKeyFn || coKey)(r.y));
         holds.push({ px: (opt.usEarly && us) ? earlyPx(o, r.y, opt.usEarly) : o, y: r.y, us, etf: r.x[ETF] === 1, last: p, basis: a, sh, sellK: r.exoff === null ? null : mi(r.ym) + r.exoff,
-          buyYm: ymOf(k), buyK: k, buyPx: p, buyScore: bScore, t2pend: !!opt.firstFrac,
+          buyYm: ymOf(k), buyK: k, buyPx: p, buyScore: bScore, t2pend: !!opt.firstFrac, frac: !(opt.lotSize && (!us || opt.lotAll)),
           deadK: (opt.delistP && hash01(r.y + '|' + (opt.delistSeed || 1) + '|' + k) < opt.delistP) ? k + 1 + Math.floor(hash01(r.y + '#' + k) * 36) : 0,
           buyFeats: r.x });
         if (cur) { cur.buys.push({ y: r.y, us, sh, px: p, fx: us ? fxf(k) : null, amt: a, gross: a * (1 - fee), fee: a * fee, feeRate: fee, score: bScore }); cur.order.push(r.y); }
@@ -429,7 +477,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         const mine = holds.filter(h => h.buyK === k && eqSel.set.has(h.y));
         for (let g = 0; g < 500; g++) {
           let best = null, bg = -Infinity;
-          for (const h of mine) { const fee = h.us ? usFee : C.kr.commission, a1 = h.buyPx * (h.us ? fxf(k) : 1) / (1 - fee), e = eqSel.set.get(h.y); if (cash - eqSel.held >= a1 && h.basis + a1 <= e.top && e.amt - h.basis > bg) { bg = e.amt - h.basis; best = { h, a1, fee }; } }
+          for (const h of mine) { const fee = h.us ? usFee : C.kr.commission, a1 = h.buyPx * (h.us ? fxf(k) : 1) * ordUp(h.px, k) / (1 - fee), e = eqSel.set.get(h.y); if (cash - eqSel.held >= a1 && h.basis + a1 <= e.top && e.amt - h.basis > bg) { bg = e.amt - h.basis; best = { h, a1, fee }; } }
           if (!best) break;
           best.h.sh += 1; best.h.basis += best.a1; cash -= best.a1;
           if (cur) { const b = cur.buys.find(x => x.y === best.h.y); if (b) { b.sh += 1; b.amt += best.a1; b.gross += best.a1 * (1 - best.fee); b.fee += best.a1 * best.fee; } }
@@ -441,13 +489,14 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         while (moved && guard++ < 500) {
           moved = false; const spent = mine.reduce((t, h) => t + h.basis, 0) || 1;
           for (const h of mine) {
-            const fee = h.us ? usFee : C.kr.commission, pK = h.buyPx * (h.us ? fxf(k) : 1), a1 = pK / (1 - fee);
+            const fee = h.us ? usFee : C.kr.commission, pK = h.buyPx * (h.us ? fxf(k) : 1) * ordUp(h.px, k), a1 = pK / (1 - fee);
             if (cash < a1) continue; if (cap < 1 && (h.basis + a1) / (spent + a1) > cap) continue;
             h.sh += 1; h.basis += a1; cash -= a1; moved = true;
             if (cur) { const b = cur.buys.find(x => x.y === h.y); if (b) { b.sh += 1; b.amt += a1; b.gross += a1 * (1 - fee); b.fee += a1 * fee; } }
           }
         }
       }
+      fillOrders(k);
     } else if (holds.length && cash > 0) {
       // 매수 신호 없을 때: 보유 종목에 균등 추가 매수 (reinvest 변형용 — simulate 호출 시 reinvest:true 옵션)
       if (opt.reinvest) {
@@ -455,39 +504,41 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         for (const h of holds) {
           const p = h.px.m.get(k); if (!p) continue;
           const a = Math.min(per, cash), fee = h.us ? usFee : C.kr.commission;
-          h.sh += a * (1 - fee) / (p * (h.us ? fxf(k) : 1)); h.basis += a; cash -= a;
+          h.sh += a * (1 - fee) / (p * (h.us ? fxf(k) : 1)); h.basis += spend(h.us, a, k);
         }
       }
     }
   };
   const buyMore = (h, k, krw) => {                         // 이미 가진 종목을 krw원까지 더 삼(정수 주, 월말 종가). 쓴 돈을 돌려줌
     const fee = h.us ? usFee : C.kr.commission, pk = h.last * (h.us ? fxf(k) : 1), n = pk > 0 ? Math.floor(Math.min(krw, cash) * (1 - fee) / pk) : 0; if (n < 1) return 0;
-    const a = Math.min(n * pk / (1 - fee), cash); h.sh += n; h.basis += a; cash -= a; return a;
+    const a = spend(h.us, Math.min(n * pk / (1 - fee), cash), k); h.sh += n; h.basis += a; return a;
   };
   const doBuys = (sigK, k, priceAt) => {                   // 시험용 바깥 틀: 그달 쉬기(buyBlock) · 늦게 사기(buyDelay) · 현금 일부 남기기(cashKeep) · 새 종목을 사고 남은 돈 쓰기(afterBuy)
     if (LV) { let hv = 0; for (const h of holds) hv += val(h, k); Object.assign(LV.cur, { cash, hv, asset: cash + hv, holds }); }      // 판매·입금·세금까지 끝난 값
     if (opt.buyBlock && opt.buyBlock(k, ymOf(sigK), stNow())) return;
     if (opt.buyDelay) sigK -= opt.buyDelay;
-    const kc = cash * (opt.cashKeepFn ? Math.max(0, Math.min(1, opt.cashKeepFn(k, stNow()) || 0)) : (opt.cashKeep || 0)); cash -= kc;
-    const kl = opt.splitN > 1 ? Math.min(Math.max(0, cash), lockedAt(k)) : 0; cash -= kl;      // 나눠 넣기: 아직 차례가 안 된 매도 대금은 이번 구매에 안 씀
+    const kc = cash * (opt.cashKeepFn ? Math.max(0, Math.min(1, opt.cashKeepFn(k, stNow()) || 0)) : (opt.cashKeep || 0)); cash -= kc; aside += kc;
+    const kl = opt.splitN > 1 ? Math.min(Math.max(0, cash), lockedAt(k)) : 0; cash -= kl; aside += kl;      // 나눠 넣기: 아직 차례가 안 된 매도 대금은 이번 구매에 안 씀
     const c0 = cash;
-    try { doBuys0(sigK, k, priceAt); if (opt.afterBuy) opt.afterBuy(k, { holds, cash: () => cash, more: (h, krw) => buyMore(h, k, krw), st: stNow() }); } finally { if (LV) { LV.cur.bought = c0 - cash; LV.cur.nb = holds.filter(h => h.buyK === k).length; } cash += kc + kl; }
+    try { doBuys0(sigK, k, priceAt); if (opt.afterBuy) opt.afterBuy(k, { holds, cash: () => cash, more: (h, krw) => buyMore(h, k, krw), st: stNow() }); } finally { if (LV) { LV.cur.bought = c0 - cash; LV.cur.nb = holds.filter(h => h.buyK === k).length; } cash += kc + kl; aside -= kc + kl; }
   };
   let pend = null, fdMiss = 0, tlhN = 0, taxTotal = 0, finTaxTotal = 0, coSkipN = 0, divTotal = 0, taxShortN = 0, taxShortAmt = 0, presellN = 0, presellAmt = 0; const finInc = {};
   let eqIdx = 1, eqPeak = 1; const eqHist = [], cfs = [];               // 시험용 상태: 전략 수익곡선(시간가중)·최고점·현금흐름
   const stNow = () => { const n = rets.length; let r12 = 1; for (let i = Math.max(0, n - 12); i < n; i++) r12 *= 1 + rets[i].r; const L = opt.eqMaN || 10, a = eqHist.slice(-L), ma = a.length >= L ? a.reduce((s, x) => s + x, 0) / L : null; const rr12 = rets.slice(-12).map(x => x.r), mu12 = rr12.length ? rr12.reduce((s, x) => s + x, 0) / rr12.length : 0, vol12 = rr12.length >= 6 ? Math.sqrt(rr12.reduce((s, x) => s + (x - mu12) ** 2, 0) / rr12.length) * Math.sqrt(12) : null; const st = { dd: eqIdx / eqPeak - 1, ret12: r12 - 1, nM: n, vol12, eqBelow: ma != null && eqIdx < ma, eqIdx, eqHist }; if (LV) { st.L = LV.cur; st.H = LV.hist; } return st; };
   for (let k = START; k <= END; k++) {
     cur = led ? { k, dep, sells: [], buys: [], skipped: [], order: [], tax: 0, divs: [] } : null;
+    if (T) { if (k > START) cash += usd * (fxf(k) - fxf(k - 1)); usNew = 0; }      // 가진 달러를 이달 환율로 다시 셈
     if (opt.cashRateFn && k > START) cash += cash * Math.max(0, opt.cashRateFn(k) || 0) / 12;
     if (opt.cashRetIdleFn && k > START) {                                       // 3층 구조: 자산의 thr 비율까지와 아직 안 낸 세금 몫은 현금으로 두고, 그 위로 오래 놀리는 현금만 채권·금 등에 넣음(그 달 수익률 ret)
       const q = opt.cashRetIdleFn(k, stNow()); if (q && q.ret) { let hv0 = 0; for (const h of holds) hv0 += val(h, k); const cy = yOfK(k); let unp = 0; for (const y of new Set([...Object.keys(usGain), ...Object.keys(finInc)])) if (+y !== cy || !opt.taxMay) unp += dueTax(+y);
         const idle = Math.max(0, cash - (q.thr || 0) * (cash + hv0) - unp); cash += idle * q.ret; } }
     if (opt.cashRetFn && k > START) cash *= 1 + (opt.cashRetFn(k, stNow()) || 0);                              // 놀고 있는 현금을 지수에 넣어 둠(그 달 지수 수익률)
-    if (opt.sellFd) { const nk = []; for (const h of holds) { if (h.pendK != null && h.pendK <= k) { const pf = fdPx(h.y, k); if (pf > 0) h.last = pf; cash += sellCash(h, k, h.pendReason); } else nk.push(h); } holds = nk; }      // 미룬 판매를 이달 첫날 종가에 실행          // 현금 이자(월 단위, 세금 제외): 놀고 있는 현금에 연 이율/12를 더함
+    if (T) fit(k);
+    if (opt.sellFd) { const nk = []; for (const h of holds) { if (h.pendK != null && h.pendK <= k) { const pf = fdPx(h.y, k); if (pf > 0) { h.last = pf; h.fixed = true; } cash += sellCash(h, k, h.pendReason); } else nk.push(h); } holds = nk; }      // 미룬 판매를 이달 첫날 종가에 실행          // 현금 이자(월 단위, 세금 제외): 놀고 있는 현금에 연 이율/12를 더함
     if (opt.firstDay && k > START) {                                              // 지난달 신호 → 이번 달 첫날 종가에 체결(입금·세금 처리 전 현금)
       // 12월 첫날 구매: 그해 11월까지 실현한 미국 주식 이익에 나올 양도세를 미리 떼어 두고 남은 돈으로 산다(12월 말에 세금이 모자라 보유 종목을 억지로 팔지 않게). opt.taxReserve=false면 예전 방식
       const TXM = opt.taxMay ? 4 : 11, rsv = (opt.taxReserve !== false && (k - 1) % 12 === TXM) ? Math.min(Math.max(0, cash), dueTax(opt.taxMay ? yOfK(k) - 1 : yOfK(k))) : 0;      // opt.taxMay: 실제 납부 시기(다음 해 5월)에 맞춤 — 5월 첫날 구매 때 전년도 양도세 몫을 떼어 둠
-      cash -= rsv; doBuys(k - 1, k, (o, r) => (opt.fdPxFn ? (opt.fdPxFn(r.y, k) || fdPx(r.y, k)) : opt.fdOpen ? fdOpen(r.y, k) : fdPx(r.y, k))); cash += rsv;
+      cash -= rsv; aside += rsv; doBuys(k - 1, k, (o, r) => (opt.fdPxFn ? (opt.fdPxFn(r.y, k) || fdPx(r.y, k)) : opt.fdOpen ? fdOpen(r.y, k) : fdPx(r.y, k))); cash += rsv; aside -= rsv;
     }
     if (LV) {
       const items = holds.map(h => { const q = h.px.m.get(k), p = q !== undefined ? q : h.last; return { h, p, v: h.deadK && k >= h.deadK ? 0 : h.sh * p * (h.us ? fxf(k) : 1) }; });
@@ -500,13 +551,13 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       const p = h.px.m.get(k); if (p !== undefined) h.last = p;
       if (opt.divFn && !(opt.divSkipBuy && h.buyK === k)) {                       // 배당 시험: 그달 배당락이 있는 보유 종목의 배당을 (세후) 현금으로 받음 — 다음 달 구매에 재투자됨
         const d = opt.divFn(h.y, k);
-        if (d > 0) { const gross = h.sh * d * (h.us ? fxf(k) : 1), dtx = gross * (h.us ? (opt.divTaxUS || 0) : (opt.divTaxKR || 0)), net = gross - dtx; cash += net; divTotal += net; finInc[yOfK(k)] = (finInc[yOfK(k)] || 0) + gross; finWh[yOfK(k)] = (finWh[yOfK(k)] || 0) + dtx;      // 배당(세후)을 받고, 금융소득(배당+해외형 ETF 차익) 연 합계에 세전 금액을 더함
+        if (d > 0) { const gross = h.sh * d * (h.us ? fxf(k) : 1), dtx = gross * (h.us ? (opt.divTaxUS || 0) : (opt.divTaxKR || 0)), net = gross - dtx; cash += net; if (T && h.us) usd += net / fxf(k); divTotal += net; finInc[yOfK(k)] = (finInc[yOfK(k)] || 0) + gross; finWh[yOfK(k)] = (finWh[yOfK(k)] || 0) + dtx;      // 배당(세후)을 받고, 금융소득(배당+해외형 ETF 차익) 연 합계에 세전 금액을 더함
           if (cur) cur.divs.push({ y: h.y, us: h.us, sh: h.sh, per: d, gross, tax: dtx, net }); }
       }
       h.peak = Math.max(h.peak || h.buyPx || 0, h.last || 0);
       if (h.pendK != null) { if (h.pendK <= k && !opt.sellFd) { cash += sellCash(h, k, h.pendReason); continue; } keep.push(h); continue; }
       if (opt.decideEvery && (k - START) % opt.decideEvery !== 0) { keep.push(h); continue; }               // 시험용: N개월에 한 번만 판매 판단
-      if (opt.dailyFn) { const dr = opt.dailyFn(h, k); if (dr) { h.last = dr.px; if (dl(h, k, dr.rs)) { keep.push(h); continue; } cash += sellCash(h, k, dr.rs); continue; } }   // 일봉 판단(시험): 그달 안에서 일 단위 조건이 걸리면 그날 값으로 판매
+      if (opt.dailyFn) { const dr = opt.dailyFn(h, k); if (dr) { h.last = dr.px; h.fixed = true; if (dl(h, k, dr.rs)) { keep.push(h); continue; } cash += sellCash(h, k, dr.rs); continue; } }   // 일봉 판단(시험): 그달 안에서 일 단위 조건이 걸리면 그날 값으로 판매
       if (opt.skipBuyMonth && h.buyK === k) { keep.push(h); continue; }      // 산 달 말에는 판매 판단을 하지 않음(첫날 구매 방식에서 사자마자 파는 것을 막는 변형)
       if (!opt.grace && h.sellK !== null && h.sellK <= k) { if (dl(h, k, 'ma10')) { keep.push(h); continue; } cash += sellCash(h, k, 'ma10'); continue; }
       // 손절: 종가가 매수가 대비 opt.sl 비율 이하로 하락 시 즉시 매도
@@ -591,7 +642,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       while (holds.length && dueTax(Yp) - cash > 0) {
         let best = null, bp = null; for (const h of holds) { const p = pri(h); if (!bp || p[0] < bp[0] || (p[0] === bp[0] && (p[1] < bp[1] || (p[1] === bp[1] && p[2] < bp[2])))) { best = h; bp = p; } }
         // 필요한 만큼만 판다: n주를 팔았을 때 (그 이익에 붙는 세금까지 계산해) 현금이 세금 이상이 되는 가장 작은 n(정수 주). 다 팔아도 모자라면 전부 팔고 다음 종목으로
-        const perGot = best.us ? best.last * fxf(k) * (1 - usFee) : best.last * (1 - C.kr.commission - ((best.etf && C.kr.etf_exempt) ? 0 : krTax(C, ymOf(k)))), gPer = (best.us && !opt.taxMay) ? perGot - best.basis / best.sh : 0;      // taxMay면 지금 파는 이익은 올해 몫이라 전년도 세금에 영향 없음
+        const perGot = best.us ? sellPx(best, k) * fxf(k) * (1 - usSell) : best.last * (1 - C.kr.commission - ((best.etf && C.kr.etf_exempt) ? 0 : krTax(C, ymOf(k)))), gPer = (best.us && !opt.taxMay) ? perGot - best.basis / best.sh : 0;      // taxMay면 지금 파는 이익은 올해 몫이라 전년도 세금에 영향 없음
         const ok = n => cash + n * perGot >= C.us.cg_tax_rate * Math.max(0, (usGain[Yp] || 0) + n * gPer - C.us.cg_exemption_krw) + finExtra(Yp);
         let lo = 1, hi = Math.ceil(best.sh); while (lo < hi) { const mid = (lo + hi) >> 1; if (ok(mid)) hi = mid; else lo = mid + 1; }
         const n = Math.min(lo, best.sh);
@@ -602,7 +653,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
     let depK = (opt.depEvery ? ((k - START) % opt.depEvery === 0 ? dep * opt.depEvery : 0) : dep) + (opt.lump && k === START ? opt.lump : 0);
     if (opt.depFn) { let hv0 = 0; for (const h of holds) hv0 += val(h, k); depK = opt.depFn(k, stM, dep, cash + hv0, depK) || 0; }       // 시험용: 입금액을 상태에 따라(성장·낙폭 때 2배·가치평균·인출(음수))
     cfs.push([k, -depK]);
-    if (depK < 0) { const need = -depK; if (cash >= need) cash -= need; else { let hv1 = 0; for (const h of holds) hv1 += val(h, k); const f = hv1 > 0 ? Math.min(1, (need - cash) / hv1) : 0; for (const h of holds) { h.sh *= 1 - f; h.basis *= 1 - f; } cash = Math.max(0, cash - need); } }
+    if (depK < 0) { const need = -depK; if (cash >= need) cash -= need; else { let hv1 = 0; for (const h of holds) hv1 += val(h, k); const f = hv1 > 0 ? Math.min(1, (need - cash) / hv1) : 0; for (const h of holds) { h.sh *= 1 - f; h.basis *= 1 - f; } cash = Math.max(0, cash - need); if (!cash) usd = usNew = 0; } if (T) fit(k); }
     else cash += depK;
     if (depK > 0) deposits++;                            // 입금을 먼저 받는다: 12월에는 이 돈으로 양도세를 먼저 내고 남은 돈으로 산다
     if ((k - 1) % 12 === (opt.taxMay ? 4 : 11)) {       // 12월 말(opt.taxMay면 다음 해 5월 말): 미국 주식 실현 손익에 양도세(기본공제 후)를 냄
@@ -610,35 +661,38 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
       if (cur) { cur.tax = tax - fx2; cur.finTax = fx2; }
       if (tax > 0) {
         if (cash >= tax) cash -= tax;
-        else { taxShortN++; taxShortAmt += tax - cash; let hv = 0; for (const h of holds) hv += val(h, k); const f = hv > 0 ? Math.min(1, (tax - cash) / hv) : 0; for (const h of holds) h.sh *= 1 - f; cash = 0; }
+        else { taxShortN++; taxShortAmt += tax - cash; let hv = 0; for (const h of holds) hv += val(h, k); const f = hv > 0 ? Math.min(1, (tax - cash) / hv) : 0; for (const h of holds) h.sh *= 1 - f; cash = 0; usd = usNew = 0; }
+        if (T) fit(k);
       }
     }
     // (입금은 위에서 이미 받음)
     if (opt.firstFrac) for (const h of holds) if (h.t2pend && h.buyK === k) {              // 분할 매수 둘째 몫: 산 달 말에도 10이평 위면 같은 금액 더 삼
       h.t2pend = false; const ma2 = ma10(h.px, k);
-      if (ma2 && h.last > ma2) { const fee2 = h.us ? usFee : C.kr.commission, pk2 = h.last * (h.us ? fxf(k) : 1), lots2 = Math.floor(Math.min(h.basis, cash) * (1 - fee2) / pk2); if (lots2 >= 1) { const a2 = lots2 * pk2 / (1 - fee2); h.sh += lots2; h.basis += a2; cash -= a2; } }
+      if (ma2 && h.last > ma2) { const fee2 = h.us ? usFee : C.kr.commission, pk2 = h.last * (h.us ? fxf(k) : 1), lots2 = Math.floor(Math.min(h.basis, cash) * (1 - fee2) / pk2); if (lots2 >= 1) { const a2 = lots2 * pk2 / (1 - fee2); h.sh += lots2; h.basis += spend(h.us, a2, k); } }
     }
     if (opt.addFn) for (const h of holds) {                                      // 시험용: 불타기·물타기 — addFn(h,k,st)이 처음 산 금액의 몇 배를 더 살지 돌려줌(월말 종가, 현금 안에서)
       if (h.buyK === k) continue; const f = opt.addFn(h, k, stM); if (!(f > 0) || !(cash > 0) || !(h.last > 0)) continue;
       if (!h.b0) h.b0 = h.basis; const fee2 = h.us ? usFee : C.kr.commission, pk2 = h.last * (h.us ? fxf(k) : 1), lots2 = Math.floor(Math.min(h.b0 * f, cash) * (1 - fee2) / pk2);
-      if (lots2 >= 1) { const cost = lots2 * pk2 / (1 - fee2); h.sh += lots2; h.basis += cost; cash -= cost; }
+      if (lots2 >= 1) { const cost = spend(h.us, lots2 * pk2 / (1 - fee2), k); h.sh += lots2; h.basis += cost; }
     }
     if (!opt.firstDay) {                                  // 같은 날 구매: 양도세 몫을 미리 확보한 달(taxMay면 4월 말, 아니면 11월 말)에는 그 몫을 떼어 두고 남은 돈(= 새 입금)으로만 산다 → 미리 판 돈이 구매에 쓰여 세금 낼 때 모자라는 일을 막음
       const rsvS = (opt.taxPresell && opt.taxReserve !== false && (k - 1) % 12 === (opt.taxMay ? 3 : 10)) ? Math.min(Math.max(0, cash), dueTax(opt.taxMay ? yOfK(k) - 1 : yOfK(k))) : 0;
-      cash -= rsvS; doBuys(k, k, (o) => o.m.get(k)); cash += rsvS;
+      cash -= rsvS; if (T && rsvS > 0) fit(k); aside += rsvS;      // 세금 몫은 이때 원화로 바꿔 둠(낼 때까지의 환율에 안 흔들리게)
+      doBuys(k, k, (o) => o.m.get(k)); cash += rsvS; aside -= rsvS;
     }
     else pend = k;
+    if (T) for (const h of holds) { const p = h.us && h.px.mk && h.px.mk.get(k); if (p > 0) h.last = p; }      // 월말 평가: 미국은 그날 밤 종가
     let after = cash; for (const h of holds) after += val(h, k);
     if (LV) LV.cur.left = cash;
     if (prevAfter > 0) { const rr = (after - depK) / prevAfter - 1; rets.push({ k, r: rr }); eqIdx *= 1 + rr; eqPeak = Math.max(eqPeak, eqIdx); eqHist.push(eqIdx); }
     prevAfter = after;
-    if (led) led.set(ymOf(k), Object.assign(cur, { cash, holdVal: after - cash, fx: fxf(k), finYtd: finInc[yOfK(k)] || 0 }));
+    if (led) led.set(ymOf(k), Object.assign(cur, { cash, usd, holdVal: after - cash, fx: fxf(k), finYtd: finInc[yOfK(k)] || 0 }));
     // 보유 스냅샷 (opt.log)
     if (snapshots) snapshots.set(ymOf(k), holds.map(h => ({ y: h.y, buyYm: h.buyYm, buyPx: h.buyPx, curPx: h.last, basis: h.basis, sh: h.sh, score: h.buyScore, feats: h.buyFeats })));
   }
   if (opt.firstDay && pend !== null) { cur = null; doBuys(pend, mi(CUR), (o, r) => fdPx(r.y, mi(CUR))); }   // 이번 달 첫날 체결분은 장부에 안 넣음(아직 진행 중인 달)   // 마지막 신호의 체결(이번 달 첫날)
   // 현재(진행 중인 달): 가장 최근 종가로 평가. 올해 이미 실현한 미국 손익의 세금은 미리 뺌
-  const kNow = mi(CUR), curY = Math.floor(CUR / 100);
+  const kNow = mi(CUR), curY = Math.floor(CUR / 100); cash += usd * (fxf(kNow) - fxf(END));
   holds.forEach(h => { h.last = h.px.lastK >= END ? h.px.lastC : h.last; });
   let hv = 0; for (const h of holds) hv += val(h, kNow);
   const unpaidTax = Object.keys(usGain).reduce((t, y) => t + usTax(+y), 0) + Object.keys(finInc).reduce((t, y) => t + finExtra(+y), 0);      // 아직 안 낸 해(올해, taxMay면 5월 전의 작년 몫 포함)의 세금
@@ -1021,7 +1075,7 @@ progress('백테스트', 1); process.stdout.write('\n');
 
 // ── 보고서
 const pc = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%', won = x => Math.round(x / 10000).toLocaleString() + '만';
-const out = [], log = s => out.push(s);
+const out = [], log = s => out.push(TM.ON ? String(s).replace('첫날 체결', '마지막 거래일 체결') : s);
 const nDep = R[0].s.dep / DEP, k1 = C1.kr, u1 = C1.us;
 log(`# 월 ${DEP / 10000}만원 적립 투자 시뮬레이션 (${new Date().toISOString().slice(0, 10)})`);
 log(`- 첫 입금 ${START_Y - 1}-12 말부터 매달 말 입금(총 ${nDep}회, 투입 ${won(R[0].s.dep)}원) → 그달 매수 신호 중 고른 종목에 균등 매수 → 월말 종가가 10이평 이하면 매도 → 현금은 다음 달 재투자`);
@@ -1086,7 +1140,7 @@ const FD = { rows: [], miss: 0, paired: [] };
   cfg.forEach(([nm, cand], i) => {
     progress('체결가정', i / 4);
     const a = summ(simulate(ym => cand(ym).slice(0, 4), 4, C1, { ...CMP_OPT, cand }));
-    const sf = simulate(ym => cand(ym).slice(0, 4), 4, C1, { ...CMP_OPT, cand, firstDay: true }); FD.miss += sf.fdMiss;
+    const sf = simulate(ym => cand(ym).slice(0, 4), 4, C1, { ...CMP_OPT, cand, firstDay: true, fdKeep: true }); FD.miss += sf.fdMiss;
     FD.rows.push({ nm: nm + ' 점수 상위 4', a, b: summ(sf) });
   });
   progress('체결가정', 3 / 4);
@@ -1094,7 +1148,7 @@ const FD = { rows: [], miss: 0, paired: [] };
   for (let sd = 1; sd <= FD_SEEDS; sd++) {
     const fl = ym => { const a = [...(byYm.get(ym) || [])], r = rng(sd * 7 + (ym % 997)); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const m1 = summ(simulate(ym => fl(ym).slice(0, 4), 4, C1, { ...CMP_OPT, cand: fl }));
-    const m2 = summ(simulate(ym => fl(ym).slice(0, 4), 4, C1, { ...CMP_OPT, cand: fl, firstDay: true }));
+    const m2 = summ(simulate(ym => fl(ym).slice(0, 4), 4, C1, { ...CMP_OPT, cand: fl, firstDay: true, fdKeep: true }));
     me.push(m1.cagr); fdl.push(m2.cagr); dl.push(m2.cagr - m1.cagr);
   }
   FD.paired = { me: me.sort((x, y) => x - y), fd: fdl.sort((x, y) => x - y), d: dl.sort((x, y) => x - y) };
@@ -1200,7 +1254,7 @@ if (process.env.STAGE3 !== '0') {
   const early = YEARS_ALL.filter(y => y <= 2019), late = YEARS_ALL.filter(y => y > 2019);
   function evalMap(map, skip) {
     const get = ym => (skip && skip.has(ym)) ? [] : (map.get(ym) || []);
-    const run = (cand, entry) => summ(simulate(ym => cand(ym).slice(0, 4), 4, C1, { ...CMP_OPT, cand, firstDay: entry === 'fd' }));
+    const run = (cand, entry) => summ(simulate(ym => cand(ym).slice(0, 4), 4, C1, { ...CMP_OPT, cand, firstDay: entry === 'fd', fdKeep: true }));
     const kr = ym => get(ym).filter(e => e.r.x[US] === 0), us = ym => get(ym).filter(e => e.r.x[US] === 1);
     const a = run(get, 'fd');
     return { fd: a, me: run(get, 'me'), kr: run(kr, 'fd'), us: run(us, 'fd'), ic: icOf(map), early: cagrOver(a.yearly, early), late: cagrOver(a.yearly, late) };
@@ -1428,7 +1482,7 @@ const AD3 = { rows: null };
 if (process.env.STAGE9 !== '0') {
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
   const B = +process.env.AD3_HALVES || 8, topL9 = ym => scored[kA].get(ym) || [];
-  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
+  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = TM.closeAt(o, j, k); if (p === undefined) return null; t += p; } return t / n; };
   const AL = {
     '종가>5>10>20이평': (o, k) => { const c = o.m.get(k), a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20); return c != null && a != null && b != null && d != null && c > a && a > b && b > d; },
     '5>10>20이평': (o, k) => { const a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20); return a != null && b != null && d != null && a > b && b > d; },
@@ -1448,7 +1502,7 @@ const AD4 = { rows: null };
 if (process.env.STAGE10 !== '0') {
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
   const B = +process.env.AD4_HALVES || 8, topL10 = ym => scored[kA].get(ym) || [];
-  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
+  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = TM.closeAt(o, j, k); if (p === undefined) return null; t += p; } return t / n; };
   const AL = {
     '종가>5>10>20이평': (o, k) => { const c = o.m.get(k), a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20); return (c != null && a != null && b != null && d != null) ? (c > a && a > b && b > d) : null; },
     '5>10>20이평': (o, k) => { const a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20); return (a != null && b != null && d != null) ? (a > b && b > d) : null; },
@@ -1475,7 +1529,7 @@ const AD5 = { rows: null };
 if (process.env.STAGE11 !== '0') {
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
   const B = +process.env.AD5_HALVES || 8, topL11 = ym => scored[kA].get(ym) || [];
-  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
+  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = TM.closeAt(o, j, k); if (p === undefined) return null; t += p; } return t / n; };
   const al = (o, k) => { const a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20); return (a != null && b != null && d != null) ? (a > b && b > d) : null; };
   const alOK = (o, k) => al(o, k) === true;
   const V = [['V0 지금 판매 규칙, 추가 매수 없음', {}], ['V1 정배열 아니면 바로 판매 + 정배열 전부 100% 추가 매수', { alignExit: al, alignArm: false, addFrac: 1, addGroup: 'all', addAlign: alOK }],
@@ -1492,7 +1546,7 @@ const AD6 = { rows: null };
 if (process.env.STAGE12 !== '0') {
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
   const B = +process.env.AD6_HALVES || 8, topL12 = ym => scored[kA].get(ym) || [];
-  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
+  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = TM.closeAt(o, j, k); if (p === undefined) return null; t += p; } return t / n; };
   const al = (o, k) => { const a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20); return (a != null && b != null && d != null) ? (a > b && b > d) : null; };
   const alOK = (o, k) => al(o, k) === true;
   const trigOf = (r, thr, needAlign) => {                            // 이 돌파 신호가 처음으로 "문턱 이상 + (정배열)"이 되는 달(월 인덱스), 없으면 null
@@ -1529,7 +1583,7 @@ const AD7 = { sec: null };
 if (process.env.STAGE13 !== '0') {
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
   const B = +process.env.AD7_HALVES || 8;
-  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
+  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = TM.closeAt(o, j, k); if (p === undefined) return null; t += p; } return t / n; };
   const AL = {
     '종가>5>10>20이평': (o, k) => { const c = o.m.get(k), a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20); return (c != null && a != null && b != null && d != null) ? (c > a && a > b && b > d) : null; },
     '5>10>20이평': (o, k) => { const a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20); return (a != null && b != null && d != null) ? (a > b && b > d) : null; },
@@ -1589,7 +1643,7 @@ const AD8 = { sec: null };
 if (process.env.STAGE14 !== '0') {
   const hash = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
   const B = +process.env.AD8_HALVES || 8, iVol = fi('volat12');
-  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
+  const maAt = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = TM.closeAt(o, j, k); if (p === undefined) return null; t += p; } return t / n; };
   const alignMode = (mode, o, k) => {                                // 정배열 변형(튜닝 시험용): full = 5>10>20(현재), s5_10 = 5>10만, p20 = 5>10 이고 종가>20이평, none = 안 봄
     const a = maAt(o, k, 5), b = maAt(o, k, 10), d = maAt(o, k, 20), c = o.m.get(k);
     if (mode === 'none') return true;
@@ -1600,7 +1654,7 @@ if (process.env.STAGE14 !== '0') {
   };
   let RT14 = null; try { RT14 = JSON.parse(fs.readFileSync(path.join(DATA, 'rates.json'))); } catch (e) {}
   const rtk = k => (RT14 && RT14[ymOf(k)]) || {};
-  const chg = (key, m) => k => { const a = rtk(k)[key], b = rtk(k - m)[key]; return a != null && b != null ? a > b : null; };
+  const chg = (key, m) => k => { const a = key === 'dgs10' && RATES_J ? dgsAt(k) : rtk(k)[key], b = rtk(k - m)[key]; return a != null && b != null ? a > b : null; };
   const RULE0 = { tp: 2, grace: 2, rate: true };                     // 지금 규칙
   // 풀 만들기: 돌파 신호 → (가상 포지션이 팔리기 전에) 처음으로 "가상 수익 ≥ 문턱 + 정배열"인 달에 후보. 문턱 = thr 또는 volK × 12개월 변동성
   const poolCache = new Map();
@@ -1634,7 +1688,7 @@ if (process.env.STAGE14 !== '0') {
     m.forEach(a => a.sort((x, y) => y.s - x.s)); poolCache.set(key, m); return m;
   };
   const REALX = process.env.AD9_REAL === '1' ? { taxMay: true, finTax: true, taxPresell: true, divFn: divOf, divTaxUS: 0.15, divTaxKR: 0.154 } : {};      // 새 규칙으로 다시(exp.sh 100번대): 양도세 5월 납부·4월 말 미리 확보·세후 배당(번호별 시험이 따로 정한 옵션이 우선)
-  const simOpt = (rule, extra) => ({ lotSize: true, lotAll: true, fill: true, firstDay: true, ...REALX, ...(rule.tp ? { tpTrail: rule.tp } : {}), ...(rule.grace ? { grace: rule.grace, graceRate: !!rule.rate } : {}), ...(rule.rateFn ? { rateFn: rule.rateFn, graceRate: true } : {}), ...(rule.revFn ? { revFn: rule.revFn } : {}), ...extra });
+  const simOpt = (rule, extra) => ({ lotSize: true, lotAll: true, fill: true, firstDay: !TM.ON || !!(extra && (extra.fdKeep || extra.fdOpen || extra.fdPxFn)), ...REALX, ...(rule.tp ? { tpTrail: rule.tp } : {}), ...(rule.grace ? { grace: rule.grace, graceRate: !!rule.rate } : {}), ...(rule.rateFn ? { rateFn: rule.rateFn, graceRate: true } : {}), ...(rule.revFn ? { revFn: rule.revFn } : {}), ...extra });
   const run14 = (v, filt) => {
     let cand = v.cand; if (filt) cand = ym => v.cand(ym).filter(filt);
     const o = simOpt(v.rule || RULE0, v.o || {}), N = v.N || 4;
@@ -2215,7 +2269,7 @@ fs.writeFileSync(path.join(DATA, 'backtest.txt'), out.join('\n') + '\n');
 progress('매매일지', 0);
 const JOURNAL_STRAT = process.env.JOURNAL_STRAT || 'confirm', CONF_THR = +process.env.CONF_THR || 0.1;
 const JOURNAL_FD = JOURNAL_STRAT === 'confirm' && process.env.JOURNAL_FD === '1';   // 체결 시점: 기본 = 같은 날(말일 종가에 판매하고 바로 구매, 2026-11-30 사용자 선택). JOURNAL_FD=1 이면 예전 방식(다음 달 첫날 종가 구매)
-const maAtJ = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = o.m.get(j); if (p === undefined) return null; t += p; } return t / n; };
+const maAtJ = (o, k, n) => { let t = 0; for (let j = k; j > k - n; j--) { const p = TM.closeAt(o, j, k); if (p === undefined) return null; t += p; } return t / n; };
 const alignJ = (o, k) => { const a = maAtJ(o, k, 5), b = maAtJ(o, k, 10), d = maAtJ(o, k, 20); return (a != null && b != null && d != null) ? (a > b && b > d) : null; };
 const NO2X = process.env.JOURNAL_NO2X !== '0';                       // 2026-12-01 사용자 지적: 확인 달 종가가 이미 10이평의 2배 이상인 종목은 사지 않음(묶음 73: 성적 변화 없음, 논리 정리). 끄려면 JOURNAL_NO2X=0
 const NO6 = process.env.JOURNAL_NO6 !== '0';                         // 2026-12-01 묶음 74: 한국 후보는 확인 달 종가가 실제 판매 기준(6이평) 아래면 후보에서 뺌(매수 대상이면서 유예 대상이 되는 틈 제거, +24.4→+25.7%). 끄려면 JOURNAL_NO6=0
@@ -2294,12 +2348,12 @@ progress('매매일지', 1); process.stdout.write('\n');
   const candsOf = (ymKey, k) => jCand(ymKey).slice(0, CAND_N).map(e => { const o = px(e.r.y), p = JOURNAL_FD ? (fdPx(e.r.y, k + 1) ?? undefined) : o.m.get(k); return p === undefined ? null : { y: e.r.y, name: nm(e.r.y), us: e.r.x[US] === 1, etf: e.r.x[ETF] === 1, px: p, score: +e.s.toFixed(4), brk: e.brk || null }; }).filter(Boolean);   // confirm이면 px = 다음 달 첫날 종가(그 달 말에 확정된 후보를 다음 달 첫날 삼)
   for (const [ym, m] of (journalSim.ledger || new Map())) {
     months[ym] = {
-      dep: m.dep, tax: r0(m.tax), finTax: r0(m.finTax || 0), cash: r0(m.cash), holdVal: r0(m.holdVal), fx: +m.fx.toFixed(2),
+      dep: m.dep, tax: r0(m.tax), finTax: r0(m.finTax || 0), cash: r0(m.cash), holdVal: r0(m.holdVal), ...(m.usd ? { usd: +m.usd.toFixed(2) } : {}), ...(m.fxFee ? { fxFee: r0(m.fxFee) } : {}), fx: +m.fx.toFixed(2),
       divs: (m.divs || []).map(x => ({ y: x.y, name: nm(x.y), us: x.us, sh: x.sh, per: +x.per.toPrecision(5), gross: r0(x.gross), tax: r0(x.tax), net: r0(x.net) })), finYtd: r0(m.finYtd || 0),   // 받은 배당(세후)·세금, 올해 금융소득(배당+해외형 ETF 차익) 누적
       rateUp: rateJ(m.k) === true,                    // 그달 기준금리 상승 중(판매 유예를 건너뛰는 조건): 시작 시점을 바꿔 다시 계산할 때 판매 시점을 구하는 데 씀
       cands: candsOf(ym, m.k),                            // 그달 점수 상위 후보 12개: 못 사면 다음 순위로 채우는 계산(시작 시점 바꾸기)에 씀
       buys: m.buys.map(x => ({ y: x.y, name: nm(x.y), us: x.us, sh: x.sh, px: x.px, amt: r0(x.amt), gross: r0(x.gross), fee: r0(x.fee), feeRate: x.feeRate,
-        fxUsed: x.fx == null ? null : +x.fx.toFixed(2), score: +x.score.toFixed(4) })),
+        fxUsed: x.fx == null ? null : +x.fx.toFixed(2), score: +x.score.toFixed(4), ...(x.later ? { later: x.later } : {}) })),
       sells: m.sells.map(x => ({ y: x.y, name: nm(x.y), us: x.us, sh: x.sh, px: x.px, amt: r0(x.amt), basis: r0(x.basis), gross: r0(x.gross), fee: r0(x.fee),
         feeRate: x.feeRate, tax: r0(x.tax), taxRate: x.taxRate, etfTax: r0(x.etfTax || 0), fxUsed: x.fx == null ? null : +x.fx.toFixed(2), ret: +x.ret.toFixed(4), reason: x.reason, buyYm: x.buyYm })),
       skipped: m.skipped.map(x => ({ y: x.y, name: nm(x.y), us: x.us, px: x.px, one: r0(x.pKrw), per: r0(x.per) })),

@@ -9,10 +9,11 @@ try {
     if (!fs.existsSync(path.join(D, 'raw2', s.y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json'))) need++;
   });
 } catch (e) { need = 9999; }
-let needFd = 0;
+let needFd = 0;                                    // 첫날 가격이나 새 매매 시점 자료(data/eom, timing.js)를 받아야 할 종목 수
 try {
+  const TM = require('./timing');
   JSON.parse(fs.readFileSync(path.join(D, 'lists.json'))).forEach(s => {
-    if (!fs.existsSync(path.join(D, 'first', s.y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json'))) needFd++;
+    if (!fs.existsSync(path.join(D, 'first', s.y.replace(/[^A-Za-z0-9.\-]/g, '_') + '.json')) || TM.stale(s.y)) needFd++;
   });
 } catch (e) { needFd = 9999; }
 const names = ['build', 'train', 'explore', 'check', 'backtest'];

@@ -11,6 +11,7 @@ function build(c, which) {
   const want = String(which).split(',').map(s => s.trim());
   const on = n => want.includes('all') || want.includes(String(n));
   const pc = x => (x >= 0 ? '+' : '') + (x * 100).toFixed(1) + '%';
+  const TM = require('./timing'), SIG = TM.ON ? 0 : 1;                      // 산 달에서 신호가 난 달까지 거슬러 갈 달 수(새 매매 시점은 같은 달, 옛 시점은 다음 달 첫날에 사서 1)
   const X = {}; ['gap', 'below', 'high24', 'c_ma60', 'upwick', 'prev_fail', 'ret12', 'idx_ret12', 'volat12', 'ret3', 'slope1'].forEach(n => { X[n] = fi(n); });
 
   // ── 공통 도구
@@ -508,7 +509,7 @@ function build(c, which) {
     const mkDaily = (cfg) => (h, k) => {
       const D = dailyOf(h.y); if (!D) { return null; }
       const rg = D.month.get(k); if (!rg) return null;
-      const mc = h.px.m.get(k), lastC = D.c[rg[1] - 1];
+      const mc = (h.px.a || h.px.m).get(k), lastC = D.c[rg[1] - 1];
       if (mc && Math.abs(lastC / mc - 1) > 0.03) { if (!h.dBadK || h.dBadK !== k) { h.dBadK = k; miss++; } return null; }
       const St = h.dS || (h.dS = { peak: h.buyPx || 0, below: 0 });
       used++;
@@ -619,7 +620,7 @@ function build(c, which) {
       log('방식                       구간                    거래 수   이긴 거래   평균 수익   중앙값');
       V.filter(v => String(v.sec).startsWith('17-기준')).forEach(v => safe('17 구간', () => {
         const sm = simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(v.rule, v.o || {}), cand: v.cand, log: true }, DEP), by = { '없음(한국·자료 없음)': [], '상위 20%': [], '중상(50~80%)': [], '중하(20~50%)': [], '하위 20%': [] };
-        (sm.trades || []).filter(t => t.ret != null && t.buyYm).forEach(t => { const p = shPct(t.y, mi(t.buyYm) - 1); (p == null ? by['없음(한국·자료 없음)'] : p >= 0.8 ? by['상위 20%'] : p >= 0.5 ? by['중상(50~80%)'] : p >= 0.2 ? by['중하(20~50%)'] : by['하위 20%']).push(t.ret); });
+        (sm.trades || []).filter(t => t.ret != null && t.buyYm).forEach(t => { const p = shPct(t.y, mi(t.buyYm) - SIG); (p == null ? by['없음(한국·자료 없음)'] : p >= 0.8 ? by['상위 20%'] : p >= 0.5 ? by['중상(50~80%)'] : p >= 0.2 ? by['중하(20~50%)'] : by['하위 20%']).push(t.ret); });
         Object.entries(by).forEach(([nm, a]) => log(`${v.name.slice(0, 22).padEnd(22)} ${nm.padEnd(22)} ${String(a.length).padStart(6)}   ${a.length ? (a.filter(x => x > 0).length / a.length * 100).toFixed(0).padStart(5) + '%' : '    -'}   ${a.length ? pc(mean(a)).padStart(8) : '       -'}   ${a.length ? pc(pctl(a, 0.5)).padStart(7) : '      -'}`));
       }));
     }
@@ -903,7 +904,7 @@ function build(c, which) {
     X('E 업종', '그달 후보가 가장 많이 몰린 업종 먼저(업종 쏠림 우선)', {}, {}, m => wrap(m, a => { const cnt = new Map(); a.forEach(e => { const g = sicG(e.r.y); if (g) cnt.set(g, (cnt.get(g) || 0) + 1); }); return [...a].map((e, i) => [e, i]).sort((x, y) => ((cnt.get(sicG(y[0].r.y)) || 0) - (cnt.get(sicG(x[0].r.y)) || 0)) || x[1] - y[1]).map(x => x[0]); }));
     X('F 가격·환율', '1주 가격 1천원 미만(한국)·5달러 미만(미국) 제외', {}, { skipFn: (r, o, p) => p < (isKR(r.y) ? 1000 : 5) });
     X('F 가격·환율', '원/달러가 1,400원을 넘으면 미국 신규 매수 쉼', {}, { skipFn: (r, o, p, k) => !isKR(r.y) && fx(k) > 1400 });
-    X('F 가격·환율', '구매 첫날 −5% 넘게 갭 하락하면 건너뜀', {}, { skipFn: (r, o, p, k) => { const b2 = o.m.get(k - 1); return b2 > 0 && p / b2 - 1 < -0.05; } });
+    X('F 가격·환율', '구매 첫날 −5% 넘게 갭 하락하면 건너뜀', {}, { firstDay: true, fdKeep: true, skipFn: (r, o, p, k) => { const b2 = o.m.get(k - 1); return b2 > 0 && p / b2 - 1 < -0.05; } });
     X('F 가격·환율', '확인 문턱을 종목 변동성에 맞춤(1×월 변동성, 5~30%)', { ck: 'f4', thrFn: r => Math.max(0.05, Math.min(0.3, 1 * (r.x[VOLAT] || 0.1))) });
     X('F 가격·환율', '확인 문턱 1.5×월 변동성(5~30%)', { ck: 'f4b', thrFn: r => Math.max(0.05, Math.min(0.3, 1.5 * (r.x[VOLAT] || 0.1))) });
     X('F 가격·환율', '확인 문턱을 금리 국면별로(금리 상승 중 15%, 아니면 10%)', { ck: 'f5', thrFn: r => (rateJ(mi(r.ym)) === true ? 0.15 : 0.1) });
@@ -1445,7 +1446,7 @@ function build(c, which) {
             const ra = simulate(ym => cd(ym).slice(0, 4), 4, C1, { ...o4, cand: cd }).rets.filter(x => !x.partial).map(x => x.r); rnd.push(cagrOf(ra)); rdd.push(mddOf(ra));
           }
           const tr = g.c3 ? cagrOf(simulate(ym => g.c3(ym).slice(0, 4), 4, C1, { ...o4, cand: g.c3 }).rets.filter(x => !x.partial).map(x => x.r)) : null;
-          const ic = cg(ks.map(k => iRet(g.isym, k))), ec = cg(ks.map(k => ewRet(g.mks, k))), cm = ks.filter(k => g.c1(ymOf(k - 1)).length > 0).length, nt = (sm.trades || []).filter(t => t.buyYm).length;
+          const ic = cg(ks.map(k => iRet(g.isym, k))), ec = cg(ks.map(k => ewRet(g.mks, k))), cm = ks.filter(k => g.c1(ymOf(k - SIG)).length > 0).length, nt = (sm.trades || []).filter(t => t.buyYm).length;
           const med = pctl(rnd, 0.5), beat = rnd.filter(v => st >= v).length;
           R.push({ g, st, med, ic, ec, tr, dd: mddOf(arr), ddMed: pctl(rdd, 0.5), ddBetter: rdd.filter(v => mddOf(arr) > v).length, n: N97 });
           log(`${g.nm.padEnd(26)} ${(cm + '/' + ks.length).padStart(10)}  ${String(nt).padStart(6)}  ${pc(st).padStart(10)}  ${pc(mddOf(arr)).padStart(7)}  ${pc(med).padStart(9)}  ${pc(pctl(rnd, 0.9)).padStart(9)}  ${(beat + '/' + N97).padStart(9)}  ${(tr == null ? '-' : pc(tr)).padStart(8)}  ${(ic == null ? '-' : pc(ic)).padStart(8)}  ${(ec == null ? '-' : pc(ec)).padStart(8)}`);
@@ -1585,13 +1586,13 @@ function build(c, which) {
         const sm = simulate(ym => v.cand(ym).slice(0, 4), 4, C1, { ...simOpt(v.rule, v.o || {}), cand: v.cand, log: true }, DEP);
         const by = { '자료 없음': [], '외국인 매수·기관 매수': [], '외국인 매수·기관 매도': [], '외국인 매도·기관 매수': [], '외국인 매도·기관 매도': [], '외국인 우위 상위 20%': [], '외국인 우위 20~50%': [], '외국인 우위 50~80%': [], '외국인 우위 하위 20%': [] };
         (sm.trades || []).filter(t => t.ret != null && t.buyYm && isKR(t.y)).forEach(t => {
-          const k = mi(t.buyYm) - 1; if (!has(t.y, k)) { by['자료 없음'].push(t.ret); return; }
+          const k = mi(t.buyYm) - SIG; if (!has(t.y, k)) { by['자료 없음'].push(t.ret); return; }
           const a = net(t.y, k, 'f') || 0, b = net(t.y, k, 'i') || 0; by[`외국인 ${a > 0 ? '매수' : '매도'}·기관 ${b > 0 ? '매수' : '매도'}`].push(t.ret);
           const p = fPct(t.y, k); if (p != null) by[p >= 0.8 ? '외국인 우위 상위 20%' : p >= 0.5 ? '외국인 우위 20~50%' : p >= 0.2 ? '외국인 우위 50~80%' : '외국인 우위 하위 20%'].push(t.ret);
         });
         Object.entries(by).forEach(([nm, a]) => log(`${v.name.slice(0, 20).padEnd(20)} ${nm.padEnd(30)} ${String(a.length).padStart(6)}   ${a.length ? (a.filter(x => x > 0).length / a.length * 100).toFixed(0).padStart(5) + '%' : '    -'}   ${a.length ? pc(mean(a)).padStart(8) : '       -'}   ${a.length ? pc(pctl(a, 0.5)).padStart(7) : '      -'}`));
         if (P === '36') ['앞(~2019)', '뒤(2020~)'].forEach((pn, pi) => {         // 앞·뒤 기간으로 나눠도 같은 모양인지(구매 달 기준)
-          const b2 = {}; (sm.trades || []).filter(t => t.ret != null && t.buyYm && isKR(t.y) && (t.buyYm < 202001) === (pi === 0)).forEach(t => { const k = mi(t.buyYm) - 1; if (!has(t.y, k)) return; const a = net(t.y, k, 'f') || 0, b = net(t.y, k, 'i') || 0, nm = `${pn} 외국인 ${a > 0 ? '매수' : '매도'}·기관 ${b > 0 ? '매수' : '매도'}`; (b2[nm] || (b2[nm] = [])).push(t.ret); });
+          const b2 = {}; (sm.trades || []).filter(t => t.ret != null && t.buyYm && isKR(t.y) && (t.buyYm < 202001) === (pi === 0)).forEach(t => { const k = mi(t.buyYm) - SIG; if (!has(t.y, k)) return; const a = net(t.y, k, 'f') || 0, b = net(t.y, k, 'i') || 0, nm = `${pn} 외국인 ${a > 0 ? '매수' : '매도'}·기관 ${b > 0 ? '매수' : '매도'}`; (b2[nm] || (b2[nm] = [])).push(t.ret); });
           Object.keys(b2).sort().forEach(nm => { const a = b2[nm]; log(`${v.name.slice(0, 20).padEnd(20)} ${nm.padEnd(30)} ${String(a.length).padStart(6)}   ${(a.filter(x => x > 0).length / a.length * 100).toFixed(0).padStart(5)}%   ${pc(mean(a)).padStart(8)}   ${pc(pctl(a, 0.5)).padStart(7)}`); });
         });
       }));
@@ -1709,7 +1710,7 @@ function build(c, which) {
           log(`## 64 한국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%)` + (have === 0 ? ' → 자료 없음: DART_KEY를 넣고 node 2n_dart.js 먼저 실행' : ''));
           const base = V.find(v => String(v.sec).startsWith('64-기준')); if (!base) return;
           const sm = simulate(ym => base.cand(ym).slice(0, 4), 4, C1, { ...simOpt(base.rule, base.o || {}), cand: base.cand, log: true }, DEP), by = { '없음(자료 없음·미국)': [], '영업이익 적자': [], '이익률 0~5%': [], '이익률 5~10%': [], '이익률 10%↑': [] };
-          (sm.trades || []).filter(t => t.ret != null && t.buyYm).forEach(t => { const v = dartM(t.y, mi(t.buyYm) - 1); const key = !v || v.margin == null ? '없음(자료 없음·미국)' : v.oi < 0 ? '영업이익 적자' : v.margin < 0.05 ? '이익률 0~5%' : v.margin < 0.10 ? '이익률 5~10%' : '이익률 10%↑'; by[key].push(t.ret); });
+          (sm.trades || []).filter(t => t.ret != null && t.buyYm).forEach(t => { const v = dartM(t.y, mi(t.buyYm) - SIG); const key = !v || v.margin == null ? '없음(자료 없음·미국)' : v.oi < 0 ? '영업이익 적자' : v.margin < 0.05 ? '이익률 0~5%' : v.margin < 0.10 ? '이익률 5~10%' : '이익률 10%↑'; by[key].push(t.ret); });
           log(''); log('## 64 실제 거래(지금 규칙)를 구매 전달 말에 알 수 있던 영업이익률 구간으로 나눈 성과(전체 기간)'); log('구간                      거래 수   이긴 거래   평균 수익   중앙값');
           Object.entries(by).forEach(([k2, a]) => { if (!a.length) { log(k2.padEnd(24) + '      0'); return; } const sd = [...a].sort((x, y) => x - y); log(k2.padEnd(24) + String(a.length).padStart(6) + `   ${(a.filter(x => x > 0).length / a.length * 100).toFixed(0).padStart(5)}%   ${pc(a.reduce((t, x) => t + x, 0) / a.length).padStart(8)}   ${pc(sd[Math.floor(sd.length / 2)]).padStart(8)}`); });
         }); });
@@ -1771,7 +1772,7 @@ function build(c, which) {
           log(`## 94 한국 후보 ${total}건 중 연결 ${have}건(${total ? (have / total * 100).toFixed(0) : 0}%), 최근 12개월 유상증자 ${withR}건·CB/BW/EB ${withC}건` + (have === 0 ? ' → 자료 없음: DART_KEY를 넣고 node 2q_dart_issue.js 먼저 실행' : ''));
           const base = V.find(v => String(v.sec).startsWith('94-기준')); if (!base) return;
           const sm = simulate(ym => base.cand(ym).slice(0, 4), 4, C1, { ...simOpt(base.rule, base.o || {}), cand: base.cand, log: true }, DEP), by = { '자료 없음(미국·2016년 전)': [], '공시 없음': [], '유상증자만': [], 'CB·BW·EB만': [], '둘 다': [] };
-          (sm.trades || []).filter(t => t.ret != null && t.buyYm).forEach(t => { const k0 = mi(t.buyYm) - 1, r = issN(t.y, k0, ['R'], 12), c = issN(t.y, k0, ['C', 'B', 'X'], 12); const key = r == null ? '자료 없음(미국·2016년 전)' : r && c ? '둘 다' : r ? '유상증자만' : c ? 'CB·BW·EB만' : '공시 없음'; by[key].push(t.ret); });
+          (sm.trades || []).filter(t => t.ret != null && t.buyYm).forEach(t => { const k0 = mi(t.buyYm) - SIG, r = issN(t.y, k0, ['R'], 12), c = issN(t.y, k0, ['C', 'B', 'X'], 12); const key = r == null ? '자료 없음(미국·2016년 전)' : r && c ? '둘 다' : r ? '유상증자만' : c ? 'CB·BW·EB만' : '공시 없음'; by[key].push(t.ret); });
           log(''); log('## 94 실제 거래(지금 규칙)를 구매 전달 말까지 12개월 증자·사채 공시 유무로 나눈 성과(전체 기간)'); log('구간                      거래 수   이긴 거래   평균 수익   중앙값');
           Object.entries(by).forEach(([k2, a]) => { if (!a.length) { log(k2.padEnd(24) + '      0'); return; } const sd = [...a].sort((x, y) => x - y); log(k2.padEnd(24) + String(a.length).padStart(6) + `   ${(a.filter(x => x > 0).length / a.length * 100).toFixed(0).padStart(5)}%   ${pc(a.reduce((t, x) => t + x, 0) / a.length).padStart(8)}   ${pc(sd[sd.length >> 1]).padStart(8)}`); });
         }); });
@@ -1834,7 +1835,7 @@ function build(c, which) {
             ['임원·주요주주 순감소(3개월)', (y, k) => insNet(3)(y, k) < 0], ['임원·주요주주 순증가(3개월)', (y, k) => insNet(3)(y, k) > 0], ['5% 주주 감소(3개월)', (y, k) => cnt(['M'], 3, dn)(y, k) > 0], ['5% 주주 증가(3개월)', (y, k) => cnt(['M'], 3, up)(y, k) > 0],
             ['자사주 취득·신탁(6개월)', (y, k) => cnt(['A', 'T'], 6)(y, k) > 0], ['자사주 처분(12개월)', (y, k) => cnt(['D'], 12)(y, k) > 0], ['무상증자(3개월)', (y, k) => cnt(['F'], 3)(y, k) > 0], ['감자(12개월)', (y, k) => cnt(['C'], 12)(y, k) > 0], ['나쁜 신호 하나라도', (y, k) => badOK(y, k) === false]];
           log(''); log('## 96 실제 거래(지금 규칙)를 구매 전달 말까지의 공시로 나눈 성과(전체 기간, 한 거래가 여러 줄에 들어갈 수 있음)'); log('구간                          거래 수   이긴 거래   평균 수익   중앙값');
-          rows.forEach(([nm, f]) => { const a = tr.filter(t => f(t.y, mi(t.buyYm) - 1)).map(t => t.ret); if (!a.length) { log(nm.padEnd(28) + '      0'); return; } const sd = [...a].sort((x, y) => x - y);
+          rows.forEach(([nm, f]) => { const a = tr.filter(t => f(t.y, mi(t.buyYm) - SIG)).map(t => t.ret); if (!a.length) { log(nm.padEnd(28) + '      0'); return; } const sd = [...a].sort((x, y) => x - y);
             log(nm.padEnd(28) + String(a.length).padStart(6) + `   ${(a.filter(x => x > 0).length / a.length * 100).toFixed(0).padStart(5)}%   ${pc(mean(a)).padStart(8)}   ${pc(sd[Math.floor(sd.length / 2)]).padStart(7)}`); });
         }); });
       }
@@ -2729,11 +2730,11 @@ function build(c, which) {
       PFX = '70';
       const flowOK = drop((y, k) => { if (!has(y, k)) return null; const a = net(y, k, 'f'), b = net(y, k, 'i'); return (a > 0 && b > 0) || (a < 0 && b < 0); })(mBase);
       const X70 = (nm, o, dep) => add(S('A 체결·채우기'), nm, { cand: flowOK, rule: rule10, o: { exitMaFn: KR6, ...o }, ...(dep ? { dep } : {}) });
-      X70('기준: 다음 달 첫날 종가 체결(예전 장부 방식)', {});
-      X70('같은 날(말일 종가) 체결 ← 새 장부 방식', { firstDay: false });
+      X70('기준: 다음 달 첫날 종가에 사기(예전 장부 방식)', { firstDay: true, fdKeep: true });
+      X70('같은 날 체결 ← 지금 장부 방식', { firstDay: false });
       X70('같은 날 + 남는 돈 채우기(점수 순서로 1주씩)', { firstDay: false, topUp: true });
       X70('같은 날 + 남는 돈 채우기(한 종목 이번 구매의 35% 이하)', { firstDay: false, topUp: 0.35 });
-      X70('첫날 체결 + 남는 돈 채우기', { topUp: true });
+      X70('첫날에 사기 + 남는 돈 채우기', { firstDay: true, fdKeep: true, topUp: true });
       X70('참고: 같은 날 · 월 1000만원', { firstDay: false }, 1e7);
       X70('참고: 같은 날 + 남는 돈 채우기 · 월 1000만원', { firstDay: false, topUp: true }, 1e7);
       posts.push(() => post12('70-', '70 체결 시점·남는 돈 채우기'));
@@ -3107,7 +3108,7 @@ function build(c, which) {
       for (let it = 0; it < 200; it++) {
         const v = [];
         tr.forEach(t => {
-          const kb = mi(t.buyYm), ksl = mi(t.sellYm), m = members(kb - 1); if (!m.length) return;
+          const kb = mi(t.buyYm), ksl = mi(t.sellYm), m = members(kb - SIG); if (!m.length) return;
           for (let q = 0; q < 8; q++) { const s = m[Math.floor(R() * m.length)], a = s.cl.get(kb), b = s.cl.get(ksl); if (a > 0 && b > 0) { v.push(b / a - 1); break; } }
         });
         sims.push(mean(v));
