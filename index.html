@@ -355,7 +355,7 @@ main{max-width:680px;margin:0 auto}
 .cd{color:var(--mut);font-size:12px;font-weight:400;margin-left:4px}
 .meta{color:var(--mut);font-size:12.5px}
 .nm .cd{margin-right:5px}
-.nm.one{white-space:nowrap}.nm.one .cd{font-size:.75em}.nm.one .tag{font-size:.69em}      /* 매수 목록: 이름이 길면 줄 전체를 같이 줄임(nmFit) */
+.nm.one{white-space:nowrap;line-height:22px;height:24px}.nm.one .cd{font-size:.75em}.nm.one .tag{font-size:.69em}      /* 이름이 길면 줄 전체를 같이 줄임(nmFit). 끝 딱지의 오른쪽 틈은 뺌 */.nm.one .tag:last-child{margin-right:0}
 .tag{display:inline-block;white-space:nowrap;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--chip);color:var(--mut);margin-right:4px;font-weight:600}
 .r{text-align:right;white-space:nowrap;display:flex;align-items:center;justify-content:flex-end;gap:10px}.r-v{text-align:right}     /* 가격·10이평 오른쪽에 점수 */
 .px{font-weight:600}
@@ -616,7 +616,7 @@ function brkTxt(ym, day) {                // 돌파한 달: 1년이 안 됐으�
 function rowTags(r) {                     // 이름 옆 딱지: 종류(ETF 등) · 유예 · 익절 상태 · 돌파한 달 · 잠정인지 확정인지
   var s = r['신호'], kind = r['종류'], brk = String(r['돌파월'] || ''), h = kind && kind !== 'stock' ? tagHtml(esc(String(kind).toUpperCase())) : '';
   if (s === '유예') h += tagHtml('유예 1개월째', true);
-  if (s === '익절') h += r['익절상태'] === '하락' ? tagHtml('2배 선 아래로 하락 · 매매일에 익절 매도', true) : tagHtml('2배 도달 · 트레일 중');
+  if (s === '익절') h += r['익절상태'] === '하락' ? tagHtml('2배 아래 · 매매일에 매도', true) : tagHtml('2배 도달 · 트레일 중');
   if (s === '확인') h += (brk ? tagHtml(brkTxt(brk, r['기준일'])) : '') + ({ true: tagHtml('확정'), false: tagHtml('잠정', true) }[fixed(r)] || '');
   return h;
 }
@@ -626,12 +626,11 @@ function rowHtml(r, i) {                  // 목록 한 줄: 차례 · 이름과
     '<div class="nm">' + esc(r['이름']) + '<span class="cd">' + esc(r['코드']) + '</span>' + rowTags(r) + '</div>' +
     '<div class="meta">' + mk + '시총 ' + cap(r) + (div > 0 ? ' · 배당 ' + div.toFixed(2) + '%' : '') + locTxt(r) + '</div></div>' +
     '<div class="r"><div class="r-v"><div class="px">' + pxS(r['최근종가'], !isKr(r)) + '</div>' +
-    '<div class="meta gap ' + TAB[S].gap + '">' + (S === '익절' ? '10이평의 ×' + (+r['배율']).toFixed(2) + (r['익절상태'] === '하락' ? ' (직전 달)' : '') : gapTxt(r)) + '</div></div>' +
+    '<div class="meta gap ' + TAB[S].gap + '">' + (S === '익절' ? (r['익절상태'] === '하락' ? '직전 달 ×' : '10이평의 ×') + (+r['배율']).toFixed(2) : gapTxt(r)) + '</div></div>' +
     (sc != null ? '<span class="score">' + sc + '</span>' : '') + '</div></div>';
 }
-// 매수 목록의 이름 줄(이름·코드·딱지)이 칸을 넘으면 글자를 줄여 한 줄로(2027-01-01 사용자 "미국 두 종목도 한 줄이 되도록 해줘"). 12px로도 넘치면 전처럼 두 줄. 글꼴이 늦게 오거나 폭이 바뀌면 다시 부름
+// 목록의 이름 줄(이름·코드·딱지)이 칸을 넘으면 글자를 줄여 한 줄로(2027-01-01 사용자 "미국 두 종목도 한 줄이 되도록 해줘"). 12px로도 넘치면 전처럼 두 줄. 글꼴이 늦게 오거나 폭이 바뀌면 다시 부름
 function nmFit() {
-  if (S !== '매수') return;
   document.querySelectorAll('#L .nm').forEach(function (e) { e.style.fontSize = ''; e.classList.add('one'); pgFit(e, .5, 12); if (e.scrollWidth > e.clientWidth) { e.style.fontSize = ''; e.classList.remove('one'); } });
 }
 function render() {                       // 단추·설명 → (자료가 왔으면) 개수·기준일 → 목록 → 고른 종목의 그래프
@@ -884,7 +883,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { nmFit(); if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='85ff6e17';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='d7d46601';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
