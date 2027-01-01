@@ -199,7 +199,7 @@ i.o{background:var(--ok)}i.x{background:#9aa1ab}i.n{background:var(--no)}
 <!-- 글꼴은 화면 그리기를 막지 않게 preload + onload(2026-12-14, 순위컷과 같음. 예전엔 theme.css 안의 @import라 그리기를 막음) -->
 <script>fontUse()</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" onload="fontCss(this)"><noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="theme.css?v=1231b">
+<link rel="stylesheet" href="theme.css?v=0102a">
 <style>.bt-nx,.nx-s div,.lg-c,.bt-y9,.y9-c,.bt-k,.bt-bars,.bt-x{border-radius:0}</style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="dcfdb964-00dd-42b9-89c8-29bbc0a47fb4"></script>
 <style>.cv .bt-x,.cv .lg-c{content-visibility:auto;contain-intrinsic-size:auto 110px}</style>
@@ -695,7 +695,7 @@ siteStats(function(S){                           // 글자 말고 막대 너비(
 (function(){ var w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,null), n;
   while((n=w.nextNode())) if(n.nodeValue.indexOf('·')>=0&&n.parentNode.nodeName!=='SCRIPT') n.nodeValue=n.nodeValue.replace(/[ \u00a0]+·[ \u00a0]+/g,'\u00a0· ').replace(/([^\u00a0\u2060]|^)·/g,'$1\u2060·'); })();
 fontShow();</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='5f017141';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='f454b2f4';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

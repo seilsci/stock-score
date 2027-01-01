@@ -23,6 +23,8 @@ input,select,textarea{border:none !important;border-bottom:1.5px solid var(--fg)
 /* 글씨 정리: 단어 단위 줄바꿈, 설명 글은 작고 느슨하게 */
 body{word-break:keep-all;overflow-wrap:break-word}
 .amt-note,.st-note,.mt-note,.jf p,.jf-foot,.inf-note p,.inf-foot,.hint,.jf-step span{font-size:12px !important;line-height:1.7 !important;color:var(--mut)}
+/* 글자 크기가 다른 회색 설명 글도 줄 간격은 위와 같게(2027-01-02 사용자 "같은 유형의 글인데 줄간격이 다른경우야") */
+.sum-note,.sc-note,.sc-sub,.inf-steps .inf-st span,.inf-sell p,.bt-x>span,.lg-c p,.if-c p,.if-c ul,.lg-c ul{line-height:1.7 !important}
 #pg-title{display:block;text-align:center}
 .subtabs button{white-space:nowrap;font-size:13px !important;padding-left:0;padding-right:0}
 .sd-s .c2{text-align:right}.sd-s .c3{white-space:nowrap}.sd-s .c4{overflow:hidden;text-overflow:ellipsis}
