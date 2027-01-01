@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,wide,num,esc,tap,score,cut,txt,keep,font,seat,stat,css,bar,deal,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,fit,wide,num,esc,tap,score,cut,txt,keep,font,seat,stat,css,bar,deal,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
@@ -13,6 +13,7 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
     if(!/^[0-9a-f]{8}$/.test(t)||t===o.ver)return;
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
     if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
+function pgFit(e,step,min,over,each){var f=parseFloat(getComputedStyle(e).fontSize);while(f>min&&(over?over():e.scrollWidth>e.clientWidth)){f-=step;e.style.fontSize=f+'px';if(each)each(f);}return f;}
 function pgWide(fn){var w=innerWidth;addEventListener('resize',function(){if(innerWidth===w)return;w=innerWidth;fn();});}
 function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
 function pgEsc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
@@ -347,6 +348,7 @@ main{max-width:680px;margin:0 auto}
 .cd{color:var(--mut);font-size:12px;font-weight:400;margin-left:4px}
 .meta{color:var(--mut);font-size:12.5px}
 .nm .cd{margin-right:5px}
+.nm.one{white-space:nowrap}.nm.one .cd{font-size:.75em}.nm.one .tag{font-size:.69em}      /* 매수 목록: 이름이 길면 줄 전체를 같이 줄임(nmFit) */
 .tag{display:inline-block;white-space:nowrap;font-size:11px;padding:1px 6px;border-radius:6px;background:var(--chip);color:var(--mut);margin-right:4px;font-weight:600}
 .r{text-align:right;white-space:nowrap;display:flex;align-items:center;justify-content:flex-end;gap:10px}.r-v{text-align:right}     /* 가격·10이평 오른쪽에 점수 */
 .px{font-weight:600}
@@ -620,6 +622,11 @@ function rowHtml(r, i) {                  // 목록 한 줄: 차례 · 이름과
     '<div class="meta gap ' + TAB[S].gap + '">' + (S === '익절' ? '10이평의 ×' + (+r['배율']).toFixed(2) + (r['익절상태'] === '하락' ? ' (직전 달)' : '') : gapTxt(r)) + '</div></div>' +
     (sc != null ? '<span class="score">' + sc + '</span>' : '') + '</div></div>';
 }
+// 매수 목록의 이름 줄(이름·코드·딱지)이 칸을 넘으면 글자를 줄여 한 줄로(2027-01-01 사용자 "미국 두 종목도 한 줄이 되도록 해줘"). 12px로도 넘치면 전처럼 두 줄. 글꼴이 늦게 오거나 폭이 바뀌면 다시 부름
+function nmFit() {
+  if (S !== '매수') return;
+  document.querySelectorAll('#L .nm').forEach(function (e) { e.style.fontSize = ''; e.classList.add('one'); pgFit(e, .5, 12); if (e.scrollWidth > e.clientWidth) { e.style.fontSize = ''; e.classList.remove('one'); } });
+}
 function render() {                       // 단추·설명 → (자료가 왔으면) 개수·기준일 → 목록 → 고른 종목의 그래프
   document.querySelectorAll('.tab[data-m]').forEach(function (t) { t.classList.toggle('on', t.dataset.m === M); });
   document.querySelectorAll('.seg button').forEach(function (b) { b.className = b.dataset.s === S ? 'on ' + TAB[S].on : ''; });
@@ -627,7 +634,7 @@ function render() {                       // 단추·설명 → (자료가 왔�
   if (!DATA) return;
   var rows = DATA.rows.filter(function (r) { return isKr(r) === (M === 'KR'); }); countShow(rows); LIST = listOf(rows);
   var was = SEL ? keyOf(SEL) : selLast(); SEL = LIST.filter(function (r) { return keyOf(r) === was; })[0] || LIST[0] || null;      // 고른 종목이 목록에 없으면 맨 위 것
-  $('L').innerHTML = LIST.map(rowHtml).join('') || '<div class="msg">' + TAB[S].none + '</div>';
+  $('L').innerHTML = LIST.map(rowHtml).join('') || '<div class="msg">' + TAB[S].none + '</div>'; nmFit();
   drawChart();
 }
 
@@ -639,7 +646,8 @@ $('L').onclick = function (e) {
   document.querySelectorAll('.row').forEach(function (x) { x.classList.toggle('sel', x === row); });
   drawChart();
 };
-pgWide(function () { drawChart(); });
+pgWide(function () { nmFit(); drawChart(); });
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', nmFit);
 
 /* ───── 월봉 차트(캔버스): 머리 글 → 보일 달(chSpan) → 자리 셈(chLay) → 눈금 → 캔들·거래대금 → 이평선. P = 그릴 때 쓰는 붓·색·값·자리를 모은 것 ───── */
 function fmtP(v, kr) {                    // 오른쪽 눈금의 가격
@@ -865,8 +873,8 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script>siteStats();</script>
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
-<script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='5ccf849f';verOn(PB)})();</script>
+<script>fontShow(function () { nmFit(); if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='061e9c27';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
