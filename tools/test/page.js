@@ -120,7 +120,7 @@ const UNDO = () => { const real = window.saveNow; if (!real || real.w) return; c
   window.saveNow = j => { if (j.show && j.undo && !j.add) { const a = snap(); j.show(); j.undo(); const b = snap(); if (a !== b) window.__undoBad('되돌리기가 처음과 다름(' + (j.fn || '') + ' ' + (j.key || '') + '): ' + at(a, b)); } return real(j); }; window.saveNow.w = 1; };
 async function openPage(srv, o) {
   o = Object.assign({ page: srv.hh ? 'household' : '' }, o); const url = o.url || (await site()).url + o.page + '/index.html', own = url.slice(0, url.indexOf('/', 8) + 1);
-  const c = o.context || await (await chrome(!!(o.fonts || o.pass), o.launch)).newContext(Object.assign({ viewport: { width: o.width || 393, height: o.height || 900 } }, o.ctx));
+  const c = o.context || await (await chrome(!!(o.fonts || o.pass), o.launch)).newContext(Object.assign({ viewport: { width: o.width || 412, height: o.height || 900 } }, o.ctx));
   const p = await c.newPage(), errs = [], calls = [], by = {}, miss = [], said = [], busy = { n: 0 }, ks = Object.keys(srv); p.setDefaultTimeout(15000);   // 기본 30초면 틀린 화면에서 걸음마다 오래 멈춤
   p.on('pageerror', e => errs.push(String(e))); p.on('console', m => { if (m.type() === 'error') said.push(m.text()); });
   p.on('response', r => { if (r.status() >= 400 && r.url().startsWith(own)) miss.push(r.status() + ' ' + decodeURIComponent(r.url().slice(own.length))); });
