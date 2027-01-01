@@ -92,7 +92,7 @@ const months = ([seed, from, step, mix]) => {
 // 그래프: 거래 하나씩(산 달·판 달·끝 달·옆으로 끈 만큼·숨긴 번호·가리킨 달·폭)을 섞어 그림. 내 체결 그래프·시트 월봉·장부 없는 때·장부에 없는 예정 구매(가격 모름)·같은 달에 두 번 판 것도
 const charts = ([seed, n]) => {
   const r = R$(seed), pick = PICK$(r), out = [], L0 = LED, MY0 = MY, all = KEYS$(), yms = Object.keys(LED.months).sort(), many = {}, box = document.createElement('div');
-  box.style.cssText = 'position:absolute;left:0;top:0;width:360px'; document.body.appendChild(box);
+  box.style.cssText = 'position:absolute;left:0;top:0;width:412px'; document.body.appendChild(box);
   yms.forEach(m => LED.months[m].buys.forEach(b => { many[b.y] = (many[b.y] || 0) + 1; }));
   const often = Object.keys(many).filter(y => many[y] > 1 && barsFor(y)), once = DATA.trades.filter(t => many[t.y] === 1 && t.sellYm && barsFor(t.y)), never = all.filter(y => !many[y]);
   MY = MIXMY$(r, 60);
