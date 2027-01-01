@@ -729,8 +729,8 @@ canvas{display:block;width:100%;height:230px}
 <div class="hw-s"><div class="hw-t">💸 비용·세금<small>모두 반영</small></div>
  <table class="hw-tb"><tr><th></th><th>🇰🇷 한국</th><th>🇺🇸 미국</th></tr><tr><td>수수료</td><td>0.015%</td><td>0.25%</td></tr><tr><td>환전</td><td class="n">–</td><td>0.05%</td></tr><tr><td>매도 거래세</td><td>연도별</td><td class="n">–</td></tr><tr><td>양도세</td><td class="n">–</td><td>22% (5월)</td></tr><tr><td>배당세</td><td>15.4%</td><td>15%</td></tr><tr><td>ETF 차익세</td><td>국내주식형 0 · 그 밖 15.4%</td><td class="n">–</td></tr></table>
  <div class="hw-fl"><div><i>🇺🇸</i>미국 판 돈</div><s>▶</s><div><i>💵</i>달러로 둠</div><s>▶</s><div><i>🛒</i>다음 미국 구매</div><s>▶</s><div><i>💱</i>모자란 만큼만 환전</div></div>
- <details class="hw-d"><summary>자세한 글</summary><p>수수료(한국 0.015%, 미국 0.25% + 환전할 때 0.05%), 한국 매도 거래세(연도별), 미국 양도세(다음 해 5월 납부)는 모두 반영. 해외·채권·금 등 국내주식형이 아닌 ETF는 팔 때 매매차익 15.4%도 반영(국내주식형 ETF는 비과세). 배당은 받는 달에 세후(미국 15%·한국 15.4%)로 현금에 넣고, 배당+해외형 ETF 차익이 연 2,000만원을 넘으면 종합과세 추가분(금융소득만 있다고 가정, 기본공제 150만원)을 5월에 계산해 현금에서 냅니다(건강보험료는 제외). 미국 종목은 마지막 거래일 환율로 원화 환산. 미국 주식을 판 돈은 달러로 남겨 다음 미국 구매에 먼저 쓰고 모자란 만큼만 환전합니다. 백테스트의 한국 주식은 15:20 값 대신 그날 종가로 셈합니다</p></details></div>
-<div class="hw-s"><div class="hw-t">📊 지수와 비교<small id="bn-note">가격 지수, 배당·수수료·세금 제외</small></div>
+ <details class="hw-d"><summary>자세한 글</summary><p>수수료(한국 0.015%, 미국 0.25% + 환전할 때 0.05%), 한국 매도 거래세(연도별), 미국 양도세(다음 해 5월 납부)는 모두 반영. 해외·채권·금 등 국내주식형이 아닌 ETF는 팔 때 매매차익 15.4%도 반영(국내주식형 ETF는 비과세). 배당은 받는 달에 세후(미국 15%·한국 15.4%)로 현금에 넣고, 배당+해외형 ETF 차익이 연 2,000만원을 넘으면 종합과세 추가분(금융소득만 있다고 가정, 기본공제 150만원)을 5월에 계산해 현금에서 냅니다(건강보험료는 제외). 미국 종목은 마지막 거래일 환율로 원화 환산. 미국 주식을 판 돈은 달러로 남겨 다음 미국 구매에 먼저 쓰고 모자란 만큼만 환전합니다. 백테스트의 한국 주식은 15:20 값 대신 그날 종가로 셈합니다. 비교하는 지수도 살 때 수수료와 환전 비용, 배당세, 종합과세 추가분을 똑같이 뺍니다. 지수는 팔지 않고 계속 모으는 것으로 보아 양도세는 없습니다</p></details></div>
+<div class="hw-s"><div class="hw-t">📊 지수와 비교<small id="bn-note">배당·수수료·세금 모두 반영</small></div>
  <div class="hw-fl" style="margin-top:0"><div><i>💰</i>같은 입금</div><s>▶</s><div><i>🗓</i>매달 말에 삼</div><s>▶</s><div style="flex:1.6">코스피<br>S&amp;P500 · 나스닥100<br><span style="color:var(--mut)">원화 환산</span></div></div></div>
 <div class="hw-s"><div class="hw-t">🔁 시작 시점 바꾸기</div>
  <div class="hw-fl" style="margin-top:0"><div><i>🏁</i>고른 달<br>빈손으로</div><s>▶</s><div><i>🛒</i>첫달 투자금<br>으로 구매</div><s>▶</s><div><i>🔁</i>매달 같은 규칙<br>판매·구매</div></div>
@@ -1423,16 +1423,27 @@ function renderLedger(){
 }
 
 
-/* ── 비교용 지수(코스피·S&P500·나스닥100) 적립: 같은 입금·같은 달에 지수를 샀다면 (원화 환산, 배당 포함 TR 지수·수수료·세금 제외) ── */
+/* ── 비교용 지수(코스피·S&P500·나스닥100) 적립: 같은 입금·같은 달에 지수를 샀다면 (원화 환산, 우리 장부처럼 배당·수수료·세금을 모두 반영, 2027-01-02 사용자 "양쪽다 세금 수수료 포함으로 해주고") ── */
 var BENCH=null, BK=['ks','sp','nq'], BN={ks:'코스피',sp:'S&P500',nq:'나스닥100'}, BC={ks:'#f59e0b',sp:'#10b981',nq:'#8b5cf6'};
 function benchKRW(k, ym){ var c=BENCH&&BENCH[k]&&BENCH[k][ym]; if(!c) return null; if(k==='ks') return c; var m=(LED&&LED.months[ym])||(LED0&&LED0.months[ym]); return (m&&m.fx)?c*m.fx:null; }       // (내 일지처럼 시작 시점이 이번 달인 계산은 달 목록이 짧아 환율을 원래 장부(LED0)에서 가져옴)   // 미국 지수는 그달 환율로 원화 환산(원화 투자자 기준)
-function benchRet(k, ym){ var a=benchKRW(k,ym), b=benchKRW(k,prevYmOf(ym)); return (a!=null&&b!=null)?a/b-1:null; }
-function benchDca(k, ym){                                                    // 첫 입금 달부터 ym까지 매달 같은 금액씩 지수를 샀을 때 {value, dep}
-  if(!BENCH||!LED) return null;
-  var ks=ymsOf(LED), dep=LED.meta.dep, init0=(LED.meta.init!=null?LED.meta.init:LED.meta.dep), units=0, n=0;
-  for(var i=0;i<ks.length&&ks[i]<=String(ym);i++){ var p=benchKRW(k,ks[i]); if(p==null) return null; units+=(i===0?init0:dep)/p; n++; }         // 첫 달에는 초기 자금으로, 이후 매달 월 불입금으로 삼
-  var end=benchKRW(k,String(ym)); return end==null?null:{value:units*end, dep:init0+dep*(n-1)};
+var BA=null;                                   // 지수 적립 계좌를 셈해 둔 것 {B 지수 자료, m 장부 → {ks,sp,nq}}. 지수 자료가 바뀌면 버림
+function benchGrow(k,ym){                     // 지수 k의 그달: {g 몇 배(원화), d 배당(세전, 전달 평가금의 몇 배), t 배당세율, f 살 때 비용, r 배당으로 다시 살 때 비용}. 비용·배당 자료가 없는 옛 bench.json이면 비용 없이
+  var pv=prevYmOf(ym), a=benchKRW(k,ym), b=benchKRW(k,pv), us=k!=='ks', C=BENCH.costs, K=C&&C[us?'us':'kr'], g=a!=null&&b!=null?a/b:null;
+  return {g:g,d:g!=null&&K?(BENCH[k+'D'][ym]||0)*(us?g/(BENCH[k][ym]/BENCH[k][pv]):1):0,t:us?0.15:0.154,f:K?K.commission+(us?K.fx_spread:0):0,r:K?K.commission:0};
 }
+function benchAcct(k,L){                      // 장부 L과 같은 달·같은 돈으로 지수 k만 사 모은 계좌 {달: {value 평가금, dep 낸 돈, r 그달 수익률}}. 우리 장부와 같은 비용: 살 때 수수료(미국은 환전까지) · 배당세를 떼고 다시 삼 · 금융소득이 연 2,000만원을 넘으면 다음 해 5월 추가 세금. 팔지 않으니 거래세·양도세는 없음
+  if(!BA||BA.B!==BENCH) BA={B:BENCH,m:new WeakMap()}; var all=BA.m.get(L); if(!all) BA.m.set(L,all={}); if(all[k]) return all[k];
+  var out=all[k]={}, V=null, dep=0, fin={};
+  ymsOf(L).forEach(function(ym,i){
+    var pay=i===0&&L.meta.init!=null?L.meta.init:L.meta.dep, q=benchGrow(k,ym), Y=+ym.slice(0,4), was=V, y=fin[Y]||(fin[Y]={F:0,wh:0}), bill=0; dep+=pay;
+    if(was==null||q.g==null) V=benchKRW(k,ym)==null?null:pay*(1-q.f);
+    else { var got=was*q.d, tax=got*q.t; y.F+=got; y.wh+=tax; if(ym.slice(4)==='05'&&fin[Y-1]) bill=finExtraJ(fin[Y-1].F,fin[Y-1].wh,BENCH.costs&&BENCH.costs.kr); V=was*q.g-tax-(got-tax)*q.r+(pay-bill)*(1-q.f); }
+    if(V!=null) out[ym]={value:V,dep:dep,r:was!=null&&q.g!=null?(V-pay)/was-1:null,whole:i===0||!!(out[prevYmOf(ym)]||{}).whole};
+  });
+  return out;
+}
+function benchRet(k, ym){ if(!BENCH) return null; var f=function(L){ var a=L&&L.months[ym]&&benchAcct(k,L)[ym]; return a?a.r:null; }, r=f(LED); return r!=null?r:f(LED0); }      // 지수의 그달 수익률(비용을 뺀 것). 지금 장부에 없는 달이나 첫 달은 원래 장부로
+function benchDca(k, ym){ var a=BENCH&&LED&&benchAcct(k,LED)[String(ym)]; return a&&a.whole?a:null; }      // 첫 입금 달부터 ym까지 모은 계좌. 중간부터만 지수 자료가 있으면 견줄 수 없어 null
 function benchLegend(prefix, vals){                                          // vals: {ks,sp,nq} 수익률(없으면 null)
   if(!BENCH) return '';
   return '<div class="rc-b">'+BK.map(function(k){ var v=vals&&vals[k]; return '<span><i style="background:'+BC[k]+'"></i>'+BN[k]+(v!=null?' <b class="'+pn(v)+'">'+pc(v)+'</b>':'')+'</span>'; }).join('')+'<span class="mut">'+prefix+'</span></div>';
@@ -1477,7 +1488,7 @@ function mtYear(y,k){                        // 표 k의 한 해 줄. 내 수익
 function mtBody(k,y0,y1){                    // 표 k 하나(y0~y1년)와 그 아래 설명
   var rows='', mine=k==='my', old=k==='st'&&XMODE&&LED!==LED0?' 시작 시점('+fmt(START_YM)+')까지는 '+fmt(FIRST_YM)+'부터 투자한 기본 일지의 수익률.':''; for(var y=y0;y<=y1;y++) rows+=mtYear(y,k);
   return '<div data-k="'+k+'">'+mtTable(rows,mine?' mt-my':'')
-    +'<div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+old+(k==='st'?'':mine?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+'</div></div>';
+    +'<div class="mt-note">* 12개월이 안 되는 해. 연간 = 월 수익률 복리(입금 영향 제외).'+old+(!mine&&BENCH&&BENCH.costs?' 전략과 지수 모두 배당·수수료·세금 반영.':'')+(k==='st'?'':mine?' 내 수익률은 입력한 체결 날짜로 계산한 값(현금·입금 제외).':' 미국 지수는 환율을 반영한 원화 기준.')+'</div></div>';
 }
 function mtShow(){ document.querySelectorAll('#mt-card [data-k]').forEach(function(e){ e.classList.toggle('on',e.dataset.k===MT_KEY); }); }      // 고른 단추와 표만 켬
 function renderMonthTable(){                 // 연도(세로) × 월(가로) 월별 수익률 표: 현재 전략 / 내 수익률 / 나스닥100 / S&P500 / 코스피
@@ -1619,8 +1630,8 @@ function coKeyN(name, y){                     // 같은 회사 판별(백테스�
   if(/[가-힣]/.test(n)) n=n.replace(/(우선주|2우B|3우B|우B|우C|우)$/,'');
   n=n.trim(); return n||y;
 }
-function finExtraJ(F,wh){                                                  // 금융소득종합과세 추가 납부액(백테스트 finExtra와 같은 계산): 금융소득이 전부 소득이라고 가정, 2,000만원 초과 때 (2,000만원×14%+(초과분−기본공제)×누진세율)×1.1 − 이미 원천징수한 세금
-  var K=COSTS&&COSTS.kr; if(!K||!(F>0)) return 0; var T=K.fin_threshold||20000000; if(F<=T) return 0;
+function finExtraJ(F,wh,K){                                                  // 금융소득종합과세 추가 납부액(백테스트 finExtra와 같은 계산): 금융소득이 전부 소득이라고 가정, 2,000만원 초과 때 (2,000만원×14%+(초과분−기본공제)×누진세율)×1.1 − 이미 원천징수한 세금
+  K=K||COSTS&&COSTS.kr; if(!K||!(F>0)) return 0; var T=K.fin_threshold||20000000; if(F<=T) return 0;
   var B=Math.max(0,F-T-(K.fin_basic_ded||0)), tx=0, lo=0, br=K.fin_brackets||[[14e6,.06],[50e6,.15],[88e6,.24],[150e6,.35],[300e6,.38],[500e6,.40],[1e9,.42],[1e18,.45]];
   br.forEach(function(b){ if(B>lo) tx+=(Math.min(B,b[0])-lo)*b[1]; lo=b[0]; });
   return Math.max(0,(T*0.14+tx)*(1+(K.fin_local||0.1))-(wh||0));
@@ -2782,7 +2793,7 @@ function retPaint(){                         // 수익률 탭을 지금 든 값�
    보던 세 탭(구매추천은 2026-12-30부터)과 아래 보유 창의 값을 이 기기에 적어 둠(viewSave) → 열자마자 그것으로 그림(viewOpen) → 새 값이 다 왔는지 봄(myGot) → 한 번만 바꿈(viewTurn). 그 뒤 수익률 탭은 체결이 바뀌거나 탭을 다시 열 때만 그림(myRetRender) ── */
 var VIEW={hold:XMODE,old:false,late:false,touch:false,again:0,bench:false,synced:false,M:[],key:null,led:null,ok:false,rec:false,shown:false,model:false,list:false};   // list 적어 둔 체결 목록을 보이는 중 · model 점수 모델의 답이 옴 · rec 구매추천을 다 셈해 그렸나 · shown 보던 탭을 저장해 둔 값으로 이미 열었나 · hold 여는 중(아직 안 바꿈) · old 저장해 둔 값을 보이는 중 · late 20초가 지남 · bench·synced 지수·동기화의 답이 옴 · M 지금 보이는 달들 · key·led·ok 무엇으로 그렸나, 온전한 값이었나
 function viewLite(L){                        // 장부에서 수익률 탭이 쓰는 것만(달마다 환율·현금·보유 금액)
-  var m={}; ymsOf(L).forEach(function(ym){ var x=L.months[ym]; m[ym]={fx:x.fx,cash:x.cash,holdVal:x.holdVal}; }); return {meta:{dep:L.meta.dep},months:m};
+  var m={}; ymsOf(L).forEach(function(ym){ var x=L.months[ym]; m[ym]={fx:x.fx,cash:x.cash,holdVal:x.holdVal}; }); return {meta:{dep:L.meta.dep,init:L.meta.init},months:m};
 }
 function viewSave(){                         // 지금 보이는 값을 적어 둠: 온전한 값으로 그렸을 때와 화면을 떠날 때. 저장이 꽉 찼으면 옛것을 남기지 않고 지움
   if(!XMODE||VIEW.hold||!VIEW.ok) return;
@@ -3253,7 +3264,7 @@ function renderAll(){
 var RSOON=0;
 function rSoon(){ if(DATA&&!START_BUSY&&!RSOON) RSOON=requestAnimationFrame(function(){ RSOON=0; if(!START_BUSY) renderAll(); }); }      // 거래 자료보다 늦게 온 점수 모델·지수: 다음 그림 앞에 한 번만 다시 그림(하나씩 올 때마다 통째로 그리지 않음)
 P_W.then(function(w){ W=w; }).catch(function(){}).then(function(){ VIEW.model=true; rSoon(); });
-function benchSet(b){ BENCH=b; if(b&&b.ksP){ BN={ks:'코스피 TR',sp:'S&P500 TR',nq:'나스닥100 TR'}; var bnE=document.getElementById('bn-note'); if(bnE) bnE.textContent='배당 포함 TR 지수, 수수료·세금 제외'; } }      // 비교 지수와 그 이름
+function benchSet(b){ BENCH=b; var e=$('bn-note'); if(e&&b) e.textContent=b.costs?'배당·수수료·세금 모두 반영':'배당 포함, 수수료·세금은 빠짐'; }      // 비교 지수와 그 설명(비용 자료가 없는 옛 bench.json이면 그렇게 적음)
 if(XMODE){ myLinkKeep(); myLinkWire(); }
 pickBack(); viewOpen(); snapOpen();
 P_BEN.then(benchSet).catch(function(){}).then(function(){ VIEW.bench=true; rSoon(); });
@@ -3296,7 +3307,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='4fc3cf59';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='823266da';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
