@@ -1,7 +1,7 @@
 // 종목 첫 화면(index.html)을 고치기 전·후로 견줄 때의 순서(household-ledger의 same_page.js가 읽음, 혼자 돌리지 않음): 시트 목록과 월봉을 지어내 목록·그래프·값 상자를 다시 그리고, 누를 수 있는 것을 하나씩 눌러 봄
 // 언제: 모양과 값이 전과 같아야 하는 정리(함수 나누기·묶기)를 한 뒤. 만든 까닭: 2026-12-26 함수 나누기(household-ledger notes/리팩토링/ 3번) — 진짜 목록 한 벌로는 빈 칸·익절 하락·잠정이 아닌 달을 안 지나감
 // 쓰는 법: 고치기 전 화면을 폴더에 베껴 두고(html·js·css와 tools/learn/costs.json·tools/learn/result/*.json), 옆에 있는 household-ledger에서
-//   W=393 node tools/test/same_page.js <옛 폴더> <stock-score 폴더> <stock-score>/tools/test/orders/index.js [목록|그래프|누르기|받는중 …]   (폭 1280도. 묶음마다 10~20초)
+//   W=412 node tools/test/same_page.js <옛 폴더> <stock-score 폴더> <stock-score>/tools/test/orders/index.js [목록|그래프|누르기|받는중 …]   (폭 1280도. 묶음마다 10~20초)
 // 통과 기준: 묶음마다 '모두 같음'. 함수 이름이 바뀌면 아래에서 부르는 것(render·drawChart·chartTip·showScore·foldApply)도 고침
 /* global DATA, M, S, SEL, LIST, CH, CHU, CH_LOADING, RNG, IFOLD, SC_WAIT, render, drawChart, showScore, foldApply, chart, H$, R$, C$, STILL$, PICK$, ROWS$, LOOK$ */
 const path = require('path'), T = path.join(__dirname, '..'), M_ = require(path.join(T, 'mock')), K = require(path.join(T, 'cases', 'stock')), { servers } = require(path.join(T, 'page'));

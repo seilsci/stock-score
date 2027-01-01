@@ -3,7 +3,7 @@
 // 언제: 모양과 값이 전과 같아야 하는 정리(함수 나누기·묶기)를 한 뒤.
 // 만든 까닭: 2026-12-26 함수 나누기(household-ledger notes/리팩토링/ 3번) — 진짜 장부 한 벌로는 갈라지는 곳의 절반도 안 지나감(못 산 종목·첫날 구매·금융소득세 등이 없음)
 // 쓰는 법: 고치기 전 화면을 폴더에 베껴 두고(html·js·css와 tools/learn/costs.json·tools/learn/result/*.json·tools/symbols.json), 옆에 있는 household-ledger에서
-//   W=393 node tools/test/same_page.js <옛 폴더> <stock-score 폴더> <stock-score>/tools/test/orders/journal.js [달|차트|수익률|셈|시작|예정|예정누르기|누르기|내일지|마감|묻기|입력칸|내누르기 …]   (폭 1280도. 묶음마다 10~60초, 넷까지 동시에)
+//   W=412 node tools/test/same_page.js <옛 폴더> <stock-score 폴더> <stock-score>/tools/test/orders/journal.js [달|차트|수익률|셈|시작|예정|예정누르기|누르기|내일지|마감|묻기|입력칸|내누르기 …]   (폭 1280도. 묶음마다 10~60초, 넷까지 동시에)
 // 통과 기준: 묶음마다 '모두 같음'. 함수 이름이 바뀌면 아래에서 부르는 것(planCore·simulateFrom·myPreEval·myCalc·render…·drawChart)도 고침
 const M = require('../mock'), K = require('../cases/stock'), { servers } = require('../page');
 /* global AMT, API, BARS, BARS_U, BENCH, CASHSIGN, COSTS, DATA, EXIT_C, FEAT_IX, FIRST_YM, G, HOLD_OVER, LED, LED0, MT_KEY, MT_PICKED, MY, MYBARS_TRY, MYCASH, MYDEL, MYH_OPEN, MYINFO, MYJ_Y, MYLIVE */
