@@ -26,6 +26,13 @@ function signal_(market, c, ym) {
   return g;
 }
 
+// ---------- 매매일 ----------
+// 그 달('YYYY-MM')의 한국 마지막 거래일 D 'YYYY-MM-DD'(말일 앞의 마지막 평일, 12월 31일은 한국 장이 쉼). 미국은 D 아침 06:00에 끝난 종가로, 한국은 D 15:20 값으로 정함(2027-01-01 사용자가 확정, notes/13). 화면의 dealDay(tools/pages/local.js)와 같아야 함
+function dealDay_(ym) {
+  var y = +ym.slice(0, 4), m = +ym.slice(5), d = new Date(Date.UTC(y, m, m === 12 ? -1 : 0)); while (d.getUTCDay() % 6 === 0) d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 // ---------- 확인 매수 후보 ----------
 // 돌파 달(전달 종가 ≤ 10이평, 그달 종가 > 10이평)의 다음 달 시가에 샀다고 본 가상 포지션이, 안 팔린 채 이번 달에 처음 '+10% 이상 · 5>10>20이평'이 되면 확인 후보
 // 근접 후보 = 지난달까지 안 팔리고 조건도 아직인데 이번 달 값이 +6% 이상(마감 직전 확인 화면용: 지금 값이 월말 종가가 되면 후보가 될 수 있음)
@@ -34,18 +41,20 @@ function confirmInfo2_(s, mon) {
   var c = closes_(mon), best = {};
   for (var b = 24; b < c.length - 1; b++) {   // 24 = 점수를 낼 수 있는 첫 달
     if (!(c[b - 1] <= maAt_(c, b - 1, CFG.MONTHS) && c[b] > maAt_(c, b, CFG.MONTHS))) continue;
-    var k = confirmAt_(s.market, c, b, mon[b + 1].open, mon[mon.length - 1].ym), sc = k ? scoreMonthly_(mon.slice(0, b + 1), s) : '';
+    var k = confirmAt_(s.market, c, b, mon[b + 1].open, mon[mon.length - 1].ym, function (j) { return s.market === 'US' ? pickedIn_(mon[j].ym, s.code) : null; }), sc = k ? scoreMonthly_(mon.slice(0, b + 1), s) : '';
     if (sc !== '' && (!best[k] || sc > best[k].sc)) best[k] = { ym: mon[b].ym, sc: sc };
   }
   var z = best['확인'] || best['근접']; return z ? (best['확인'] ? '' : '~') + z.ym + '|' + z.sc : '';
 }
-function confirmAt_(market, c, b, p0, ym) {   // 돌파 달 b, 산 값 p0, 마지막 달 ym → '확인' | '근접' | ''
+// 지난달들은 실제 월말 종가로 되짚지만, 미국은 그 전날 종가로 정했으므로 그 달 후보였는지(seen(j) = true·false, 적어 둔 것이 없으면 null)가 있으면 그것을 따름 → 정할 때 모자랐다가 월말에만 넘긴 종목이 다음 달에 빠지지 않음
+function confirmAt_(market, c, b, p0, ym, seen) {   // 돌파 달 b, 산 값 p0, 마지막 달 ym → '확인' | '근접' | ''
   if (!(p0 > 0)) return '';
   for (var j = b + 1, last = c.length - 1, tp = false, cnt = 0; j <= last; j++) {
     var p = c[j], ma = maAt_(c, j, CFG.MONTHS), sold = false;
     if (p >= 2 * ma) tp = true; else sold = tp;                                                    // 익절: 10이평 2배에 닿았다가 내려오면 판 것
     if (!sold && p < ma) sold = ++cnt >= (rateAt_(last - j, ym) ? 1 : 2); else if (p >= ma) cnt = 0;   // 이탈: 2달째 아래(금리가 오르던 때는 바로)면 판 것
-    if (!sold && p / p0 - 1 >= 0.1 && maAt_(c, j, 5) > ma && ma > maAt_(c, j, 20)) {
+    var was = j < last ? seen(j) : null, hit = p / p0 - 1 >= 0.1 && maAt_(c, j, 5) > ma && ma > maAt_(c, j, 20);
+    if (!sold && (was === null ? hit : was || (hit && p >= 2 * ma))) {
       // 처음 채운 달이 이번 달이어야 함. 이미 10이평 2배 이상이면 뺌(익절이 켜진 채 사는 모순, 묶음 73), 한국은 판매 기준 6이평 아래면 뺌(묶음 74)
       return j === last && p < 2 * ma && !(market !== 'US' && p < maAt_(c, j, sellLen_(market))) ? '확인' : '';
     }

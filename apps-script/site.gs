@@ -13,7 +13,7 @@ function siteDrop_() { return genDrop_('site'); }   // 새 세대 번호를 돌�
 function siteTrig_() { return trigEnsure_('warmSite', function (t) { return t.everyHours(4); }); }   // 저장본은 6시간 보관
 
 function buildSite_(gen, all) {   // → {종류: JSON 글자}. gen = 시트를 읽기 전에 받은 저장본 세대
-  var S = siteRead_(), sig = sigObj_(S, all);
+  if (!REQ_P_) propsRun_(); var S = siteRead_(), sig = sigObj_(S, all);
   var o = all ? { all: sig } : { sig: sig, lite: liteObj_(sig), ch: chObj_(sig), pre: preObj_(S) };
   for (var k in o) { o[k] = JSON.stringify(o[k]); cachePut_('site_' + k, o[k], BUILD_, gen); }
   return o;
@@ -42,9 +42,9 @@ function sigObj_(S, all) {
 }
 function liteObj_(sig) { return { updated: sig.updated, rows: sig.rows.map(function (o) { var l = Object.assign({}, o); delete l['차트']; return l; }), rateUp: sig.rateUp, b: BUILD_ }; }   // b = 판 번호(배포가 새 판이 답하는지 봄)
 function chObj_(sig) { var ch = {}; sig.rows.forEach(function (o) { if (o['신호'] !== '매수' && o['차트']) ch[o['시장'] + '|' + o['코드']] = o['차트']; }); return { updated: sig.updated, charts: ch }; }
-// 확인·근접 후보의 월봉 + 금리 판단 기록(rateBack[k] = k달 전에 오르는 중이었는지). 매매일지가 지금 값을 이번 달 종가로 넣어 후보 조건을 다시 계산함(규칙은 signal.gs confirmInfo2_와 같음)
+// 확인·근접 후보의 월봉 + 금리 판단 기록(rateBack[k] = k달 전에 오르는 중이었는지). 매매일지가 지금 값을 이번 달 종가로 넣어 후보 조건을 다시 계산함(규칙은 signal.gs confirmInfo2_와 같음). picked = 달마다의 미국 후보 코드
 function preObj_(S) {
-  var out = { updated: S.updated, rows: [], rateBack: [] }; for (var k = 0; k <= 36; k++) out.rateBack.push(rateAt_(k));
+  var out = { updated: S.updated, rows: [], rateBack: [], picked: pickedUS_() }; for (var k = 0; k <= 36; k++) out.rateBack.push(rateAt_(k));
   S.rows.forEach(function (r) {
     var cf = String(r['확인']), near = cf.charAt(0) === '~', p = cf.replace('~', '').split('|'), ch = cf ? jsonOf_(r['차트']) : null; if (!ch) return;
     out.rows.push({ '시장': r['시장'], '코드': r['코드'], '이름': r['이름'], '최근종가': r['최근종가'], '10이평': r['10이평'], '기준일': r['기준일'], '신호': near ? '근접' : '확인', '돌파월': p[0], '점수': +p[1], '판매이평': r['판매이평'], '차트': ch });

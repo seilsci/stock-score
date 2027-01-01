@@ -20,9 +20,10 @@ function market_(k) {
   };
 }
 function update_(k) {
-  var M = market_(k), T = timer_();
+  var M = market_(k), T = timer_(); propsRun_();   // 적어 둔 후보를 여러 곳에서 보므로 속성은 한 번만 읽음
   try {
     var list = M.list(), a = M.from[0], b = M.from[1], retry = [], rows = []; T.lap('목록');
+    if (k === 'US' && pickDone_(list)) { log_(M.job, '이번 달 매매를 확정해 그대로 둠(새 달 첫 장이 끝나면 새로)'); return; }
     var mons = monthly_(list, a); T.lap(a.name + '받기');
     mons.forEach(function (m, i) { if (!m) retry.push(i); });
     if (retry.length) { monthly_(retry.map(function (i) { return list[i]; }), b).forEach(function (m, j) { mons[retry[j]] = m; }); T.lap(b.name + '대체(' + retry.length + '개)'); }
@@ -67,13 +68,24 @@ function flowCheck_(rows) {
 
 // ---------- 말일 후보 적어 두기 ----------
 // 확인 후보를 달마다 스크립트 속성 PICK_KR_202612 같은 이름에 적음(날마다 덮어써 그 달 마지막 것이 남음, 석 달 지난 것은 지움). 시트는 새 달 첫 거래일 저녁에 바뀌는데, 매매일지는 지난달에 못 산 후보를 며칠 더 보여 줘야 해서(2026-12-30 사용자)
-// 한 칸이 9KB까지라 이름을 줄여 점수 높은 60개까지: [시장, 코드, 이름, 최근종가, 돌파월, 점수]. up = 그 달 금리가 오르는 중이었나(판매 판단)
+// 미국은 매매일(signal.gs dealDay_) 아침 갱신이 그 달의 마지막 — 그 뒤 새 달 첫 장이 끝날 때까지는 시트를 통째로 그대로 둠(pickDone_). 그날 밤 신호가 바뀌어도 낸 주문을 그대로 두기로 했고(2027-01-01 사용자가 확정), 매매일지도 확정한 값으로 보여야 해서
+// 한 칸이 9KB까지라 이름을 줄여 점수 높은 60개까지: [시장, 코드, 이름, 최근종가, 돌파월, 점수]. up = 그 달 금리가 오르는 중이었나(판매 판단), at = 적은 날(한국)
+// PICKED_US = {달: '코드,코드'} 최근 1년: 지난달들에 미국 후보였던 종목(signal.gs confirmAt_·매매일지 마감 직전 모드가 '처음 채운 달'을 셀 때 봄)
 function pickKeep_(k, rows) {
   var ym = rows.reduce(function (m, r) { var x = String(r['기준일']).slice(0, 7).replace('-', ''); return x > m ? x : m; }, ''), P = props_(), put = {}; if (!/^\d{6}$/.test(ym)) return;
   var L = rows.filter(function (r) { return r['확인'] && r['확인'].charAt(0) !== '~' && String(r['기준일']).slice(0, 7).replace('-', '') === ym; }).map(function (r) { var c = r['확인'].split('|'); return [r['시장'], String(r['코드']), r['이름'], r['최근종가'], +c[0], +c[1]]; });
-  put['PICK_' + k + '_' + ym] = JSON.stringify({ up: rateAt_(0, ym), rows: L.sort(function (a, b) { return b[5] - a[5]; }).slice(0, 60) });
+  put['PICK_' + k + '_' + ym] = JSON.stringify({ up: rateAt_(0, ym), at: kst_(null, 'yyyy-MM-dd'), rows: L.sort(function (a, b) { return b[5] - a[5]; }).slice(0, 60) });
+  if (k === 'US') { var was = pickedUS_(), now = {}; was[ym] = L.map(function (x) { return x[1]; }).join(','); Object.keys(was).sort().slice(-12).forEach(function (m) { now[m] = was[m]; }); put.PICKED_US = JSON.stringify(now); }
   var old = ymAdd_(ym.slice(0, 4) + '-' + ym.slice(4), -2).replace('-', ''); for (var n in P) if (/^PICK_\w\w_\d{6}$/.test(n) && n.slice(-6) <= old) put[n] = '';
   try { propsPut_(put); } catch (e) { console.log('말일 후보를 못 적음: ' + e); }   // 못 적어도 갱신은 끝까지
+}
+function pickedUS_() { return jsonOf_(props_().PICKED_US) || {}; }
+function pickedIn_(ym, code) { PICKED_ = PICKED_ || pickedUS_(); var L = PICKED_[ym]; return L === undefined ? null : (',' + L + ',').indexOf(',' + code + ',') >= 0; }   // 그 달 미국 후보였나(적어 둔 것이 없는 달은 null)
+var PICKED_ = null;   // 종목마다 부르므로 이 실행 동안 한 번만 풀어 둠
+// 미국: 받은 목록의 마지막 거래일이 그 달 매매일부터면(= 확정한 뒤의 장) true. 매매일 아침 갱신이 실패했으면 false → 늦게라도 새로 적음
+function pickDone_(list) {
+  var day = list.reduce(function (m, s) { return s.date > m ? s.date : m; }, ''), D = day && dealDay_(day.slice(0, 7)), P = day >= D && D ? jsonOf_(props_()['PICK_US_' + D.slice(0, 7).replace('-', '')]) : null;
+  return !!P && P.at >= D;
 }
 function picks_() {   // → {달: {up, rows: [사이트 답과 같은 칸 이름의 후보]}}(한국·미국을 합침)
   var P = props_(), out = {}; Object.keys(P).sort().forEach(function (n) {

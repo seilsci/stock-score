@@ -15,6 +15,9 @@ function rules() {
   const D = path.join(TMP, 'u'), cal = { 202611: [20261130, 1400], 202612: [20261230, 1450] };
   fs.mkdirSync(path.join(D, 'eom'), { recursive: true }); fs.writeFileSync(path.join(D, 'eom', '_cal.json'), JSON.stringify(cal)); process.env.DATA = D; delete process.env.TIMING;
   const TM = require(path.join(LEARN, 'timing.js')), { locFill, closeAt } = TM;
+  const day1 = (f, g, ...k) => k.map(y => new Function(fs.readFileSync(path.join(ROOT, f), 'utf8').match(new RegExp('function ' + g + '\\(ym\\)[\\s\\S]*?\\n}'))[0] + ' return ' + g)()(y)), months = Array.from({ length: 120 }, (_, i) => (2026 + Math.floor(i / 12)) * 100 + i % 12 + 1), page = day1('tools/pages/local.js', 'dealDay', ...months);
+  ok('매매일: 마지막 평일, 12월은 30일 앞', ['202611', '202612', '202701', '202702', '202705', '202712'].map(y => page[months.indexOf(+y)]), ['2026-11-30', '2026-12-30', '2027-01-29', '2027-02-26', '2027-05-31', '2027-12-30']);
+  ok('매매일: 화면 = 서버(120달)', page, day1('apps-script/signal.gs', 'dealDay_', ...months.map(y => String(y).slice(0, 4) + '-' + String(y).slice(4))));
   ok('LOC 구매: 한도(+5%) 안이면 첫날 밤 종가', locFill(100, [105, 90], 'buy'), 105);
   ok('LOC 구매: 넘으면 그 종가를 기준으로 다음 밤에', locFill(100, [106, 111, 120], 'buy'), 111);
   ok('LOC 구매: 다섯 밤 모두 넘으면 취소', locFill(100, [106, 112, 118, 125, 132], 'buy'), null);

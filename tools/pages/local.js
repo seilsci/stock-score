@@ -315,6 +315,15 @@ function barTip(cv, head, v, prev, m6, m10, us) {
   cv._info.style.display = 'block';
 }
 
+//@deal 매매일: 그 달(202701)의 한국 마지막 거래일 D. 미국은 D 아침 06:00에 끝난 종가로, 한국은 D 15:20 값으로 정함(2027-01-01 사용자가 확정, notes/13). 서버 signal.gs dealDay_와 같아야 함(시험 timing_test.js)
+function dealDay(ym) {                   // → 'YYYY-MM-DD'(말일 앞의 마지막 평일, 12월 31일은 한국 장이 쉼)
+  var y = Math.floor(ym / 100), m = ym % 100, d = new Date(Date.UTC(y, m, m === 12 ? -1 : 0)); while (d.getUTCDay() % 6 === 0) d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+function dealAt(ym, hm, n) { return Date.now() >= Date.parse(dealDay(ym) + 'T' + hm + ':00+09:00') + (n || 0) * 864e5; }      // 지금이 매매일 hm(한국 시각)의 n일 뒤보다 늦은가
+// 시트 값이 그 달 매매를 정한 것인가. us = 미국, up = 그 시장을 갱신한 때('YYYY-MM-DD HH:MM'), day = 그 종목의 기준일
+function dealSet(us, up, day, ym) { return us ? String(up || '') >= dealDay(ym) + ' 06' : String(day || '') >= dealDay(ym); }
+
 //@chk 새 판 확인 켜기: 열고 3초 뒤·돌아올 때 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(pb)과 다르면 한 번만 새로 받아 새로고침(공통 pgVer).
 // 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거")
 function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open') || !!(window.pgDraft && pgDraft()); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림·커서는 뺐지만 적어 둔 것이 남음 = 쪽이 정한 pgDraft). 매매일지의 장부 확인(keptChk)도 씀

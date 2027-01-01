@@ -130,6 +130,12 @@ module.exports = {
   cases: {
     kr: { run: x => { x.call('updateKR'); asked(x, /chart|sise|trend|integration/); site(x); site(x); } },
     us: { run: x => { x.call('updateUS'); asked(x, /chart|basic/); site(x); } },
+    // 매매일(12월 30일): 아침 갱신이 미국을 확정 → 그날 밤·말일 장 뒤의 갱신은 시트를 그대로 둠 → 새 달 첫 장(1월 4일) 뒤에 새로. 보유 종목 답의 '확정' = 매매일 전날 종가
+    dealDay: { now: Date.UTC(2026, 11, 29, 22, 5), run: x => { const on = (d, up) => { x.o.net.up = up; thin(x, j => (j.stocks || []).forEach(s => { if (s.localTradedAt) s.localTradedAt = d + 'T16:00:00-05:00'; })); x.call('updateUS'); get(x, 'hold', { hold: '000020.KS,FC,IH' }); x.rec('로그·적어 둔 것', () => [x.sheets.로그.length, x.sheets.로그[x.sheets.로그.length - 1][2].slice(0, 20), JSON.parse(x.props.PICK_US_202612 || '{}').at, x.sheets.미국[1].slice(0, 7), Object.keys(JSON.parse(x.props.PICKED_US || '{}'))]); };
+      on('2026-12-29', 1); x.later(DAY); on('2026-12-30', 1.1); x.later(2 * DAY); on('2026-12-31', 1.2); x.later(3 * DAY); on('2027-01-04', 1.3); } },
+    dealLate: { now: Date.UTC(2026, 11, 30, 22, 5), run: x => { thin(x, j => (j.stocks || []).forEach(s => { if (s.localTradedAt) s.localTradedAt = '2026-12-30T16:00:00-05:00'; })); x.call('updateUS'); x.call('updateUS'); x.rec('로그', () => x.sheets.로그.map(r => r[2].slice(0, 20))); } },   // 매매일 아침 갱신이 안 됐으면 늦게라도 한 번
+    // 지난달 후보였는지 적어 둔 것이 있으면: 모두 후보였음 → 새 후보 없음, 아무도 아니었음 → 지난달 월말에만 채운 종목이 이번 달 후보로
+    picked: { run: x => { const n = () => x.sheets.미국.slice(1).filter(r => r[15] && r[15][0] !== '~').map(r => r[1]), all = x.ctx.naverUSTop_(550).map(s => s.code).join(','); ['{}', '{"202611":""}', JSON.stringify({ 202611: all })].forEach(p => { x.props.PICKED_US = p; x.call('updateUS'); x.rec('미국 후보', n); }); get(x, 'pre'); } },
     days: { run: x => { x.call('updateAll'); for (let k = 0; k < 8; k++) { x.o.net.up = 1 + k / 50; x.later(DAY); x.call('updateKR'); if (k > 5) x.call('updateUS'); asked(x, /integration|basic/); } site(x); } },   // 배당률은 종목마다 7일에 한 번만 새로
     rateUp: { opt: { net0: { rate: 'up' } }, run: x => { x.call('updateAll'); site(x); } },
     rateDown: { opt: { net0: { rate: 'down' } }, run: x => { x.call('updateAll'); site(x); } },

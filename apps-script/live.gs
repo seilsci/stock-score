@@ -57,19 +57,30 @@ function pxRows_(list, end) {
     while (k >= 0 && (q[k] == null || (reg && r.timestamp[k] >= reg.start && now < reg.end))) k--;
     if (k < 0) return null;
     var o = { px: q[k], date: day(k), cur: curOf_(y, m), key: y }; if (!end) return o;
-    while (k >= 0 && (q[k] == null || day(k) > end)) k--;
-    if (k >= 0) o.end = { px: q[k], date: day(k) }; return o;
+    var z = closeTo_(r, end); if (z) o.end = z; return o;
   });
+}
+function closeTo_(r, end) {   // 야후 일봉 답(result[0])에서 거래소 날짜 end까지의 마지막 종가 {px, date}, 없으면 null
+  var q = r.indicators.quote[0].close, day = function (i) { return new Date((r.timestamp[i] + (r.meta.gmtoffset || 0)) * 1000).toISOString().slice(0, 10); }, k = (r.timestamp || []).length - 1;
+  while (k >= 0 && (q[k] == null || day(k) > end)) k--; return k < 0 ? null : { px: q[k], date: day(k) };
 }
 
 // 보유 종목(야후 이름 005930.KS·AAPL, 40개까지)의 이번 달 신호와 월봉: 시총 순위 밖으로 밀린 종목도 볼 수 있게 그때그때 계산
+// 확정 = [달, 그 달 매매를 정한 종가](미국만, confDay_가 정한 달): 그 달 월봉의 종가는 매매일 밤 장에서 바뀌므로 일봉에서 따로 찾음. 일봉도 월봉과 한꺼번에 물음
 function holdRows_(list) {
-  var ys = String(list).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return /^[A-Za-z0-9.\-]{1,14}$/.test(x); }).slice(0, 40), rows = [];
-  fetchAll_(ys.map(yahooMonthUrl_)).forEach(function (t, i) {
+  var ys = String(list).split(',').map(function (x) { return x.trim(); }).filter(function (x) { return /^[A-Za-z0-9.\-]{1,14}$/.test(x); }).slice(0, 40), rows = [], D = confDay_(), us = D ? ys.filter(function (y) { return !/\.K[SQ]$/.test(y); }) : [];
+  var got = fetchAll_(ys.map(yahooMonthUrl_).concat(us.map(function (y) { return yahooUrl_(y, 'range=1mo&interval=1d'); })), 80), conf = {};
+  us.forEach(function (y, i) { try { var z = closeTo_(JSON.parse(got[ys.length + i]).chart.result[0], new Date(Date.parse(D) - 864e5).toISOString().slice(0, 10)); if (z && z.date.slice(0, 7) === D.slice(0, 7)) conf[y] = [+D.slice(0, 7).replace('-', ''), z.px]; } catch (e) { } });
+  got.slice(0, ys.length).forEach(function (t, i) {
     var y = ys[i], mon = parseYahooMonthly_(t), mk = /\.KS$/.test(y) ? 'KOSPI' : /\.KQ$/.test(y) ? 'KOSDAQ' : 'US'; if (!mon || mon.length < 2) return;   // 상장한 지 얼마 안 된 종목은 신호 없이 월봉만(2026-12-31 사용자 "월봉 받기 실패함")
-    var g = signal_(mk, closes_(mon), mon[mon.length - 1].ym); rows.push({ '시장': mk, '코드': mk === 'US' ? y : y.slice(0, -3), '키': y, '최근종가': round_(g.cur), '10이평': round_(g.ma), '전달종가': round_(g.prev), '전달10이평': round_(g.pma), '신호': g.sig, '기준일': mon[mon.length - 1].date, '판매이평': round_(g.xma), '차트': chart_(mon) });
+    var g = signal_(mk, closes_(mon), mon[mon.length - 1].ym); rows.push({ '시장': mk, '코드': mk === 'US' ? y : y.slice(0, -3), '키': y, '최근종가': round_(g.cur), '10이평': round_(g.ma), '전달종가': round_(g.prev), '전달10이평': round_(g.pma), '신호': g.sig, '기준일': mon[mon.length - 1].date, '판매이평': round_(g.xma), '차트': chart_(mon) }); if (conf[y]) rows[rows.length - 1]['확정'] = conf[y];
   });
   return { rows: rows };
+}
+// 확정한 종가를 보여 줄 달의 매매일: 이번 달 매매일 아침 06:00부터는 이번 달, 새 달 12일까지는 지난달(못 산 것·안 판 것이 이어지는 동안), 그 밖은 ''
+function confDay_() {
+  var now = kst_(null, 'yyyy-MM-dd HH:mm'), D = dealDay_(now.slice(0, 7)); if (now >= D + ' 06:00') return D;
+  return +now.slice(8, 10) <= 12 ? dealDay_(ymAdd_(now.slice(0, 7), -1)) : '';
 }
 
 // 최근 5년 배당 {코드: [[배당락일 'yyyy-MM-dd', 주당 배당(그 종목 통화)], …]}(오래된 순), 25개까지. 배당이 없으면 빈 목록, 못 받은 종목은 뺌(화면이 둘을 가름).

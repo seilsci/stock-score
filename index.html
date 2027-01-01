@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,wide,num,esc,tap,score,cut,txt,keep,font,seat,stat,css,bar,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,ver,wide,num,esc,tap,score,cut,txt,keep,font,seat,stat,css,bar,deal,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
@@ -283,6 +283,12 @@ function barTip(cv, head, v, prev, m6, m10, us) {
     (m6 != null ? row('6이평', px(m6), than(m6)) : '') + (m10 != null ? row('10이평', px(m10), than(m10)) : '') + '</div>';
   cv._info.style.display = 'block';
 }
+function dealDay(ym) {                   // → 'YYYY-MM-DD'(말일 앞의 마지막 평일, 12월 31일은 한국 장이 쉼)
+  var y = Math.floor(ym / 100), m = ym % 100, d = new Date(Date.UTC(y, m, m === 12 ? -1 : 0)); while (d.getUTCDay() % 6 === 0) d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+function dealAt(ym, hm, n) { return Date.now() >= Date.parse(dealDay(ym) + 'T' + hm + ':00+09:00') + (n || 0) * 864e5; }      // 지금이 매매일 hm(한국 시각)의 n일 뒤보다 늦은가
+function dealSet(us, up, day, ym) { return us ? String(up || '') >= dealDay(ym) + ' 06' : String(day || '') >= dealDay(ym); }
 function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open') || !!(window.pgDraft && pgDraft()); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림·커서는 뺐지만 적어 둔 것이 남음 = 쪽이 정한 pgDraft). 매매일지의 장부 확인(keptChk)도 씀
 function verOn(pb) {
   var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
@@ -497,7 +503,7 @@ a{color:inherit}
         <circle cx="100" cy="60" r="9" class="mk"/><text x="100" y="63.5" class="mt">①</text>
         <circle cx="130" cy="64" r="3.5" class="dt"/><text x="130" y="116" class="lb">시가</text>
         <circle cx="224" cy="36" r="9" class="mk"/><text x="224" y="39.5" class="mt">②③</text>
-        <text x="100" y="116" class="lb">돌파</text><text x="224" y="116" class="lb by2">말일 확정·매수</text>
+        <text x="100" y="116" class="lb">돌파</text><text x="224" y="116" class="lb by2">매매일 확정·매수</text>
         <text x="272" y="56" class="lm">10이평</text>
       </svg>
       <div class="inf-steps">
@@ -508,9 +514,9 @@ a{color:inherit}
         <div class="inf-st"><b>5</b><div><strong>🇰🇷 외국인·기관 수급이 엇갈릴 것</strong><span>그달 외국인·기관이 둘 다 샀거나 둘 다 팔았으면 제외 (한국 종목만)</span></div></div>
         <div class="inf-st"><b>6</b><div><strong>🇰🇷 6이평 위에 있을 것</strong><span>판매 기준인 6이평 아래면 제외 (한국 종목만)</span></div></div>
       </div>
-      <div class="inf-go">말일에 확정 <i>→</i> <b>같은 날(말일) 종가</b>에 판매하고 바로 점수 상위 4종목을 같은 금액으로 (정수 주)</div>
+      <div class="inf-go">매매일 = <b>한국 그달 마지막 거래일</b>. 🇰🇷 15:20 값으로 정해 바로 주문 · 🇺🇸 그날 아침 06:00에 끝난 종가로 정해 밤에 LOC 주문(살 때 +5% · 팔 때 −5%) <i>→</i> 팔고 바로 점수 상위 4종목을 같은 금액으로 (정수 주)</div>
     </div>
-    <h2 class="inf-h"><span class="dot d2"></span>언제 파나요 <em>월말 종가 기준, 먼저 걸리는 것</em></h2>
+    <h2 class="inf-h"><span class="dot d2"></span>언제 파나요 <em>매매일 값 기준, 먼저 걸리는 것</em></h2>
     <div class="inf-sell">
       <div class="inf-sc c1"><div class="inf-ic">🚀</div><strong>익절 트레일</strong><p>가격이 10이평의 <b>2배</b>에 닿은 뒤 다시 내려오면 매도</p></div>
       <div class="inf-sc c2"><div class="inf-ic">📈</div><strong>금리가 오르는 중</strong><p>미국 국채 10년 금리가 6개월 전 달말보다 높으면,<br>판매 기준 이평 아래로 내려온 <b>즉시</b> 매도</p></div>
@@ -518,7 +524,7 @@ a{color:inherit}
     </div>
     <div class="dq"><q>한 문이 닫히면 다른 문이 열린다.<br>그러나 우리는 닫힌 문만 오래 바라보느라<br><b>열려 있는 문</b>을 보지 못할 때가 많다</q><span class="by">— 헬렌 켈러</span>
       <div class="pts"><div class="pt"><b>닫힌 문</b>이평 아래로 내려오면 정리</div><div class="pt"><b>미련 없이</b>판 종목은 다시 사지 않음</div><div class="pt"><b>열린 문</b>판 돈은 바로 새 후보로</div></div>
-      <div class="mo"><b>한 달에 한 번</b>, 월말 종가만 보고 거래합니다</div></div>
+      <div class="mo"><b>한 달에 한 번</b>, 마지막 거래일에만 거래합니다</div></div>
     <div class="inf-chips">
       <span>🇰🇷 코스피 상위 330</span><span>코스닥 상위 220</span><span>🇺🇸 미국 상위 550 (주식 + ETF)</span><span class="mut">시가총액(ETF는 순자산) 순 · 구매 시점 기준</span>
       <span>월 100만원</span><span>점수 순 4종목 균등</span><span>못 사면 다음 순위</span><span class="mut">채권형·레버리지·인버스·변동성(VIX) 상품 제외</span><span>💰 남는 현금이 자산의 10%를 넘으면 그 위는 중기국채+금(직접 운용)</span>
@@ -548,11 +554,14 @@ a{color:inherit}
 var DATA = null, M = 'KR', S = '매수', SEL = null, LIST = [], CH_LOADING = false, SC_WAIT = null;
 M = lsGet('m') || M; S = lsGet('s') || S;
 
-// 확인 후보는 월말 종가로 확정됨 → 기준일이 그 달 마지막 날이 아니면 잠정(월 중 가격으로 조건을 넘긴 것, 월말에 빠질 수 있음)
-function provisional(d) {
-  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); if (!m) return false;
-  var last = new Date(+m[1], +m[2], 0).getDate();
-  return +m[3] < last;
+// 그 달 매매일의 값으로 정해졌나(아니면 월 중 가격으로 조건을 넘긴 잠정). 기준일을 못 읽으면 null
+function fixed(r) {
+  var d = String(r['기준일'] || ''), ym = +(d.slice(0, 4) + d.slice(5, 7)); if (!/^\d{4}-\d{2}-\d{2}/.test(d)) return null;
+  return dealSet(!isKr(r), DATA.updated && DATA.updated['미국'], d, ym);
+}
+function locTxt(r) {                      // 정해진 미국 종목의 LOC 주문 한도: 매수 대상은 +5%, 매도·익절(2배 선 아래로)은 −5%
+  var k = r['신호'] === '확인' ? 0.05 : r['신호'] === '매도' || r['익절상태'] === '하락' ? -0.05 : 0;
+  return k && !isKr(r) && fixed(r) ? ' · LOC\u00a0' + pxS(r['최근종가'] * (1 + k), true) : '';
 }
 // 시총을 짧은 글로
 function cap(r) {
@@ -591,18 +600,18 @@ function listOf(rows) {                   // 이 탭에 보일 줄(차례대로)
   var T = TAB[S]; return rows.filter(function (r) { return T.has.indexOf(r['신호']) >= 0; }).sort(function (a, b) { var x = T.ord(a), y = T.ord(b); return y[0] - x[0] || y[1] - x[1]; });
 }
 function tagHtml(t, yu) { return '<span class="tag' + (yu ? ' yu' : '') + '">' + t + '</span>'; }
-function rowTags(r) {                     // 이름 옆 딱지: 종류(ETF 등) · 유예 · 익절 상태 · 돌파한 달 · 잠정
+function rowTags(r) {                     // 이름 옆 딱지: 종류(ETF 등) · 유예 · 익절 상태 · 돌파한 달 · 잠정인지 확정인지
   var s = r['신호'], kind = r['종류'], brk = String(r['돌파월'] || ''), h = kind && kind !== 'stock' ? tagHtml(esc(String(kind).toUpperCase())) : '';
   if (s === '유예') h += tagHtml('유예 1개월째', true);
-  if (s === '익절') h += r['익절상태'] === '하락' ? tagHtml('2배 선 아래로 하락 · 이번 달 말 익절 매도', true) : tagHtml('2배 도달 · 트레일 중');
-  if (s === '확인') h += (brk ? tagHtml(brk.slice(0, 4) + '-' + brk.slice(4) + ' 돌파') : '') + (provisional(r['기준일']) ? tagHtml('잠정 · 월말 종가로 확정', true) : '');
+  if (s === '익절') h += r['익절상태'] === '하락' ? tagHtml('2배 선 아래로 하락 · 매매일에 익절 매도', true) : tagHtml('2배 도달 · 트레일 중');
+  if (s === '확인') h += (brk ? tagHtml(brk.slice(0, 4) + '-' + brk.slice(4) + ' 돌파') : '') + ({ true: tagHtml('확정'), false: tagHtml('잠정 · 매매일에 확정', true) }[fixed(r)] || '');
   return h;
 }
 function rowHtml(r, i) {                  // 목록 한 줄: 차례 · 이름과 딱지 · 시총·배당 | 가격 · 이평 차이(익절은 10이평의 몇 배) · 점수
   var sc = S === '매수' ? scoreOf(r) : null, mk = { KOSPI: '코스피 · ', KOSDAQ: '코스닥 · ' }[r['시장']] || '', div = +r['배당률'];
   return '<div class="row' + (r === SEL ? ' sel' : '') + '" data-i="' + i + '"><div class="rk">' + (i + 1) + '</div><div>' +
     '<div class="nm">' + esc(r['이름']) + '<span class="cd">' + esc(r['코드']) + '</span>' + rowTags(r) + '</div>' +
-    '<div class="meta">' + mk + '시총 ' + cap(r) + (div > 0 ? ' · 배당 ' + div.toFixed(2) + '%' : '') + '</div></div>' +
+    '<div class="meta">' + mk + '시총 ' + cap(r) + (div > 0 ? ' · 배당 ' + div.toFixed(2) + '%' : '') + locTxt(r) + '</div></div>' +
     '<div class="r"><div class="r-v"><div class="px">' + pxS(r['최근종가'], !isKr(r)) + '</div>' +
     '<div class="meta gap ' + TAB[S].gap + '">' + (S === '익절' ? '10이평의 ×' + (+r['배율']).toFixed(2) + (r['익절상태'] === '하락' ? ' (직전 달)' : '') : gapTxt(r)) + '</div></div>' +
     (sc != null ? '<span class="score">' + sc + '</span>' : '') + '</div></div>';
@@ -853,7 +862,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c45d4214';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='35a4d7eb';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
