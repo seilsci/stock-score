@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,again,pill,ver,fit,wide,num,esc,tap,chart,score,cut,txt,keep,font,seat,css,bar,deal,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,again,pill,ver,fit,wide,num,esc,tap,chart,score,cut,txt,keep,font,seat,css,bar,deal,ix,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
 function pgWait(ms,job){ms=pgWait.max||ms;var c=new AbortController(),t=setTimeout(function(){c.abort();},ms);
@@ -319,6 +319,34 @@ function dealDay(ym) {                   // → 'YYYY-MM-DD'(말일 앞의 마�
 }
 function dealAt(ym, hm, n) { return Date.now() >= Date.parse(dealDay(ym) + 'T' + hm + ':00+09:00') + (n || 0) * 864e5; }      // 지금이 매매일 hm(한국 시각)의 n일 뒤보다 늦은가
 function dealSet(us, up, day, ym) { return us ? String(up || '') >= dealDay(ym) + ' 06' : String(day || '') >= dealDay(ym); }
+function ixPrev(ym) { ym = +ym; return String(ym % 100 === 1 ? ym - 89 : ym - 1); }      // 전달
+function finExtra(F, wh, K) {      // 금융소득종합과세 추가 납부액(백테스트와 같은 계산): 금융소득 F가 전부 소득이라고 보고 (2,000만원×14% + (초과분−기본공제)×누진세율)×1.1 − 이미 뗀 세금 wh. K = costs.json의 kr
+  if (!K || !(F > 0)) return 0; var T = K.fin_threshold || 20000000; if (F <= T) return 0;
+  var b = Math.max(0, F - T - (K.fin_basic_ded || 0)), tx = 0, lo = 0, br = K.fin_brackets || [[14e6, .06], [50e6, .15], [88e6, .24], [150e6, .35], [300e6, .38], [500e6, .40], [1e9, .42], [1e18, .45]];
+  br.forEach(function (x) { if (b > lo) tx += (Math.min(b, x[0]) - lo) * x[1]; lo = x[0]; });
+  return Math.max(0, (T * 0.14 + tx) * (1 + (K.fin_local || 0.1)) - (wh || 0));
+}
+function ixKrw(B, k, ym, fxOf) { var c = B && B[k] && B[k][ym], f = k === 'ks' ? 1 : fxOf(ym); return c && f ? c * f : null; }      // 그달 말 값(미국은 그달 환율로 원화)
+function ixGrow(B, k, ym, fxOf) {  // 그달: {g 몇 배(원화), d 배당(세전, 전달 평가금의 몇 배), t 배당세율, f 사거나 팔 때 비용(미국은 환전까지), r 배당으로 다시 살 때 비용}. 비용·배당 자료가 없는 옛 bench.json이면 비용 없이
+  var pv = ixPrev(ym), a = ixKrw(B, k, ym, fxOf), b = ixKrw(B, k, pv, fxOf), us = k !== 'ks', K = B.costs && B.costs[us ? 'us' : 'kr'], g = a != null && b != null ? a / b : null;
+  return { g: g, d: g != null && K ? (B[k + 'D'][ym] || 0) * (us ? g / (B[k][ym] / B[k][pv]) : 1) : 0, t: us ? 0.15 : 0.154, f: K ? K.commission + (us ? K.fx_spread : 0) : 0, r: K ? K.commission : 0 };
+}
+function ixAcct(B, k, yms, pay0, pay, fxOf) {      // 달 yms마다 돈을 넣어(첫 달 pay0, 그 뒤 pay) 지수 k만 사 모은 계좌 {달: {value 평가금, dep 낸 돈, r 그달 수익률, whole 첫 달부터 이어짐}}. 팔지 않으니 거래세·양도세는 없음(우리 쪽도 안 판 종목은 세금 전)
+  var out = {}, V = null, dep = 0, fin = {};
+  yms.forEach(function (ym, i) {
+    var p = i ? pay : pay0, q = ixGrow(B, k, ym, fxOf), Y = +ym.slice(0, 4), was = V, y = fin[Y] || (fin[Y] = { F: 0, wh: 0 }), bill = 0; dep += p;
+    if (was == null || q.g == null) V = ixKrw(B, k, ym, fxOf) == null ? null : p * (1 - q.f);
+    else { var got = was * q.d, tax = got * q.t; y.F += got; y.wh += tax; if (ym.slice(4) === '05' && fin[Y - 1]) bill = finExtra(fin[Y - 1].F, fin[Y - 1].wh, B.costs && B.costs.kr); V = was * q.g - tax - (got - tax) * q.r + (p - bill) * (1 - q.f); }
+    if (V != null) out[ym] = { value: V, dep: dep, r: was != null && q.g != null ? (V - p) / was - 1 : null, whole: i === 0 || !!(out[ixPrev(ym)] || {}).whole };
+  });
+  return out;
+}
+function ixTrade(B, k, from, to, fxOf, sf) {       // 지수 k를 from달 말에 1만큼 사서 to달 말에 팜 → {gain 사고판 차익(양쪽 비용 뺌), div 그동안 받은 배당(세금 뗌)}. sf = 팔 때 비용(없으면 살 때와 같음). 자료가 없으면 null
+  var v = null, div = 0, q = ixGrow(B, k, String(from), fxOf);
+  if (ixKrw(B, k, String(from), fxOf) == null || ixKrw(B, k, String(to), fxOf) == null) return null; v = 1 - q.f;
+  for (var ym = +from; ym < +to;) { ym = ym % 100 === 12 ? ym + 89 : ym + 1; q = ixGrow(B, k, String(ym), fxOf); if (q.g == null) return null; div += v * q.d * (1 - q.t); v *= q.g - q.d; }
+  return { gain: v * (1 - (sf == null ? q.f : sf)) - 1, div: div };
+}
 function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open') || !!(window.pgDraft && pgDraft()); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림·커서는 뺐지만 적어 둔 것이 남음 = 쪽이 정한 pgDraft). 매매일지의 장부 확인(keptChk)도 씀
 function verOn(pb) {
   var n = location.pathname.split('/').pop(), f = !n || n === 'index.html' ? 'version.txt' : n.replace(/\.html?$/, '') + '.ver.txt';
@@ -1425,22 +1453,11 @@ function renderLedger(){
 
 /* ── 비교용 지수(코스피·S&P500·나스닥100) 적립: 같은 입금·같은 달에 지수를 샀다면 (원화 환산, 우리 장부처럼 배당·수수료·세금을 모두 반영, 2027-01-02 사용자 "양쪽다 세금 수수료 포함으로 해주고") ── */
 var BENCH=null, BK=['ks','sp','nq'], BN={ks:'코스피',sp:'S&P500',nq:'나스닥100'}, BC={ks:'#f59e0b',sp:'#10b981',nq:'#8b5cf6'};
-function benchKRW(k, ym){ var c=BENCH&&BENCH[k]&&BENCH[k][ym]; if(!c) return null; if(k==='ks') return c; var m=(LED&&LED.months[ym])||(LED0&&LED0.months[ym]); return (m&&m.fx)?c*m.fx:null; }       // (내 일지처럼 시작 시점이 이번 달인 계산은 달 목록이 짧아 환율을 원래 장부(LED0)에서 가져옴)   // 미국 지수는 그달 환율로 원화 환산(원화 투자자 기준)
+function benchFx(ym){ var m=(LED&&LED.months[ym])||(LED0&&LED0.months[ym]); return m?m.fx:null; }      // 그달 환율(내 일지처럼 시작이 요즘이면 달 목록이 짧아 원래 장부 LED0에서)
 var BA=null;                                   // 지수 적립 계좌를 셈해 둔 것 {B 지수 자료, m 장부 → {ks,sp,nq}}. 지수 자료가 바뀌면 버림
-function benchGrow(k,ym){                     // 지수 k의 그달: {g 몇 배(원화), d 배당(세전, 전달 평가금의 몇 배), t 배당세율, f 살 때 비용, r 배당으로 다시 살 때 비용}. 비용·배당 자료가 없는 옛 bench.json이면 비용 없이
-  var pv=prevYmOf(ym), a=benchKRW(k,ym), b=benchKRW(k,pv), us=k!=='ks', C=BENCH.costs, K=C&&C[us?'us':'kr'], g=a!=null&&b!=null?a/b:null;
-  return {g:g,d:g!=null&&K?(BENCH[k+'D'][ym]||0)*(us?g/(BENCH[k][ym]/BENCH[k][pv]):1):0,t:us?0.15:0.154,f:K?K.commission+(us?K.fx_spread:0):0,r:K?K.commission:0};
-}
-function benchAcct(k,L){                      // 장부 L과 같은 달·같은 돈으로 지수 k만 사 모은 계좌 {달: {value 평가금, dep 낸 돈, r 그달 수익률}}. 우리 장부와 같은 비용: 살 때 수수료(미국은 환전까지) · 배당세를 떼고 다시 삼 · 금융소득이 연 2,000만원을 넘으면 다음 해 5월 추가 세금. 팔지 않으니 거래세·양도세는 없음
-  if(!BA||BA.B!==BENCH) BA={B:BENCH,m:new WeakMap()}; var all=BA.m.get(L); if(!all) BA.m.set(L,all={}); if(all[k]) return all[k];
-  var out=all[k]={}, V=null, dep=0, fin={};
-  ymsOf(L).forEach(function(ym,i){
-    var pay=i===0&&L.meta.init!=null?L.meta.init:L.meta.dep, q=benchGrow(k,ym), Y=+ym.slice(0,4), was=V, y=fin[Y]||(fin[Y]={F:0,wh:0}), bill=0; dep+=pay;
-    if(was==null||q.g==null) V=benchKRW(k,ym)==null?null:pay*(1-q.f);
-    else { var got=was*q.d, tax=got*q.t; y.F+=got; y.wh+=tax; if(ym.slice(4)==='05'&&fin[Y-1]) bill=finExtraJ(fin[Y-1].F,fin[Y-1].wh,BENCH.costs&&BENCH.costs.kr); V=was*q.g-tax-(got-tax)*q.r+(pay-bill)*(1-q.f); }
-    if(V!=null) out[ym]={value:V,dep:dep,r:was!=null&&q.g!=null?(V-pay)/was-1:null,whole:i===0||!!(out[prevYmOf(ym)]||{}).whole};
-  });
-  return out;
+function benchAcct(k,L){                      // 장부 L과 같은 달·같은 돈으로 지수 k만 사 모은 계좌(셈은 공통 ixAcct: 수수료·환전·배당세·종합과세를 뺌)
+  if(!BA||BA.B!==BENCH) BA={B:BENCH,m:new WeakMap()}; var all=BA.m.get(L), g=L.meta; if(!all) BA.m.set(L,all={});
+  return all[k]||(all[k]=ixAcct(BENCH,k,ymsOf(L),g.init!=null?g.init:g.dep,g.dep,benchFx));
 }
 function benchRet(k, ym){ if(!BENCH) return null; var f=function(L){ var a=L&&L.months[ym]&&benchAcct(k,L)[ym]; return a?a.r:null; }, r=f(LED); return r!=null?r:f(LED0); }      // 지수의 그달 수익률(비용을 뺀 것). 지금 장부에 없는 달이나 첫 달은 원래 장부로
 function benchDca(k, ym){ var a=BENCH&&LED&&benchAcct(k,LED)[String(ym)]; return a&&a.whole?a:null; }      // 첫 입금 달부터 ym까지 모은 계좌. 중간부터만 지수 자료가 있으면 견줄 수 없어 null
@@ -1630,12 +1647,7 @@ function coKeyN(name, y){                     // 같은 회사 판별(백테스�
   if(/[가-힣]/.test(n)) n=n.replace(/(우선주|2우B|3우B|우B|우C|우)$/,'');
   n=n.trim(); return n||y;
 }
-function finExtraJ(F,wh,K){                                                  // 금융소득종합과세 추가 납부액(백테스트 finExtra와 같은 계산): 금융소득이 전부 소득이라고 가정, 2,000만원 초과 때 (2,000만원×14%+(초과분−기본공제)×누진세율)×1.1 − 이미 원천징수한 세금
-  K=K||COSTS&&COSTS.kr; if(!K||!(F>0)) return 0; var T=K.fin_threshold||20000000; if(F<=T) return 0;
-  var B=Math.max(0,F-T-(K.fin_basic_ded||0)), tx=0, lo=0, br=K.fin_brackets||[[14e6,.06],[50e6,.15],[88e6,.24],[150e6,.35],[300e6,.38],[500e6,.40],[1e9,.42],[1e18,.45]];
-  br.forEach(function(b){ if(B>lo) tx+=(Math.min(B,b[0])-lo)*b[1]; lo=b[0]; });
-  return Math.max(0,(T*0.14+tx)*(1+(K.fin_local||0.1))-(wh||0));
-}
+function finExtraJ(F,wh){ return finExtra(F,wh,COSTS&&COSTS.kr); }      // 금융소득종합과세 추가 납부액(셈은 공통 finExtra)
 function finOfYear(Y){                                                      // Y년 한 해 금융소득(세전)과 이미 원천징수한 세금(배당세·ETF 매매차익세): 장부에서 모음
   var F=0, wh=0; Object.keys(LED.months).forEach(function(ym){ if(+ym.slice(0,4)!==+Y) return; var m=LED.months[ym]; if((m.finYtd||0)>F) F=m.finYtd; (m.divs||[]).forEach(function(x){ wh+=x.tax||0; }); (m.sells||[]).forEach(function(x){ wh+=x.etfTax||0; }); });
   return {F:F,wh:wh};
@@ -3307,7 +3319,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='823266da';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='e6fc9f77';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

@@ -23,6 +23,9 @@ if [ ! -d data/krx_flow ] || [ -z "$(ls data/krx_flow 2>/dev/null | head -1)" ];
 fi
 # 4) 옛 기간 자료(2005~): 시험 44~47·62·75~80과 옛 기간 새 규칙 묶음
 if anyof 44 45 46 47 48 62 302 75 76 77 78 79 80 144 145 146 147; then [ -f data_2003/eom/_cal.json ] || { say "옛 기간 자료 data_2003 만들기(처음이면 오래 걸림)"; bash ./mk_data2003.sh >/dev/null 2>&1 || LOST="$LOST [data_2003 못 만듦: 옛 기간 시험 44~48·62·75~80]"; }; fi
+# 4-0) 비교 지수의 배당·비용(2027-01-02, 지수도 우리와 같은 수수료·세금으로 견줌): 그 전에 만든 자료 폴더면 더함
+for d in data data_2003; do [ -f $d/bench.json ] && ! grep -q '"costs"' $d/bench.json && { say "비교 지수의 배당·비용 더하기($d)"; node 8b_bench.js --div $d/bench.json >/dev/null 2>&1 || LOST="$LOST [$d 지수 비용: 지수 비교가 비용 없이 나옴]"; }; done
+has 302 && [ -d data_2003 ] && [ ! -f data_2003/etf/_div.json ] && { say "채권·금 ETF 배당"; DATA=$PWD/data_2003 node 2n_etf.js 2>&1 | tail -1; }
 # 4-1) 채권·금 ETF 월봉: 시험 116(코드 312)과 그 결과를 이어 쓰는 118 — data/etf나 data_2003/etf 가운데 하나만 있으면 됨
 if anyof 312 314 && [ ! -f data/etf/TLT.json ] && [ ! -f data_2003/etf/TLT.json ]; then say "채권·금 ETF 월봉(1분 안팎)"; node 2n_etf.js 2>&1 | tail -1; [ -n "$PREP_DRY" ] || [ -f data/etf/TLT.json ] || LOST="$LOST [채권·금 ETF: 시험 116의 채권·금 규칙이 건너뛰어짐]"; fi
 has 315 && [ ! -f data_1990/events.csv ] && say "시험 119는 옛 미국 자료(data_1990)를 그 묶음 앞에서 만듦(처음이면 20~30분)"

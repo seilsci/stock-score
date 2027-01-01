@@ -78,4 +78,16 @@ function gapBad(m) {
   for (let i = 1; i < m.length; i++) if (m[i][0] >= 200301) { n++; if (mi(m[i][0]) - mi(m[i - 1][0]) !== 1) bad++; }
   return n ? bad / n : 0;
 }
-module.exports = { gapBad, fs, path, DATA, RAW, getJSON, pool, sleep, yahooMonthly, progress };
+// 화면과 같이 쓰는 셈(tools/pages/local.js의 //@이름 구역) → {함수 이름: 함수}. 같은 셈을 두 벌 두지 않으려고
+function pagePart(name, fns) {
+  const s = fs.readFileSync(path.join(__dirname, '..', 'pages', 'local.js'), 'utf8'), i = s.indexOf('//@' + name + ' '), j = s.indexOf('\n//@', i);
+  return new Function(s.slice(i, j < 0 ? undefined : j) + '\nreturn {' + fns.join(',') + '};')();
+}
+// 그달 배당 ÷ 전달 말 값 {YYYYMM: 비율}: 야후의 실제 배당과 월말 종가(분할을 맞춘 값끼리)
+async function divYield(y, from) {
+  const c = (await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?period1=946684800&period2=${Math.floor(Date.now() / 1000) + 86400}&interval=1mo&events=div`)).chart.result[0], ymAt = ts => { const d = new Date(ts * 1000 + 9 * 3600e3); return d.getUTCFullYear() * 100 + d.getUTCMonth() + 1; };
+  const px = {}, o = {}; c.timestamp.forEach((ts, i) => { px[ymAt(ts)] = c.indicators.quote[0].close[i]; });
+  Object.values((c.events || {}).dividends || {}).forEach(d => { const m = ymAt(d.date), b = px[m % 100 === 1 ? m - 89 : m - 1]; if (m >= from && b > 0) o[m] = +((o[m] || 0) + d.amount / b).toPrecision(8); });
+  return o;
+}
+module.exports = { pagePart, divYield, gapBad, fs, path, DATA, RAW, getJSON, pool, sleep, yahooMonthly, progress };

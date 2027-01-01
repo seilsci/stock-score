@@ -3,7 +3,7 @@
 // 장부·설명·비용이 서로 맞는지 점검해 data/site_check.txt 로 남긴다 (run.sh가 매번 실행, result/로 같이 올라감).
 // 페이지는 [data-st] 요소의 글자를 이 파일 값으로 바꿔 보여 줌(이 파일이 없거나 실패하면 HTML에 적힌 값이 그대로 보임).
 // 사용: node 11_site.js [--strict]  (--strict면 ⚠가 있으면 종료코드 1)
-const { fs, path, DATA } = require('./common');
+const { fs, path, DATA, pagePart } = require('./common'), { ixAcct, ixTrade } = pagePart('ix', ['ixAcct', 'ixTrade']);
 const ROOT = path.join(__dirname, '..', '..');
 const rd = f => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'));
 const L = rd('ledger.json'), T = (() => { try { return rd('trades.json'); } catch (e) { return null; } })();
@@ -60,16 +60,41 @@ try {
       const av = k => rs.reduce((a, r) => a + r[k], 0) / rs.length, rIrr = av('irr'), fm = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%';
       Object.assign(text, { bTop: fm(top.irr), bIx: fm(top.ix), bAll: fm(all.irr), bRand: fm(rIrr), lossX: (top.loss / av('loss')).toFixed(2) + '배', bigX: (top.big / av('big')).toFixed(1) + '배', lossXpct: Math.round(top.loss / av('loss') * 100) });
       Object.assign(num, { bwIx: Math.round(top.ix / top.irr * 100), bwAll: Math.round(all.irr / top.irr * 100), bwRand: Math.round(rIrr / top.irr * 100), lossXpct: Math.round(top.loss / av('loss') * 100) });
+      text.b41 = /비교 지수도 같은 조건/.test(sec) ? '양쪽 다 수수료·세금·배당·환율 반영' : '양쪽 다 배당 제외 · 지수는 비용 전';
       text.lossXpct = text.lossX; info.push(`막대(묶음 41): 상위 4 ${text.bTop} · 지수 ${text.bIx} · 후보 전부 ${text.bAll} · 무작위 4(5씨앗 평균) ${text.bRand} · 큰 손실 ${text.lossX} · 대박 ${text.bigX}`);
     } else warn.push('묶음 41 결과에서 막대 값을 읽지 못함(HTML 값 유지)');
   }
 } catch (e) { warn.push('묶음 41 읽기 실패: ' + e.message); }
-// ── 시장 상태별 비교: 매도 끝난 거래를 매수 시점의 시장(지수 10개월 이평 위/아래)으로 나눠 같은 기간 지수(한국 코스피·미국 S&P500 가격 지수)와 비교. 거래 수익은 비용·세금 반영, 지수는 비용 없음
+// ── 비교 지수: 우리 장부와 같은 달·같은 돈으로 실제 ETF를 사고판 것(셈은 화면과 같은 tools/pages/local.js @ix)
+const sgn = v => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1), fxAt = ym => (M[ym] || {}).fx;
+let iy = null;
+try {      // ① 2005~2011 해마다: 적립 계좌의 달 수익률을 곱한 것(우리와 같은 달부터)
+  const B = rd('bench.json'), IY = {}, span = (k, a) => Math.pow(IY[k].filter((v, i) => 2005 + i >= a).reduce((p, v) => p * (1 + v), 1), 1 / (2012 - a)) - 1; iy = {};
+  for (const k of ['ks', 'sp', 'nq']) { const A = ixAcct(B, k, ms, meta.init != null ? meta.init : dep, dep, fxAt); IY[k] = [2005, 2006, 2007, 2008, 2009, 2010, 2011].map(y => ms.filter(m => +m.slice(0, 4) === y && A[m] && A[m].r != null).reduce((p, m) => p * (1 + A[m].r), 1) - 1); iy[k] = IY[k].map(v => Math.round(v * 1000) / 10);
+    for (const [t, a] of [['0511', 2005], ['0611', 2006]]) text['ix' + k + t] = sgn(span(k, a)); }
+  const n9 = ['ks', 'sp', 'nq'].map(k => iy[k][4]); text.ix2009 = `지수는 ${Math.min(...n9) >= 0 ? '+' : '−'}${Math.abs(Math.min(...n9)).toFixed(0)}~${Math.max(...n9).toFixed(0)}%`;
+  info.push(`지수(비용·세금 뺌) 2005~2011 연평균: 코스피 ${text.ixks0511} · S&P500 ${text.ixsp0511} · 나스닥100 ${text.ixnq0511}`);
+} catch (e) { warn.push('지수 연도별 계산 실패: ' + e.message); }
+// ② 시장 상태별: 매도 끝난 거래를 산 때의 시장(지수 10개월 이평 위/아래)으로 나눠, 같은 때 사서 같은 때 판 지수(한국 KODEX 200·미국 SPY)와 비교. 양쪽 다 원화 · 사고팔 때 비용 · 세후 배당 · 미국 양도세(그해 차익에서 250만원을 빼고 22%를 번 거래끼리 나눔)
+function divPerShare() {                     // 달마다 종목별 세후 배당(1주, 원) {달: {종목: 원}}
+  const o = {}; for (const m of ms) { o[m] = {}; (M[m].divs || []).forEach(d => { o[m][d.y] = d.net / d.sh; }); } return o;
+}
+function shareCgTax(R, gain, out) {          // R 거래들의 미국 차익(R[i][gain], 원)에 드는 그해 양도세를 번 거래끼리 차익대로 나눠 R[i][out]에
+  const C = JSON.parse(fs.readFileSync(path.join(__dirname, 'costs.json'), 'utf8')).us, Y = {};
+  R.forEach(r => { r[out] = 0; if (r.us) { const y = Y[r.y] || (Y[r.y] = { net: 0, up: 0 }); y.net += r[gain]; y.up += Math.max(0, r[gain]); } });
+  R.forEach(r => { if (r.us && r[gain] > 0) r[out] = C.cg_tax_rate * Math.max(0, Y[r.y].net - C.cg_exemption_krw) * r[gain] / Y[r.y].up; });
+}
+function pairTrades(B) {                     // 판 거래마다 {us, y 판 해, strong 산 때 시장이 강했나, ret 우리, ixr 지수}
+  const keys = {}, D = divPerShare(), R = [], ma10 = (ix, ym) => { const a = keys[ix] || (keys[ix] = Object.keys(B[ix]).sort()), i = a.indexOf(String(ym)); return i < 9 ? null : a.slice(i - 9, i + 1).reduce((t, m) => t + B[ix][m], 0) / 10; };
+  for (const sm of ms) for (const s of M[sm].sells || []) {
+    const ix = s.us ? 'sp' : 'ks', T = ixTrade(B, ix, s.buyYm, sm, fxAt, s.feeRate), mm = ma10(ix, s.buyYm); if (!T || mm == null || !(s.basis > 0)) continue;
+    R.push({ us: s.us, y: sm.slice(0, 4), strong: B[ix][s.buyYm] > mm, basis: s.basis, mine: s.amt - s.basis, div: s.sh * ms.filter(m => +m > +s.buyYm && m <= sm).reduce((t, m) => t + (D[m][s.y] || 0), 0), its: T.gain * s.basis, idiv: T.div * s.basis });
+  }
+  shareCgTax(R, 'mine', 'tax'); shareCgTax(R, 'its', 'itax');
+  R.forEach(r => { r.ret = (r.mine + r.div - r.tax) / r.basis; r.ixr = (r.its + r.idiv - r.itax) / r.basis; }); return R;
+}
 try {
-  const B = rd('bench.json'), idxKeys = {}, ma10 = (ix, ym) => { const a = idxKeys[ix] || (idxKeys[ix] = Object.keys(B[ix]).sort()), i = a.indexOf(String(ym)); if (i < 9) return null; let t = 0; for (let j = i - 9; j <= i; j++) t += B[ix][a[j]]; return t / 10; };
-  const R = [];
-  for (const [sm, m] of Object.entries(M)) for (const s of (m.sells || [])) { const ix = s.us ? 'sp' : 'ks', b = B[ix][String(s.buyYm)], e = B[ix][sm], mm = ma10(ix, s.buyYm); if (!b || !e || mm == null || s.ret == null) continue; R.push({ us: s.us, ret: s.ret, ixr: e / b - 1, strong: b > mm }); }
-  const st = a => ({ n: a.length, r: a.reduce((x, y) => x + y.ret, 0) / a.length, i: a.reduce((x, y) => x + y.ixr, 0) / a.length });
+  const R = pairTrades(rd('bench.json')), st = a => ({ n: a.length, r: a.reduce((x, y) => x + y.ret, 0) / a.length, i: a.reduce((x, y) => x + y.ixr, 0) / a.length });
   const S = st(R.filter(r => r.strong)), W = st(R.filter(r => !r.strong)), A = st(R), SK = st(R.filter(r => r.strong && !r.us)), SU = st(R.filter(r => r.strong && r.us)), WK = st(R.filter(r => !r.strong && !r.us));
   const pp = v => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + '%p', mx = Math.max(S.r, S.i, W.r, W.i);
   Object.assign(text, { rgSr: pc(S.r), rgSi: pc(S.i), rgSx: pp(S.r - S.i), rgWr: pc(W.r), rgWi: pc(W.i), rgWx: pp(W.r - W.i), rgAx: pp(A.r - A.i), rgSn: S.n + '건', rgWn: W.n + '건', rgSKx: pp(SK.r - SK.i), rgSUx: pp(SU.r - SU.i), rgWKx: pp(WK.r - WK.i), rgN: R.length + '건' });
@@ -95,11 +120,11 @@ try {
 // 이번 exp_result.txt에 없는 시험(예: 지난번 묶음 41의 막대·손실 배수, 28의 범위 폭)은 지난 site_stats.json 값을 그대로 이어 씀
 try {
   const prev = JSON.parse(fs.readFileSync(path.join(__dirname, 'result', 'site_stats.json'), 'utf8'));
-  const RE = /^(bTop|bIx|bAll|bRand|lossX|lossXpct|bigX|bwIx|bwAll|bwRand|cap[A-Z]\w*)$/;
+  const RE = /^(bTop|bIx|bAll|bRand|b41|lossX|lossXpct|bigX|bwIx|bwAll|bwRand|cap[A-Z]\w*)$/;
   Object.keys(prev.text || {}).filter(k => RE.test(k) && text[k] === undefined).forEach(k => { text[k] = prev.text[k]; });
   Object.keys(prev.num || {}).filter(k => RE.test(k) && num[k] === undefined).forEach(k => { num[k] = prev.num[k]; });
 } catch (e) { }
-const out = { made: new Date().toISOString(), ledgerMade: meta.made, first: ms[0], last: lastYm, text, num, oy, usedYears: used };
+const out = { made: new Date().toISOString(), ledgerMade: meta.made, first: ms[0], last: lastYm, text, num, oy, iy, usedYears: used };
 fs.writeFileSync(path.join(DATA, 'site_stats.json'), JSON.stringify(out, null, 1));
 
 // ── 점검 ──

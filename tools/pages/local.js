@@ -324,6 +324,36 @@ function dealAt(ym, hm, n) { return Date.now() >= Date.parse(dealDay(ym) + 'T' +
 // 시트 값이 그 달 매매를 정한 것인가. us = 미국, up = 그 시장을 갱신한 때('YYYY-MM-DD HH:MM'), day = 그 종목의 기준일
 function dealSet(us, up, day, ym) { return us ? String(up || '') >= dealDay(ym) + ' 06' : String(day || '') >= dealDay(ym); }
 
+//@ix 비교 지수를 우리 장부와 같은 조건으로 셈하기(2027-01-02 사용자 "최대한 현실과 같게 하고 비교 대상도 같게"): 실제 ETF를 같은 달·같은 돈·원화로 사고, 수수료·환전·배당세·종합과세를 뺌. 매매일지와 tools/learn(11_site.js·ad9.js, common.js의 pagePart)이 같이 씀. B = bench.json, k = ks·sp·nq, fxOf(ym) = 그달 환율
+function ixPrev(ym) { ym = +ym; return String(ym % 100 === 1 ? ym - 89 : ym - 1); }      // 전달
+function finExtra(F, wh, K) {      // 금융소득종합과세 추가 납부액(백테스트와 같은 계산): 금융소득 F가 전부 소득이라고 보고 (2,000만원×14% + (초과분−기본공제)×누진세율)×1.1 − 이미 뗀 세금 wh. K = costs.json의 kr
+  if (!K || !(F > 0)) return 0; var T = K.fin_threshold || 20000000; if (F <= T) return 0;
+  var b = Math.max(0, F - T - (K.fin_basic_ded || 0)), tx = 0, lo = 0, br = K.fin_brackets || [[14e6, .06], [50e6, .15], [88e6, .24], [150e6, .35], [300e6, .38], [500e6, .40], [1e9, .42], [1e18, .45]];
+  br.forEach(function (x) { if (b > lo) tx += (Math.min(b, x[0]) - lo) * x[1]; lo = x[0]; });
+  return Math.max(0, (T * 0.14 + tx) * (1 + (K.fin_local || 0.1)) - (wh || 0));
+}
+function ixKrw(B, k, ym, fxOf) { var c = B && B[k] && B[k][ym], f = k === 'ks' ? 1 : fxOf(ym); return c && f ? c * f : null; }      // 그달 말 값(미국은 그달 환율로 원화)
+function ixGrow(B, k, ym, fxOf) {  // 그달: {g 몇 배(원화), d 배당(세전, 전달 평가금의 몇 배), t 배당세율, f 사거나 팔 때 비용(미국은 환전까지), r 배당으로 다시 살 때 비용}. 비용·배당 자료가 없는 옛 bench.json이면 비용 없이
+  var pv = ixPrev(ym), a = ixKrw(B, k, ym, fxOf), b = ixKrw(B, k, pv, fxOf), us = k !== 'ks', K = B.costs && B.costs[us ? 'us' : 'kr'], g = a != null && b != null ? a / b : null;
+  return { g: g, d: g != null && K ? (B[k + 'D'][ym] || 0) * (us ? g / (B[k][ym] / B[k][pv]) : 1) : 0, t: us ? 0.15 : 0.154, f: K ? K.commission + (us ? K.fx_spread : 0) : 0, r: K ? K.commission : 0 };
+}
+function ixAcct(B, k, yms, pay0, pay, fxOf) {      // 달 yms마다 돈을 넣어(첫 달 pay0, 그 뒤 pay) 지수 k만 사 모은 계좌 {달: {value 평가금, dep 낸 돈, r 그달 수익률, whole 첫 달부터 이어짐}}. 팔지 않으니 거래세·양도세는 없음(우리 쪽도 안 판 종목은 세금 전)
+  var out = {}, V = null, dep = 0, fin = {};
+  yms.forEach(function (ym, i) {
+    var p = i ? pay : pay0, q = ixGrow(B, k, ym, fxOf), Y = +ym.slice(0, 4), was = V, y = fin[Y] || (fin[Y] = { F: 0, wh: 0 }), bill = 0; dep += p;
+    if (was == null || q.g == null) V = ixKrw(B, k, ym, fxOf) == null ? null : p * (1 - q.f);
+    else { var got = was * q.d, tax = got * q.t; y.F += got; y.wh += tax; if (ym.slice(4) === '05' && fin[Y - 1]) bill = finExtra(fin[Y - 1].F, fin[Y - 1].wh, B.costs && B.costs.kr); V = was * q.g - tax - (got - tax) * q.r + (p - bill) * (1 - q.f); }
+    if (V != null) out[ym] = { value: V, dep: dep, r: was != null && q.g != null ? (V - p) / was - 1 : null, whole: i === 0 || !!(out[ixPrev(ym)] || {}).whole };
+  });
+  return out;
+}
+function ixTrade(B, k, from, to, fxOf, sf) {       // 지수 k를 from달 말에 1만큼 사서 to달 말에 팜 → {gain 사고판 차익(양쪽 비용 뺌), div 그동안 받은 배당(세금 뗌)}. sf = 팔 때 비용(없으면 살 때와 같음). 자료가 없으면 null
+  var v = null, div = 0, q = ixGrow(B, k, String(from), fxOf);
+  if (ixKrw(B, k, String(from), fxOf) == null || ixKrw(B, k, String(to), fxOf) == null) return null; v = 1 - q.f;
+  for (var ym = +from; ym < +to;) { ym = ym % 100 === 12 ? ym + 89 : ym + 1; q = ixGrow(B, k, String(ym), fxOf); if (q.g == null) return null; div += v * q.d * (1 - q.t); v *= q.g - q.d; }
+  return { gain: v * (1 - (sf == null ? q.f : sf)) - 1, div: div };
+}
+
 //@chk 새 판 확인 켜기: 열고 3초 뒤·돌아올 때 옆 판 파일(index = version.txt, 그 밖 = 이름.ver.txt)이 이 파일의 판(pb)과 다르면 한 번만 새로 받아 새로고침(공통 pgVer).
 // 쓰는 중(입력 칸에 치는 중·점수 창이 열림)이면 끝나자마자(2026-12-19 사용자 "가계부에 했던거")
 function pgBusy() { return pgTyping() || !!document.querySelector('#sc-modal.open') || !!(window.pgDraft && pgDraft()); }   // 새로고침하면 안 되는 때(칸에 적는 중·점수 창이 열림·커서는 뺐지만 적어 둔 것이 남음 = 쪽이 정한 pgDraft). 매매일지의 장부 확인(keptChk)도 씀

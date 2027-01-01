@@ -1,6 +1,7 @@
 // 채권·금 ETF 월봉(야후 수정종가=배당 포함) → $DATA/etf/<심볼>.json  [월, 시가, 고가, 저가, 수정종가, 거래량]. 묶음 47용.
 // 언제: PC에서 시험 자료가 필요할 때(prep.sh가 부름) · 쓰는 법: node 2n_etf.js · 통과 기준: data/etf에 심볼마다 파일
-const fs = require('fs'), path = require('path');
+//   (2027-01-02) 배당 비율도 etf/_div.json으로(시험 106이 배당세를 뺄 때 씀): {심볼: {YYYYMM: 그달 배당 ÷ 전달 말 값}}
+const fs = require('fs'), path = require('path'), { divYield } = require('./common');
 const DATA = process.env.DATA || path.join(__dirname, 'data');
 const out = path.join(DATA, 'etf'); fs.mkdirSync(out, { recursive: true });
 const UA = { 'User-Agent': 'Mozilla/5.0' }, sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -18,4 +19,6 @@ const UA = { 'User-Agent': 'Mozilla/5.0' }, sleep = ms => new Promise(r => setTi
     }
     if (!ok) console.log(s, '받기 실패'); await sleep(1500);
   }
+  const fd = path.join(out, '_div.json'); if (fs.existsSync(fd)) return;
+  const L = ['TLT', 'IEF', 'SHY', 'AGG', 'GLD'], D = await Promise.all(L.map(s => divYield(s, 200001))); fs.writeFileSync(fd, JSON.stringify(Object.fromEntries(L.map((s, i) => [s, D[i]])))); console.log('배당', L.join(' '));
 })();
