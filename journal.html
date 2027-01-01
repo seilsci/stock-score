@@ -708,7 +708,7 @@ canvas{display:block;width:100%;height:230px}
       <div class="jf-step"><em>4</em><div><strong>후보 확정</strong><span class="nw">돌파 후 +10%·5&gt;10&gt;20 정배열을 <b>이번 달 처음</b> 채우면 후보<br>🇰🇷 한국은 외국인·기관 수급이 <b>같은 방향이면 제외</b></span></div></div>
       <div class="jf-day nx"><i>🛒</i><b>같은 날 주문</b></div>
       <div class="jf-step nx"><em>5</em><div><strong>점수 상위 4종목 구매</strong><span>현금을 4종목에 <b>똑같이 나눠 배정</b>하고 <b>정수 주</b>만 산다(소수점 없음)</span>
-        <div class="jf-mini"><u>🇰🇷 한국은 15:20 값으로 정해 바로 주문</u><u>🇺🇸 미국은 그날 아침 06:00에 끝난 종가로 정해 밤에 LOC 주문(살 때 +5%, 팔 때 −5%). 안 되면 다음 거래일에 다시</u><u>미국 주식을 판 돈으로 사는 한국 주식만 다음 거래일 15:20에</u><u>1주 값이 몫(현금 ÷ 4)보다 비싸면 → 다음 순위</u><u>그렇게 해서 4종목이 안 차면 → 비싼 종목도 1주만 사서 채우고, 남은 돈을 나머지가 똑같이 나눔</u><u>후보가 4개보다 적으면 → 있는 종목끼리 나눔</u><u>살 수 있는 종목끼리 같은 금액 → 정수 주</u><u>남는 돈 → 몫에 못 미친 종목부터 1주씩, 그래도 남으면 현금으로 이월</u></div></div></div>
+        <div class="jf-mini"><u>🇰🇷 한국은 15:20 값으로 정해 바로 주문</u><u>🇺🇸 미국은 그날 아침 06:00에 끝난 종가로 정해 밤에 LOC 주문(살 때 +5%, 팔 때 −5%). 안 되면 다음 거래일에 다시</u><u>미국 주식을 팔 것이 있는 달은 첫째 밤에 팔기만 하고, 모두 팔린 다음 밤에 정해 둔 미국 종목을 한꺼번에 삼</u><u>미국 주식을 판 돈으로 사는 한국 주식만 다음 거래일 15:20에</u><u>1주 값이 몫(현금 ÷ 4)보다 비싸면 → 다음 순위</u><u>그렇게 해서 4종목이 안 차면 → 비싼 종목도 1주만 사서 채우고, 남은 돈을 나머지가 똑같이 나눔</u><u>후보가 4개보다 적으면 → 있는 종목끼리 나눔</u><u>살 수 있는 종목끼리 같은 금액 → 정수 주</u><u>남는 돈 → 몫에 못 미친 종목부터 1주씩, 그래도 남으면 현금으로 이월</u></div></div></div>
     </div>
     <div class="jf-grid">
       <div class="jf-c"><div class="jf-ic">💸</div><strong>비용·세금</strong><p>수수료(한국 0.015%, 미국 0.25% + 환전할 때 0.05%), 한국 매도 거래세(연도별), 미국 양도세(다음 해 5월 납부)는 모두 반영. 해외·채권·금 등 국내주식형이 아닌 ETF는 팔 때 매매차익 15.4%도 반영(국내주식형 ETF는 비과세). 배당은 받는 달에 세후(미국 15%·한국 15.4%)로 현금에 넣고, 배당+해외형 ETF 차익이 연 2,000만원을 넘으면 종합과세 추가분(금융소득만 있다고 가정, 기본공제 150만원)을 5월에 계산해 현금에서 냅니다(건강보험료는 제외). 미국 종목은 마지막 거래일 환율로 원화 환산. 미국 주식을 판 돈은 달러로 남겨 다음 미국 구매에 먼저 쓰고 모자란 만큼만 환전합니다. 백테스트의 한국 주식은 15:20 값 대신 그날 종가로 셈합니다</p></div>
@@ -961,8 +961,8 @@ function unpackBars(raw, s){                 // [ym, 시가, 고가, 저가, 종
   }
   return u;
 }
-function barTiming(u, t){                      // 미국 종목의 매매 시점 값(8_bars.js '종목키*')을 월봉에 붙임: u.t[자리] = [확정, 구매, 판매, 평가] — 그달 종가의 몇 배인가(구매 null = LOC가 끝내 안 됨)
-  if(!t) return u; u.t={}; for(var i=0;i<t.length;i+=5) if(u.pos[t[i]]!=null) u.t[u.pos[t[i]]]=t.slice(i+1,i+5).map(function(v){ return v===null?null:1+v/1e7; }); return u;
+function barTiming(u, t){                      // 미국 종목의 매매 시점 값(8_bars.js '종목키*')을 월봉에 붙임: u.t[자리] = [확정, 구매, 판매, 평가, 밤] — 그달 종가의 몇 배인가(구매 null = LOC가 끝내 안 됨), 밤 = 다 팔리는 밤의 번호(0 = 매매일 밤)
+  if(!t) return u; u.t={}; for(var i=0;i<t.length;i+=6) if(u.pos[t[i]]!=null) u.t[u.pos[t[i]]]=t.slice(i+1,i+5).map(function(v){ return v===null?null:1+v/1e7; }).concat(t[i+5]); return u;
 }
 function barsFor(y, rawOverride){            // 종목 월봉(펼친 것). 예정 주문은 시트에서 받은 월봉(rawOverride)을 씀
   if(rawOverride) return unpackBars(rawOverride.a, rawOverride.s);
@@ -1689,8 +1689,14 @@ function usdSpend(st,us,a,fx){                   // a원어치를 삼 → 실제
   st.cash-=a; usdFit(st,fx); return a;
 }
 function usdSold(st,x,fx){ if(x.us){ st.usd+=x.amt/fx; st.usNew+=x.amt/fx; } }      // 판 줄 x의 돈을 달러로 남김(현금에는 부른 쪽이 더함)
-// 나눠 산 줄 A(buyUp 답, 미국은 한도 값으로 주 수를 정한 것)를 실제 체결로: 미국은 ask(후보) 값(null = 안 됨)으로 그날 밤, 한국은 지금 쓸 수 있는 원화만큼 그날 · 이번 달에 판 달러로 사는 몫(later)은 다음 거래일 next(후보) 값으로. st.cash가 줄고, 안 된 줄은 skipped로
-function fillBuys(st,A,fx,ask,next){
+// 나눠 산 줄 A(buyUp 답, 미국은 한도 값으로 주 수를 정한 것)를 실제 체결로: 미국은 ask(후보) 값(null = 안 됨)으로 그날 밤(이달 판 미국 주식이 있으면 모두 팔린 다음 밤), 한국은 지금 쓸 수 있는 원화만큼 그날 · 이번 달에 판 달러로 사는 몫(later)은 다음 거래일 next(후보) 값으로. st.cash가 줄고, 안 된 줄은 skipped로
+// 이번 달 미국을 판 것이 있어 둘째 밤부터 살 때: 정한 미국 종목에, 한국 몫을 뺀 돈을 사기 시작하는 밤의 한도 값(ref(후보) = 직전 종가)으로 다시 똑같이 나눔(7_backtest.js refitUs와 같은 규칙)
+function refitUs(st,A,fx,ref){
+  var U=[], money=st.cash; A.buys.forEach(function(x,i){ var p=x.us?ref(A.of[i]):null; if(p) U.push({x:x,pk:p*fx*(1+LOC),fee:feeOf(true),co:x.y}); else money-=x.amt; }); if(!U.length) return;
+  U.forEach(function(e){ e.x.sh=e.x.amt=0; }); eqAlloc(U,money,U.length).buys.forEach(function(q){ q.e.x.sh=q.sh; q.e.x.amt=q.a; });
+}
+function fillBuys(st,A,fx,ask,next,ref){         // ref를 주면 둘째 밤부터(refitUs)
+  if(ref) refitUs(st,A,fx,ref);
   var U=0, plan=0, fu=feeOf(true), fk=feeOf(false), D=st.usd*fx, krNow, of=[];
   A.buys.forEach(function(x,i){ if(!x.us){ plan+=x.amt; return; } var p=ask(A.of[i]), one=p==null?Infinity:p*fx/(1-fu); x.plan=x.amt; x.sh=p==null?0:Math.min(x.sh,Math.floor(x.amt/one+1e-9)); x.cost=x.sh?x.sh*one:0; U+=x.cost; if(x.sh) x.px=p; });
   krNow=Math.max(0,st.cash-D-Math.max(0,U-D)+Math.min(D-st.usNew*fx,Math.max(0,D-U)));
@@ -1946,7 +1952,7 @@ function exitMap(){
   return EXIT_C;
 }
 /* 셈하는 동안의 상태 W = {exit 산 종목마다 판 때(exitMap), once 가진 회사는 또 안 삼, first 첫날 구매 방식, may 세금을 다음 해 5월에 냄(옛 장부는 그해 12월), finOn 종합과세 셈, holds 보유, cash, pend 다음 달 첫날 살 후보, gain·fin·wh 해마다 미국 실현 이익·금융소득·이미 뗀 세금, months·snaps 답}
-   한 달 M = {ym, Y, fx, k 파는 셈의 조건, buys, sells, skipped, divs, tax 낸 세금(fin = 그중 종합과세)}. 한 달의 차례는 simMonth */
+   한 달 M = {ym, Y, fx, k 파는 셈의 조건, buys, sells, skipped, divs, night 미국을 사기 시작하는 밤(0 = 매매일 밤), tax 낸 세금(fin = 그중 종합과세)}. 한 달의 차례는 simMonth */
 function simHas(W,r){ return W.once&&W.holds.some(function(h){ return coKeyN(h.name,h.y)===coKeyN(r.name,r.y); }); }      // 이미 가진 회사인가(새 장부만 봄: 옛 장부는 원래 일지와 같게)
 function simOwn(W,M,r,x,ex){                     // 산 줄 x를 적고 보유에 더함. ex = 언제·왜 팔지(없으면 끝까지 보유)
   M.buys.push(x); W.holds.push({y:x.y,name:x.name,us:x.us,etf:r.etf!==undefined?r.etf:isEtfHold({y:x.y,buyYm:+M.ym}),sh:x.sh,buyYm:+M.ym,buyPx:x.px,basis:x.amt,last:x.px,score:x.score,exit:ex?ex.ym:null,exitReason:ex?ex.reason:null});
@@ -1956,7 +1962,8 @@ function simBuy(W,M,cands){                      // 후보(점수 순)를 4종�
   L.forEach(function(r,i){ if(exits[i]===undefined) M.skipped.push(skipRow(r,M.fx,W.cash/Math.min(4,cands.length),W.cash)); });
   var at=function(r){ var b=barsOf(r.y), i=b.pos[M.ym]; return b.t&&b.t[i]?b.t[i]:null; };      // 그달 매매 시점 값(미국만)
   var A=buyUp(L.filter(function(r,i){ return exits[i]!==undefined; }),W.cash,4,M.fx,function(r){ return M.k.t&&at(r)?1+LOC:1; });
-  if(M.k.t) fillBuys(W,A,M.fx,function(r){ var t=at(r), b=barsOf(r.y); return !t?r.px:t[1]===null?null:b.c[b.pos[M.ym]]*t[1]; },function(r){ return r.nx||r.px; });
+  var nb=function(r){ return M.night&&r.nb?r.nb[Math.min(M.night,r.nb.length)-1]:null; };      // 둘째 밤부터 살 때의 [직전 종가, 체결가](장부 cands)
+  if(M.k.t) fillBuys(W,A,M.fx,function(r){ var q=nb(r), t=at(r), b=barsOf(r.y); return q?q[1]:!t?r.px:t[1]===null?null:b.c[b.pos[M.ym]]*t[1]; },function(r){ return r.nx||r.px; },M.night?function(r){ var q=nb(r); return q&&q[0]; }:null);
   M.skipped=M.skipped.concat(A.skipped); A.buys.forEach(function(x,i){ simOwn(W,M,A.of[i],x,exits[L.indexOf(A.of[i])]); }); W.cash=A.left;
 }
 function simBuyOld(W,M,m){                       // 옛 장부(후보가 안 적힌 달 m): 그때 산 것만 남은 돈을 남은 자리로 나눠 차례로 사고, 못 사면 다음 순위
@@ -1978,6 +1985,7 @@ function simDivs(W,M){                           // 그달 배당락이 있는 �
 function simSold(W,M,x){                         // 판 것 적기: 현금, 그해 미국 실현 이익, ETF 차익(금융소득)
   if(x.etfTax>0) simFinAdd(W,M.Y,x.etfTax/COSTS.kr.etf_gain_tax,x.etfTax);
   if(x.us) W.gain[M.Y]=(W.gain[M.Y]||0)+x.amt-x.basis;
+  if(x.us&&M.k.t){ var b=barsOf(x.y), t=b&&b.t&&b.t[b.pos[M.ym]]; if(t) M.night=Math.max(M.night,(t[4]||0)+1); }      // 모두 팔린 다음 밤부터 삼
   M.sells.push(x); W.cash+=x.amt; if(M.k.t) usdSold(W,x,M.fx);
 }
 function simSell(W,M){                           // 팔 때가 된 종목 팔기
@@ -2006,7 +2014,7 @@ function simNote(W,M,dep,cands){                 // 그달의 장부 줄과 보�
 }
 function simMonth(W,ym,dep){                     // 한 달: 첫날 구매 → 배당 → 판매 → 세금 몫 미리 확보 → 입금 → 세금 → 월말 구매(첫날 구매 방식이면 후보만 적어 둠) → 장부에 적기
   var m=LED0.months[ym], Y=+ym.slice(0,4), mo=+ym.slice(4), pay=mo===(W.may?5:12), pre=mo===(W.may?4:11)&&LED0.meta.taxPresell, cands=m.cands&&m.cands.length?m.cands:null;
-  var M={ym:ym,Y:Y,taxY:W.may?Y-1:Y,fx:m.fx,k:{fx:m.fx,ym:ym,etfTax:LED0.meta.etfTax,thisYear:!W.may,t:isDT()},buys:[],sells:[],skipped:[],divs:[],tax:0,fin:0};
+  var M={ym:ym,Y:Y,taxY:W.may?Y-1:Y,fx:m.fx,k:{fx:m.fx,ym:ym,etfTax:LED0.meta.etfTax,thisYear:!W.may,t:isDT()},buys:[],sells:[],skipped:[],divs:[],night:0,tax:0,fin:0};
   if(W.fx) W.cash+=W.usd*(M.fx-W.fx); W.fx=M.fx; W.usNew=W.fee=0; usdFit(W,M.fx);      // 가진 달러를 이달 환율로 다시 셈
   if(W.first&&W.pend) simAside(W,M,pay,function(){ simBuy(W,M,W.pend); });
   if(LED0.meta.dividends) simDivs(W,M);
@@ -2622,23 +2630,23 @@ function myRecCompute(open){                 // 이번 달 추천 셈(지난달 
 function myCarryHtml(L,R){                   // 지난달에서 이어지는 칸: 아직 안 판 것 → 남은 자리에 살 것
   var m=(R.ym%100)+'월', S=R.P.sells; return (S.length?recHead('s',m+' 판매 · 아직 안 판 '+S.length+'종목')+S.map(function(x){ return myRecHold(L,R,x,true,mySellSay(x,R)); }).join(''):'')+(R.buy?myRecBuys(L,R):'');
 }
-function buyPart(X,later){                    // 산 줄들에서 그날 사는 몫(later=false)이나 미국을 판 뒤 다음 거래일에 사는 몫만. 한 종목이 둘로 나뉘면 주 수와 돈도 그만큼씩
+function buyPart(X,later){                    // 한국은 산 줄들에서 그날 사는 몫(later=false)이나 미국을 판 뒤 다음 거래일에 사는 몫만. 한 종목이 둘로 나뉘면 주 수와 돈도 그만큼씩
   return X.map(function(x){ var n=x.later?(later?x.later.sh:x.sh-x.later.sh):(later?0:x.sh), q=n/x.sh; return n===x.sh?x:n?Object.assign({},x,{sh:n,amt:x.amt*q,fee:x.fee*q}):null; }).filter(Boolean);
 }
 function locS(px,k){ return ' → LOC '+pxS(px*(1+k),true); }      // 미국 주문에 넣을 한도 가격(살 때 +5%, 팔 때 −5%)
-function myRecBuyRow(L,R,x,cash){            // 살 종목 한 줄
-  return myRecCand(L,R,x,{pct:(x.amt/cash*100).toFixed(1)+'%',right:won(x.amt),sub:x.sh+'주 × '+pxS(x.px,x.us)+(x.us?locS(x.px,LOC)+' (환율 '+pgNum(Math.round(x.fxUsed||0))+') · 1주당 ≈ '+won(x.px*(x.fxUsed||0)):'')+(x.only1?' · 1주 값이 몫보다 커서 1주만':''),fee:'수수료 '+won(x.fee)});
+function myRecBuyRow(L,R,x,cash,wait){       // 살 종목 한 줄. wait = 미국이 모두 팔린 다음 밤에 살 것(한도는 그날 아침 종가로 정해져 아직 안 적음)
+  return myRecCand(L,R,x,{pct:(x.amt/cash*100).toFixed(1)+'%',right:won(x.amt),sub:x.sh+'주 × '+pxS(x.px,x.us)+(x.us?(wait?'':locS(x.px,LOC))+' (환율 '+pgNum(Math.round(x.fxUsed||0))+') · 1주당 ≈ '+won(x.px*(x.fxUsed||0)):'')+(x.only1?' · 1주 값이 몫보다 커서 1주만':''),fee:'수수료 '+won(x.fee)});
 }
 function myRecBuyTitle(R,n){                 // 구매 칸의 제목: 이번 달은 어디까지 정해졌나, 이어지는 것은 언제까지인지
   var m=(R.ym%100)+'월 구매', s=R.until?'':myStage(R); if(!R.left) return m+' 추천 ('+s+' · 끝)';
   return R.until?m+' · 남은 '+R.left+'자리 ('+ +R.until.slice(5,7)+'월 '+ +R.until.slice(8)+'일까지 · 후보 '+n+'개)':m+' 추천 ('+s+' · '+(R.done.length?'남은 '+R.left+'자리 · ':'')+'후보 '+n+'개)';
 }
 function myRecBuys(L,R){                     // 사는 쪽: 쓸 수 있는 돈 → 살 후보(지금 · 미국을 판 뒤) → 안 사는 후보(1주 값이 큼 · 차례가 안 옴). 셋을 더하면 제목의 후보 수(2026-12-29 사용자 "후보가 7개인데 화면에 보이는건 5개야")
-  var cash=R.P.cash1, B=R.P2, n=B.buys.length+B.skipped.length+B.rest.length, m=R.ym%100, now=buyPart(B.buys,false), late=buyPart(B.buys,true), rows=function(X){ return X.map(function(x){ return myRecBuyRow(L,R,x,cash); }).join(''); };
+  var cash=R.P.cash1, B=R.P2, n=B.buys.length+B.skipped.length+B.rest.length, m=R.ym%100, first=buyPart(B.buys,false), late=buyPart(B.buys,true), wait=B.usCash>0?first.filter(function(x){ return x.us; }):[], now=first.filter(function(x){ return wait.indexOf(x)<0; }), rows=function(X,w){ return X.map(function(x){ return myRecBuyRow(L,R,x,cash,w); }).join(''); };      // wait = 미국을 팔 것이 남아 있으면 미국 구매는 다음 밤(첫째 밤은 팔기만)
   var h=recHead('b',myRecBuyTitle(R,n))+(R.done.length?recNote((R.until?m+'월 몫으로':'이번 달에')+' 산 '+R.done.length+'종목: '+R.done.map(esc).join(' · ')):'')
     +'<div class="rc-r"><div>구매에 쓸 수 있는 돈</div><div class="rc-rt">'+(cash>0&&B.buys.length?'<span class="rc-pct">구매 '+(sumAmt(B.buys)/cash*100).toFixed(1)+'%</span>':'')+'<b>'+won(cash)+'</b></div><small>내 현금 + 판매 추천 수령액 + 배당금'+(B.usCash?' · 이 가운데 '+won(B.usCash)+'은 미국 주식을 판 뒤에':'')+'</small></div>';
   if(!R.left) return h; if(cash<=0) return h+recNote('구매에 쓸 돈이 없어서 구매 추천은 하지 않아요<small>내 현금이 0 이하예요(판매 추천 수령액을 더해도 부족해요)</small>');
-  return h+(rows(now)+(late.length?recHead('b','미국 주식을 판 뒤 '+(R.until?'':(m%12+1)+'월 첫 거래일에 ')+'살 것')+rows(late):'')
+  return h+(rows(now)+(wait.length?recHead('b','미국 주식이 모두 팔린 다음 날 밤에 살 것')+recNote('첫째 밤은 팔기만 해요<small>팔린 것을 체결에 넣으면 그때의 종가로 주 수와 LOC가 다시 나와요</small>')+rows(wait,true):'')+(late.length?recHead('b','미국 주식을 판 뒤 '+(R.until?'':(m%12+1)+'월 첫 거래일에 ')+'살 것')+rows(late):'')
       ||recNote(R.nc.length?'지금 돈으로 살 수 있는 후보가 없어요':'이번 달 확정 후보가 아직 없어요(마지막 거래일에 정해져요)'))
     +myRecNot(L,R,'1주 값이 커서 건너뜀',B.skipped,function(x){ return '1주 '+won(x.one)+' > 한 종목 한도 '+won(x.per); })
     +myRecNot(L,R,'차례가 안 온 후보',B.rest,function(x){ return '1주 '+won(x.one)+' · '+(x.co?'같은 회사를 이미 골랐어요(한 회사는 하나만)':'점수가 더 높은 '+B.buys.length+'종목에 돈을 다 나눴어요'); });
@@ -3252,7 +3260,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',mtFit); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c1231ea4';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='2237cfcf';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

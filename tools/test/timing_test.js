@@ -1,6 +1,6 @@
 // 매매 시점 시험(tools/learn/timing.js와 그것을 쓰는 백테스트): ① 규칙 셈 — 확정가·LOC 체결·달 넘김·이평·다시 받을 때 ② --sim: 가짜 자료로 백테스트를 돌려 장부만 보고 현금을 따로 다시 셈, TIMING=old는 새 자료가 없는 것과 같은 결과
 //   ③(--sim) 매매일지의 '시작 시점 바꾸기'(journal.html simulateFrom)를 첫 달부터 다시 셈한 것이 백테스트 장부와 같은지(새 시점·옛 시점 장부 모두)
-// 언제: timing.js·7_backtest.js의 사고파는 부분(simulate·fillOrders)이나 journal.html의 같은 부분(fillBuys·simMonth)·8_bars.js를 고친 뒤(2027-01-01 사용자 "추천대로 주식 매매 시점 바꿔줘"로 시점을 바꾸며 만듦)
+// 언제: timing.js·7_backtest.js의 사고파는 부분(simulate·refitUs·fillOrders)이나 journal.html의 같은 부분(refitUs·fillBuys·simMonth)·8_bars.js를 고친 뒤(2027-01-01 사용자 "추천대로 주식 매매 시점 바꿔줘"로 시점을 바꾸며 만듦)
 // 쓰는 법: node tools/test/timing_test.js [--sim]   (--eom <자료 폴더> = 시험은 안 하고 그 폴더에 가짜 매매 시점 값만 넣음, tools/dev/smoke.sh가 부름. 바깥에 안 나감. ① 0.1초, ②·③ 50초쯤) · 통과 기준: 마지막 줄 '모두 맞음'
 /* global LED0, FIRST_YM, loadBars, loadCosts, simulateFrom */
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn, execFileSync } = require('child_process');
@@ -24,13 +24,18 @@ function rules() {
   ok('LOC 판매: 한도(−5%) 밖이면 다음 밤에', locFill(100, [94, 90], 'sell'), 90);
   ok('LOC 판매: 끝까지 밀리면 마지막 밤 종가', locFill(100, [94, 88, 82, 77, 72], 'sell'), 72);
   const rows = TM.eomRows(answer([[20261127, 10], [20261130, 11], [20261201, 12], [20261229, 20], [20261230, 21], [20261231, 22], [20270104, 23], [20270105, 24], [20270106, 25]]), cal);
-  ok('확정가 = D 전날 종가, 체결 밤 = D부터 5거래일(해를 넘김)', rows, [[202611, 11, 10, [11, 12, 20, 21, 22]], [202612, 22, 20, [21, 22, 23, 24, 25]]]);
+  ok('확정가 = D 전날 종가, 체결 밤 = D부터 10거래일(해를 넘김)', rows, [[202611, 11, 10, [11, 12, 20, 21, 22, 23, 24, 25]], [202612, 22, 20, [21, 22, 23, 24, 25]]]);
   ok('그달 확정가가 없는(그달에 상장) 종목은 그달을 뺌', TM.eomRows(answer([[20261230, 21], [20261231, 22]]), cal), []);
   fs.writeFileSync(path.join(D, 'eom', 'AAA.json'), JSON.stringify(rows));
   const k = 2026 * 12 + 12, raw = new Map([[k - 1, 5.5], [k, 11]]), o = TM.usPx('AAA', raw);      // 월봉은 일봉의 절반 값(액면 조정이 다른 꼴)
   ok('월봉에 비율로 얹음: 판단 10 · 실제 11 · 산 값 10.5 · 평가 10.5', [o.m.get(k), o.a.get(k), o.buy.get(k), o.mk.get(k)], [10, 11, 10.5, 10.5]);
   ok('이평: 이번 달은 확정가, 지난달은 실제 달 종가', [closeAt(o, k, k), closeAt(o, k - 1, k)], [10, 5.5]);
   ok('한국·지수·다른 나라는 그대로', [TM.usPx('005930.KS', raw), TM.usPx('^GSPC', raw), TM.isUS('BRK-B')], [null, null, true]);
+  const o9 = { m: new Map([[1, 100]]), nt: new Map([[1, [94, 90, 96, 99, 98, 97, 96]]]) };
+  ok('판 것이 있으면 다음 밤부터: 직전 종가 90의 +5%를 넘는 96은 놓치고 그다음 밤 99에', TM.buyFrom(o9, 1, 2), { ref: 90, px: 99 });
+  ok('판 것이 없으면 매매일 밤부터, 아직 안 온 밤이면 직전 종가', [TM.buyFrom(o9, 1, 0), TM.buyFrom(o9, 1, 7)], [{ ref: 100, px: 94 }, { ref: 96, px: 96 }]);
+  fs.writeFileSync(path.join(D, 'eom', 'BBB.json'), JSON.stringify([[202612, 90, 100, [94, 90, 96, 99, 98, 97, 96]]])); const o2 = TM.usPx('BBB', new Map([[k, 90]]));
+  ok('팔리는 밤: 첫째 밤 94는 한도(95) 아래라 둘째 밤 90에', [o2.sell.get(k), o2.sn.get(k)], [90, 1]);
   ok('환율 = D의 값', TM.fxD.get(k), 1450);
 }
 
@@ -41,7 +46,7 @@ function addEom(d) {
   fs.mkdirSync(path.join(d, 'eom')); fs.writeFileSync(path.join(d, 'eom', '_cal.json'), JSON.stringify(cal));
   for (const x of rd('lists.json')) {
     if (!/^[A-Z0-9\-]+$/.test(x.y)) continue;
-    const o = rd('raw2/' + x.y + '.json').filter(q => q[4] > 0).map(q => { const conf = q[4] * (1 + (R() - .5) * .06), N = []; let v = conf; for (let i = 0; i < 5; i++) { v *= 1 + (R() - .5) * (R() < .1 ? .3 : .05); N.push(v); } return [q[0], q[4], conf, N]; });
+    const o = rd('raw2/' + x.y + '.json').filter(q => q[4] > 0).map(q => { const conf = q[4] * (1 + (R() - .5) * .06), N = []; let v = conf; for (let i = 0; i < 10; i++) { v *= 1 + (R() - .5) * (R() < .1 ? .3 : .05); N.push(v); } return [q[0], q[4], conf, N]; });
     fs.writeFileSync(path.join(d, 'eom', x.y + '.json'), JSON.stringify(o));
   }
   const r = rd('rates.json'); for (const k in r) if (r[k].dgs10 != null) r[k].dgs10d = r[k].dgs10 + (R() - .5) * .1; fs.writeFileSync(path.join(d, 'rates.json'), JSON.stringify(r));
@@ -61,6 +66,18 @@ function audit(M) {
     cash = m.cash; usd = m.usd || 0; fx = m.fx; if (usd * fx > cash + 60) over++; if (usd > 1) held++; m.buys.forEach(b => { if (b.later) later++; if (b.us) us++; });
   }
   return { off, over, used: later > 0 && us > 0 && held > 0 };
+}
+// 사고판 밤 검산: 미국을 판 달의 미국 구매는 모두 팔린 다음 밤부터의 LOC 값이어야 하고(첫째 밤 값이면 틀림), 돈을 남겨 한 주를 더 살 수 있으면 틀림(달러로 사면 환전 비용이 안 들어 산 돈의 0.1%까지는 봐 줌). late = 둘째 밤부터 산 달 수, slow = 셋째 밤부터
+function nights(d, M) {
+  const E = {}, row = (y, ym) => (E[y] = E[y] || new Map(JSON.parse(fs.readFileSync(path.join(d, 'eom', y + '.json'))).map(r => [r[0], r]))).get(+ym), near = (a, b) => Math.abs(a / b - 1) < 1e-6; let wrong = 0, late = 0, slow = 0, idle = 0;
+  for (const ym in M) {
+    const S = M[ym].sells.filter(x => x.us), B = M[ym].buys.filter(x => x.us); if (!S.length || !B.length) continue; let from = 0;
+    for (const x of S) { const [, , conf, N] = row(x.y, ym); let ref = conf, i = 0; while (i < 4 && N[i] < ref * 0.95) ref = N[i++]; if (!near(x.px, N[i])) wrong++; from = Math.max(from, i + 1); }
+    late++; if (from > 1) slow++;
+    for (const x of B) { const N = row(x.y, ym)[3]; let i = from; while (i < from + 5 && N[i] > N[i - 1] * 1.05) i++; if (i === from + 5 || !near(x.px, N[i])) wrong++; }
+    if (+ym % 100 !== 4 && !M[ym].buys.some(x => !x.us) && !M[ym].skipped.length && B.every(x => near(x.px, row(x.y, ym)[3][from]))) { const left = M[ym].cash, cap = Math.min(...B.map(x => row(x.y, ym)[3][from - 1] * 1.05 * M[ym].fx / 0.997)), gap = B.reduce((t, x) => t + x.sh * (row(x.y, ym)[3][from - 1] * 1.05 - x.px) * M[ym].fx / 0.997, 0); if (left - gap > cap + B.reduce((t, x) => t + x.amt, 0) * 0.001) idle++; }
+  }
+  return { wrong, idle, late: late > 20, slow: slow > 0 };
 }
 // 화면에서: 장부 첫 달부터 기본 금액으로 다시 셈해 달마다 견줌. 종목·까닭은 똑같아야 하고 돈은 합계의 만분의 1까지(월봉 묶음의 비율을 일곱 자리로 줄여, 싼 주식 한 주가 갈리는 달이 있음)
 async function inPage() {
@@ -85,6 +102,7 @@ async function sim() {
   const r = await Promise.all([backtest(a, {}), backtest(b, { TIMING: 'old' }), backtest(c, {})]);
   ok('백테스트 셋 모두 끝까지 돎', r.map(x => x.c), [0, 0, 0]); r.forEach(x => { if (x.c) console.log(x.t.slice(-600)); });
   ok('새 시점 장부의 현금을 따로 셈한 것과 같음(달러·다음 날 산 한국 주식이 있는 장부)', audit(ledger(a)), { off: 0, over: 0, used: true });
+  ok('미국을 판 달은 모두 팔린 다음 밤부터 삼(밤마다의 값으로 따로 셈)', nights(a, ledger(a)), { wrong: 0, idle: 0, late: true, slow: true });
   ok('TIMING=old = 새 자료가 없을 때', ledger(b), ledger(c));
   await journal(a, '새 시점'); await journal(c, '옛 시점');
 }

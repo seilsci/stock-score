@@ -258,7 +258,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   const LV = opt.live ? { cur: null, hist: new Map() } : null;
   const usFee = C.us.commission + C.us.fx_spread, val = (h, k, p = h.last) => (h.deadK && k >= h.deadK) ? 0 : h.sh * p * (h.us ? fxf(k) : 1);
   // 달러(새 시점만): cash는 원화로 친 모든 현금, usd는 그 안의 달러. 미국 주식을 판 돈은 달러로 남아 다음 미국 구매에 먼저 쓰고 모자란 만큼만 환전(환전 비용 fx_spread). usNew = 이번 달에 판 달러(한국 주식은 다음 거래일에야 살 수 있음), aside = 잠깐 빼 둔 현금(세금 몫 등)
-  const usSell = T ? C.us.commission : usFee; let usd = 0, usNew = 0, aside = 0;
+  const usSell = T ? C.us.commission : usFee; let usd = 0, usNew = 0, aside = 0, usNight = 0;      // usNight = 이번 달 미국을 사기 시작하는 밤(0 = 매매일 밤, 판 것이 있으면 모두 팔린 다음 밤)
   const sellPx = (h, k) => { const p = T && h.us && !h.fixed && h.px.sell && h.px.sell.get(k); return p > 0 ? p : h.last; };      // 파는 값: 미국은 LOC 체결가(일봉 시험이 정한 값 h.fixed는 그대로)
   const fit = k => {                                       // 원화가 모자라면 모자란 만큼 달러를 원화로 바꿈
     const F = fxf(k), lack = usd * F - (cash + aside); if (!(lack > 0)) return;
@@ -272,7 +272,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
     const sp = sellPx(h, k), v = val(h, k, sp);
     if (opt.banMonths && !h._part) banUntil.set(h.y, k + opt.banMonths);
     let got, taxR = 0, etfTx = 0;
-    if (h.us) { const pr = v * (1 - usSell), Y = yOfK(k); usGain[Y] = (usGain[Y] || 0) + pr - h.basis; got = pr; if (T) { usd += pr / fxf(k); usNew += pr / fxf(k); } }
+    if (h.us) { const pr = v * (1 - usSell), Y = yOfK(k); usGain[Y] = (usGain[Y] || 0) + pr - h.basis; got = pr; if (T) { usd += pr / fxf(k); usNew += pr / fxf(k); if (!h.fixed && h.px.sn && h.px.sn.has(k)) usNight = Math.max(usNight, h.px.sn.get(k) + 1); } }
     else { taxR = (h.etf && C.kr.etf_exempt ? 0 : krTax(C, ymOf(k))); got = v * (1 - C.kr.commission - taxR); if (h.etf && C.kr.etf_gain_tax && etfTaxable(h.y)) { etfTx = Math.max(0, got - h.basis) * C.kr.etf_gain_tax; got -= etfTx; const Yf = yOfK(k); finInc[Yf] = (finInc[Yf] || 0) + etfTx / C.kr.etf_gain_tax; finWh[Yf] = (finWh[Yf] || 0) + etfTx; } if (opt.krGainTax) krGain[yOfK(k)] = (krGain[yOfK(k)] || 0) + got - h.basis; }
     if (cur) cur.sells.push({ y: h.y, buyYm: h.buyYm, us: h.us, sh: h.sh, px: sp, fx: h.us ? fxf(k) : null, gross: v,
       feeRate: h.us ? usSell : C.kr.commission, fee: v * (h.us ? usSell : C.kr.commission), taxRate: taxR, tax: v * taxR, etfTax: etfTx,
@@ -353,26 +353,62 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   };
   // 미국 LOC 주문은 한도(+5%) 값으로 주 수를 정함 → 그 배수(다른 주문은 1)
   const ordUp = (o, k) => T && !opt.firstDay && o.buy && o.buy.has(k) ? 1 + TM.LOC : 1;
-  // 시험 120(opt.onMiss): 첫날 밤 LOC를 놓친 미국 종목 h를 다음 거래일에 어떻게 할지. onMiss(h, k, holds) = undefined 지금처럼 같은 종목 다시 · 후보 목록(앞에서부터 1주라도 살 수 있는 것으로 바꿈, h 자신이 먼저면 다시, 끝까지 없으면 취소)
-  const swapMissed = (h, k) => {
-    const nt = h.us && h.px.nt && h.px.nt.get(k); if (!nt || h.px.buy.get(k) === nt[0]) return;
-    const list = opt.onMiss(h, k, holds), ckf = opt.coKeyFn || coKey; if (!list) return;
-    for (const { r, s } of list) {
-      if (r.y === h.y) return; if (holds.some(x => x !== h && (x.y === r.y || ckf(x.y) === ckf(r.y)))) continue;
-      const o = px(r.y), us = r.x[US] === 1, n2 = us && o.nt ? o.nt.get(k) : null, p = us ? n2 && n2[0] : o.m.get(k); if (!(p > 0)) continue;      // 미국은 첫날 밤 종가를 기준으로 둘째 밤부터, 한국은 다음 거래일 값(fillOrders의 later)
-      const sh = Math.floor(h.basis * (1 - (us ? usFee : C.kr.commission)) / (p * (us ? fxf(k) * (1 + TM.LOC) : 1))); if (sh < 1) continue;
-      const b = cur && cur.buys.find(x => x.y === h.y); if (b) Object.assign(b, { y: r.y, us, fx: us ? fxf(k) : null, px: p, score: s });
-      Object.assign(h, { px: o, y: r.y, us, etf: r.x[ETF] === 1, last: o.m.get(k), sh, sellK: null, buyPx: p, buyScore: s, buyFeats: r.x, ask: us ? TM.locFill(p, n2.slice(1), 'buy') : undefined, wait: !us }); return;
+  // 시험 120의 셋: 새 줄 h를 다른 후보 {r, s}로 바꿈(돈은 부르는 쪽). p = 한도를 정하는 직전 종가(한국은 그날 값)
+  const swapTo = (h, { r, s }, p, k) => {
+    const us = r.x[US] === 1, o = px(r.y), b = cur && cur.buys.find(x => x.y === h.y); if (b) Object.assign(b, { y: r.y, us, fx: us ? fxf(k) : null, px: p, score: s });
+    Object.assign(h, { px: o, y: r.y, us, etf: r.x[ETF] === 1, last: o.m.get(k), sellK: null, buyPx: p, buyScore: s, buyFeats: r.x, wait: !us });
+  };
+  const ownCo = (r, h) => { const f = opt.coKeyFn || coKey; return holds.some(x => x !== h && (x.y === r.y || f(x.y) === f(r.y))); };      // h 말고 이미 가진(이번 달 산 것 포함) 회사인가
+  // opt.onMiss(h, k, holds, t): t번째 밤 LOC를 놓친 h를 다음 밤에 어떻게 할지 — undefined 같은 종목 다시 · 후보 목록(앞에서부터 1주라도 살 수 있는 것으로, 끝까지 없으면 취소). 밤마다 물어 체결될 때까지 → h.ask = 체결가
+  const missWalk = (h, k) => {
+    if (!h.us || !h.px.nt || !h.px.nt.has(k)) return;
+    for (let t = usNight; t < usNight + TM.NIGHTS; t++) {
+      const n = h.px.nt.get(k), ref = t ? n[t - 1] : h.px.m.get(k); if (!(n[t] > 0)) { h.ask = ref || null; return; }
+      if (n[t] <= ref * (1 + TM.LOC)) { h.ask = n[t]; return; }
+      const list = opt.onMiss(h, k, holds, t); if (!list) continue; let to = null;
+      for (const e of list) {
+        if (e.r.y === h.y) { to = h; break; } if (ownCo(e.r, h)) continue;
+        const o = px(e.r.y), us = e.r.x[US] === 1, n2 = us && o.nt ? o.nt.get(k) : null, p = us ? n2 && n2[t] : o.m.get(k); if (!(p > 0)) continue;      // 미국은 놓친 밤의 종가를 기준으로 다음 밤부터, 한국은 다음 거래일 값(fillOrders의 later)
+        const sh = Math.floor(h.basis * (1 - (us ? usFee : C.kr.commission)) / (p * (us ? fxf(k) * (1 + TM.LOC) : 1))); if (sh < 1) continue;
+        swapTo(h, e, p, k); h.sh = sh; to = h; break;
+      }
+      if (!to) break; if (!h.us) return;
     }
     h.ask = null;
   };
-  // 이번 달 새 주문을 실제 체결로 바꿈(새 시점만): 미국은 그날 밤 LOC 값으로(끝내 안 되면 취소), 한국은 지금 쓸 수 있는 원화만큼 그날, 이번 달에 판 달러로 사는 몫은 다음 거래일 값으로
-  const fillOrders = k => {
+  // opt.rePick(k, t, names 바꾸기 전 종목): t번째 밤 종가까지 보고 다시 뽑은 후보(점수 순). 다음 밤에 살 미국 줄 U를 그 앞 순위로 바꿈(자리 수는 그대로, 모자라면 못 산 것으로)
+  const rePickUs = (U, k) => {
+    const t = usNight - 1, L = opt.rePick(k, t, U.map(h => h.y)).filter(e => { const n = e.r.x[US] === 1 && px(e.r.y).nt, v = n && n.get(k); return v && v[t] > 0 && !holds.some(x => !U.includes(x) && ((opt.coKeyFn || coKey)(x.y) === (opt.coKeyFn || coKey)(e.r.y))); });
+    const keep = U.filter(h => L.slice(0, U.length).some(e => e.r.y === h.y)), gone = U.filter(h => !keep.includes(h)), add = L.slice(0, U.length).filter(e => !U.some(h => h.y === e.r.y));
+    gone.forEach((h, i) => { if (add[i]) swapTo(h, add[i], px(add[i].r.y).nt.get(k)[t], k); else h.none = true; });
+  };
+  // 남은 돈: 몫(set의 amt)에 가장 못 미친 줄부터 1주씩(살 수 있는 한). one(h) = 1주 사는 데 드는 돈, left = 남은 돈, 산 만큼 got(h, 돈)
+  const eqMore = (mine, set, one, left, got) => {
+    for (let g = 0; g < 500; g++) {
+      let best = null, bg = -Infinity; for (const h of mine) { const a = one(h), e = set.get(h.y); if (left >= a && h.basis + a <= e.top && e.amt - h.basis > bg) { bg = e.amt - h.basis; best = h; } }
+      if (!best) break; const a = one(best); best.sh += 1; best.basis += a; left -= a; if (got) got(best, a);
+    }
+  };
+  // 둘째 밤부터 살 때(usNight > 0): 매매일에 정한 미국 종목 U에, 한국 몫 같은 나머지(plan)를 뺀 돈을 사기 시작하는 밤의 한도 값으로 다시 똑같이 나눔(h.sh·h.basis). journal.html refitUs와 같은 규칙
+  const refitUs = (U, k, plan) => {
+    const E = U.filter(h => !h.none).map(h => ({ y: h.y, pk: TM.buyFrom(h.px, k, usNight).ref * fxf(k) * (1 + TM.LOC), fee: usFee })), { set } = eqPlain(E, cash - plan, E.length);
+    for (const h of U) { const e = set.get(h.y); h.sh = e ? Math.floor(e.amt * (1 - usFee) / e.pk) : 0; h.basis = e ? h.sh * eqCost(e) : 0; }
+    const mine = U.filter(h => h.sh > 0); eqMore(mine, set, h => eqCost(set.get(h.y)), mine.reduce((t, h) => t - h.basis, cash - plan));
+  };
+  // 체결 전에 새 줄 N1의 미국 주문을 그 밤에 맞춤: 둘째 밤부터 사면 (시험이면 다시 뽑고) 돈을 다시 나누고, 시험 120이면 놓친 밤마다 무엇을 살지 정함
+  const nightPlan = (N1, k, even) => {
+    const late = usNight && !opt.firstDay ? N1.filter(h => h.us && !h.frac && ordUp(h.px, k) > 1) : [], rest = N1.reduce((t, h) => t + (late.includes(h) ? 0 : h.basis), 0);
+    if (late.length && opt.rePick) rePickUs(late, k); if (late.length && even) refitUs(late, k, rest);
+    if (opt.onMiss) N1.forEach(h => missWalk(h, k));
+  };
+  // 이번 달 새 주문을 실제 체결로 바꿈(새 시점만): 미국은 그날 밤(이달 판 미국 주식이 있으면 모두 팔린 다음 밤) LOC 값으로(끝내 안 되면 취소), 한국은 지금 쓸 수 있는 원화만큼 그날, 이번 달에 판 달러로 사는 몫은 다음 거래일 값으로. even = 돈을 똑같이 나누는 지금 규칙인가(둘째 밤 값으로 다시 나눔, 아니면 적어 둔 금액 그대로)
+  const fillOrders = (k, even) => {
     const N1 = holds.filter(h => h.buyK === k && !h.paid), F = fxf(k); if (!T || !N1.length) return;
-    if (opt.onMiss) N1.forEach(h => swapMissed(h, k));
+    for (const h of N1) { cash += h.basis; h.paid = true; }
+    nightPlan(N1, k, even);
     let U = 0, plan = 0;
     for (const h of N1) {
-      cash += h.basis; h.paid = true; const up = ordUp(h.px, k), ask = h.ask !== undefined ? h.ask : up > 1 ? h.px.buy.get(k) : h.buyPx;
+      const up = ordUp(h.px, k), ask = h.ask !== undefined ? h.ask : up > 1 ? TM.buyFrom(h.px, k, usNight).px : h.buyPx;
       if (!h.us) { plan += h.basis; continue; }
       const one = ask === null ? Infinity : ask * F / (1 - usFee); h.sh = ask === null ? 0 : h.frac ? h.sh * h.buyPx * up / ask : Math.min(h.sh, Math.floor(h.basis / one + 1e-9));
       h.cost = h.sh ? h.sh * one : 0; U += h.cost; if (h.sh) h.buyPx = ask;
@@ -489,14 +525,9 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
         cash -= a; slots--;
       }
       if (eqSel && eqSel.per > 0 && cash > 0) {      // 남은 돈: 몫에 가장 못 미친 종목부터 1주씩(살 수 있는 한)
-        const mine = holds.filter(h => h.buyK === k && eqSel.set.has(h.y));
-        for (let g = 0; g < 500; g++) {
-          let best = null, bg = -Infinity;
-          for (const h of mine) { const fee = h.us ? usFee : C.kr.commission, a1 = h.buyPx * (h.us ? fxf(k) : 1) * ordUp(h.px, k) / (1 - fee), e = eqSel.set.get(h.y); if (cash - eqSel.held >= a1 && h.basis + a1 <= e.top && e.amt - h.basis > bg) { bg = e.amt - h.basis; best = { h, a1, fee }; } }
-          if (!best) break;
-          best.h.sh += 1; best.h.basis += best.a1; cash -= best.a1;
-          if (cur) { const b = cur.buys.find(x => x.y === best.h.y); if (b) { b.sh += 1; b.amt += best.a1; b.gross += best.a1 * (1 - best.fee); b.fee += best.a1 * best.fee; } }
-        }
+        eqMore(holds.filter(h => h.buyK === k && eqSel.set.has(h.y)), eqSel.set, h => h.buyPx * (h.us ? fxf(k) : 1) * ordUp(h.px, k) / (1 - (h.us ? usFee : C.kr.commission)), cash - eqSel.held, (h, a) => {
+          cash -= a; const b = cur && cur.buys.find(x => x.y === h.y), fee = h.us ? usFee : C.kr.commission; if (b) { b.sh += 1; b.amt += a; b.gross += a * (1 - fee); b.fee += a * fee; }
+        });
       }
       if (opt.topUp && cash > 0) {                          // 남는 돈 채우기(2026-11-30 사용자: "애매하게 돈 남는 것도 싫다"): 이번에 산 종목에 점수 순서대로 1주씩 돌아가며 더 삼(더 살 수 없을 때까지). topUp이 숫자면 한 종목이 이번 구매액의 그 비율을 넘지 않게
         const mine = holds.filter(h => h.buyK === k && !h.topped), cap = typeof opt.topUp === 'number' ? opt.topUp : 1;
@@ -511,7 +542,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
           }
         }
       }
-      fillOrders(k);
+      fillOrders(k, !!eqSel && lim === Infinity && !opt.capFn && !opt.mulFn);
     } else if (holds.length && cash > 0) {
       // 매수 신호 없을 때: 보유 종목에 균등 추가 매수 (reinvest 변형용 — simulate 호출 시 reinvest:true 옵션)
       if (opt.reinvest) {
@@ -542,7 +573,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   const stNow = () => { const n = rets.length; let r12 = 1; for (let i = Math.max(0, n - 12); i < n; i++) r12 *= 1 + rets[i].r; const L = opt.eqMaN || 10, a = eqHist.slice(-L), ma = a.length >= L ? a.reduce((s, x) => s + x, 0) / L : null; const rr12 = rets.slice(-12).map(x => x.r), mu12 = rr12.length ? rr12.reduce((s, x) => s + x, 0) / rr12.length : 0, vol12 = rr12.length >= 6 ? Math.sqrt(rr12.reduce((s, x) => s + (x - mu12) ** 2, 0) / rr12.length) * Math.sqrt(12) : null; const st = { dd: eqIdx / eqPeak - 1, ret12: r12 - 1, nM: n, vol12, eqBelow: ma != null && eqIdx < ma, eqIdx, eqHist }; if (LV) { st.L = LV.cur; st.H = LV.hist; } return st; };
   for (let k = START; k <= END; k++) {
     cur = led ? { k, dep, sells: [], buys: [], skipped: [], order: [], tax: 0, divs: [] } : null;
-    if (T) { if (k > START) cash += usd * (fxf(k) - fxf(k - 1)); usNew = 0; }      // 가진 달러를 이달 환율로 다시 셈
+    if (T) { if (k > START) cash += usd * (fxf(k) - fxf(k - 1)); usNew = usNight = 0; }      // 가진 달러를 이달 환율로 다시 셈
     if (opt.cashRateFn && k > START) cash += cash * Math.max(0, opt.cashRateFn(k) || 0) / 12;
     if (opt.cashRetIdleFn && k > START) {                                       // 3층 구조: 자산의 thr 비율까지와 아직 안 낸 세금 몫은 현금으로 두고, 그 위로 오래 놀리는 현금만 채권·금 등에 넣음(그 달 수익률 ret)
       const q = opt.cashRetIdleFn(k, stNow()); if (q && q.ret) { let hv0 = 0; for (const h of holds) hv0 += val(h, k); const cy = yOfK(k); let unp = 0; for (const y of new Set([...Object.keys(usGain), ...Object.keys(finInc)])) if (+y !== cy || !opt.taxMay) unp += dueTax(+y);
@@ -2359,8 +2390,11 @@ progress('매매일지', 1); process.stdout.write('\n');
 {
   const nm = y => nameMap.get(y)?.name || y, r0 = x => Math.round(x);
   const months = {};
-  const CAND_N = 12;
-  const candsOf = (ymKey, k) => jCand(ymKey).slice(0, CAND_N).map(e => { const o = px(e.r.y), p = JOURNAL_FD ? (fdPx(e.r.y, k + 1) ?? undefined) : o.m.get(k); return p === undefined ? null : { y: e.r.y, name: nm(e.r.y), us: e.r.x[US] === 1, etf: e.r.x[ETF] === 1, px: p, score: +e.s.toFixed(4), brk: e.brk || null, ...(TM.ON && e.r.x[US] !== 1 ? { nx: nextPx({ y: e.r.y, px: o, buyPx: p }, k) } : {}) }; }).filter(Boolean);   // confirm이면 px = 다음 달 첫날 종가(그 달 말에 확정된 후보를 다음 달 첫날 삼)
+  const CAND_N = 12, lastNight = k => Math.max(0, ...[...jUS].map(o => (o.sn && o.sn.has(k) ? o.sn.get(k) + 1 : 0)));      // 그달 판매가 가장 늦게 끝나는 밤의 다음 번호(장부 후보 가운데)
+  const jUS = new Set([...(journalSim.ledger || new Map()).keys()].flatMap(ym => jCand(ym).slice(0, CAND_N).filter(e => e.r.x[US] === 1).map(e => px(e.r.y))));
+  // 미국 후보를 둘째 밤부터 살 때의 값 nb = [[직전 종가, 체결가(null = 안 됨)], …](첫 칸 = 둘째 밤부터). 시작 시점 바꾸기(journal.html)가 그달 판 것이 모두 팔린 밤에 맞춰 골라 씀
+  const nightsOf = (o, k) => { const s9 = (v => +v.toPrecision(9)), n = o.nt && o.nt.has(k) ? lastNight(k) : 0; return n ? { nb: Array.from({ length: n }, (_, i) => { const b = TM.buyFrom(o, k, i + 1); return [s9(b.ref), b.px === null ? null : s9(b.px)]; }) } : {}; };
+  const candsOf = (ymKey, k) => jCand(ymKey).slice(0, CAND_N).map(e => { const o = px(e.r.y), p = JOURNAL_FD ? (fdPx(e.r.y, k + 1) ?? undefined) : o.m.get(k); return p === undefined ? null : { y: e.r.y, name: nm(e.r.y), us: e.r.x[US] === 1, etf: e.r.x[ETF] === 1, px: p, score: +e.s.toFixed(4), brk: e.brk || null, ...(!TM.ON ? {} : e.r.x[US] !== 1 ? { nx: nextPx({ y: e.r.y, px: o, buyPx: p }, k) } : nightsOf(o, k)) }; }).filter(Boolean);   // confirm이면 px = 다음 달 첫날 종가(그 달 말에 확정된 후보를 다음 달 첫날 삼)
   for (const [ym, m] of (journalSim.ledger || new Map())) {
     months[ym] = {
       dep: m.dep, tax: r0(m.tax), finTax: r0(m.finTax || 0), cash: r0(m.cash), holdVal: r0(m.holdVal), ...(m.usd ? { usd: +m.usd.toFixed(2) } : {}), ...(m.fxFee ? { fxFee: r0(m.fxFee) } : {}), fx: +m.fx.toFixed(2),
