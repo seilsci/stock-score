@@ -600,11 +600,15 @@ function listOf(rows) {                   // 이 탭에 보일 줄(차례대로)
   var T = TAB[S]; return rows.filter(function (r) { return T.has.indexOf(r['신호']) >= 0; }).sort(function (a, b) { var x = T.ord(a), y = T.ord(b); return y[0] - x[0] || y[1] - x[1]; });
 }
 function tagHtml(t, yu) { return '<span class="tag' + (yu ? ' yu' : '') + '">' + t + '</span>'; }
+function brkTxt(ym, day) {                // 돌파한 달: 1년이 안 됐으면 '10월 돌파', 넘었으면 해도 '25-10 돌파'(폰에서 한 줄에, 2027-01-01 사용자)
+  var d = String(day || ''), ago = (+d.slice(0, 4) - +ym.slice(0, 4)) * 12 + +d.slice(5, 7) - +ym.slice(4);
+  return (ago >= 0 && ago < 12 ? +ym.slice(4) + '월' : ym.slice(2, 4) + '-' + ym.slice(4)) + ' 돌파';
+}
 function rowTags(r) {                     // 이름 옆 딱지: 종류(ETF 등) · 유예 · 익절 상태 · 돌파한 달 · 잠정인지 확정인지
   var s = r['신호'], kind = r['종류'], brk = String(r['돌파월'] || ''), h = kind && kind !== 'stock' ? tagHtml(esc(String(kind).toUpperCase())) : '';
   if (s === '유예') h += tagHtml('유예 1개월째', true);
   if (s === '익절') h += r['익절상태'] === '하락' ? tagHtml('2배 선 아래로 하락 · 매매일에 익절 매도', true) : tagHtml('2배 도달 · 트레일 중');
-  if (s === '확인') h += (brk ? tagHtml(brk.slice(0, 4) + '-' + brk.slice(4) + ' 돌파') : '') + ({ true: tagHtml('확정'), false: tagHtml('잠정 · 매매일에 확정', true) }[fixed(r)] || '');
+  if (s === '확인') h += (brk ? tagHtml(brkTxt(brk, r['기준일'])) : '') + ({ true: tagHtml('확정'), false: tagHtml('잠정', true) }[fixed(r)] || '');
   return h;
 }
 function rowHtml(r, i) {                  // 목록 한 줄: 차례 · 이름과 딱지 · 시총·배당 | 가격 · 이평 차이(익절은 10이평의 몇 배) · 점수
@@ -862,7 +866,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='35a4d7eb';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='5ccf849f';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>
