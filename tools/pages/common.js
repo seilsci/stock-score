@@ -9,11 +9,23 @@
 
 //@try 다시 시도: job(i)를 부르고(i = 몇 번째, 1부터) 실패하면(연결 끊김·배포 중·오류 응답) 1.5초 뒤 다시, 모두 max번(기본 3)까지. stop(e)가 참이면 바로 그만(없는 파일처럼 다시 해도 같은 것). 끝내 실패하면 마지막 까닭을 던짐
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
+// pgWait(ms, job) = 한 번 부르고 기다리는 시간을 ms까지로(job(signal)을 부름). 폰이 막 깨어나면 끊긴 통신에 매달려 답도 오류도 영영 안 와서 '받는 중'에 갇힘(2027-01-01 사용자 사진: 19일 전 순위). 읽기에만 — 쓰기를 끊고 또 보내면 두 번 적힐 수 있음. pgWait.max = 시험이 줄여 쓰는 값
+function pgWait(ms,job){ms=pgWait.max||ms;var c=new AbortController(),t=setTimeout(function(){c.abort();},ms);
+  return job(c.signal).then(function(v){clearTimeout(t);return v;},function(e){clearTimeout(t);throw c.signal.aborted?new Error(ms/1000+'초 동안 답이 없음'):e;});}
+
+//@again 지난 자료로 버티는 동안(2027-01-01 사용자 "이런유형이 다른 사이트에서도 나타난다면 고쳐줘"):
+// pgAgain(key, go) = 못 받았을 때 5초 뒤 go를 다시(또 실패할 때마다 10·20·40·60초로 늘림). 화면이 가려져 있으면 다시 볼 때, 통신이 돌아오면(online) 바로. key마다 하나만. pgAgain(key) = 받았으니 그만
+function pgAgain(key,go){var L=pgAgain.L,x=L[key]||(L[key]={n:0});clearTimeout(x.t);x.go=go;if(!go){x.n=0;return;}x.t=setTimeout(function(){pgAgain.run(key);},Math.min(6e4,5e3*Math.pow(2,x.n++)));}
+pgAgain.L={};pgAgain.run=function(key){var x=pgAgain.L[key],go=x.go;if(!go||document.visibilityState==='hidden')return;clearTimeout(x.t);x.go=null;go();};
+pgAgain.all=function(){Object.keys(pgAgain.L).forEach(pgAgain.run);};addEventListener('online',pgAgain.all);document.addEventListener('visibilitychange',pgAgain.all);
+// pgKeep(k, 글) = 받은 자료를 기기에 남김. 저장 공간이 꽉 차면 옛것을 지운 자리에 다시 넣고, 그래도 안 되면 비워 둠(옛것이 남으면 열 때마다 몇 주 전 자료가 먼저 나옴). 다시 받을 수 있는 것에만 — 사람이 적은 글에는 쓰지 않음
+function pgKeep(k,t){try{localStorage.setItem(k,t);}catch(e){try{localStorage.removeItem(k);localStorage.setItem(k,t);}catch(z){}}}
 
 //@post 서버 부르기(웹 앱 doPost): 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 다시 시도(pgTry). once면 한 번만(쓰기는 다시 보내면 두 번 적힐 수 있음). 서버가 거절한 것(키 틀림 등)은 다시 안 함
 // onText(t) = 응답 글을 받은 때(가계부 처음 열기의 시간·크기 재기). ka = 첫 시도만 keepalive(누르고 바로 화면을 닫아도 요청은 서버에 감 — 두 번 와도 결과가 같은 쓰기에만). 돌려주는 것 = {ok, v|err}
 function pgPost(u,k,fn,args,once,onText,ka){var n=0;return pgTry(function(i){n=i;
-  return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&i===1}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
+  var ask=function(sg){return fetch(u,{method:'POST',body:JSON.stringify({k:k,fn:fn,args:args||[]}),keepalive:!!ka&&i===1,signal:sg}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();});};
+  return (once||ka?ask():pgWait(3e4,ask))   // 읽기는 30초까지만 기다림(쓰기는 그대로)
     .then(function(s){if(onText)onText(s);try{return JSON.parse(s);}catch(e){throw new Error('응답을 못 읽음: '+s.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,60));}});
   },once?1:3).catch(function(e){throw new Error(String(e&&e.message||e)+(n>1?' ('+n+'번 시도)':''));});}
 
@@ -35,7 +47,7 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
   fetch((o.file||'version.txt')+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){t=String(t||'').trim();
     if(!/^[0-9a-f]{8}$/.test(t)||t===o.ver)return;
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
-    if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
+    if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){pgVer.t=0;});}   // 못 물었으면 다음에 바로 다시
 
 //@fit 글자 줄여 맞추기: e가 넘치면 지금 크기에서 step씩 줄여 min까지(기기 글꼴마다 폭이 달라 실제로 재어 봄). 정한 크기를 돌려줌
 // over() = 넘치는지(기본: 제 칸보다 넓음), each(f) = 줄일 때마다 같이 할 일(간격 좁히기 등). 처음 크기로 되돌리는 것(style.fontSize='')은 부르는 쪽이

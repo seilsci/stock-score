@@ -1,9 +1,15 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8"><script>/*@common err,try,ver,fit,wide,num,esc,tap,score,cut,txt,keep,font,seat,stat,css,bar,deal,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
+<meta charset="utf-8"><script>/*@common err,try,again,ver,fit,wide,num,esc,tap,score,cut,txt,keep,font,seat,stat,css,bar,deal,chk — 공통 화면 코드(원본 household-ledger tools/pages/common.js · 이 저장소 tools/pages/local.js). 여기서 고치지 않음: page_ver.py·build.py가 채움 */
 /* 화면 오류 상자: 화면 코드가 고장 났거나 화면 파일을 못 받았을 때만 맨 위에 원인을 보여 줌 */window.addEventListener("error",function(ev){var g=ev.target,f=g&&g.tagName==="SCRIPT"&&!g.onerror&&g.src.indexOf(location.origin+"/")===0?g.src.split("?")[0].split("/").pop():"",m=f||String(ev.message||"");if(!m||m==="Script error.")return;var t=f?"화면 파일을 못 받았어요: "+f:"화면 오류: "+m+(ev.lineno?" (줄 "+ev.lineno+")":"");function show(){if(document.getElementById("scrErr"))return;var d=document.createElement("div");d.id="scrErr";d.style.cssText="position:relative;z-index:99999;font:13px/1.5 sans-serif;padding:10px 14px;margin:8px;border-radius:10px;background:#fde8e8;color:#b42318;word-break:break-all";d.appendChild(document.createTextNode(t));d.appendChild(document.createElement("br"));d.appendChild(document.createTextNode((f?"새로고침해 보고, 그래도 같으면 ":"")+"이 글을 캡처해서 보내 주세요."));document.body.insertBefore(d,document.body.firstChild);}if(document.body)show();else document.addEventListener("DOMContentLoaded",show);},true);
 function pgTry(job,max,stop){var i=0;function one(){i++;return job(i).catch(function(e){if(i>=(max||3)||stop&&stop(e))throw e;return new Promise(function(z){setTimeout(z,1500);}).then(one);});}return one();}
+function pgWait(ms,job){ms=pgWait.max||ms;var c=new AbortController(),t=setTimeout(function(){c.abort();},ms);
+  return job(c.signal).then(function(v){clearTimeout(t);return v;},function(e){clearTimeout(t);throw c.signal.aborted?new Error(ms/1000+'초 동안 답이 없음'):e;});}
+function pgAgain(key,go){var L=pgAgain.L,x=L[key]||(L[key]={n:0});clearTimeout(x.t);x.go=go;if(!go){x.n=0;return;}x.t=setTimeout(function(){pgAgain.run(key);},Math.min(6e4,5e3*Math.pow(2,x.n++)));}
+pgAgain.L={};pgAgain.run=function(key){var x=pgAgain.L[key],go=x.go;if(!go||document.visibilityState==='hidden')return;clearTimeout(x.t);x.go=null;go();};
+pgAgain.all=function(){Object.keys(pgAgain.L).forEach(pgAgain.run);};addEventListener('online',pgAgain.all);document.addEventListener('visibilitychange',pgAgain.all);
+function pgKeep(k,t){try{localStorage.setItem(k,t);}catch(e){try{localStorage.removeItem(k);localStorage.setItem(k,t);}catch(z){}}}
 function pgTyping(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));}   // 칸에 적는 중(쪽마다의 busy에 넣음)
 function pgSoon(busy,go){if(pgSoon.w)return;var t=function(){if(busy&&busy())return;clearInterval(pgSoon.w);go();};pgSoon.w=setInterval(t,1500);t();}
 function pgFresh(){var u=[location.href];document.querySelectorAll('script[src],link[rel=stylesheet]').forEach(function(e){var s=e.src||e.href;if(s&&s.indexOf(location.origin)===0)u.push(s);});
@@ -12,7 +18,7 @@ function pgVer(o){if(location.protocol==='file:'||!/^[0-9a-f]{8}$/.test(o.ver)||
   fetch((o.file||'version.txt')+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(t){t=String(t||'').trim();
     if(!/^[0-9a-f]{8}$/.test(t)||t===o.ver)return;
     try{if(sessionStorage.getItem(o.key)===t)return;sessionStorage.setItem(o.key,t);}catch(e){return;}
-    if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){});}
+    if(o.before)o.before();pgSoon(o.busy,pgFresh);}).catch(function(){pgVer.t=0;});}   // 못 물었으면 다음에 바로 다시
 function pgFit(e,step,min,over,each){var f=parseFloat(getComputedStyle(e).fontSize);while(f>min&&(over?over():e.scrollWidth>e.clientWidth)){f-=step;e.style.fontSize=f+'px';if(each)each(f);}return f;}
 function pgWide(fn){var w=innerWidth;addEventListener('resize',function(){if(innerWidth===w)return;w=innerWidth;fn();});}
 function pgNum(n){n=+n;return Number.isInteger(n)?String(n).replace(/\B(?=(\d{3})+(?!\d))/g,','):n.toLocaleString()}
@@ -310,8 +316,9 @@ function verOn(pb) {
 // 차트는 이 기기에 저장해 둔 것이 없을 때만 바로 받고, 있으면 목록의 갱신 시각을 보고 시트가 바뀌었을 때만 다시 받음
 var API = 'https://script.google.com/macros/s/AKfycbwneUZ409vUCsLONb7sBwv7zeVeo0CGtxXfMsou-bAm6OOW4q4l1RGzQ89ZKVHQ2jyS/exec';
 // 받기(2026-12-14): 연결 끊김·배포 중·HTTP 오류·못 읽는 응답이면 1.5초 뒤 두 번 더(공통 pgTry). read가 없으면 글자 그대로 돌려줌(목록은 지난번 글자와 같은지 비교)
+// 한 번에 기다리는 시간: 목록 30초, 차트(큼)는 90초(폰이 깨어난 직후 매달린 통신에 갇히지 않게)
 function getT(u, read) {
-  return pgTry(function () { return fetch(u).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(read || function (t) { JSON.parse(t); return t; }); });
+  return pgTry(function () { return pgWait(read ? 9e4 : 3e4, function (sg) { return fetch(u, { signal: sg }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }); }).then(read || function (t) { JSON.parse(t); return t; }); });
 }
 // 월봉 차트 글자(1.5MB) → {updated, charts: {'시장|코드': 월봉}, t: 받은 글자}. 월봉은 종목마다 잘라만 두고 그릴 때 풂(cutMap·cutGet) — 여는 동안 쓰는 것은 하나뿐
 function chOf(t) {
@@ -831,23 +838,26 @@ function loadCharts(p) {
 }
 render(); seatBack();                                                                               // 뒤의 js 파일이 늦어도 보일 때부터 보던 자리(2026-12-30 Duet)
 if (CH_P) loadCharts(CH_P);
-if (cached) document.getElementById('upd').textContent += ' · 새 데이터 확인 중…';
+// 지난 자료를 보여 주면서 받는 중임을 알림
+function updBusy() { var u = document.getElementById('upd'); u.textContent = u.textContent.replace(' (새로고침 실패, 지난 데이터)', ''); if (!/확인 중…$/.test(u.textContent)) u.textContent += ' · 새 데이터 확인 중…'; }
+if (cached) updBusy();
 // 목록 받기. 받은 글자가 지금 그린 것과 같으면 다시 그리지 않고 '확인 중' 글만 지움(2026-12-14, 순위컷과 같음)
 var loadedAt = 0, LITE_LOADING = false;
 function loadLite(p) {
   LITE_LOADING = true;
+  var slow = setTimeout(function () { if (LITE_LOADING && DATA && DATA.rows) updBusy(); }, 1500);      // 금방 받으면 글이 안 바뀜
   (p || getT(API + '?lite=1')).then(function (t) {
     var d = JSON.parse(t); if (!d || !d.rows) throw new Error('빈 자료');
-    LITE_LOADING = false; loadedAt = Date.now();
+    LITE_LOADING = false; loadedAt = Date.now(); clearTimeout(slow); pgAgain('lite');
     if (t === LT && DATA) { var u = document.getElementById('upd'); u.textContent = u.textContent.replace(' · 새 데이터 확인 중…', '').replace(' (새로고침 실패, 지난 데이터)', ''); }
     else {
       DATA = d; LT = t; render(); if (SEAT_WAIT) requestAnimationFrame(seatBack);      // 바로 하면 tidy.js가 그다음에 설명 글을 줄바꿈해 한 줄 밀림 → 칠하기 바로 앞에
-      lsPut({ dataLite: t });
+      pgKeep('dataLite', t);
     }
     if (!CH_LOADING && JSON.stringify(d.updated) !== CHU) loadCharts();       // 차트는 시트가 새로 갱신됐을 때만 다시 받음(받는 중이면 그대로)
   }).catch(function (e) {
-    LITE_LOADING = false;
-    if (DATA && DATA.rows) { render(); document.getElementById('upd').textContent += ' (새로고침 실패, 지난 데이터)'; return; }
+    LITE_LOADING = false; clearTimeout(slow);
+    if (DATA && DATA.rows) { render(); document.getElementById('upd').textContent += ' (새로고침 실패, 지난 데이터)'; loadedAt = 0; pgAgain('lite', refreshIfStale); return; }      // 받을 때까지 저절로 다시
     document.getElementById('upd').textContent = '데이터를 불러오지 못했어요';
     var m = String(e && e.message || e).replace(/[<&]/g, '');
     document.getElementById('L').innerHTML = '<div class="msg">잠시 뒤 다시 해 주세요.<div style="font-size:12px;margin-top:6px;word-break:break-all">원인: ' + m.slice(0, 80) + '</div><button type="button" onclick="location.reload()" style="margin-top:10px;padding:6px 14px;font-size:14px">다시 불러오기</button></div>';
@@ -874,7 +884,7 @@ window.addEventListener('pageshow', function (e) { if (e.persisted) { loadedAt =
 <script src="tidy.js"></script>
 <script src="fab.js?v=1127m"></script>
 <script>fontShow(function () { nmFit(); if (!FONT_LATE) seatBack(); });      // 줄바꿈까지 끝난 높이로 한 번 더. 3초가 지나 먼저 보였으면 안 건드림</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='1cd7201e';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='85ff6e17';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

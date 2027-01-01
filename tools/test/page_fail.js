@@ -108,6 +108,15 @@ async function kept(log) {
   await step('매매일지: 저장이 막힌 브라우저도 열리고 바뀐 장부를 받음', async () => { await p.addInitScript(() => Object.defineProperty(window, 'caches', { value: undefined })); st.tag = 'j'; await go(14); st.tag = 'k'; st.body = other; const a = await go(15, 2500); await drawn(); eq([a[0], await p.evaluate(() => LED0['가짜'])], [2, 1], '[연 횟수, 새 장부]'); });
   w.close(); await P.close();
 }
+// 껐다 켠 매매일지(2027-01-01 사용자 "이런유형이 다른 사이트에서도 나타난다면 고쳐줘"): 받아 둔 장부로 떠 있는데 뒤의 확인이 503이거나 답 없이 매달림 → 통신이 돌아오면 누르지 않아도 새 장부
+async function woke(log) {
+  const srv = stock(), w = await web(ROOT), P = await open(srv, w, 'journal.html', { box: 1 }), { p } = P, step = stepOf(log, P), U = 'tools/learn/result/ledger.json', now = fs.readFileSync(path.join(ROOT, U), 'utf8');
+  const st = { tag: 'a', body: now }, rest = w.srv.listeners('request')[0]; await p.unrouteAll({ behavior: 'ignoreErrors' }); await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { if (window.pgWait) pgWait.max = 400; }));
+  w.srv.removeAllListeners('request'); w.srv.on('request', (q, r) => { if (!q.url.startsWith('/' + U)) return rest(q, r); if (st.down === 503) { r.writeHead(503); return r.end('x'); } if (st.down) return; const same = q.headers['if-none-match'] === '"' + st.tag + '"'; r.writeHead(same ? 304 : 200, { ETag: '"' + st.tag + '"', 'Cache-Control': 'max-age=0' }); r.end(same ? undefined : st.body); });
+  const shows = (n, ms) => wait(p, n => document.querySelector('.tk') && typeof LED0 !== 'undefined' && LED0 && (LED0['가짜'] || 0) === n, n, ms); await p.goto(w.url + 'journal.html?n=1'); await shows(0, 9000); await wait(p, () => !Object.keys(KEPT).length); await p.waitForTimeout(700);
+  for (const [m, down, n] of [['503을 줘도', 503, 1], ['답 없이 매달려도', 'hang', 2]]) await step('매매일지: 열 때 확인이 ' + m + ' 통신이 돌아오면 누르지 않아도 새 장부', async () => { st.tag = 'b' + n; st.body = now.replace(/}\s*$/, ',"가짜":' + n + '}'); st.down = down; await p.goto(w.url + 'journal.html?n=2' + n, { waitUntil: 'commit' }); const first = !!await shows(n - 1, 9000); await p.waitForTimeout(900); st.down = 0; const ok = !!await shows(n, 9000); eq([first, ok], [true, true], '[받아 둔 것으로 열림, 새 장부]'); });
+  await P.close(); w.close();
+}
 async function plan(log) {   // 매매일지의 다음 달 예정
   const srv = stock(), w = await web(ROOT), cut = {}, failFn = {}, P = await open(srv, w, 'journal.html', { cut, failFn }), { p, calls } = P, step = stepOf(log, P), main = () => p.$eval('main', e => e.innerText);
   const show = async () => { calls.length = 0; await p.reload(); await P.idle(); await p.evaluate(() => { SEL_YM = PLAN_YM; renderAll(); }); return wait(p, () => PLAN || PLAN_ERR, null, 9000); }, why = async () => /예정 주문을 만들지 못했어요/.test(await main()) ? undefined : '까닭이 안 보임';
@@ -134,6 +143,7 @@ async function mine(log) {   // 내 일지(?x=1): 두 기기 + 서버
   const alarm = () => p.$eval('#my-stop', e => e.offsetHeight ? e.innerText : '');   // 맨 위에 보이는 멈춤 알림(안 보이면 '')
   const names = () => saved().trades.map(t => t.name).sort(), del = (x, n) => x.evaluate(n => { const t = MY.find(z => z.name === n); syncMsg('…'); document.querySelector('[data-del="' + t.id + '"]').click(); }, n);
   await step('내 일지: 두 기기에서 같은 체결이 보임', async () => { if (!await ready(p) || !await ready(q)) return '동기화가 안 끝남: ' + await msg(p); eq([await here(p), await here(q)], [[1], [1]], '[이 기기, 다른 기기]'); });
+  await step('내 일지: 저장이 끊겨도 통신이 돌아오면 누르지 않아도 저장됨', async () => { const n = saved().trades.length; cut['*'] = 'cut'; await add(p, '끊긴종목'); if (!await wait(p, () => /연결 안 됨/.test(document.getElementById('my-sync-t').textContent), null, 9000)) return '못 보냈다는 글이 없음: ' + await msg(p); delete cut['*']; await wait(p, () => /동기화됨/.test(document.getElementById('my-sync-t').textContent), null, 12000); const r = saved().trades.filter(t => t.name === '끊긴종목').length; await del(p, '끊긴종목'); await synced(p); eq([r, saved().trades.length], [1, n], '[시트에 들어간 수, 지운 뒤 모두]'); });
   await step('내 일지: 넣으면 서버에 한 번', async () => { await add(p, '첫째'); if (!await synced(p)) return await msg(p); eq(names(), ['가짜 1', '첫째'], '서버'); });
   await step('내 일지: 빈 값·0·음수·글자는 안 받음', async () => { const bad = []; for (const f of [{ q: '' }, { q: '0' }, { q: '-3' }, { p: '' }, { p: '0' }, { d: '' }]) if (!await add(p, '이상한 값', f)) bad.push(JSON.stringify(f)); if (!await add(p, '')) { const k = await p.evaluate(() => { const $ = i => document.getElementById(i); $('my-k').value = ''; $('my-n').value = ''; $('my-add').click(); return $('my-msg').textContent; }); if (!k) bad.push('이름·코드 없음'); } eq(bad, [], '그냥 받은 값'); await A.idle(); });
   for (const how of ['cut', 'html', 'lost', 'err']) await step('내 일지: 저장이 ' + how + ' → 이 기기에 남고, 돌아오면 서버에 한 줄', async () => {
@@ -429,4 +439,4 @@ async function jump(log) {
     await go(good, T(17, 40)); await go(() => Promise.reject(new Error('끊김')), T(18, 20)); await go(() => Promise.resolve({}), T(18, 30)); await go(good, T(18, 40)); pxAsk = old; Date.now = now; return out; }), ['17:40', '17:40', '17:40', '18:40'], '[받음, 끊김, 빈 답, 다시 받음]'));
   w.close(); await P.close();
 }
-runAll(process.env.ONLY ? [link, seat, divs, log => last(log, true), log => last(log, false)] : [index, link, seat, divs, book, kept, plan, mine, jump, worn, test, shown, calm, log => last(log, true), log => last(log, false)]);
+runAll(process.env.ONLY ? [link, seat, divs, log => last(log, true), log => last(log, false)] : [index, link, seat, divs, book, kept, woke, plan, mine, jump, worn, test, shown, calm, log => last(log, true), log => last(log, false)]);
