@@ -4,6 +4,7 @@
 // 페이지는 [data-st] 요소의 글자를 이 파일 값으로 바꿔 보여 줌(이 파일이 없거나 실패하면 HTML에 적힌 값이 그대로 보임).
 // 사용: node 11_site.js [--strict]  (--strict면 ⚠가 있으면 종료코드 1)
 const { fs, path, DATA, pagePart } = require('./common'), { ixAcct, ixTrade } = pagePart('ix', ['ixAcct', 'ixTrade']), { usTaxYear } = pagePart('deal', ['usTaxYear']);
+const { LOC } = require('./timing');      // 미국 LOC 주문 한도(5%)
 const ROOT = path.join(__dirname, '..', '..');
 const rd = f => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'));
 const L = rd('ledger.json'), T = (() => { try { return rd('trades.json'); } catch (e) { return null; } })();
@@ -47,11 +48,11 @@ const text = {
 };
 const num = { top2w: Math.round(top2 * 100) };
 const oy = [2005, 2006, 2007, 2008, 2009, 2010, 2011].map(y => yr[y] != null ? Math.round((yr[y] - 1) * 1000) / 10 : null);
-// ── 시험 묶음 41 결과(PC stock_exp.bat → result/exp_result.txt)에서 '수익은 어디서 나오나' 막대·손실/대박 배수를 채움. 묶음 41이 없으면 HTML에 적힌 값이 그대로 보임
+// ── 시험 55(점수 하위 빼고 전부 100만원씩) 결과(PC stock_exp.bat → result/exp_result.txt)에서 '수익은 어디서 나오나' 막대·손실/대박 배수를 채움. 그 시험이 없으면 지난 값. 번호는 바뀔 수 있어 이름으로 찾음(2027-01-02: 옛 번호 41로 찾아 새 결과를 못 읽었음)
 try {
   const cand = [path.join(DATA, 'exp_result.txt'), path.join(__dirname, 'result', 'exp_result.txt')].filter(f => fs.existsSync(f));
   let sec = null;
-  for (const f of cand) { const t = fs.readFileSync(f, 'utf8'), i = t.lastIndexOf('묶음 41 ·'); if (i >= 0) { const j = t.indexOf('\n================', i); sec = t.slice(i, j > 0 ? j : undefined); break; } }
+  for (const f of cand) { const t = fs.readFileSync(f, 'utf8'), i = t.lastIndexOf('· 점수 하위 빼고 전부 100만원씩 ='); if (i >= 0) { const j = t.indexOf('\n================', i); sec = t.slice(i, j > 0 ? j : undefined); break; } }
   if (sec) {
     const L41 = sec.split('\n'), pn = x => parseFloat(x.replace('−', '-').replace('%', ''));
     const row = pre => { const i = L41.findIndex(l => l.startsWith(pre)); if (i < 0) return null; const m = L41[i].slice(pre.length).match(/[+\-−]?\d+\.?\d*%/g) || [], q = (L41[i + 1] || '').match(/큰 손실\(−20% 이하\) ([\d.]+)% · 대박\(\+100% 이상\) ([\d.]+)%/); return m.length >= 7 && q ? { irr: pn(m[4]), ix: pn(m[6]), loss: +q[1], big: +q[2] } : null; };
@@ -61,10 +62,10 @@ try {
       Object.assign(text, { bTop: fm(top.irr), bIx: fm(top.ix), bAll: fm(all.irr), bRand: fm(rIrr), lossX: (top.loss / av('loss')).toFixed(2) + '배', bigX: (top.big / av('big')).toFixed(1) + '배', lossXpct: Math.round(top.loss / av('loss') * 100) });
       Object.assign(num, { bwIx: Math.round(top.ix / top.irr * 100), bwAll: Math.round(all.irr / top.irr * 100), bwRand: Math.round(rIrr / top.irr * 100), lossXpct: Math.round(top.loss / av('loss') * 100) });
       text.b41 = /비교 지수도 같은 조건/.test(sec) ? '양쪽 다 수수료·세금·배당·환율 반영' : '양쪽 다 배당 제외 · 지수는 비용 전';
-      text.lossXpct = text.lossX; info.push(`막대(묶음 41): 상위 4 ${text.bTop} · 지수 ${text.bIx} · 후보 전부 ${text.bAll} · 무작위 4(5씨앗 평균) ${text.bRand} · 큰 손실 ${text.lossX} · 대박 ${text.bigX}`);
-    } else warn.push('묶음 41 결과에서 막대 값을 읽지 못함(HTML 값 유지)');
+      text.lossXpct = text.lossX; info.push(`막대(시험 55): 상위 4 ${text.bTop} · 지수 ${text.bIx} · 후보 전부 ${text.bAll} · 무작위 4(5씨앗 평균) ${text.bRand} · 큰 손실 ${text.lossX} · 대박 ${text.bigX}`);
+    } else warn.push('시험 55 결과에서 막대 값을 읽지 못함(HTML 값 유지)');
   }
-} catch (e) { warn.push('묶음 41 읽기 실패: ' + e.message); }
+} catch (e) { warn.push('시험 55 읽기 실패: ' + e.message); }
 // ── 비교 지수: 우리 장부와 같은 달·같은 돈으로 실제 ETF를 사고판 것(셈은 화면과 같은 tools/pages/local.js @ix)
 const sgn = v => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1), fxAt = ym => (M[ym] || {}).fx;
 let iy = null;
@@ -101,26 +102,10 @@ try {
   Object.assign(num, { rgSr: Math.round(S.r / mx * 100), rgSi: Math.round(S.i / mx * 100), rgWr: Math.round(W.r / mx * 100), rgWi: Math.round(W.i / mx * 100) });
   info.push(`시장 상태별: 강함 ${S.n}건 전략 ${text.rgSr} 지수 ${text.rgSi} (${text.rgSx}) · 약함 ${W.n}건 ${text.rgWr} 지수 ${text.rgWi} (${text.rgWx}) · 전체 ${text.rgAx}`);
 } catch (e) { warn.push('시장 상태별 계산 실패: ' + e.message); }
-// ── 시험 묶음 28 결과(종목 범위 ±10%): 인정 개수를 흔들면 연평균이 얼마나 달라지나 → '숫자가 흔들리는 폭' 카드. 묶음 28이 없으면 HTML 값 유지
-try {
-  const cand = [path.join(DATA, 'exp_result.txt'), path.join(__dirname, 'result', 'exp_result.txt')].filter(f => fs.existsSync(f));
-  let sec = null;
-  for (const f of cand) { const t = fs.readFileSync(f, 'utf8'), i = t.lastIndexOf('묶음 28 ·'); if (i >= 0) { const j = t.indexOf('\n================', i); sec = t.slice(i, j > 0 ? j : undefined); break; } }
-  if (sec) {
-    const get = lab => { const m = sec.match(new RegExp('^' + lab.replace(/[-+]/g, '\\$&') + ' · 한국6·미국10\\s+([+\\-−][\\d.]+)%', 'm')); return m ? parseFloat(m[1].replace('−', '-')) : null; };
-    const V = { base: get('기본'), k270: get('코스피270'), k330: get('코스피330'), q180: get('코스닥180'), q220: get('코스닥220'), u450: get('미국450'), u550: get('미국550'), aLo: get('전체-10%'), aHi: get('전체+10%') };
-    if (Object.values(V).every(v => v != null)) {
-      const all = Object.values(V), lo = Math.min(...all), hi = Math.max(...all), fm = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%', mx = Math.max(hi, 1);
-      Object.assign(text, { capBase: fm(V.base), capK270: fm(V.k270), capK330: fm(V.k330), capQ180: fm(V.q180), capQ220: fm(V.q220), capU450: fm(V.u450), capU550: fm(V.u550), capALo: fm(V.aLo), capAHi: fm(V.aHi), capLo: fm(lo), capHi: fm(hi), capKsp: ((V.k330 - V.k270)).toFixed(1) + '%p', capQd: Math.abs(V.q180 - V.q220).toFixed(1) + '%p', capUs: Math.abs(V.u550 - V.u450).toFixed(1) + '%p' });
-      Object.assign(num, { capBase: Math.round(V.base / mx * 100), capK270: Math.round(V.k270 / mx * 100), capK330: Math.round(V.k330 / mx * 100), capALo: Math.round(V.aLo / mx * 100), capAHi: Math.round(V.aHi / mx * 100) });
-      info.push(`종목 범위 ±10%(묶음 28, 한국6·미국10): 기본 ${text.capBase} · 코스피 270/330 ${text.capK270}/${text.capK330} · 코스닥 180/220 ${text.capQ180}/${text.capQ220} · 미국 450/550 ${text.capU450}/${text.capU550} · 전체 −10%/+10% ${text.capALo}/${text.capAHi} → 폭 ${text.capLo}~${text.capHi}`);
-    } else warn.push('묶음 28 결과에서 종목 범위 9가지를 다 읽지 못함(HTML 값 유지)');
-  }
-} catch (e) { warn.push('묶음 28 읽기 실패: ' + e.message); }
-// 이번 exp_result.txt에 없는 시험(예: 지난번 묶음 41의 막대·손실 배수, 28의 범위 폭)은 지난 site_stats.json 값을 그대로 이어 씀
+// 이번 exp_result.txt에 없는 시험(시험 55의 막대·손실 배수)은 지난 site_stats.json 값을 그대로 이어 씀
 try {
   const prev = JSON.parse(fs.readFileSync(path.join(__dirname, 'result', 'site_stats.json'), 'utf8'));
-  const RE = /^(bTop|bIx|bAll|bRand|b41|lossX|lossXpct|bigX|bwIx|bwAll|bwRand|cap[A-Z]\w*)$/;
+  const RE = /^(bTop|bIx|bAll|bRand|b41|lossX|lossXpct|bigX|bwIx|bwAll|bwRand)$/;
   Object.keys(prev.text || {}).filter(k => RE.test(k) && text[k] === undefined).forEach(k => { text[k] = prev.text[k]; });
   Object.keys(prev.num || {}).filter(k => RE.test(k) && num[k] === undefined).forEach(k => { num[k] = prev.num[k]; });
 } catch (e) { }
@@ -162,16 +147,25 @@ try {
 // 4. 체결 방식 ↔ 사이트 설명
 try {
   const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), jn = fs.readFileSync(path.join(ROOT, 'journal.html'), 'utf8'), sameDay = !meta.firstDay;
-  if (sameDay && !/같은 날\(말일\)/.test(idx)) warn.push('장부는 같은 날 체결인데 index.html 설명에 "같은 날(말일)"이 없음');
+  if (sameDay && !/한국 그달 마지막 거래일/.test(idx)) warn.push('장부는 매매일(한국 그달 마지막 거래일) 체결인데 index.html 설명에 그 말이 없음');
   if (!sameDay && !/첫날/.test(idx)) warn.push('장부는 첫날 체결인데 index.html 설명에 "첫날"이 없음');
   if (sameDay && /시작한 달은 입금만/.test(jn)) warn.push('journal.html에 옛 문구 "시작한 달은 입금만"이 남음');
 } catch (e) { info.push('설명 점검 못 함: ' + e.message); }
-// 7. 구매 금액 나누기: 한 달 구매끼리 금액 차이는 '1주 값'의 2배 안쪽이어야 함(같은 금액으로 사고 남는 돈을 1주씩 나누므로 비싼 종목은 한 주만큼 모자라거나 더 받을 수 있음). 더 벌어지면 배분 오류
-{ const bad = []; for (const m of ms) { const bs = M[m].buys; if (bs.length < 2) continue; const amts = bs.map(b => b.amt), one = Math.max(...bs.map(b => b.amt / Math.max(1, b.sh))); if (Math.max(...amts) - Math.min(...amts) > one * 2 + 10) bad.push(`${m}(최대 ${Math.round(Math.max(...amts) / 1e4)}만·최소 ${Math.round(Math.min(...amts) / 1e4)}만, 1주 값 ${Math.round(one / 1e4)}만)`); }
-  if (bad.length) warn.push('구매 금액이 고르지 않은 달: ' + bad.join(', ')); else say('구매 금액 나누기 일치: 모든 달 금액 차이가 1주 값의 2배 안쪽'); }
+// 7. 구매 금액 나누기: 한 달 구매끼리 '주문한 금액' 차이는 1주 값의 2배 안쪽이어야 함(같은 금액으로 사고 남는 돈을 1주씩 나누므로 비싼 종목은 한 주만큼 모자라거나 더 받을 수 있음). 더 벌어지면 배분 오류
+// 주문한 금액: 미국은 사는 밤 바로 앞 종가의 +5%(LOC 한도)로 주 수를 정하고 실제로는 더 싸게 사므로, 산 금액끼리 견주면 늘 벌어져 보임. cands의 px = 매매일 값(첫째 밤의 앞 종가), nb = [앞 종가, 체결가](둘째 밤부터)
+// 어느 밤에 주 수를 정했는지·다음 거래일에 산 한국 몫(later)을 돈이 모자라 덜 샀는지는 장부에 없어, 그럴 수 있는 가장 작은 값과 큰 값을 돌려줌 [작은, 큰]
+function ordered(m, b) {
+  const c = (M[m].cands || []).find(x => x.y === b.y); if (!c) return [b.amt, b.amt];
+  const at = p => b.sh * p * (b.us ? M[m].fx * (1 + LOC) : 1), v = b.us ? [c.px, ...(c.nb || []).map(n => n[0])].map(at) : [at(c.px), b.later ? b.amt : at(c.px)];
+  return [Math.min(...v), Math.max(...v)];
+}
+// 미국을 둘째 밤부터 사면 그때 있는 돈으로 미국끼리 다시 나누므로(7_backtest.js refitUs) 시장마다 따로 견줌
+{ const bad = []; for (const m of ms) for (const us of [false, true]) { const bs = M[m].buys.filter(b => !!b.us === us); if (bs.length < 2) continue; const R = bs.map(b => ordered(m, b)), one = Math.max(...bs.map((b, i) => R[i][1] / Math.max(1, b.sh))), hi = Math.max(...R.map(r => r[0])), lo = Math.min(...R.map(r => r[1])); if (hi - lo > one * 2 + 10) bad.push(`${m} ${us ? '미국' : '한국'}(최대 ${Math.round(hi / 1e4)}만·최소 ${Math.round(lo / 1e4)}만, 1주 값 ${Math.round(one / 1e4)}만)`); }
+  if (bad.length) warn.push('구매 금액이 고르지 않은 달: ' + bad.join(', ')); else say('구매 금액 나누기 일치: 모든 달 주문 금액 차이가 1주 값의 2배 안쪽'); }
 // 8. 비용·세금 계산 재검산: 구매 수수료율·한국 매도세·5월 양도세
 try { const C = JSON.parse(fs.readFileSync(path.join(__dirname, 'costs.json'), 'utf8')), usFee = C.us.commission + C.us.fx_spread, krFee = C.kr.commission; let badF = 0, badT = 0;
-  for (const m of ms) for (const b of M[m].buys) { const r = b.us ? usFee : krFee; if (Math.abs((b.feeRate ?? r) - r) > 1e-9 || Math.abs(b.fee - b.amt * r) > 2) badF++; }
+  // 미국은 가진 달러로 사면 환전이 없어 수수료만, 모자란 만큼만 환전 비용이 붙음 → 두 값 사이(전에는 늘 환전한다고 봤음)
+  for (const m of ms) for (const b of M[m].buys) { const lo = b.us ? C.us.commission : krFee, hi = b.us ? usFee : krFee, r = b.feeRate ?? hi; if (r < lo - 1e-9 || r > hi + 1e-9 || Math.abs(b.fee - b.amt * r) > 2) badF++; }
   if (badF) warn.push(`구매 수수료가 costs.json과 다른 거래 ${badF}건`); else say('구매 수수료 재검산 일치');
   if (meta.taxMay) for (const y of years) { const b = M[(+y + 1) + '05']; if (!b) continue; let g = 0; for (const m of ms) if (usTaxYear(+m) === +y) for (const s2 of M[m].sells) if (s2.us) g += s2.amt - s2.basis; const exp = C.us.cg_tax_rate * Math.max(0, g - C.us.cg_exemption_krw); if (Math.abs(b.tax - exp) > Math.max(10000, exp * 0.01)) { badT++; warn.push(`${+y + 1}-05 양도세 ${Math.round(b.tax / 1e4)}만원 ≠ ${y}년 미국 매도 이익으로 계산한 ${Math.round(exp / 1e4)}만원`); } }
   if (!badT) say('5월 양도세 재검산 일치(작년 미국 매도 이익 − 250만원, 22%)'); } catch (e) { info.push('비용·세금 재검산 못 함: ' + e.message); }
@@ -184,7 +178,7 @@ for (const f of ['backtest.html', 'index.html']) {
   } catch (e) { info.push(f + ' 점검 못 함'); }
 }
 // 6. 손으로 갱신해야 하는 숫자
-say('막대·"큰 손실 배수" 카드는 result/exp_result.txt의 묶음 41 결과에서 자동으로 채움(stock_exp.bat에서 41을 돌렸을 때만 갱신, 없으면 HTML 값 유지). 시험 카드의 옛 숫자는 시험 당시 값.');
+say('막대·"큰 손실 배수" 카드는 result/exp_result.txt의 시험 55 결과에서 자동으로 채움(stock_exp.bat에서 55를 돌렸을 때만 갱신, 없으면 지난 값 유지). 시험 카드의 옛 숫자는 시험 당시 값.');
 
 const head = [`# 사이트 숫자·설명 점검 (${new Date().toISOString().slice(0, 16)}Z, 장부 ${ms[0]}~${lastYm}, 체결 ${meta.firstDay ? '다음 달 첫날' : '같은 날'})`, '',
   `연평균 ${text.cagr21}(${used.length}년: ${used[0]}~${used[used.length - 1]}, 시작한 해 포함·올해 제외) · 누적 ${text.cum} · 최대 낙폭 ${text.mdd}(${text.mddTrough}) · IRR ${text.irrAll}`,
