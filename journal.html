@@ -881,8 +881,8 @@ function holdMonths(buyYm, sellYm){
 
 /* ── 연도·월 네비게이션 ── */
 function renderNav(){
-  var yms = Object.keys(DATA.snapshots).sort();
-  var years = [...new Set(yms.map(function(ym){ return ym.slice(0,4); }))].sort();
+  var yms = Object.keys(DATA.snapshots).sort(), planYm=nextYmOf(Object.keys(LED?LED.months:DATA.snapshots).sort().pop());      // planYm = 예정 달(장부 마지막 달의 다음 달)
+  var years = uniq(yms.concat(planYm).map(function(ym){ return ym.slice(0,4); }).sort());      // 장부가 12월까지면 예정 달은 다음 해 → 그 해 단추도(2027-01-02 Duet, 2027을 못 골라 1월 예정을 못 봤음)
   var selY = SEL_YM ? String(SEL_YM).slice(0,4) : years[years.length-1];
 
   document.getElementById('yr-row').innerHTML = years.map(function(y){
@@ -891,15 +891,13 @@ function renderNav(){
   document.querySelectorAll('#yr-row .yr-btn').forEach(function(b){
     b.onclick=function(){
       var y=b.dataset.y;
-      // 해당 연도 첫 달 선택
-      var first=yms.find(function(ym){ return ym.slice(0,4)===y; });
-      SEL_YM=first; SEL_HOLD=null; renderAll();
+      // 그 해의 첫 달(장부에 없는 해면 예정 달)
+      SEL_YM=yms.find(function(ym){ return ym.slice(0,4)===y; })||planYm; SEL_HOLD=null; renderAll();
     };
   });
 
   // 선택 연도의 달 버튼
   var moEl = document.getElementById('mo-row');
-  var lastYm0=Object.keys(LED?LED.months:DATA.snapshots).sort().pop(), planYm=nextYmOf(lastYm0);
   moEl.innerHTML = MONTHS.map(function(m){
     var ym = selY+m;
     if(ym===planYm) return '<button class="mo-btn plan'+(ym===String(SEL_YM)?' sel':'')+'" data-ym="'+ym+'">'+m+'월 예정</button>';
@@ -1559,7 +1557,7 @@ function cvPut(card,h){                      // 카드의 글을 바꾸되 그�
 }
 function renderRetChart(){                   // 월별 수익률: 고른 해(따로 고른 해 RETY가 먼저). 내 일지에서 내 기록이 있는 해는 늘 내 수익률, 그 밖에는 전략(전략 기록은 시작 시점 뒤 몇 달뿐이라, 있으면 그것을 그리게 하면 내 열두 달이 전략 한 칸으로 바뀜. 2026-12-29 사용자가 정함)
   var card=$('ret-card'); if(!rcShow(card,LED&&SEL_YM)) return;
-  var sel=String(SEL_YM), yrs=retYears(XMODE?Object.assign({},RET,MYRM):RET), Y=RETY&&RETY_SEL===sel&&yrs.indexOf(RETY)>=0?RETY:sel.slice(0,4), mine=XMODE&&monthsOf(Y,'my').n>0;
+  var sel=String(SEL_YM), yrs=retYears(XMODE?Object.assign({},RET,MYRM):RET), Y=[RETY_SEL===sel?RETY:null,sel.slice(0,4)].filter(function(y){ return yrs.indexOf(y)>=0; })[0]||yrs[yrs.length-1]||sel.slice(0,4), mine=XMODE&&monthsOf(Y,'my').n>0;
   var a=monthsOf(Y,mine?'my':'st'), b=eachB(function(k){ return monthsOf(Y,k,mine?'my':'st'); }), lab=function(i){ return (i+1)+'월'; };
   cvPut(card,'<div class="yr-row" id="ret-yrs">'+yrs.map(function(y){ return '<button type="button" class="yr-btn'+(y===Y?' sel':'')+'" data-ry="'+y+'">'+y+'</button>'; }).join('')+'</div>'
     +rcHead(Y+'년 월별 수익률'+(mine?' <span style="font-weight:400;color:var(--mut);font-size:12px">(내 수익률)</span>':''),yrRet(a))+'<canvas id="rc"></canvas>'+benchLegend(Y+'년 지수 수익률',eachB(function(k){ return yrRet(b[k]); }))
@@ -3322,7 +3320,7 @@ document.addEventListener('visibilitychange',function(){ if(document.visibilityS
 <script>fontShow(function(){ var hid=document.documentElement.classList.contains('x-open'); mtFit(); myDockPad(); if(VIEW.shown&&hid&&$('pane-ret')&&!seatBack()) tabSeat(); });      // hid = 아직 안 보임. 파일이 늦어 3초에 먼저 보였으면 그 사이 옮긴 자리 그대로(2026-12-30 Duet)
       // 티커·줄바꿈·▲▼까지 다 붙은 뒤에 보임
 try{ document.fonts.addEventListener('loadingdone',function(){ mtFit(); recFit(document); }); }catch(e){}      // 월별 표 단추의 글자 크기는 글꼴 폭으로 정하므로, 글꼴이 늦게 와도 다시 맞춤(2026-12-30 Duet). 추천 줄의 이름도 같음(2027-01-02)</script>
-<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='c589d23c';verOn(PB)})();</script>
+<script>/* 새 판 확인(맨 위 @common verOn). PB = 이 파일의 판, tools/pages/page_ver.py가 넣음 */(function(){var PB='544b8663';verOn(PB)})();</script>
 <i id="page-end" hidden></i><!-- 여기까지 읽은 뒤에 칠함(fontUse) -->
 </body>
 </html>

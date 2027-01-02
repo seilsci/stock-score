@@ -148,6 +148,11 @@ async function plan(log) {   // 매매일지의 다음 달 예정
   const srv = stock(), w = await web(ROOT), cut = {}, failFn = {}, P = await open(srv, w, 'journal.html', { cut, failFn }), { p, calls } = P, step = stepOf(log, P), main = () => p.$eval('main', e => e.innerText);
   const show = async () => { calls.length = 0; await p.reload(); await P.idle(); await p.evaluate(() => { SEL_YM = PLAN_YM; renderAll(); }); return wait(p, () => PLAN || PLAN_ERR, null, 9000); }, why = async () => /예정 주문을 만들지 못했어요/.test(await main()) ? undefined : '까닭이 안 보임';
   await step('예정: 계산해서 보임', async () => { if (!await show()) return '계산이 안 끝남'; eq(await p.evaluate(() => [!!PLAN, PLAN_ERR]), [true, null], '[계산, 오류]'); });
+  await step('예정: 장부가 12월까지여도 다음 해를 눌러 1월 예정을 보고, 수익률은 기록이 있는 마지막 해', async () => {   // 2027-01-02 Duet: 연도 줄에 2027이 없었고, 예정 달을 보던 채로 수익률 탭을 열면 월별 그래프가 비었음
+    const got = await p.evaluate(() => { const M = {}; Object.keys(LED.months).filter(k => +k <= 202612).forEach(k => { M[k] = LED.months[k]; }); LED = Object.assign({}, LED, { months: M }); PLAN_YM = '202701'; SEL_YM = '202612'; renderNav();
+      const b = document.querySelector('#yr-row [data-y="2027"]'); if (!b) return '2027 단추가 없음'; b.click(); const mo = [...document.querySelectorAll('#mo-row .mo-btn:not([hidden])')].map(e => e.textContent)[0]; RETY = null; renderRetChart();
+      return [String(SEL_YM), mo, document.querySelector('#yr-row .sel').textContent, document.querySelector('#ret-card .rc-t').textContent.slice(0, 5), document.querySelector('#ret-yrs .sel').textContent, getComputedStyle(document.getElementById('rc')).display !== 'none', retYears(RET).pop()]; });
+    eq(got, ['202701', '01월 예정', '2027', got[6] + '년', got[6], true, got[6]], '[고른 달, 달 단추, 고른 해, 수익률 제목의 해, 수익률의 고른 해, 그래프, 기록의 마지막 해]'); });
   await step('예정: 이달 말에 살 종목은 저장된 월봉이 옛 값이어도 구매예정·수익률 0', async () => eq(await p.evaluate(() => {   // 2026-12-29 사용자 "12월 구매예정인데 이미 수익률이 마이너스야"
     const x = PLAN.buys[0]; BARS_U[x.y] = unpackBars([+PLAN_YM, x.px, x.px, x.px * .9, x.px * .9, 1], 6); renderHoldings(planOver(PLAN)); const t = [...document.querySelectorAll('#hold-list .h-wrap')].map(e => e.innerText).filter(t => t.includes(x.name) && t.includes(fmt(PLAN_YM))).pop() || '없음'; return [/구매예정/.test(t), (t.match(/[+-][\d.]+%/) || [])[0]];
   }), [true, '+0.0%'], '[구매예정 글, 수익률]'));
