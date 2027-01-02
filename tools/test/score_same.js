@@ -3,14 +3,14 @@
 // 쓰는 법: node tools/test/score_same.js   (저장소의 월봉 bars.json·모델 weights.json만 읽음, 바깥에 안 나감, 약 3초). 학습은 안 돌림 — 3_build.js(지표 표 만들기)만 임시 폴더에서
 // 통과 기준: 마지막 줄 '모두 같음'. 다르면 종목·달·지표 이름과 두 값을 찍고 종료 코드 1
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm'), cp = require('child_process'), { gsFiles } = require('./mock'), ROOT = path.join(__dirname, '..', '..');
-const json = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/learn/result', f), 'utf8')), W = json('weights.json'), B = json('bars.json'), step = B._s || 2;
+const json = f => JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/learn/result', f), 'utf8')), W = json('weights.json'), B = json('bars.json'), step = B._s || 2, STOCKS = Object.keys(B).filter(y => y[0] !== '_' && !y.endsWith('*'));      // '종목*'은 월봉이 아니라 매매 시점 값(8_bars.js)
 const srv = vm.createContext({ console }); gsFiles(path.join(ROOT, 'apps-script')).forEach(([n, c]) => vm.runInContext(c, srv, { filename: n }));
 const page = vm.createContext({ console, W: null, G: null }); vm.runInContext(fs.readFileSync(path.join(ROOT, 'tools/pages/local.js'), 'utf8'), page, { filename: 'local.js' });
 if (step < 6) { console.log('월봉에 시가·고가·저가·거래량이 없음(_s=' + step + ')'); process.exit(1); }
 // 트리 모델은 아직 채택 전이라 작은 가짜로: 지표마다 나무 하나(가운데 값에서 갈림)
 const TREE = { feats: W.feats.map(p => ({ f: p.f, lo: p.lo, hi: p.hi, m: p.m })), init: 0.01, base: 0.01, pct: W.pct, trees: W.feats.map((p, i) => ({ f: [i, -1, -1], t: [p.m, 0, 0], l: [1, 0, 0], r: [2, 0, 0], v: [0, -0.004 * (i % 5), 0.006 * (i % 7)] })) };
 let n = 0, scores = 0, bad = 0; const near = (a, b) => a === b || Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
-Object.keys(B).filter(y => y[0] !== '_').forEach((y, k) => {
+STOCKS.forEach((y, k) => {
   const all = []; for (let i = 0; i < B[y].length; i += step) all.push(B[y].slice(i, i + 6));
   const us = !/\.K[SQ]$/.test(y), etf = k % 5 === 0;
   [[all.length, 47], [all.length - 7, 47], [all.length, 75], [60, 60], [40, 47], [25, 47]].forEach(([e, len]) => {   // [끝, 달 수]: 시트가 쓰는 47달·일곱 달 앞·75달·딱 60달(60달 이평이 되기 시작)·짧은 종목·딱 25달
@@ -29,7 +29,7 @@ if (!n) { console.log('견줄 월봉이 없음'); process.exit(1); }
 // ---------- 학습(3_build.js) ----------
 // 일부러 다른 지표. 모델에 들어가면 점수가 어긋나므로 그때는 실패: 지수 셋은 서버·화면이 0으로 둠 · c_ma60은 60달이 안 된 종목일 때 학습은 빈 값, 서버·화면은 12달 평균으로 셈
 const APART = ['idx_above', 'idx_slope', 'idx_ret12', 'c_ma60'], T = fs.mkdtempSync(path.join(os.tmpdir(), 'score-')), months = {};
-Object.keys(B).filter(y => y[0] !== '_').forEach(y => { const a = months[y] = []; for (let i = 0; i < B[y].length; i += step) a.push(B[y].slice(i, i + 6)); });
+STOCKS.forEach(y => { const a = months[y] = []; for (let i = 0; i < B[y].length; i += step) a.push(B[y].slice(i, i + 6)); });
 // 이상한 가짜 종목: 값이 안 움직이다 튀는 것(시=고=저=종), 거래가 없던 것, 달이 건너뛴 것, 이제 막 25~61달 된 것
 const ym = k => 202000 + Math.floor(k / 12) * 100 + k % 12 + 1, fake = (y, len, f) => { months[y] = Array.from({ length: len }, (_, k) => f(k, ym(k))).filter(Boolean); };
 fake('FLAT', 70, (k, m) => { const c = k % 26 < 25 ? 100 : 130 + k; return [m, c, c, c, c, 1000]; }); fake('NOVOL', 60, (k, m) => { const c = 100 - 20 * Math.sin(k / 3); return [m, c - 1, c + 4, c - 5, c, k % 20 < 15 ? 0 : 500]; });
