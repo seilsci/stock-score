@@ -11,6 +11,7 @@ let ok = 0, skip = 0, none = 0, fail = 0, gap = 0, refreshed = 0;
 const now = new Date(), prevYM = (now.getUTCMonth() === 0 ? now.getUTCFullYear() - 1 : now.getUTCFullYear()) * 100 + (now.getUTCMonth() === 0 ? 12 : now.getUTCMonth());
 // 받아 둔 월봉을 다시 받아야 하는지(20시간이 지났고 지난달 것이 없으면)
 function stale(f) {
+  if (process.env.ONLY_NEW) return false;      // 시험 103처럼 몇 종목만 더 받을 때: 받아 둔 것은 그대로(다시 받으면 뒤 시험만 다른 자료로 돎)
   try {
     if (Date.now() - fs.statSync(f).mtimeMs < 20 * 3600e3) return false;
     const a = JSON.parse(fs.readFileSync(f, 'utf8'));

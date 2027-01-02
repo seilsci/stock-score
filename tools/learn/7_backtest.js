@@ -414,10 +414,12 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
     }
     h.ask = null;
   };
-  // opt.rePick(k, t, names 바꾸기 전 종목): t번째 밤 종가까지 보고 다시 뽑은 후보(점수 순). 다음 밤에 살 미국 줄 U를 그 앞 순위로 바꿈(자리 수는 그대로, 모자라면 못 산 것으로)
-  const rePickUs = (U, k) => {
+  // opt.rePick(k, t, names 바꾸기 전 종목): t번째 밤 종가까지 보고 다시 뽑은 후보(점수 순). 다음 밤에 살 미국 줄 U를 그 앞 순위로 바꿈(자리 수는 그대로, 모자라면 못 산 것으로). won = 그 줄들에 쓸 돈
+  // 고르기는 장부와 같은 eqPick(같은 회사는 하나 · 1주도 못 사는 것은 다음 순위로). 전에는 앞 순위를 그대로 잘라, 돌파가 두 번 적힌 종목을 한 달에 두 번 사거나 빈자리가 남았음(2027-01-02 시험 120 결과에서 찾음)
+  const rePickUs = (U, k, won) => {
     const t = usNight - 1, L = opt.rePick(k, t, U.map(h => h.y)).filter(e => { const n = e.r.x[US] === 1 && px(e.r.y).nt, v = n && n.get(k); return v && v[t] > 0 && !holds.some(x => !U.includes(x) && ((opt.coKeyFn || coKey)(x.y) === (opt.coKeyFn || coKey)(e.r.y))); });
-    const keep = U.filter(h => L.slice(0, U.length).some(e => e.r.y === h.y)), gone = U.filter(h => !keep.includes(h)), add = L.slice(0, U.length).filter(e => !U.some(h => h.y === e.r.y));
+    const E = L.map(e => ({ e, y: e.r.y, pk: px(e.r.y).nt.get(k)[t] * fxf(k) * (1 + TM.LOC), fee: usFee, co: (opt.coKeyFn || coKey)(e.r.y) })), top = (eqPick(E, won, U.length) || []).map(x => x.e);
+    const gone = U.filter(h => !top.some(e => e.r.y === h.y)), add = top.filter(e => !U.some(h => h.y === e.r.y));
     gone.forEach((h, i) => { if (add[i]) swapTo(h, add[i], px(add[i].r.y).nt.get(k)[t], k); else h.none = true; });
   };
   // 남은 돈: 몫(set의 amt)에 가장 못 미친 줄부터 1주씩(살 수 있는 한). one(h) = 1주 사는 데 드는 돈, left = 남은 돈, 산 만큼 got(h, 돈)
@@ -436,7 +438,7 @@ function simulate(pickFn, N, C, opt = {}, dep = DEP) {
   // 체결 전에 새 줄 N1의 미국 주문을 그 밤에 맞춤: 둘째 밤부터 사면 (시험이면 다시 뽑고) 돈을 다시 나누고, 시험 120이면 놓친 밤마다 무엇을 살지 정함
   const nightPlan = (N1, k, even) => {
     const late = usNight && !opt.firstDay ? N1.filter(h => h.us && !h.frac && ordUp(h.px, k) > 1) : [], rest = N1.reduce((t, h) => t + (late.includes(h) ? 0 : h.basis), 0);
-    if (late.length && opt.rePick) rePickUs(late, k); if (late.length && even) refitUs(late, k, rest);
+    if (late.length && opt.rePick) rePickUs(late, k, cash - rest); if (late.length && even) refitUs(late, k, rest);
     if (opt.onMiss) N1.forEach(h => missWalk(h, k));
   };
   // 이번 달 새 주문을 실제 체결로 바꿈(새 시점만): 미국은 그날 밤(이달 판 미국 주식이 있으면 모두 팔린 다음 밤) LOC 값으로(끝내 안 되면 취소), 한국은 지금 쓸 수 있는 원화만큼 그날, 이번 달에 판 달러로 사는 몫은 다음 거래일 값으로. even = 돈을 똑같이 나누는 지금 규칙인가(둘째 밤 값으로 다시 나눔, 아니면 적어 둔 금액 그대로)

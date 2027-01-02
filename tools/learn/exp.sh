@@ -179,7 +179,7 @@ run71(){
   cp data/lists.json data/lists_keep71.json && { [ -f data/events_keep.csv ] && cp data/events_keep.csv data/events.csv; cp data/events.csv data/events_keep.csv; } || return 1
   trap 'cp data/lists_keep71.json data/lists.json 2>/dev/null; cp data/events_keep.csv data/events.csv 2>/dev/null' EXIT
   : > "$L"; local rc=0 SYMS
-  { node 2z_india.js && node 2_download.js && node 2c_firstday.js; } >> "$L" 2>&1 || rc=1
+  { node 2z_india.js && ONLY_NEW=1 node 2_download.js && ONLY_NEW=1 node 2c_firstday.js; } >> "$L" 2>&1 || rc=1
   SYMS=$(cat data/india_syms.txt 2>/dev/null)
   if [ $rc = 0 ]; then echo "── 인도 ETF 강제 포함 events 만들기 $(date '+%H:%M') ($SYMS)"
     env $BUILD_ENV FORCE_SYMS="$SYMS" node 3_build.js >> "$L" 2>&1 && AD9=71 IND_SYMS="$SYMS" node 7_backtest.js >> "$L" 2>&1 || rc=1; fi

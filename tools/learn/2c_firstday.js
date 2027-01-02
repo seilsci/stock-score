@@ -26,6 +26,7 @@ function firstDays(j) {
   await pool(list, +process.env.CONC || 6, async s => {
     const f = file(s.y);
     if (fs.existsSync(f)) {
+      if (process.env.ONLY_NEW) { skip++; return; }       // 없는 종목만 받기(까닭은 2_download.js의 stale)
       let last = 0; try { const a = JSON.parse(fs.readFileSync(f)); last = a.length ? a[a.length - 1][0] : 0; } catch (e) {}
       const age = Date.now() - fs.statSync(f).mtimeMs;
       if (!(cal && TM.stale(s.y)) && (last >= CUR || age < 20 * 86400000 || last === 0)) { skip++; return; }   // 최신이거나, 최근에 받았거나, 자료 없음으로 표시된 종목

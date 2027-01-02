@@ -26,6 +26,8 @@ function retOf(sm, y, ym) {
   for (const [, v] of sm.ledger) for (const s of v.sells) if (s.y === y && s.buyYm === ym) { b += s.basis; a += s.amt; }
   return b > x.amt * 0.97 ? a / b - 1 : null;
 }
+// 한 달에 같은 종목을 두 줄로 산 달들. 있으면 시험이 잘못 고른 것(2027-01-02 첫 결과에서 세 달 나와 7_backtest.js rePickUs를 고침)
+const dupBuys = sm => [...sm.ledger].filter(([, m]) => new Set(m.buys.map(b => b.y)).size < m.buys.length).map(([ym]) => ym);
 // 밤마다 다시 뽑아 종목이 바뀐 달: 정했던 것(A 지금 방식에서 산 결과) → 새로 산 것(B)과 그 수익률
 function swapped(T, S, B, A) {
   const { log, pc, CO_NAME, ymOf } = T, nm = y => CO_NAME.get(y) || y, show = (sm, y, ym) => { const r = retOf(sm, y, ym); return [`${nm(y)} ${r === null ? '(결과 없음)' : pc(r)}`, r]; }, avg = a => (a.length ? pc(a.reduce((t, v) => t + v, 0) / a.length) : '-'), out = [], inn = [];
@@ -33,6 +35,7 @@ function swapped(T, S, B, A) {
   log(''); log(`## 시험 120 밤마다 다시 뽑은 달 — 둘째 밤부터 산 ${B.night.length}달 가운데 종목이 바뀐 ${rows.length}달 (정했던 것 → 새로 산 것, 판 뒤의 수익률)`);
   rows.forEach(({ ym, a, b }) => { const x = a.map(y => show(A.sm, y, ym)), y = b.map(q => show(B.sm, q, ym)); x.forEach(v => v[1] !== null && out.push(v[1])); y.forEach(v => v[1] !== null && inn.push(v[1])); log(`${S.dash(ym)} ${x.map(v => v[0]).join(' · ') || '-'} → ${y.map(v => v[0]).join(' · ') || '-'}`); });
   log(`평균: 정했던 것 ${avg(out)}(${out.length}건) · 새로 산 것 ${avg(inn)}(${inn.length}건)`);
+  log(`한 달에 같은 종목을 두 번 산 달: ${dupBuys(B.sm).map(S.dash).join(' · ') || '없음(정상)'}`);
 }
 function run(T) {
   const S = require('./exp_loss').site(T), { pad, dash, pp } = S, { log, pc, summ, hash01, CO_NAME, ymOf } = T, TM = require('./timing'), N = +process.env.RMISS || 20;
